@@ -103,6 +103,7 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
+
 /* ==========================================================================
    HUMAN APPROVALS — DECISION REVIEW SUITE
    ========================================================================== */
@@ -604,36 +605,32 @@ kbd.kbd {
   z-index: 2;
 }
 
-/* Topbar Workflow Builder Refinements */
+/* Topbar Workflow Builder Refinements (Professional, Consistent Tokens) */
 .topbar--workflow .primary--run {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
-  border: 1px solid rgba(168, 85, 247, 0.4) !important;
+  background: var(--accent) !important;
+  border: 1px solid transparent !important;
   color: #fff !important;
-  font-weight: 600 !important;
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
-  transition: all 0.18s ease;
+  font-weight: 500 !important;
+  box-shadow: var(--shadow-xs);
+  transition: background-color var(--transition-fast);
 }
 
 .topbar--workflow .primary--run:hover:not(:disabled) {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%) !important;
-  box-shadow: 0 6px 24px rgba(99, 102, 241, 0.5);
-  transform: translateY(-1px);
+  background: var(--accent-hover) !important;
+  box-shadow: var(--shadow-sm);
+  transform: none;
 }
 
 .topbar--workflow .save-dot-saved {
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background: #059669;
 }
 
 .topbar--workflow .save-dot-saving {
-  background: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-  animation: pulseGlow 1s infinite;
+  background: #0284c7;
 }
 
 .topbar--workflow .save-dot-unsaved {
-  background: #f59e0b;
-  box-shadow: 0 0 8px #f59e0b;
+  background: #d97706;
 }
 
 /* Mobile & Tablet Responsive Enhancements */
@@ -662,7 +659,7 @@ kbd.kbd {
   }
 }
 
-/* Execution Luminous Progress Beam */
+/* Execution Progress Indicator */
 @keyframes beamTravel {
   0% { transform: translateX(-100%); }
   50% { transform: translateX(0%); }
@@ -678,10 +675,9 @@ kbd.kbd {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 2.5px;
-  background: linear-gradient(90deg, transparent 0%, #38bdf8 30%, #6366f1 60%, #a855f7 90%, transparent 100%);
+  height: 2px;
+  background: var(--accent);
   animation: beamTravel 1.8s ease-in-out infinite;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
   z-index: 100;
   pointer-events: none;
 }
@@ -790,6 +786,77 @@ kbd.kbd {
 .overview-card:hover {
   border-color: rgba(99, 102, 241, 0.45);
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.7), 0 0 24px -2px rgba(99, 102, 241, 0.3);
+}
+
+/* ==========================================================================
+   OVERVIEW PAGE — FLAGSHIP HERO & KPI SUITE
+   ========================================================================== */
+.overview-hero-card {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 10px);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.overview-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs, 4px);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
+}
+
+.overview-hero-badge .dot.pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #059669;
+}
+
+.overview-hero-heading {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin: 0 0 6px;
+  line-height: 1.25;
+}
+
+.overview-hero-sub {
+  font-size: 13.5px;
+  color: #94a3b8;
+  max-width: 650px;
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+
+.overview-hero-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.overview-hero-ai-btn {
+  background: rgba(168, 85, 247, 0.1) !important;
+  border-color: rgba(168, 85, 247, 0.3) !important;
+  color: #d8b4fe !important;
+}
+.overview-hero-ai-btn:hover {
+  background: rgba(168, 85, 247, 0.2) !important;
+  border-color: rgba(168, 85, 247, 0.5) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.3) !important;
 }
 
 .stat-card {
@@ -954,6 +1021,97 @@ kbd.kbd {
   background: rgba(168, 85, 247, 0.12);
   color: #c084fc;
   border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+/* Executions Page Filters & Chips */
+.exec-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: rgba(19, 23, 34, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  backdrop-filter: blur(16px);
+}
+
+.exec-status-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.exec-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.exec-status-chip:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.exec-status-chip.is-active {
+  color: #ffffff;
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.25);
+  font-weight: 600;
+}
+
+.exec-status-chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.exec-dur-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.exec-trigger-pill {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: capitalize;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.exec-inspect-btn {
+  font-size: 12px;
+  font-weight: 600;
+  color: #818cf8;
+  transition: transform 0.14s ease, color 0.14s ease;
+  display: inline-block;
+}
+.data-table tr:hover .exec-inspect-btn {
+  color: #a5b4fc;
+  transform: translateX(3px);
 }
 
 /* ==========================================================================
@@ -1173,4 +1331,357 @@ kbd.kbd {
   box-shadow: 0 0 16px rgba(99, 102, 241, 0.15);
 }
 
+/* ==========================================================================
+   CREDENTIALS TABLE — PREMIUM UNIFIED ACTION TOOLBAR
+   ========================================================================== */
+.cred-actions-toolbar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.cred-action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 28px !important;
+  line-height: 1 !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #cbd5e1 !important;
+  cursor: pointer !important;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.cred-action-btn svg {
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.cred-action-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+.cred-action-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.cred-action-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Modifier: Test button */
+.cred-btn-test svg {
+  color: #38bdf8;
+}
+.cred-btn-test:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: rgba(56, 189, 248, 0.08) !important;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.18) !important;
+}
+.cred-btn-test:hover:not(:disabled) svg {
+  transform: scale(1.1);
+  color: #7dd3fc;
+}
+
+/* Modifier: Edit button */
+.cred-btn-edit svg {
+  color: #94a3b8;
+}
+.cred-btn-edit:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+}
+.cred-btn-edit:hover:not(:disabled) svg {
+  color: #f1f5f9;
+  transform: rotate(-5deg);
+}
+
+/* Modifier: Models button */
+.cred-btn-models svg {
+  color: #818cf8;
+}
+.cred-btn-models:hover:not(:disabled) {
+  border-color: rgba(129, 140, 248, 0.35) !important;
+  background: rgba(99, 102, 241, 0.08) !important;
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.18) !important;
+}
+.cred-btn-models:hover:not(:disabled) svg {
+  transform: scale(1.08);
+}
+
+/* Modifier: Reconnect button (standard) */
+.cred-btn-reconnect svg {
+  color: #34d399;
+}
+.cred-btn-reconnect:hover:not(:disabled) {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  background: rgba(16, 185, 129, 0.08) !important;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.18) !important;
+}
+.cred-btn-reconnect:hover:not(:disabled) svg {
+  transform: rotate(45deg);
+}
+
+/* Modifier: Reconnect button (expired session pill) */
+.cred-btn-expired {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+  color: #0f172a !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.28) !important;
+}
+.cred-btn-expired svg {
+  color: #0f172a !important;
+}
+.cred-btn-expired:hover:not(:disabled) {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%) !important;
+  border-color: #f59e0b !important;
+  color: #000000 !important;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.45) !important;
+}
+
+/* Modifier: Settings button */
+.cred-btn-settings svg {
+  color: #94a3b8;
+}
+.cred-btn-settings:hover:not(:disabled) {
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  background: rgba(56, 189, 248, 0.06) !important;
+}
+.cred-btn-settings:hover:not(:disabled) svg {
+  color: #38bdf8;
+  transform: rotate(30deg);
+}
+
+/* Modifier: Danger / Logout / Delete button */
+.cred-btn-danger svg {
+  color: #f87171;
+  opacity: 0.85;
+}
+.cred-btn-danger:hover:not(:disabled) {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+  background: rgba(244, 63, 94, 0.09) !important;
+  color: #fca5a5 !important;
+  box-shadow: 0 2px 10px rgba(244, 63, 94, 0.18) !important;
+}
+.cred-btn-danger:hover:not(:disabled) svg {
+  color: #fb7185;
+  opacity: 1;
+}
+
+/* ==========================================================================
+   CREDENTIALS TABLE — SUPER-PREMIUM 3-DOT KEBAB ACTION MENU
+   ========================================================================== */
+.credentials-page .table-wrap {
+  overflow: visible !important;
+  position: relative !important;
+  z-index: 20 !important;
+}
+
+.credentials-page .data-table {
+  overflow: visible !important;
+}
+
+.credentials-page .data-table td:last-child {
+  overflow: visible !important;
+  position: relative;
+}
+
+.credentials-page section.card {
+  position: relative;
+  z-index: 1;
+}
+
+.cred-actions-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.cred-kebab-menu-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 50;
+}
+
+.cred-kebab-trigger {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #94a3b8 !important;
+  cursor: pointer !important;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.cred-kebab-trigger:hover,
+.cred-kebab-trigger.is-active {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(99, 102, 241, 0.45) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 14px rgba(99, 102, 241, 0.2) !important;
+  transform: translateY(-1px);
+}
+
+.cred-kebab-trigger:active {
+  transform: translateY(0);
+}
+
+/* Super-Premium Floating Glassmorphic Dropdown */
+.cred-dropdown-popover {
+  position: absolute;
+  right: 0;
+  min-width: 205px;
+  z-index: 9999 !important;
+  background: linear-gradient(155deg, rgba(20, 26, 42, 0.98) 0%, rgba(11, 15, 24, 0.99) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 18px 46px -6px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 28px rgba(99, 102, 241, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Downward opening */
+.cred-dropdown-popover.cred-dropdown-down,
+.cred-dropdown-popover:not(.cred-dropdown-up) {
+  top: calc(100% + 6px);
+  bottom: auto;
+  transform-origin: top right;
+  animation: credDropdownInDown 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Upward opening (when near bottom of screen or table) */
+.cred-dropdown-popover.cred-dropdown-up {
+  bottom: calc(100% + 6px);
+  top: auto;
+  transform-origin: bottom right;
+  animation: credDropdownInUp 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes credDropdownInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes credDropdownInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cred-menu-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 9px !important;
+  width: 100% !important;
+  height: 31px !important;
+  line-height: 1 !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #cbd5e1 !important;
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: all 0.14s ease !important;
+  white-space: nowrap !important;
+}
+
+.cred-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+  transform: translateX(2px);
+}
+
+.cred-menu-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cred-menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.cred-menu-item-icon svg {
+  transition: transform 0.15s ease;
+}
+
+.cred-menu-item:hover:not(:disabled) .cred-menu-item-icon svg {
+  transform: scale(1.15);
+}
+
+/* Alert item (e.g. Session Expired reconnect in menu) */
+.cred-menu-item-alert {
+  background: rgba(245, 158, 11, 0.08) !important;
+  color: #fbbf24 !important;
+  font-weight: 600 !important;
+}
+.cred-menu-item-alert:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #fde68a !important;
+}
+
+/* Danger item (Logout, Delete) */
+.cred-menu-item-danger {
+  color: #fb7185 !important;
+}
+.cred-menu-item-danger:hover:not(:disabled) {
+  background: rgba(244, 63, 94, 0.12) !important;
+  color: #fda4af !important;
+}
+
+.cred-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
 

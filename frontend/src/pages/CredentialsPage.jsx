@@ -69,9 +69,29 @@ export default function CredentialsPage() {
   const [googleModalService, setGoogleModalService] = useState('google_calendar')
   const [llmModalOpen, setLlmModalOpen] = useState(false)
   const [llmModalData, setLlmModalData] = useState(null)
+  const [openMenuId, setOpenMenuId] = useState(null)
+  const [menuDirection, setMenuDirection] = useState('down')
 
   const mountedRef = useRef(true)
   const oauthCleanupRef = useRef(null)
+
+  useEffect(() => {
+    if (!openMenuId) return
+    const handleOutside = (e) => {
+      if (!e.target.closest || !e.target.closest('.cred-kebab-menu-container')) {
+        setOpenMenuId(null)
+      }
+    }
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpenMenuId(null)
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [openMenuId])
 
   useEffect(() => {
     mountedRef.current = true
@@ -437,11 +457,51 @@ export default function CredentialsPage() {
       )}
 
       {loading ? <LoadingSkeleton rows={4} /> : filtered.length === 0 ? (
-        credentials.length === 0 ? <EmptyState icon="credentials" title="No credentials yet" description="Add a credential to connect workflows to external services. Secrets are encrypted at rest." /> : <EmptyState icon="search" title="No matches" description="No credentials match your search." />
+        credentials.length === 0 ? (
+          <EmptyState
+            icon="credentials"
+            badge="Vault Encrypted"
+            title="No credentials configured yet"
+            description="Securely store API keys, OAuth2 tokens, and database credentials with AES-256 GCM encryption at rest."
+            guidance="Secrets are injected strictly at execution runtime and are never exposed in logs or canvas state."
+            highlights={[
+              {
+                icon: (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                ),
+                title: 'AES-256 GCM Storage',
+                desc: 'Hardware-grade cryptographic security for sensitive tokens and passwords.',
+              },
+              {
+                icon: (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m15.5 7.5 3 3L22 7l-3-3"/><circle cx="7.5" cy="16.5" r="4.5"/><line x1="10.5" y1="13.5" x2="17" y2="7"/></svg>
+                ),
+                title: 'Native OAuth2 Flows',
+                desc: 'One-click consent for Salesforce, HubSpot, Google, and Microsoft.',
+              },
+              {
+                icon: (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                ),
+                title: 'Automated Token Refresh',
+                desc: 'Silent background refresh before expiration ensures zero pipeline downtime.',
+              },
+            ]}
+            action={<button className="primary" onClick={() => { document.querySelector('.credentials-page section.card:last-of-type')?.scrollIntoView({ behavior: 'smooth' }) }}>Add first credential</button>}
+            secondaryAction={<button className="ghost" onClick={() => navigate('/integrations')}>Explore 88+ integrations</button>}
+          />
+        ) : (
+          <EmptyState
+            icon="search"
+            title="No credentials match"
+            description={`No credentials match “${search}” with type filter “${typeFilter}”.`}
+            action={<button className="ghost" onClick={() => { setSearch(''); setTypeFilter('all') }}>Clear search</button>}
+          />
+        )
       ) : (
         <div className="table-wrap">
           <table className="data-table">
-            <thead><tr><th>Name</th><th>Type</th><th>Auth Method</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Type</th><th>Auth Method</th><th>Status</th><th style={{ textAlign: 'right', paddingRight: '20px' }}>Actions</th></tr></thead>
             <tbody>
               {filtered.map(c => (
                 <tr key={c.id}>
@@ -552,105 +612,15 @@ export default function CredentialsPage() {
                       </span>
                     )}
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="ghost small"
-                        onClick={async () => {
-                          setTestingId(c.id)
-                          setTestResult(null)
-                          try {
-                            const r = await api.testCredential(c.id)
-                            setTestResult({ ...r, id: c.id, name: c.name })
-                          } catch (e) {
-                            setTestResult({ ok: false, message: e.message, id: c.id, name: c.name })
-                          } finally {
-                            setTestingId(null)
-                          }
-                        }}
-                        disabled={testingId === c.id}
-                        title="Test connection with live service"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                      >
-                        {testingId === c.id ? (
-                          <>
-                            <span className="dot status-running" style={{ width: 6, height: 6 }} />
-                            <span>Testing…</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                            </svg>
-                            <span>Test</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="ghost small"
-                        onClick={() => {
-                          if (c.type === 'llm') {
-                            setLlmModalData(c)
-                            setLlmModalOpen(true)
-                          } else {
-                            setEditTarget(c)
-                            setEditName(c.name)
-                            setEditData({})
-                            setEditModalOpen(true)
-                          }
-                        }}
-                        title={c.type === 'llm' ? "Configure LLM provider & models" : "Rotate secrets or edit credential"}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                        <span>Edit</span>
-                      </button>
-
-                      {c.type === 'llm' && (
+                  <td style={{ textAlign: 'right', paddingRight: '20px', whiteSpace: 'nowrap' }}>
+                    <div className="cred-actions-cell">
+                      {c.expired && ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
                         <button
                           type="button"
-                          className="ghost small"
-                          onClick={() => {
-                            setLlmModalData(c)
-                            setLlmModalOpen(true)
-                          }}
-                          title="Open LLM Model Discovery & Provider Settings"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: '#818cf8',
-                            borderColor: 'rgba(99, 102, 241, 0.3)',
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                            <polyline points="2 17 12 22 22 17" />
-                            <polyline points="2 12 12 17 22 12" />
-                          </svg>
-                          <span>Models</span>
-                        </button>
-                      )}
-
-                      {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
-                        <button
-                          type="button"
-                          className={c.expired ? 'primary small' : 'ghost small'}
+                          className="primary small cred-action-btn cred-btn-expired"
                           onClick={() => handleReconnect(c)}
                           disabled={reconnectingId === c.id}
-                          title={c.expired ? 'Session expired — click Reconnect to re-authenticate or refresh token' : 'Auto-reconnect or renew token'}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            ...(c.expired ? { background: '#f59e0b', borderColor: '#d97706', color: '#000', fontWeight: 600 } : {})
-                          }}
+                          title="Session expired — click to renew token"
                         >
                           {reconnectingId === c.id ? (
                             <>
@@ -668,141 +638,267 @@ export default function CredentialsPage() {
                         </button>
                       )}
 
-                      {c.type === 'salesforce' && (
+                      <div className="cred-kebab-menu-container">
                         <button
                           type="button"
-                          className="ghost small"
-                          onClick={() => {
-                            setSfModalData(c)
-                            setSfModalOpen(true)
+                          className={`ghost small cred-kebab-trigger ${openMenuId === c.id ? 'is-active' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (openMenuId === c.id) {
+                              setOpenMenuId(null)
+                            } else {
+                              try {
+                                const rect = e.currentTarget.getBoundingClientRect()
+                                const spaceBelow = (window?.innerHeight || 800) - rect.bottom
+                                setMenuDirection(spaceBelow < 260 ? 'up' : 'down')
+                              } catch {
+                                setMenuDirection('down')
+                              }
+                              setOpenMenuId(c.id)
+                            }
                           }}
-                          title="Open Salesforce OAuth2 settings (Client ID, Secret, Redirect URL, Domains)"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: '#38bdf8',
-                            borderColor: 'rgba(56, 189, 248, 0.25)',
-                          }}
+                          aria-label="Credential actions"
+                          aria-haspopup="menu"
+                          aria-expanded={openMenuId === c.id}
+                          title="More actions"
                         >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="5" cy="12" r="2" />
+                            <circle cx="12" cy="12" r="2" />
+                            <circle cx="19" cy="12" r="2" />
                           </svg>
-                          <span>Settings</span>
                         </button>
-                      )}
 
-                      {c.type === 'hubspot' && (
-                        <button
-                          type="button"
-                          className="ghost small"
-                          onClick={() => {
-                            setHsModalData(c)
-                            setHsModalOpen(true)
-                          }}
-                          title="Open HubSpot OAuth / App settings (Client ID, Secret, Private Token)"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: '#ff7a59',
-                            borderColor: 'rgba(255, 122, 89, 0.25)',
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                          </svg>
-                          <span>Settings</span>
-                        </button>
-                      )}
+                        {(openMenuId === c.id || typeof window === 'undefined') && (
+                          <div className={`cred-dropdown-popover cred-dropdown-${menuDirection} ${openMenuId === c.id ? 'is-open' : ''}`} role="menu">
+                            <button
+                              type="button"
+                              className="ghost small cred-menu-item"
+                              role="menuitem"
+                              onClick={async () => {
+                                setOpenMenuId(null)
+                                setTestingId(c.id)
+                                setTestResult(null)
+                                try {
+                                  const r = await api.testCredential(c.id)
+                                  setTestResult({ ...r, id: c.id, name: c.name })
+                                } catch (e) {
+                                  setTestResult({ ok: false, message: e.message, id: c.id, name: c.name })
+                                } finally {
+                                  setTestingId(null)
+                                }
+                              }}
+                              disabled={testingId === c.id}
+                              title="Test connection with live service"
+                            >
+                              <span className="cred-menu-item-icon" style={{ color: '#38bdf8' }}>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                                </svg>
+                              </span>
+                              <span>{testingId === c.id ? 'Testing connection…' : 'Test Connection'}</span>
+                            </button>
 
-                      {c.type === 'dynamics_crm' && (
-                        <button
-                          type="button"
-                          className="ghost small"
-                          onClick={() => {
-                            setDynModalData(c)
-                            setDynModalOpen(true)
-                          }}
-                          title="Open Microsoft Dynamics 365 OAuth / Service Principal settings"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: '#0078d4',
-                            borderColor: 'rgba(0, 120, 212, 0.25)',
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                          </svg>
-                          <span>Settings</span>
-                        </button>
-                      )}
+                            {!['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs', 'llm'].includes(c.type) && !c.type.startsWith('google_') && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setEditTarget(c)
+                                  setEditName(c.name)
+                                  setEditData({})
+                                  setEditModalOpen(true)
+                                }}
+                                title="Rotate secrets or edit credential"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#94a3b8' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                  </svg>
+                                </span>
+                                <span>Edit Credential</span>
+                              </button>
+                            )}
 
-                      {(c.type.startsWith('google_') || c.type === 'gmail') && (
-                        <button
-                          type="button"
-                          className="ghost small"
-                          onClick={() => {
-                            setGoogleModalService(c.type)
-                            setGoogleModalData(c)
-                            setGoogleModalOpen(true)
-                          }}
-                          title="Open Google Cloud OAuth2 settings (Client ID, Secret, Redirect URIs)"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: '#60a5fa',
-                            borderColor: 'rgba(96, 165, 250, 0.25)',
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="3" />
-                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                          </svg>
-                          <span>Settings</span>
-                        </button>
-                      )}
+                            {c.type === 'llm' && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setLlmModalData(c)
+                                  setLlmModalOpen(true)
+                                }}
+                                title="Configure LLM provider & discover available models"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#818cf8' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                                    <polyline points="2 17 12 22 22 17" />
+                                    <polyline points="2 12 12 17 22 12" />
+                                  </svg>
+                                </span>
+                                <span>Configure Provider & Models</span>
+                              </button>
+                            )}
 
-                      {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) ? (
-                        <button
-                          type="button"
-                          className="ghost small"
-                          onClick={() => setLogoutTarget(c)}
-                          title="Revoke session and tokens on provider and disconnect completely"
-                          style={{
-                            color: '#f87171',
-                            borderColor: 'rgba(248, 113, 113, 0.25)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
-                          </svg>
-                          <span>Logout</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ghost small"
-                          onClick={() => setDeleteTarget(c)}
-                          title={['database','postgres','mysql','redis','mongodb'].includes(c.type) ? 'Delete connection string' : 'Delete'}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#f87171' }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                          </svg>
-                          <span>Delete</span>
-                        </button>
-                      )}
+                            {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
+                              <button
+                                type="button"
+                                className={`${c.expired ? 'primary small cred-menu-item-alert' : 'ghost small'} cred-menu-item`}
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  handleReconnect(c)
+                                }}
+                                disabled={reconnectingId === c.id}
+                                title={c.expired ? 'Session expired — click Reconnect to re-authenticate or refresh token' : 'Auto-reconnect or renew token'}
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: c.expired ? '#f59e0b' : '#34d399' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                                  </svg>
+                                </span>
+                                <span>{reconnectingId === c.id ? 'Reconnecting…' : (c.expired ? 'Renew Session (Reconnect)' : 'Reconnect')}</span>
+                              </button>
+                            )}
+
+                            {c.type === 'salesforce' && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setSfModalData(c)
+                                  setSfModalOpen(true)
+                                }}
+                                title="Open Salesforce OAuth2 settings (Client ID, Secret, Redirect URL, Domains)"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#38bdf8' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                </span>
+                                <span>Settings</span>
+                              </button>
+                            )}
+
+                            {c.type === 'hubspot' && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setHsModalData(c)
+                                  setHsModalOpen(true)
+                                }}
+                                title="Open HubSpot OAuth / App settings (Client ID, Secret, Private Token)"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#fb923c' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                </span>
+                                <span>Settings</span>
+                              </button>
+                            )}
+
+                            {c.type === 'dynamics_crm' && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setDynModalData(c)
+                                  setDynModalOpen(true)
+                                }}
+                                title="Open Microsoft Dynamics 365 OAuth / Service Principal settings"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#38bdf8' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                </span>
+                                <span>Settings</span>
+                              </button>
+                            )}
+
+                            {(c.type.startsWith('google_') || c.type === 'gmail') && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setGoogleModalService(c.type)
+                                  setGoogleModalData(c)
+                                  setGoogleModalOpen(true)
+                                }}
+                                title="Open Google Cloud OAuth2 settings (Client ID, Secret, Redirect URIs)"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#ea4335' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                  </svg>
+                                </span>
+                                <span>Settings</span>
+                              </button>
+                            )}
+
+                            <div className="cred-menu-divider" />
+
+                            {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) ? (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item cred-menu-item-danger"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setLogoutTarget(c)
+                                }}
+                                title="Revoke session and tokens on provider and disconnect completely"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#f43f5e' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+                                  </svg>
+                                </span>
+                                <span>Logout</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item cred-menu-item-danger"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setDeleteTarget(c)
+                                }}
+                                title={['database','postgres','mysql','redis','mongodb'].includes(c.type) ? 'Delete connection string' : 'Delete credential'}
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#f43f5e' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                  </svg>
+                                </span>
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>
