@@ -24,7 +24,14 @@ from app.config import get_settings
 from app.db import get_db
 from app.metrics import ratelimit_rejected
 from app.models import PasswordResetToken, User
-from app.security.jwt import create_token, decode_token, hash_password, revoke_token, verify_password
+from app.security.jwt import (
+    DUMMY_PASSWORD_HASH,
+    create_token,
+    decode_token,
+    hash_password,
+    revoke_token,
+    verify_password,
+)
 from app.security.ratelimit import SlidingWindowLimiter, get_login_throttle
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -148,10 +155,10 @@ def _send_reset_email(to: str, link: str) -> bool:
     settings = get_settings()
     reset_logger = logging.getLogger("auth.reset")
     if not settings.smtp_host or not settings.mail_from:
-        if settings.app_env == "production":
-            reset_logger.warning("password reset for %s: SMTP unconfigured; link suppressed", to)
-        else:
+        if settings.app_env == "development":
             reset_logger.warning("password reset for %s: SMTP unconfigured; dev link: %s", to, link)
+        else:
+            reset_logger.warning("password reset for %s: SMTP unconfigured; link suppressed", to)
         return False
     try:
         msg = EmailMessage()
@@ -168,10 +175,9 @@ def _send_reset_email(to: str, link: str) -> bool:
         else:
             with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as server:
                 if settings.smtp_starttls and settings.smtp_port != 25:
-                    try:
-                        server.starttls()
-                    except Exception:
-                        pass
+                    # Fail fast: never fall back to cleartext AUTH after a
+                    # failed/unsupported STARTTLS negotiation.
+                    server.starttls()
                 if settings.smtp_user and settings.smtp_password:
                     server.login(settings.smtp_user, settings.smtp_password)
                 server.send_message(msg)
@@ -217,7 +223,20 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
             expires_at=datetime.now(UTC) + timedelta(seconds=ttl),
         ))
         db.commit()
-        base = (get_settings().public_url or str(request.base_url)).rstrip("/")
+        # Never build the reset link from an attacker-controllable Host header:
+        # prefer the configured PUBLIC_URL; only in development fall back to
+        # the request host. Otherwise suppress the mail (token would be wasted).
+        _settings = get_settings()
+        if _settings.public_url.strip():
+            base = _settings.public_url.strip().rstrip("/")
+        elif _settings.app_env == "development":
+            base = str(request.base_url).rstrip("/")
+        else:
+            logger.error(
+                "password reset suppressed for %s: PUBLIC_URL is not configured "
+                "(reset links must not be derived from the Host header)", email
+            )
+            return ok({"sent": True})  # same shape: no user enumeration
         link = f"{base}{RESET_LINK_PATH}?token={raw_token}"
         sent = _send_reset_email(email, link)
         if not sent:
@@ -250,6 +269,9 @@ def reset_password(body: ResetPasswordRequest, request: Request, db: Session = D
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired reset token.")
 
     user.password_hash = hash_password(new_password)
+    # Kill every outstanding bearer token (password resets assume compromise).
+    from datetime import timezone as _tz
+    user.tokens_valid_from = now if now.tzinfo else now.replace(tzinfo=_tz.utc)
     row.used_at = now
     # Bulk-revoke all other pending reset tokens for this user
     from sqlalchemy import update
@@ -280,7 +302,14 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -
     if login_throttle.is_locked(email_key) or login_throttle.is_locked(ip_key):
         _raise_locked(email_key)
     user = db.scalar(select(User).where(User.email == body.email.lower()))
-    if user is None or not user.active or not verify_password(body.password, user.password_hash):
+    valid = False
+    if user is not None and user.active:
+        valid = verify_password(body.password, user.password_hash)
+    else:
+        # Constant-work path: missing/inactive accounts must cost the same
+        # as a wrong password (timing-based user enumeration defence).
+        verify_password(body.password, DUMMY_PASSWORD_HASH)
+    if user is None or not user.active or not valid:
         login_throttle.record_failure(email_key)
         login_throttle.record_failure(ip_key)
         log_event(db, LOGIN_FAILED, target_type="user",
@@ -316,6 +345,20 @@ def logout(
     return ok({"message": "Logged out."})
 
 
+def token_is_stale(payload: dict, user: User) -> bool:
+    """True when the token was issued before the user's tokens_valid_from cutoff."""
+    valid_from = getattr(user, "tokens_valid_from", None)
+    if valid_from is None:
+        return False
+    iat = payload.get("iat")
+    if not isinstance(iat, int):
+        return True  # untrusted freshness claim
+    if valid_from.tzinfo is None:
+        from datetime import timezone as _tz
+        valid_from = valid_from.replace(tzinfo=_tz.utc)
+    return iat < int(valid_from.timestamp())
+
+
 def get_current_user(
     authorization: str | None = Header(default=None),
     x_authorization: str | None = Header(default=None),
@@ -333,6 +376,8 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token.")
+    if token_is_stale(payload, user):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired. Please log in again.")
     return user
 
 
@@ -346,3 +391,15 @@ def get_me(user: User = Depends(get_current_user)) -> dict:
         "active": user.active,
         "created_at": str(user.created_at) if hasattr(user, "created_at") else None,
     })
+
+
+@router.post("/ws-ticket")
+def post_ws_ticket(user: User = Depends(get_current_user)) -> dict:
+    """One-time, short-TTL ticket for the WebSocket handshake.
+
+    Lets the live-execution socket authenticate via ?ticket= instead of
+    the raw bearer token (?token= leaked JWTs into logs/proxies).
+    """
+    from app.security.ws_ticket import WS_TICKET_TTL_S, issue_ws_ticket
+
+    return ok({"ticket": issue_ws_ticket(user.id), "expires_in": WS_TICKET_TTL_S})

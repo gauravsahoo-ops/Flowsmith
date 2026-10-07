@@ -19,7 +19,9 @@ from __future__ import annotations
 import ast
 import logging
 import os
+import sys
 import threading
+import time
 from typing import Any, List
 
 from pydantic import BaseModel, Field, model_validator
@@ -298,7 +300,13 @@ _validate_syntax = validate_code
 
 
 def _exec_with_timeout(code: str, namespace: dict[str, Any], timeout: float = 5.0) -> dict[str, Any]:
-    """Execute code with timeout using asyncio.wait_for and thread."""
+    """Execute code in a worker thread with a hard deadline.
+
+    Python cannot kill threads, so ``join(timeout)`` alone would leak a
+    permanently spinning thread when user code loops forever. A trace hook
+    installed *inside the worker thread* raises at the deadline on the next
+    line event, guaranteeing the thread unwinds and exits.
+    """
     # Enforce AST sandbox security checks before execution
     try:
         tree = ast.parse(code)
@@ -312,19 +320,34 @@ def _exec_with_timeout(code: str, namespace: dict[str, Any], timeout: float = 5.
 
     result = {}
     error = {}
+    deadline = time.monotonic() + timeout
 
     def target():
+        def _deadline_watch(frame, event, arg):
+            if time.monotonic() > deadline:
+                raise NodeExecutionError(
+                    f"Code execution timed out after {timeout}s",
+                    code="CODE_TIMEOUT", node_id="code", retryable=False,
+                )
+            return _deadline_watch
+
+        sys.settrace(_deadline_watch)
         try:
             exec(code, {"__builtins__": _SAFE_BUILTINS}, namespace)
             result["namespace"] = namespace
         except Exception as e:
             error["exception"] = e
+        finally:
+            sys.settrace(None)
 
     thread = threading.Thread(target=target, daemon=True)
     thread.start()
-    thread.join(timeout)
+    # Small grace period so the trace-hook watchdog can fire and unwind the
+    # thread after the deadline instead of hitting the leak path below.
+    thread.join(timeout + 0.25)
     if thread.is_alive():
-        # Timeout - cannot kill thread safely, but we can raise
+        # No line events seen (blocked without executing bytecode); the
+        # watchdog will still kill the thread as soon as one fires.
         raise NodeExecutionError(f"Code execution timed out after {timeout}s", code="CODE_TIMEOUT", node_id="code", retryable=False)
     if "exception" in error:
         raise error["exception"]
@@ -534,12 +557,16 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
         logs.append(" ".join(str(a) for a in args))
     input_wrapper = InputWrapper(items, 0)
     exec_code = _prepare_js_code(code, mode)
-    logger.info("JS exec: mode=%s code=%r items=%r", mode, code[:200], items[:1] if items else [])
-    # Also print to stdout for worker logs
-    _safe_print(f"CODE JS exec: mode={mode} code={code[:200]!r} items={items[:1] if items else []}", flush=True)
+    from app.engine.redact import redact_sensitive
+
+    items_redacted = redact_sensitive(items[:1] if items else [])
+    logger.info("JS exec: mode=%s code=%r items=%r", mode, code[:200], items_redacted)
+    # Also print to stdout for worker logs (redacted: items may hold secrets)
+    _safe_print(f"CODE JS exec: mode={mode} code={code[:200]!r} items={items_redacted!r}", flush=True)
 
     # Try dukpy first
     js_wrapper = ""
+    js_wrapper_redacted = ""
     try:
         import dukpy  # type: ignore[import-untyped]  # noqa: F401 — presence check only
         import json as _json
@@ -568,8 +595,11 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
         if (typeof __output === 'undefined') {{ try {{ __output = $input.all(); }} catch(e) {{ __output = []; }} }}
         __output;
         """
-        _safe_print(f"CODE DUKPY TRY code={code[:200]!r} items={items[:1]!r} wrapper={js_wrapper[:500]!r}", flush=True)
-        logger.info("dukpy try code=%r items=%r", code[:200], items[:1] if items else [])
+        js_wrapper_redacted = js_wrapper.replace(
+            items_json, _json.dumps(redact_sensitive(input_wrapper._items)), 1
+        )
+        _safe_print(f"CODE DUKPY TRY code={code[:200]!r} items={items_redacted!r} wrapper={js_wrapper_redacted[:500]!r}", flush=True)
+        logger.info("dukpy try code=%r items=%r", code[:200], items_redacted)
         # Run in a killable child process: dukpy.evaljs blocks at the C level,
         # so an in-process thread could never be interrupted on timeout.
         out = _run_dukpy(js_wrapper, timeout, mem_limit_mb=64)
@@ -591,7 +621,7 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
             code="CODE_ERROR",
             node_id="code",
             retryable=False,
-            details={"js_wrapper": js_wrapper[:2000] or None, "error": msg},
+            details={"js_wrapper": js_wrapper_redacted[:2000] or None, "error": msg},
         ) from e
 
     # Try js2py
@@ -603,6 +633,17 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
         context.json = items[0].get("json", items[0]) if items and isinstance(items[0], dict) else {}
         result = {}
         def run_js2():
+            deadline = time.monotonic() + timeout
+
+            def _deadline_watch(frame, event, arg):
+                if time.monotonic() > deadline:
+                    raise NodeExecutionError(
+                        f"Code execution timed out after {timeout}s",
+                        code="CODE_TIMEOUT", node_id="code", retryable=False,
+                    )
+                return _deadline_watch
+
+            sys.settrace(_deadline_watch)
             try:
                 context.execute(exec_code)
                 if hasattr(context, "__output"):
@@ -617,14 +658,18 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
                 result["logs"] = logs
             except Exception as e:
                 result["error"] = e
+            finally:
+                sys.settrace(None)
         import threading
         thread = threading.Thread(target=run_js2, daemon=True)
         thread.start()
-        thread.join(timeout)
+        thread.join(timeout + 0.25)
         if thread.is_alive():
             raise NodeExecutionError(f"Code execution timed out after {timeout}s", code="CODE_TIMEOUT", node_id="code", retryable=False)
         if "error" in result:
             err = result["error"]
+            if isinstance(err, NodeExecutionError):
+                raise err
             raise NodeExecutionError(f"Code execution failed: {err}", code="CODE_ERROR", node_id="code", retryable=False) from err
         output = result.get("output", items)
         return _normalize_output(output, logs)
@@ -682,6 +727,16 @@ def _exec_javascript(code: str, items: List[dict[str, Any]], mode: str, timeout:
         "print": console_log,
         "_normalize_output": _normalize_output,
     }
+    # Sandbox gate: the fallback path must pass the same AST security
+    # analyzer as the primary path (defense-in-depth against escapes when
+    # the JS engine is unavailable and code is executed as Python).
+    try:
+        PythonSecurityAnalyzer().visit(ast.parse(py_code, filename="<code_fallback>"))
+    except SyntaxError as exc:
+        raise NodeExecutionError(
+            f"Generated code is not valid Python: {exc}",
+            code="CODE_ERROR", node_id="code", retryable=False,
+        ) from exc
     logger.info("Python fallback: language=%r code=%r py_code=%r", language, code[:200], py_code[:500])
     _safe_print(f"PY_FALLBACK language={language!r} code={code[:200]!r} py_code={py_code[:500]!r}", flush=True)
     try:

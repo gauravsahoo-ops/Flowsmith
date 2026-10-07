@@ -123,6 +123,40 @@ def test_reset_changes_password_and_single_use(client, reset_links):
     assert replay.status_code == 400
 
 
+def test_reset_revokes_outstanding_bearer_tokens(client, reset_links):
+    """A password reset must kill sessions issued before it (S2)."""
+    from tests.test_api.conftest import auth_headers
+
+    email = "revoke@flowsmith.dev"
+    reg = register(client, email=email)
+    old_headers = auth_headers(reg["token"])
+
+    # Ensure the old token's iat lands in a strictly earlier second than the
+    # reset (iat is second-granularity).
+    time.sleep(1.1)
+
+    assert client.get("/api/auth/me", headers=old_headers).status_code == 200
+
+    _request_reset(client, email)
+    token = reset_links[-1].split("token=")[1]
+    resp = client.post(
+        "/api/auth/reset-password", json={"token": token, "new_password": "Revoked9!"}
+    )
+    assert resp.status_code == 200
+
+    # Old bearer token: dead on every gated route.
+    assert client.get("/api/auth/me", headers=old_headers).status_code == 401
+
+    # Fresh login works and the new token is valid.
+    login = client.post("/api/auth/login", json={"email": email, "password": "Revoked9!"})
+    assert login.status_code == 200
+    new_token = login.json()["data"]["token"]
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": f"Bearer {new_token}"}).status_code
+        == 200
+    )
+
+
 def test_expired_token_rejected(client, reset_links):
     from datetime import UTC, datetime, timedelta
 
@@ -189,3 +223,38 @@ def test_reset_clears_login_lockout(client, reset_links):
 
     ok = client.post("/api/auth/login", json={"email": email, "password": "Fresh4!x"})
     assert ok.status_code == 200
+
+
+def test_forgot_password_prefers_public_url_over_host_header(client, reset_links, monkeypatch):
+    """H3: reset links must never be derived from a forged Host header."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "public_url", "https://flowsmith.example")
+    register(client, "reset_host_a@test.com")
+    resp = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "reset_host_a@test.com"},
+        headers={"Host": "evil.example"},
+    )
+    assert resp.status_code == 200
+    assert reset_links, "reset email should be sent"
+    assert reset_links[-1].startswith("https://flowsmith.example/")
+    assert "evil.example" not in reset_links[-1]
+
+
+def test_forgot_password_suppressed_without_public_url_in_production(client, reset_links, monkeypatch):
+    """H3: outside development with no PUBLIC_URL, no link may be built."""
+    from app.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "public_url", "")
+    monkeypatch.setattr(settings, "app_env", "production")
+    register(client, "reset_host_b@test.com")
+    resp = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "reset_host_b@test.com"},
+        headers={"Host": "evil.example"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["data"]["sent"] is True
+    assert reset_links == []

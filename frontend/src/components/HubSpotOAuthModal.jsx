@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { NodeIcon } from './NodeIcons'
+import { isTrustedOAuthOrigin } from '../utils/oauthOrigins'
 import './HubSpotOAuthModal.css'
 
 export default function HubSpotOAuthModal({
@@ -81,6 +82,20 @@ export default function HubSpotOAuthModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, onClose])
 
+  // Abort any in-flight OAuth watcher when the modal closes or unmounts so
+  // window listeners and poll intervals never outlive it.
+  const activeFlowRef = React.useRef(null)
+  useEffect(() => {
+    if (isOpen) return
+    activeFlowRef.current?.()
+    activeFlowRef.current = null
+    setBusy(false)
+  }, [isOpen])
+  useEffect(() => () => {
+    activeFlowRef.current?.()
+    activeFlowRef.current = null
+  }, [])
+
   if (!isOpen) return null
 
   const handleCopyRedirect = () => {
@@ -136,6 +151,9 @@ export default function HubSpotOAuthModal({
       if (!authorizeUrl) {
         throw new Error('Server did not return an authorization URL.')
       }
+      if (!/^https?:\/\//i.test(authorizeUrl)) {
+        throw new Error('Server returned an invalid authorization URL.')
+      }
 
       if (!popup || popup.closed || typeof popup.closed === 'undefined') {
         setBusy(false)
@@ -147,6 +165,10 @@ export default function HubSpotOAuthModal({
 
       let resolved = false
       const messageHandler = (e) => {
+        if (!isTrustedOAuthOrigin(e.origin)) {
+          console.warn('[flowsmith] HubSpotOAuthModal: message from untrusted origin', e.origin)
+          return
+        }
         if (e.data === 'hubspot_connected' || e.data === 'oauth_connected') {
           resolved = true
           cleanup()
@@ -184,8 +206,13 @@ export default function HubSpotOAuthModal({
       const pollClosed = setInterval(() => {
         if (popup && popup.closed) {
           if (!resolved) {
-            setBusy(false)
-            setTimeout(() => onConnected?.(), 1000)
+            // Give message/storage events a beat to land, then report the
+            // truth: a silently closed popup is NOT a successful connect.
+            setTimeout(() => {
+              if (resolved) return
+              setBusy(false)
+              setError('Popup was closed before authorization completed. Please try connecting again.')
+            }, 1000)
           }
           cleanup()
         }
@@ -199,6 +226,13 @@ export default function HubSpotOAuthModal({
 
       window.addEventListener('message', messageHandler)
       window.addEventListener('storage', storageHandler)
+
+      activeFlowRef.current = () => {
+        cleanup()
+        if (popup && !popup.closed) {
+          try { popup.close() } catch {}
+        }
+      }
     } catch (err) {
       setBusy(false)
       if (popup && !popup.closed) {

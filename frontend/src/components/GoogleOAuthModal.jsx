@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { NodeIcon } from './NodeIcons'
+import { escapeHtml } from '../utils/escapeHtml'
+import { isTrustedOAuthOrigin } from '../utils/oauthOrigins'
 import './GoogleOAuthModal.css'
 
 const GOOGLE_SERVICES = [
@@ -87,6 +89,20 @@ export default function GoogleOAuthModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [isOpen, onClose])
 
+  // Abort any in-flight OAuth watcher when the modal closes or unmounts so
+  // window listeners and poll intervals never outlive it.
+  const activeFlowRef = React.useRef(null)
+  useEffect(() => {
+    if (isOpen) return
+    activeFlowRef.current?.()
+    activeFlowRef.current = null
+    setBusy(false)
+  }, [isOpen])
+  useEffect(() => () => {
+    activeFlowRef.current?.()
+    activeFlowRef.current = null
+  }, [])
+
   if (!isOpen) return null
 
   const handleCopyText = (text, key) => {
@@ -110,7 +126,7 @@ export default function GoogleOAuthModal({
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Connecting to ${activeService.name}…</title>
+              <title>Connecting to ${escapeHtml(activeService.name)}…</title>
               <style>
                 body { font-family: system-ui, -apple-system, sans-serif; background: #0b0e17; color: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
                 .spinner { width: 36px; height: 36px; border: 3px solid rgba(255,255,255,0.15); border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px; }
@@ -122,7 +138,7 @@ export default function GoogleOAuthModal({
             <body>
               <div class="spinner"></div>
               <h3>Connecting to Google…</h3>
-              <p>Please authorize ${activeService.name} permissions in the opened window.</p>
+              <p>Please authorize ${escapeHtml(activeService.name)} permissions in the opened window.</p>
             </body>
           </html>
         `)
@@ -142,6 +158,9 @@ export default function GoogleOAuthModal({
       if (!authorizeUrl) {
         throw new Error('Server did not return an authorization URL.')
       }
+      if (!/^https?:\/\//i.test(authorizeUrl)) {
+        throw new Error('Server returned an invalid authorization URL.')
+      }
 
       if (!popup || popup.closed || typeof popup.closed === 'undefined') {
         setBusy(false)
@@ -153,6 +172,10 @@ export default function GoogleOAuthModal({
 
       let resolved = false
       const messageHandler = (e) => {
+        if (!isTrustedOAuthOrigin(e.origin)) {
+          console.warn('[flowsmith] GoogleOAuthModal: message from untrusted origin', e.origin)
+          return
+        }
         if (e.data === 'oauth_connected' || e.data === `${serviceType}_connected`) {
           resolved = true
           cleanup()
@@ -190,8 +213,13 @@ export default function GoogleOAuthModal({
       const pollClosed = setInterval(() => {
         if (popup && popup.closed) {
           if (!resolved) {
-            setBusy(false)
-            setTimeout(() => onConnected?.(), 1000)
+            // Give message/storage events a beat to land, then report the
+            // truth: a silently closed popup is NOT a successful connect.
+            setTimeout(() => {
+              if (resolved) return
+              setBusy(false)
+              setError('Popup was closed before authorization completed. Please try connecting again.')
+            }, 1000)
           }
           cleanup()
         }
@@ -205,6 +233,13 @@ export default function GoogleOAuthModal({
 
       window.addEventListener('message', messageHandler)
       window.addEventListener('storage', storageHandler)
+
+      activeFlowRef.current = () => {
+        cleanup()
+        if (popup && !popup.closed) {
+          try { popup.close() } catch {}
+        }
+      }
     } catch (err) {
       setBusy(false)
       if (popup && !popup.closed) {

@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.types import Message
 
 from app.api import admin, ai, audit, auth, billing, branding, code, connectors, credentials, data_tables, environments, executions, files, integrations, llm, mcp, monitoring, nodes, oauth, organizations, rag, salesforce_events, sso, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
 from app.api.auth import get_current_user
@@ -129,7 +130,18 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        # blob: is required for same-origin object-URL previews (images,
+        # sandboxed PDF iframes, and fetch() of fetched file blobs);
+        # fonts.* origins back the Google Fonts <link> in index.html.
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: blob:; media-src 'self' data: blob:; "
+            "connect-src 'self' blob:; worker-src 'self' blob:; "
+            "frame-src 'self' blob: data:; frame-ancestors 'none'; "
+            "base-uri 'self'; form-action 'self'; object-src 'none'"
+        )
         host = request.url.hostname or ""
         if host and host not in ("127.0.0.1", "localhost", "::1"):
             response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
@@ -258,14 +270,43 @@ app.add_middleware(SPAFallbackMiddleware)
 
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
-    """Reject request bodies larger than 50 MB."""
+    """Reject request bodies larger than 50 MB (including chunked bodies)."""
 
     MAX_BODY_SIZE = 50 * 1024 * 1024
 
+    class _BodyTooLarge(Exception):
+        pass
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > self.MAX_BODY_SIZE:
-            return Response(status_code=413, content="Request body too large")
+        if content_length is not None:
+            try:
+                declared = int(content_length)
+            except ValueError:
+                return Response(status_code=400, content="Invalid Content-Length")
+            if declared > self.MAX_BODY_SIZE:
+                return Response(status_code=413, content="Request body too large")
+            return await call_next(request)
+
+        # No Content-Length (chunked / unknown): count bytes as they stream.
+        if "chunked" in (request.headers.get("transfer-encoding") or "").lower():
+            total = 0
+            inner_receive = request.receive
+
+            async def counting_receive() -> Message:
+                nonlocal total
+                message = await inner_receive()
+                if message["type"] == "http.request":
+                    total += len(message.get("body") or b"")
+                    if total > self.MAX_BODY_SIZE:
+                        raise RequestSizeLimitMiddleware._BodyTooLarge()
+                return message
+
+            try:
+                return await call_next(Request(request.scope, counting_receive))
+            except RequestSizeLimitMiddleware._BodyTooLarge:
+                return Response(status_code=413, content="Request body too large")
+
         return await call_next(request)
 
 
