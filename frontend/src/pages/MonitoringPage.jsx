@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { api } from '../api'
+import { api, getToken } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 
@@ -184,7 +184,6 @@ export default function MonitoringPage() {
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [autoRefresh, setAutoRefresh] = useState(true)
 
   const fetchStats = useCallback(() => {
     api.getMonitoringStats()
@@ -198,12 +197,27 @@ export default function MonitoringPage() {
 
   useEffect(() => {
     fetchStats()
-    let timer
-    if (autoRefresh) {
-      timer = setInterval(fetchStats, 15000)
+    // Automatic live background telemetry refresh (10s interval)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      fetchStats()
+    }, 10000)
+
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        fetchStats()
+      }
     }
-    return () => clearInterval(timer)
-  }, [autoRefresh, fetchStats])
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [fetchStats])
+
+  const token = getToken()
+  const metricsHref = token ? `/api/metrics?token=${encodeURIComponent(token)}` : '/api/metrics'
 
   if (loading) return <div className="page monitoring-page"><LoadingSkeleton rows={6} /></div>
   if (error && !stats) return <div className="page monitoring-page"><div className="banner-inline err">Error: {error}</div></div>
@@ -212,44 +226,34 @@ export default function MonitoringPage() {
     <div className="page monitoring-page">
       {error && (
         <div className="banner-inline err" style={{ marginBottom: 12 }}>
-          Refresh failed: {error} — retrying automatically.
+          Live telemetry update paused: {error} — retrying automatically.
         </div>
       )}
       <PageHeader
         title="Monitoring Dashboard"
         description="Real-time execution queue metrics, worker throughput, and cluster health."
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="monitoring-toolbar" role="toolbar" aria-label="Monitoring controls">
+            <div className="monitoring-live-badge" title="Live telemetry: auto-updating continuously in background">
+              <span className="monitoring-pulse-dot" />
+              <span>Live Telemetry</span>
+            </div>
+
+            <div className="monitoring-toolbar-divider" />
+
             <a
-              href="/api/metrics"
+              href={metricsHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="ghost"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', fontSize: 13, color: 'var(--accent, #818cf8)' }}
-              title="View Prometheus / OpenTelemetry text metrics scrape endpoint"
+              className="monitoring-btn-exporter"
+              title="Open raw Prometheus & OpenTelemetry text scrape endpoint"
             >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
-              <span>Prometheus Exporter ↗</span>
+              <span>Prometheus Exporter</span>
+              <span className="monitoring-exporter-badge">↗</span>
             </a>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text-muted, #94a3b8)', cursor: 'pointer', userSelect: 'none' }}>
-              <input
-                type="checkbox"
-                checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-              />
-              Auto-refresh (15s)
-            </label>
-            <button className="ghost" onClick={fetchStats} disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="23 4 23 10 17 10" />
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-              </svg>
-              Refresh
-            </button>
           </div>
         }
       />
