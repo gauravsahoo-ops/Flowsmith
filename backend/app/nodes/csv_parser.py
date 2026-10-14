@@ -26,17 +26,29 @@ logger = logging.getLogger(__name__)
 
 
 class CsvParserParams(BaseModel):
+    source_type: Literal["auto", "upload", "url", "file_path", "inline"] = Field(
+        default="auto", description="Source mode: upload (imported file), url (download link), file_path, or inline."
+    )
+    download_url: str = Field(
+        default="", description="Remote HTTP/HTTPS download link to fetch CSV, TSV, or ZIP/GZ archive."
+    )
     file_path: str = Field(
-        default="", description="Path to CSV file on local filesystem or container."
+        default="", description="Path to CSV, TSV, or ZIP/GZ file on local filesystem or container."
     )
     file_id: str = Field(
         default="", description="Flowsmith ObjectStore file ID (uploaded file)."
     )
     csv_content: str = Field(
-        default="", description="Inline raw CSV string (or provided by upstream node)."
+        default="", description="Inline raw CSV/TSV string or base64 data URL (e.g. data:application/zip;base64,...)."
+    )
+    archive_inner_file: str = Field(
+        default="", description="Specific filename to extract inside ZIP/TAR archive (auto-detects if empty)."
+    )
+    file_format: str = Field(
+        default="auto", description="Format hint: auto, csv, tsv, zip, gz, tar."
     )
     delimiter: str = Field(
-        default="", description="Field delimiter (comma, tab, semicolon, pipe). Empty for auto-detect."
+        default="", description="Field delimiter (comma ',', tab '\\t', semicolon ';', pipe '|'). Empty for auto-detect."
     )
     quotechar: str = Field(
         default='"', description="Quote character enclosing fields."
@@ -84,16 +96,18 @@ class CsvParserParams(BaseModel):
     )
 
 
-@register
-class CsvParserNode(BaseNode[CsvParserParams]):
+from app.nodes.dataload import DataLoadNode
+
+
+class CsvParserNode(DataLoadNode):
     node_type = "csv_parser"
-    display_name = "CSV Parser"
+    display_name = "Flowsmith DataLoad"
     version = 1
-    description = "Enterprise CSV streaming parser with Salesforce Contact validation, deduplication, and database persistence."
-    category = "Transform"
-    icon = "csv_parser"
+    description = "Import, download, extract, parse, validate, and transform files for downstream workflow processing."
+    category = "Data Transformation"
+    icon = "data_load"
     parameters_schema = CsvParserParams
-    credential_types = []
+    credential_types = ["http", "basic_auth", "bearer_auth", "header_auth", "api_key"]
     idempotency = "idempotent"
 
     async def run(
@@ -102,20 +116,32 @@ class CsvParserNode(BaseNode[CsvParserParams]):
         params: CsvParserParams,
         input_items: list[dict[str, Any]],
     ) -> NodeResult:
-        # Determine CSV source: params.file_path -> params.file_id -> params.csv_content -> input_items
+        # Determine data source: params.download_url -> params.file_path -> params.file_id -> params.csv_content -> input_items
         source: str | bytes = ""
         file_id: str | None = None
+        download_url: str | None = None
 
-        if params.file_path and params.file_path.strip():
-            source = params.file_path.strip()
+        if params.download_url and params.download_url.strip():
+            download_url = params.download_url.strip()
+        elif params.file_path and params.file_path.strip():
+            if params.file_path.strip().startswith(("http://", "https://")):
+                download_url = params.file_path.strip()
+            else:
+                source = params.file_path.strip()
         elif params.file_id and params.file_id.strip():
             file_id = params.file_id.strip()
         elif params.csv_content and params.csv_content.strip():
-            source = params.csv_content
+            if params.csv_content.strip().startswith(("http://", "https://")):
+                download_url = params.csv_content.strip()
+            else:
+                source = params.csv_content
         elif input_items:
-            # Check if input item has csv, content, file_path, or file_id
             first = input_items[0]
-            if "csv" in first:
+            if "download_url" in first and str(first["download_url"]).strip():
+                download_url = str(first["download_url"]).strip()
+            elif "url" in first and str(first["url"]).strip().startswith(("http://", "https://")):
+                download_url = str(first["url"]).strip()
+            elif "csv" in first:
                 source = str(first["csv"])
             elif "content" in first:
                 source = str(first["content"])
@@ -124,11 +150,11 @@ class CsvParserNode(BaseNode[CsvParserParams]):
             elif "file_id" in first:
                 file_id = str(first["file_id"])
 
-        if not source and not file_id:
-            logger.warning("CsvParserNode run with no CSV source data provided.")
+        if not source and not file_id and not download_url:
+            logger.warning("CsvParserNode run with no CSV/TSV/ZIP source or download URL provided.")
             return NodeResult(output_items=[{
                 "success": False,
-                "error": "No CSV source provided (file_path, file_id, or csv_content required).",
+                "error": "No CSV source provided (file_path, file_id, download_url, or imported csv_content required).",
                 "total_parsed": 0,
             }])
 
@@ -142,62 +168,104 @@ class CsvParserNode(BaseNode[CsvParserParams]):
 
         exec_id = params.execution_id or (getattr(ctx, "execution_id", None) or f"exec_{uuid.uuid4().hex[:12]}")
 
-        # Stream and accumulate records
-        all_raw_rows: list[dict[str, Any]] = []
-        for batch in CsvService.stream_parsed_rows(
-            csv_source=source,
-            options=parse_opts,
-        ):
-            all_raw_rows.extend(batch)
-
-        # Apply field mapping, schema validation, and deduplication
-        val_res = CsvService.map_and_validate(
-            rows=all_raw_rows,
-            field_mapping=params.field_mapping,
-            target_object=params.target_object,
-            duplicate_policy=params.duplicate_policy,
-            dedup_key=params.dedup_key,
-        )
-
+        # Stream, validate, and persist in bounded chunks (O(1) Memory Streaming Architecture)
+        total_parsed = 0
+        unique_count = 0
+        duplicate_count = 0
+        invalid_count = 0
         persisted_count = 0
         persisted_duration_ms = 0.0
 
-        # Persist to database if configured
-        if params.persist_to_db and (val_res.valid_records or val_res.duplicate_records or val_res.invalid_records):
-            try:
-                with get_session() as db:
-                    p_res = CsvService.persist_staged_records(
-                        db=db,
-                        execution_id=exec_id,
-                        valid_records=val_res.valid_records,
-                        duplicate_records=val_res.duplicate_records,
-                        invalid_records=val_res.invalid_records,
-                        batch_size=params.batch_size,
-                    )
-                    persisted_count = p_res.inserted_count
-                    persisted_duration_ms = p_res.duration_ms
-            except Exception as exc:
-                logger.error("Failed to persist staged records to database: %s", exc)
+        seen_keys: set[str] = set()
+        accumulated_records: list[dict[str, Any]] = []
+        sample_invalid: list[dict[str, Any]] = []
+        sample_duplicates: list[dict[str, Any]] = []
+
+        # Keep in-memory records up to 10,000 for downstream compatibility;
+        # beyond 10,000, rows are staged in PostgreSQL to protect RAM from OOM.
+        MAX_IN_MEMORY_RECORDS = 10000
+
+        meta_info: dict[str, Any] = {}
+
+        with get_session() as db:
+            for batch in CsvService.stream_parsed_rows(
+                csv_source=source,
+                options=parse_opts,
+                file_id=file_id,
+                download_url=download_url,
+                archive_inner_file=params.archive_inner_file or None,
+                source_meta_out=meta_info,
+            ):
+                val_res = CsvService.map_and_validate(
+                    rows=batch,
+                    field_mapping=params.field_mapping,
+                    target_object=params.target_object,
+                    duplicate_policy=params.duplicate_policy,
+                    dedup_key=params.dedup_key,
+                    seen_keys=seen_keys,
+                )
+
+                total_parsed += val_res.total_parsed
+                unique_count += val_res.unique_count
+                duplicate_count += val_res.duplicate_count
+                invalid_count += val_res.invalid_count
+
+                # Persist chunk immediately to database if configured
+                if params.persist_to_db and (val_res.valid_records or val_res.duplicate_records or val_res.invalid_records):
+                    try:
+                        p_res = CsvService.persist_staged_records(
+                            db=db,
+                            execution_id=exec_id,
+                            valid_records=val_res.valid_records,
+                            duplicate_records=val_res.duplicate_records,
+                            invalid_records=val_res.invalid_records,
+                            batch_size=params.batch_size,
+                        )
+                        persisted_count += p_res.inserted_count
+                        persisted_duration_ms += p_res.duration_ms
+                    except Exception as exc:
+                        logger.error("Failed to persist staged records chunk to database: %s", exc)
+
+                # Collect records up to bounded threshold for downstream nodes
+                if len(accumulated_records) < MAX_IN_MEMORY_RECORDS:
+                    available_slots = MAX_IN_MEMORY_RECORDS - len(accumulated_records)
+                    accumulated_records.extend(val_res.valid_records[:available_slots])
+
+                # Sample up to 50 invalid & duplicates for UI debug inspection
+                if len(sample_invalid) < 50:
+                    sample_invalid.extend(val_res.invalid_records[:50 - len(sample_invalid)])
+                if len(sample_duplicates) < 50:
+                    sample_duplicates.extend(val_res.duplicate_records[:50 - len(sample_duplicates)])
 
         summary = {
             "success": True,
             "execution_id": exec_id,
-            "total_parsed": val_res.total_parsed,
-            "unique_count": val_res.unique_count,
-            "duplicate_count": val_res.duplicate_count,
-            "invalid_count": val_res.invalid_count,
+            "detected_format": meta_info.get("detected_format", "csv"),
+            "inner_filename": meta_info.get("inner_filename"),
+            "archive_files": meta_info.get("archive_files", []),
+            "detected_delimiter": meta_info.get("detected_delimiter", params.delimiter or ","),
+            "source_type": (
+                "url" if download_url else ("file_id" if file_id else ("file_path" if params.file_path else "inline_or_upload"))
+            ),
+            "total_parsed": total_parsed,
+            "unique_count": unique_count,
+            "duplicate_count": duplicate_count,
+            "invalid_count": invalid_count,
             "persisted_count": persisted_count,
-            "persistence_duration_ms": persisted_duration_ms,
+            "persistence_duration_ms": round(persisted_duration_ms, 2),
             "target_object": params.target_object,
             "duplicate_policy": params.duplicate_policy,
+            "streaming_mode": "constant_memory_chunked",
+            "staged_table": "staged_contacts" if params.persist_to_db else None,
         }
 
         # Provide output usable by downstream nodes (e.g. Salesforce bulk node)
         output_item = {
             "summary": summary,
-            "records": val_res.valid_records,
-            "invalid_records": val_res.invalid_records[:50],  # bounded sample for inspection
-            "duplicate_records": val_res.duplicate_records[:50],
+            "records": accumulated_records,
+            "rows": accumulated_records,
+            "invalid_records": sample_invalid,
+            "duplicate_records": sample_duplicates,
         }
 
         return NodeResult(output_items=[output_item])

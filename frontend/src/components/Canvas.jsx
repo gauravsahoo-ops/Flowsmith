@@ -378,6 +378,9 @@ function CanvasInner() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         useWorkflowStore.getState().redo()
+      } else if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        useWorkflowStore.getState().save().catch(() => {})
       } else if (mod && e.key.toLowerCase() === 'c') {
         const selected = useWorkflowStore.getState().nodes.filter((n) => n.selected)
         useWorkflowStore.getState().copySelection(selected.map((n) => n.id))
@@ -583,6 +586,7 @@ function CanvasInner() {
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
         minZoom={0.1}
         maxZoom={1.5}
+        onlyRenderVisibleElements={true}
         elevateEdgesOnSelect
         fitView={nodes.length > 0}
         fitViewOptions={{ padding: 0.25, includeHiddenNodes: true, maxZoom: nodes.length <= 2 ? 0.85 : 1.0, duration: 450 }}
