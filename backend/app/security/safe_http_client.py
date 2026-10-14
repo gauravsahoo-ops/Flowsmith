@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import socket
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -645,7 +646,7 @@ class SafeHTTPClient:
                         connector_name="connector",
                         operation=method.upper(),
                         http_method=method,
-                        endpoint_url=str(url),
+                        endpoint_url=url,
                         query_params=params if isinstance(params, dict) else None,
                         request_headers=request_headers,
                         request_payload=req_payload,
