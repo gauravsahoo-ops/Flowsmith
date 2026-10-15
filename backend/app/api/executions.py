@@ -36,6 +36,7 @@ from app.credentials.validator import validate_workflow_credentials
 from app.db import get_db
 from app.engine.errors import WorkflowValidationError
 from app.engine.redact import (
+    preview_sanitize,
     redact_results,
     redact_sensitive,
     redact_trace_steps,
@@ -82,9 +83,83 @@ def _to_dict(rec: Execution) -> dict[str, Any]:
         end = rec.finished_at or datetime.now(UTC)
         duration_ms = round((end - rec.started_at).total_seconds() * 1000.0, 2)
 
+    source_conn = rec.source_connector
+    dest_conn = rec.destination_connector
+    src_obj = rec.source_object
+    dst_obj = rec.destination_object
+    http_m = rec.http_method
+    api_ep = rec.api_endpoint
+    http_sc = rec.http_status_code
+    r_read = rec.records_read or 0
+    r_created = rec.records_created or 0
+    r_updated = rec.records_updated or 0
+    r_skipped = rec.records_skipped or 0
+    r_failed = rec.records_failed or 0
+    r_proc = rec.records_processed or 0
+    wf_name = getattr(rec, "workflow_name", None)
+
+    # Dynamic fallback if integration metadata or status code is missing/default
+    if (
+        not dest_conn
+        or dest_conn in ("flowsmith_output", "flowsmith.data_load", "data_load")
+        or not src_obj
+        or src_obj in ("payload", "trigger", "event", "data")
+        or not dst_obj
+        or not http_sc
+        or r_read <= 1
+    ):
+        try:
+            from app.services.telemetry_service import extract_execution_flow_metadata, extract_node_record_counts
+            wf_data = getattr(rec, "workflow_data", None) or {}
+            meta = extract_execution_flow_metadata(
+                wf_data,
+                trigger=rec.trigger,
+                trace=getattr(rec, "trace", None),
+                error=rec.error,
+                status=rec.status,
+                workflow_name=wf_name,
+            )
+            if dest_conn in ("flowsmith.data_load", "data_load", "csv_parser", "csv", "tsv", "file"):
+                source_conn = "data_load"
+                dest_conn = meta.get("destination_connector") or "flowsmith_output"
+            elif not dest_conn or (dest_conn == "flowsmith_output" and meta.get("destination_connector") != "flowsmith_output"):
+                dest_conn = meta.get("destination_connector") or dest_conn
+
+            if not source_conn or (source_conn in ("manual", "schedule", "cron", "flowsmith_trigger") and meta.get("source_connector") == "data_load"):
+                source_conn = meta.get("source_connector") or source_conn
+
+            if not src_obj or src_obj in ("payload", "trigger", "event", "data"):
+                src_obj = meta.get("source_object") or dst_obj or meta.get("destination_object")
+            if not dst_obj:
+                dst_obj = meta.get("destination_object") or src_obj
+            if not http_m:
+                http_m = meta.get("http_method")
+            if not api_ep:
+                api_ep = meta.get("api_endpoint")
+            if not http_sc:
+                http_sc = meta.get("http_status_code")
+
+            if r_read <= 1 or r_proc <= 3:
+                trace = getattr(rec, "trace", None) or []
+                max_batch = 0
+                ds_read = 0
+                for s in trace:
+                    c = extract_node_record_counts(s)
+                    nt = str(s.get("node_type") or "").lower()
+                    if "data_load" in nt or "csv" in nt:
+                        ds_read = max(ds_read, c["output_record_count"], c["input_record_count"])
+                    max_batch = max(max_batch, c["output_record_count"], c["input_record_count"])
+                if max_batch > 1:
+                    r_read = ds_read if ds_read > 0 else max_batch
+                    r_proc = max_batch
+                    r_created = max_batch
+        except Exception:
+            pass
+
     return {
         "id": rec.id,
         "workflow_id": rec.workflow_id,
+        "workflow_name": wf_name,
         "workflow_version": rec.workflow_version,
         "trigger": rec.trigger,
         "status": rec.status,
@@ -93,19 +168,19 @@ def _to_dict(rec: Execution) -> dict[str, Any]:
         "finished_at": rec.finished_at,
         "pause_state": rec.pause_state,
         "duration_ms": duration_ms,
-        "source_connector": rec.source_connector or rec.trigger or "flowsmith_trigger",
-        "destination_connector": rec.destination_connector or "flowsmith_output",
-        "source_object": rec.source_object,
-        "destination_object": rec.destination_object,
-        "http_method": rec.http_method,
-        "api_endpoint": rec.api_endpoint,
-        "http_status_code": rec.http_status_code,
-        "records_read": rec.records_read or 0,
-        "records_created": rec.records_created or 0,
-        "records_updated": rec.records_updated or 0,
-        "records_skipped": rec.records_skipped or 0,
-        "records_failed": rec.records_failed or 0,
-        "records_processed": rec.records_processed or (rec.records_created or 0) + (rec.records_updated or 0),
+        "source_connector": source_conn or rec.trigger or "flowsmith_trigger",
+        "destination_connector": dest_conn or "flowsmith_output",
+        "source_object": src_obj,
+        "destination_object": dst_obj,
+        "http_method": http_m,
+        "api_endpoint": api_ep,
+        "http_status_code": http_sc,
+        "records_read": r_read,
+        "records_created": r_created,
+        "records_updated": r_updated,
+        "records_skipped": r_skipped,
+        "records_failed": r_failed,
+        "records_processed": r_proc if r_proc > 0 else (r_created + r_updated),
         "retry_count": rec.retry_count or 0,
         "error_type": rec.error_type,
         "error_code": rec.error_code,
@@ -144,6 +219,18 @@ def start_execution(
     queueing — workflows with unimplemented or invalid providers never
     enter the queue.
     """
+    from app.services.telemetry_service import extract_execution_flow_metadata
+    wf_name = None
+    wf_rec = db.get(WorkflowRecord, workflow_id)
+    if wf_rec:
+        wf_name = wf_rec.name
+
+    flow_meta = extract_execution_flow_metadata(
+        workflow_data,
+        trigger=trigger,
+        workflow_name=wf_name,
+    )
+
     # Validate credential references before queue — fail fast with clear error
     try:
         validate_workflow_credentials(workflow_data, db, user_id)
@@ -160,6 +247,13 @@ def start_execution(
             trigger_data=trigger_items,
             status="failed",
             error=ve.to_dict(),
+            source_connector=flow_meta["source_connector"],
+            destination_connector=flow_meta["destination_connector"],
+            source_object=flow_meta["source_object"],
+            destination_object=flow_meta["destination_object"],
+            http_method=flow_meta["http_method"],
+            api_endpoint=flow_meta["api_endpoint"],
+            http_status_code=400,
             started_at=datetime.now(UTC),
             finished_at=datetime.now(UTC),
             workspace_id=workspace_id,
@@ -181,6 +275,12 @@ def start_execution(
         trigger=trigger,
         trigger_data=trigger_items,
         status="queued",
+        source_connector=flow_meta["source_connector"],
+        destination_connector=flow_meta["destination_connector"],
+        source_object=flow_meta["source_object"],
+        destination_object=flow_meta["destination_object"],
+        http_method=flow_meta["http_method"],
+        api_endpoint=flow_meta["api_endpoint"],
         started_at=datetime.now(UTC),
         workspace_id=workspace_id,
         parent_execution_id=parent_execution_id,
@@ -572,10 +672,19 @@ def export_executions_csv(
 
 
 @router.get("/api/executions/{execution_id}")
-def get_execution(execution_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_execution(
+    execution_id: str,
+    full: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
     rec = db.get(Execution, execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+
+    from app.models.workflow import WorkflowRecord
+    wf_rec = db.get(WorkflowRecord, rec.workflow_id)
+    rec.workflow_name = wf_rec.name if wf_rec else rec.workflow_id
 
     results_outputs = (rec.results or {}).get("outputs") if isinstance(rec.results, dict) else {}
     results_inputs = (rec.results or {}).get("inputs") if isinstance(rec.results, dict) else {}
@@ -583,22 +692,27 @@ def get_execution(execution_id: str, user: User = Depends(get_current_user), db:
     if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
         for step in trace:
             nid = step.get("node_id")
-            if results_outputs and isinstance(results_outputs, dict) and nid in results_outputs and results_outputs[nid]:
-                step["full_outputs"] = results_outputs[nid]
-                if not step.get("outputs"):
-                    step["outputs"] = results_outputs[nid]
-            if results_inputs and isinstance(results_inputs, dict) and nid in results_inputs and results_inputs[nid]:
-                step["full_inputs"] = results_inputs[nid]
-                if not step.get("inputs"):
-                    step["inputs"] = results_inputs[nid]
+            if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
+                step["outputs"] = results_outputs[nid]
+            if not step.get("inputs") and results_inputs and isinstance(results_inputs, dict) and nid in results_inputs:
+                step["inputs"] = results_inputs[nid]
+
+    raw_results = rec.results
+    raw_wf_data = rec.workflow_data
+
+    if not full:
+        trace = preview_sanitize(trace)
+        raw_results = preview_sanitize(raw_results)
+        raw_wf_data = preview_sanitize(raw_wf_data)
+
     trace = redact_trace_steps(trace)
 
     data = {
         **_to_dict(rec),
-        "results": redact_results(rec.results),
+        "results": redact_results(raw_results),
         "node_statuses": rec.node_statuses,
         "trace": trace,
-        "workflow_data": redact_sensitive(rec.workflow_data),
+        "workflow_data": redact_sensitive(raw_wf_data),
     }
     return ok(data)
 
@@ -707,7 +821,10 @@ def get_execution_items(
 
 @router.get("/api/executions/{execution_id}/trace")
 def get_execution_trace(
-    execution_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    execution_id: str,
+    full: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> dict:
     """Step-by-step run log for the debugger (M8 + Phase 13): each step
     records the node's inputs, outputs, error, status, duration and the
@@ -721,14 +838,12 @@ def get_execution_trace(
     if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
         for step in trace:
             nid = step.get("node_id")
-            if results_outputs and isinstance(results_outputs, dict) and nid in results_outputs and results_outputs[nid]:
-                step["full_outputs"] = results_outputs[nid]
-                if not step.get("outputs"):
-                    step["outputs"] = results_outputs[nid]
-            if results_inputs and isinstance(results_inputs, dict) and nid in results_inputs and results_inputs[nid]:
-                step["full_inputs"] = results_inputs[nid]
-                if not step.get("inputs"):
-                    step["inputs"] = results_inputs[nid]
+            if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
+                step["outputs"] = results_outputs[nid]
+            if not step.get("inputs") and results_inputs and isinstance(results_inputs, dict) and nid in results_inputs:
+                step["inputs"] = results_inputs[nid]
+    if not full:
+        trace = preview_sanitize(trace)
     return ok({"steps": redact_trace_steps(trace)})
 
 
@@ -788,14 +903,16 @@ def get_execution_steps(
                 "error_code": s.error_code,
                 "error_message": s.error_message,
                 "retry_count": s.retry_count,
-                "metadata": getattr(s, "step_metadata", None),
+                "metadata": getattr(s, "error_details", None) or getattr(s, "step_metadata", None),
+                "inputs": getattr(s, "inputs", None),
+                "outputs": getattr(s, "outputs", None),
             }
             for s in step_rows
         ]
-        return ok(data)
+        return ok(preview_sanitize(data))
 
     # Fallback to rec.trace for runs executed prior to telemetry table migration
-    trace = redact_trace_steps([dict(s) for s in (rec.trace or [])])
+    trace = redact_trace_steps(preview_sanitize([dict(s) for s in (rec.trace or [])]))
     return ok(trace)
 
 
