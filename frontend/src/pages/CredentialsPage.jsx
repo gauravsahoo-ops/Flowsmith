@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { escapeHtml } from '../utils/escapeHtml'
 import { isTrustedOAuthOrigin } from '../utils/oauthOrigins'
@@ -100,6 +101,8 @@ function defaultsFromSchema(schema) {
 }
 
 export default function CredentialsPage() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const storeCreds = useCredentialStore(s => s.credentials)
   const credentials = (storeCreds && storeCreds.length > 0) ? storeCreds : useCredentialStore.getState().credentials
   const storeTypes = useCredentialStore(s => s.types)
@@ -141,12 +144,76 @@ export default function CredentialsPage() {
   const [googleModalOpen, setGoogleModalOpen] = useState(false)
   const [googleModalData, setGoogleModalData] = useState(null)
   const [googleModalService, setGoogleModalService] = useState('google_calendar')
+
+  useEffect(() => {
+    const requestedType = searchParams.get('type')
+    if (requestedType && types.length > 0) {
+      const match = types.find(t => t.type === requestedType || t.type.toLowerCase() === requestedType.toLowerCase())
+      if (match) {
+        if (match.type === 'llm') {
+          setLlmModalData(null)
+          setLlmModalOpen(true)
+        } else {
+          setForm(prev => ({
+            ...prev,
+            type: match.type,
+            name: prev.name.trim() ? prev.name : `${match.name} Credential`,
+            data: defaultsFromSchema(match.parameters_schema),
+          }))
+          setTimeout(() => {
+            document.getElementById('new-credential-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }, 150)
+        }
+      }
+    }
+  }, [searchParams, types])
   const [llmModalOpen, setLlmModalOpen] = useState(false)
   const [llmModalData, setLlmModalData] = useState(null)
   const [authSettingsModalOpen, setAuthSettingsModalOpen] = useState(false)
   const [authSettingsTarget, setAuthSettingsTarget] = useState(null)
   const [openMenuId, setOpenMenuId] = useState(null)
   const [menuDirection, setMenuDirection] = useState('down')
+
+  const scrollToNewCredential = useCallback(() => {
+    const section = document.getElementById('new-credential-section')
+    const wrap = document.getElementById('credential-type-select-wrap')
+    const scrollTarget = section || wrap
+
+    if (scrollTarget) {
+      scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+
+    // Explicit scroll on container (.app-content) as well to guarantee scrolling in all browsers
+    const container = document.querySelector('.app-content') || document.documentElement || document.body
+    if (container && section) {
+      const containerRect = container.getBoundingClientRect ? container.getBoundingClientRect() : { top: 0 }
+      const sectionRect = section.getBoundingClientRect ? section.getBoundingClientRect() : { top: 0 }
+      const targetScroll = (container.scrollTop || 0) + (sectionRect.top - containerRect.top) - 20
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ top: targetScroll, behavior: 'smooth' })
+      }
+    }
+
+    // Automatically open the SearchableSelect dropdown and focus its search input
+    setTimeout(() => {
+      const trigger = wrap?.querySelector('button') || section?.querySelector('button')
+      if (trigger && !document.querySelector('[role="listbox"]')) {
+        trigger.click()
+      }
+      if (wrap) {
+        wrap.style.transition = 'box-shadow 0.3s ease, border-color 0.3s ease'
+        wrap.style.borderRadius = '10px'
+        wrap.style.boxShadow = '0 0 0 3px rgba(99, 102, 241, 0.45)'
+        setTimeout(() => {
+          if (wrap) wrap.style.boxShadow = 'none'
+        }, 2200)
+      }
+      setTimeout(() => {
+        const searchInput = document.querySelector('[role="listbox"] input, #credential-type-select-wrap input')
+        searchInput?.focus()
+      }, 60)
+    }, 350)
+  }, [])
 
   const mountedRef = useRef(true)
   const oauthCleanupRef = useRef(null)
@@ -537,6 +604,14 @@ export default function CredentialsPage() {
       <PageHeader
         title="Credentials"
         description="Manage encrypted connections used by your workflows. Secrets are stored encrypted and never shown again."
+        actions={
+          <button
+            className="primary"
+            onClick={scrollToNewCredential}
+          >
+            + New Credential
+          </button>
+        }
       />
       <WorkspaceTabs />
 
@@ -659,8 +734,22 @@ export default function CredentialsPage() {
                 desc: 'Silent background refresh before expiration ensures zero pipeline downtime.',
               },
             ]}
-            action={<button className="primary" onClick={() => { document.querySelector('.credentials-page section.card:last-of-type')?.scrollIntoView({ behavior: 'smooth' }) }}>Add first credential</button>}
-            secondaryAction={<button className="ghost" onClick={() => navigate('/integrations')}>Explore 527+ integrations</button>}
+            action={
+              <button
+                className="primary"
+                onClick={scrollToNewCredential}
+              >
+                Add first credential
+              </button>
+            }
+            secondaryAction={
+              <button
+                className="ghost"
+                onClick={() => navigate('/integrations')}
+              >
+                Explore 527+ integrations
+              </button>
+            }
           />
         ) : (
           <EmptyState
@@ -1124,10 +1213,10 @@ export default function CredentialsPage() {
         )}
       </section>
 
-      <section className="card" style={{ marginTop: 24 }}>
+      <section id="new-credential-section" className="card" style={{ marginTop: 24 }}>
         <h2 style={{ fontSize: 14, margin: '0 0 12px' }}>New credential</h2>
 
-        <div style={{ marginBottom: 16 }}>
+        <div id="credential-type-select-wrap" style={{ marginBottom: 16 }}>
           <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Select Service / Type</label>
           <SearchableSelect
             value={form.type}
