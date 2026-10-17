@@ -59,6 +59,7 @@ class Execution(Base):
     parent_execution_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     duration_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    queue_wait_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Integration metadata (Cyclr-grade tracking)
     source_connector: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
@@ -81,6 +82,9 @@ class Execution(Base):
     error_type: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # High-performance consolidated global search text index
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Declared so the unit of work orders inserts by FK dependency
     # (executions after workflows) instead of mapper-name sort order.
