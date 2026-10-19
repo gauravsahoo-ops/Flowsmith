@@ -428,7 +428,7 @@ def discover_generated(directory: str) -> list[tuple[Any, Any]]:
 
     log = logging.getLogger("openapi-import")
     found: list[tuple[Any, Any]] = []
-    directory_path = str(directory)
+    directory_path = directory
     sys.path.insert(0, directory_path)
     try:
         for connector_file in sorted(Path(directory_path).glob("gen_*_connector.py")):
@@ -439,7 +439,7 @@ def discover_generated(directory: str) -> list[tuple[Any, Any]]:
                     provider_mod = importlib.import_module(f"app.connectors.generated.gen_{key}_provider")
                     definition_mod = importlib.import_module(f"app.connectors.generated.gen_{key}_definition")
                     connector_mod = importlib.import_module(f"app.connectors.generated.gen_{key}_connector")
-                except (ImportError, ModuleNotFoundError):
+                except ImportError:
                     provider_mod = importlib.import_module(f"gen_{key}_provider")
                     definition_mod = importlib.import_module(f"gen_{key}_definition")
                     connector_mod = importlib.import_module(f"gen_{key}_connector")
@@ -480,7 +480,7 @@ def register_generated(registry: Any, directory: str) -> int:
     count = 0
     for instance, definition in discover_generated(directory):
         try:
-            registry.register(instance, definition)
+            registry.register(instance, definition, allow_idempotent=True)
             count += 1
         except Exception as exc:
             log.warning("generated connector %s not registered: %s", instance.connector_id, exc)
