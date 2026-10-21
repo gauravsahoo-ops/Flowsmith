@@ -14,7 +14,7 @@ import logging
 import re
 import threading
 import uuid
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dateutil import parser as date_parser
@@ -602,7 +602,7 @@ def format_human_timestamp(dt: datetime | str | None) -> str:
             try:
                 dt = date_parser.parse(dt)
             except Exception:
-                return str(dt)
+                return dt
     try:
         day = dt.day
         suffix = "th" if 4 <= day <= 20 or 24 <= day <= 30 else ["st", "nd", "rd"][day % 10 - 1] if day % 10 in (1, 2, 3) else "th"
@@ -2212,16 +2212,42 @@ def finalize_execution_telemetry(
         u_email = getattr(job, "user_email", None) or getattr(rec, "user_email", None)
         rec.search_text = build_execution_search_text(rec, workflow_name=wf_name, user_email=u_email)
 
-        # 10. Batch add to session
-        for s_row in step_db_rows:
-            db.merge(s_row)
-        for a_row in api_db_rows:
-            db.merge(a_row)
-
-        db.commit()
+        # 10. Batch add to session with layered fallback
+        try:
+            for s_row in step_db_rows:
+                db.merge(s_row)
+            for a_row in api_db_rows:
+                db.merge(a_row)
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            logger.warning(
+                "Telemetry batch commit failed for execution %s (%s); retrying with core steps only",
+                getattr(rec, "id", "unknown"),
+                exc,
+            )
+            try:
+                for s_row in step_db_rows:
+                    db.merge(s_row)
+                db.commit()
+            except Exception as step_exc:
+                db.rollback()
+                logger.warning(
+                    "Telemetry step commit failed for execution %s (%s); saving core execution status",
+                    getattr(rec, "id", "unknown"),
+                    step_exc,
+                )
+                try:
+                    db.commit()
+                except Exception:
+                    db.rollback()
     except Exception as exc:
         logger.exception("Failed to finalize telemetry for execution %s: %s", getattr(rec, "id", "unknown"), exc)
-        db.rollback()
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
 
 
 def backfill_execution_telemetry_metadata(db: Session | None = None) -> int:
