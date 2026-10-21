@@ -11,6 +11,26 @@ export function SearchIcon({ size = 15, color = 'currentColor' }) {
   )
 }
 
+export function ClearIcon({ size = 11, color = '#ffffff' }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: 'block', pointerEvents: 'none', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  )
+}
+
 export function StepsIcon({ size = 14, color = 'currentColor' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -118,29 +138,89 @@ const DEFAULT_POPULAR_QUERIES = [
   'records_read',
 ]
 
+function fmtDropdownTime(iso) {
+  if (!iso) return ''
+  try {
+    const d = new Date(iso)
+    return d.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  } catch {
+    return String(iso)
+  }
+}
+
 export function HighlightMatch({ text, query }) {
   if (!text) return null
   if (!query || !query.trim()) return <>{text}</>
   const str = String(text)
   const q = query.trim().toLowerCase()
+
+  // 1. Direct exact substring match
   const idx = str.toLowerCase().indexOf(q)
-  if (idx === -1) return <>{str}</>
+  if (idx !== -1) {
+    return (
+      <>
+        {str.slice(0, idx)}
+        <mark
+          style={{
+            background: 'rgba(99, 102, 241, 0.28)',
+            color: '#e0e7ff',
+            padding: '1px 4px',
+            borderRadius: 3,
+            fontWeight: 600,
+            border: '1px solid rgba(99, 102, 241, 0.45)',
+          }}
+        >
+          {str.slice(idx, idx + q.length)}
+        </mark>
+        <HighlightMatch text={str.slice(idx + q.length)} query={query} />
+      </>
+    )
+  }
+
+  // 2. Multi-token match (supports dates like "October 21st 2026" matching "2026-10-21" or "October 21")
+  const rawTokens = q
+    .split(/[\s,]+/)
+    .map((t) => t.replace(/(st|nd|rd|th)$/i, ''))
+    .filter((t) => t.length >= 2)
+
+  if (!rawTokens.length) return <>{str}</>
+
+  // Escape special regex chars in tokens
+  const escaped = rawTokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const pattern = new RegExp(`(${escaped.join('|')})`, 'gi')
+  const parts = str.split(pattern)
+  if (parts.length <= 1) return <>{str}</>
+
   return (
     <>
-      {str.slice(0, idx)}
-      <mark
-        style={{
-          background: 'rgba(99, 102, 241, 0.28)',
-          color: '#e0e7ff',
-          padding: '1px 4px',
-          borderRadius: 3,
-          fontWeight: 600,
-          border: '1px solid rgba(99, 102, 241, 0.45)',
-        }}
-      >
-        {str.slice(idx, idx + q.length)}
-      </mark>
-      {str.slice(idx + q.length)}
+      {parts.map((part, i) => {
+        const isMatch = rawTokens.some((t) => t.toLowerCase() === part.toLowerCase())
+        if (isMatch) {
+          return (
+            <mark
+              key={i}
+              style={{
+                background: 'rgba(99, 102, 241, 0.28)',
+                color: '#e0e7ff',
+                padding: '1px 4px',
+                borderRadius: 3,
+                fontWeight: 600,
+                border: '1px solid rgba(99, 102, 241, 0.45)',
+              }}
+            >
+              {part}
+            </mark>
+          )
+        }
+        return <span key={i}>{part}</span>
+      })}
     </>
   )
 }
@@ -381,13 +461,14 @@ export default function UniversalExecutionSearch({
         style={{
           display: 'flex',
           alignItems: 'center',
-          background: 'rgba(15, 20, 31, 0.88)',
-          border: dropdownOpen ? '1px solid rgba(99, 102, 241, 0.7)' : '1px solid rgba(255, 255, 255, 0.1)',
+          background: 'rgba(15, 20, 31, 0.92)',
+          border: dropdownOpen ? '1px solid rgba(129, 140, 248, 0.65)' : '1px solid rgba(255, 255, 255, 0.12)',
           boxShadow: dropdownOpen
             ? '0 0 0 3px rgba(99, 102, 241, 0.2), 0 8px 24px rgba(0, 0, 0, 0.45)'
             : '0 4px 14px rgba(0, 0, 0, 0.25)',
           borderRadius: 9999,
-          padding: '2px 4px 2px 14px',
+          padding: '3px 6px 3px 16px',
+          minHeight: 42,
           transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
           backdropFilter: 'blur(20px)',
         }}
@@ -427,45 +508,21 @@ export default function UniversalExecutionSearch({
             appearance: 'none',
             color: '#f8fafc',
             fontSize: 13.5,
-            padding: '8px 8px',
+            padding: '8px 10px 8px 4px',
             fontFamily: 'inherit',
           }}
         />
 
-        {/* Clear Button */}
+        {/* Clear Button (Visible 'X' cross sign) */}
         {query && (
           <button
             type="button"
+            className="universal-search-clear-btn"
             onClick={handleClear}
-            title="Clear search"
-            style={{
-              background: 'rgba(255, 255, 255, 0.06)',
-              border: 'none',
-              color: '#94a3b8',
-              width: 22,
-              height: 22,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '50%',
-              marginRight: 6,
-              transition: 'all 0.15s ease',
-              flexShrink: 0,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = '#fff'
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.12)'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = '#94a3b8'
-              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)'
-            }}
+            title="Clear search query"
+            aria-label="Clear search"
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <ClearIcon size={11} color="#ffffff" />
           </button>
         )}
 
@@ -475,10 +532,10 @@ export default function UniversalExecutionSearch({
           onClick={() => handleSubmitSearch()}
           title="Search execution logs"
           style={{
-            background: 'rgba(99, 102, 241, 0.16)',
-            border: '1px solid rgba(99, 102, 241, 0.35)',
-            color: '#c7d2fe',
-            padding: '6px 16px',
+            background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(79, 70, 229, 0.38) 100%)',
+            border: '1px solid rgba(99, 102, 241, 0.45)',
+            color: '#e0e7ff',
+            padding: '6px 14px',
             borderRadius: 9999,
             cursor: 'pointer',
             fontSize: 12.5,
@@ -488,19 +545,24 @@ export default function UniversalExecutionSearch({
             gap: 6,
             transition: 'all 0.15s ease',
             flexShrink: 0,
-            marginLeft: 4,
+            marginLeft: 2,
+            marginRight: 2,
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'rgba(99, 102, 241, 0.28)'
-            e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.55)'
+            e.currentTarget.style.background = 'linear-gradient(135deg, rgba(99, 102, 241, 0.45) 0%, rgba(79, 70, 229, 0.55) 100%)'
+            e.currentTarget.style.borderColor = 'rgba(129, 140, 248, 0.75)'
             e.currentTarget.style.color = '#ffffff'
+            e.currentTarget.style.boxShadow = '0 0 12px rgba(99, 102, 241, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2)'
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'rgba(99, 102, 241, 0.16)'
-            e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.35)'
-            e.currentTarget.style.color = '#c7d2fe'
+            e.currentTarget.style.background = 'linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(79, 70, 229, 0.38) 100%)'
+            e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.45)'
+            e.currentTarget.style.color = '#e0e7ff'
+            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1)'
           }}
         >
+          <SearchIcon size={13} color="currentColor" />
           <span>Search</span>
         </button>
       </div>
@@ -719,6 +781,29 @@ export default function UniversalExecutionSearch({
                             <code style={{ fontSize: 11, color: '#94a3b8', background: 'rgba(255, 255, 255, 0.04)', padding: '1px 5px', borderRadius: 4 }}>
                               <HighlightMatch text={item.execution_id?.slice(0, 14)} query={query} />
                             </code>
+
+                            {/* Execution Timestamp */}
+                            {item.started_at && (
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  color: '#94a3b8',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  background: 'rgba(255, 255, 255, 0.04)',
+                                  padding: '1px 6px',
+                                  borderRadius: 4,
+                                }}
+                                title={`Executed: ${item.started_at}`}
+                              >
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#818cf8" strokeWidth="2" style={{ flexShrink: 0 }}>
+                                  <circle cx="12" cy="12" r="10" />
+                                  <polyline points="12 6 12 12 16 14" />
+                                </svg>
+                                <span><HighlightMatch text={fmtDropdownTime(item.started_at)} query={query} /></span>
+                              </span>
+                            )}
 
                             {/* Duration */}
                             {item.duration_ms != null && (
