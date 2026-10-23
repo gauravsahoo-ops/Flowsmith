@@ -171,7 +171,7 @@ function RecentWorkflows({ workflows, loading }) {
               background: 'rgba(255, 255, 255, 0.04)', color: '#94a3b8',
               border: '1px solid rgba(255, 255, 255, 0.06)'
             }}>
-              {(w.data?.nodes?.length ?? w.node_count ?? 0)} nodes · {(w.data?.connections?.length ?? 0)} links
+              {(w.data?.nodes?.length ?? w.node_count ?? 0)} nodes Â· {(w.data?.connections?.length ?? 0)} links
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
@@ -434,7 +434,7 @@ export default function OverviewPage() {
       {health && (
         <div className="health-banner">
           <span className="dot" />
-          <span>System: <strong>{health.status}</strong> · DB: <strong>{health.database}</strong> · Uptime: <strong>{Math.floor((health.uptime_s||0)/60)}m</strong> · v{health.version}</span>
+          <span>System: <strong>{health.status}</strong> | Uptime: <strong>{Math.floor((health.uptime_s || 0) / 60)}m</strong> | v{health.version}</span>
         </div>
       )}
 
