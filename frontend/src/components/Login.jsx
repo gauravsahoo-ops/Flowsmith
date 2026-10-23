@@ -120,115 +120,147 @@ export default function Login({ onAuthed }) {
       <div className="login-container">
         {/* Left Side: Enterprise Feature Showcase */}
         <div className="login-hero">
-          <div className="login-badge">
-            <span className="badge-pulse-dot" />
-            <span>FLOWSMITH PLATFORM</span>
-            <span className="badge-pill">v2.4 Live</span>
-          </div>
-
           <h1 className="hero-heading">
             Automate at the <span className="gradient-text">speed of thought.</span>
           </h1>
 
           <p className="hero-subheading">
-            The next-generation visual workflow engine connecting Salesforce, enterprise databases, AI models, and real-time APIs in milliseconds.
+            The next-generation distributed workflow engine orchestrating autonomous AI agents, enterprise APIs, relational databases, and real-time streaming with zero latency.
           </p>
 
           {/* Interactive Visual Flow Diagram Preview */}
           <div className="hero-flow-card">
             <div className="flow-card-header">
-              <div className="flow-card-dots">
-                <span className="dot dot-red" />
-                <span className="dot dot-yellow" />
-                <span className="dot dot-green" />
+              <div className="flow-card-header-left">
+                <div className="flow-card-dots">
+                  <span className="dot dot-red" />
+                  <span className="dot dot-yellow" />
+                  <span className="dot dot-green" />
+                </div>
+                <span className="flow-card-title">Live Pipeline Execution</span>
               </div>
-              <span className="flow-card-title">Live Pipeline • sync-crm-contacts</span>
-              <span className="flow-status-pill">Active</span>
+              <div className="flow-card-header-right">
+                <span className="flow-status-pill">
+                  <span className="flow-status-beacon" />
+                  Active • 99.99% SLA
+                </span>
+              </div>
             </div>
 
-            <div className="flow-nodes-track">
-              <div className="flow-node node-trigger">
-                <div className="node-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-                  </svg>
+            <div className="flow-canvas-grid">
+              <div className="flow-nodes-track">
+                {/* Node 1: Webhook Trigger */}
+                <div className="flow-node node-trigger">
+                  <div className="node-card-top">
+                    <span className="node-type-tag">TRIGGER</span>
+                    <span className="node-badge-status status-ok">200 OK</span>
+                  </div>
+                  <div className="node-body">
+                    <div className="node-icon">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                    </div>
+                    <div className="node-info">
+                      <span className="node-name">Webhook</span>
+                      <span className="node-sub">POST /v1/ingest</span>
+                    </div>
+                  </div>
+                  <span className="node-handle handle-out" aria-hidden="true" />
                 </div>
-                <div className="node-info">
-                  <span className="node-name">Webhook</span>
-                  <span className="node-sub">Trigger</span>
-                </div>
-              </div>
 
-              <div className="flow-connector">
-                <span className="connector-line" />
-                <span className="connector-pulse" />
-              </div>
-
-              <div className="flow-node node-salesforce">
-                <div className="node-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-                  </svg>
+                <div className="flow-connector">
+                  <span className="connector-wire" />
+                  <span className="connector-pulse" />
                 </div>
-                <div className="node-info">
-                  <span className="node-name">Salesforce</span>
-                  <span className="node-sub">Sync Record</span>
-                </div>
-              </div>
 
-              <div className="flow-connector">
-                <span className="connector-line" />
-                <span className="connector-pulse" style={{ animationDelay: '0.8s' }} />
-              </div>
-
-              <div className="flow-node node-ai">
-                <div className="node-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 8V4H8" />
-                    <rect width="16" height="12" x="4" y="8" rx="2" />
-                    <path d="M2 14h2" />
-                    <path d="M20 14h2" />
-                    <path d="M15 13v2" />
-                    <path d="M9 13v2" />
-                  </svg>
+                {/* Node 2: Salesforce Sync */}
+                <div className="flow-node node-salesforce">
+                  <span className="node-handle handle-in" aria-hidden="true" />
+                  <div className="node-card-top">
+                    <span className="node-type-tag">CONNECTOR</span>
+                    <span className="node-badge-status status-sync">Streamed</span>
+                  </div>
+                  <div className="node-body">
+                    <div className="node-icon">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+                      </svg>
+                    </div>
+                    <div className="node-info">
+                      <span className="node-name">Salesforce</span>
+                      <span className="node-sub">Sync Record</span>
+                    </div>
+                  </div>
+                  <span className="node-handle handle-out" aria-hidden="true" />
                 </div>
-                <div className="node-info">
-                  <span className="node-name">AI Agent</span>
-                  <span className="node-sub">Enrich Data</span>
+
+                <div className="flow-connector">
+                  <span className="connector-wire" />
+                  <span className="connector-pulse" style={{ animationDelay: '0.9s' }} />
+                </div>
+
+                {/* Node 3: AI Agent */}
+                <div className="flow-node node-ai">
+                  <span className="node-handle handle-in" aria-hidden="true" />
+                  <div className="node-card-top">
+                    <span className="node-type-tag">AI RUNTIME</span>
+                    <span className="node-badge-status status-ai">Complete</span>
+                  </div>
+                  <div className="node-body">
+                    <div className="node-icon">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                      </svg>
+                    </div>
+                    <div className="node-info">
+                      <span className="node-name">AI Agent</span>
+                      <span className="node-sub">Enrich Data</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="flow-metrics-bar">
               <div className="metric-item">
-                <span className="metric-label">Execution Time</span>
-                <span className="metric-val text-green">14ms</span>
+                <span className="metric-label">Latency</span>
+                <span className="metric-val text-green">12ms (P99)</span>
               </div>
               <div className="metric-divider" />
               <div className="metric-item">
                 <span className="metric-label">Security</span>
-                <span className="metric-val text-blue">AES-128 Fernet</span>
+                <span className="metric-val text-blue">AES-256-GCM</span>
               </div>
               <div className="metric-divider" />
               <div className="metric-item">
                 <span className="metric-label">Engine</span>
-                <span className="metric-val text-purple">Async SSE</span>
+                <span className="metric-val text-purple">Dual Redis + WS</span>
+              </div>
+              <div className="metric-divider" />
+              <div className="metric-item">
+                <span className="metric-label">Throughput</span>
+                <span className="metric-val text-cyan">45k ops/s</span>
               </div>
             </div>
           </div>
 
           <div className="hero-features-list">
             <div className="feature-chip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>100+ Visual Connectors</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>528+ Visual Connectors</span>
             </div>
             <div className="feature-chip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Self-Healing Graph Execution</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Autonomous AI Agents</span>
             </div>
             <div className="feature-chip">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Zero-Config OAuth Engine</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Self-Healing Execution</span>
+            </div>
+            <div className="feature-chip">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Zero-Trust Encryption</span>
             </div>
           </div>
         </div>
@@ -427,10 +459,10 @@ export default function Login({ onAuthed }) {
               </button>
             )}
 
-            {/* Footer Credit Pill */}
+            {/* Footer Credit */}
             <div className="login-card-footer">
               <span className="footer-credit">
-                Designed & Engineered with precision by <strong className="credit-name">Gaurav</strong>
+                Engineered with precision by <strong className="credit-name">Gaurav</strong>
               </span>
             </div>
           </form>
