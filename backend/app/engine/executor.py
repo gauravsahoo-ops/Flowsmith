@@ -633,6 +633,16 @@ async def _run_one(
         node_cls = get_node_cls(node.type)
     connector = None if node_cls is not None else connector_registry.primary_for_node_type(node.type)
     if node_cls is None and connector is None:
+        # A connector pack may have been installed after this worker started.
+        # Materialize it from PostgreSQL and retry the registry lookup.
+        try:
+            from app.services.connector_pack_runtime import ensure_pack_connector
+
+            if ensure_pack_connector(node.type):
+                connector = connector_registry.primary_for_node_type(node.type)
+        except Exception:
+            logger.exception("connector pack lazy load failed for %s", node.type)
+    if node_cls is None and connector is None:
         definition = connector_registry.get_definition(node.type)
         if definition is not None and getattr(definition, "lifecycle_status", "") in ("draft", "coming_soon", "not_implemented"):
             msg = f"Connector '{node.type}' unavailable — implementation pending."
@@ -1076,14 +1086,23 @@ async def _run_one(
         if _idem_key is not None:
             await ctx.storage.set(_idem_key, results[node.id])
         emit("node.completed", node_id=node.id, status="success")
+        batch_note = None
+        batch_meta = node_result.metadata or {}
+        if batch_meta.get("batches"):
+            batch_note = (
+                f"Processed {batch_meta.get('processed', 0)} item(s) in "
+                f"{len(batch_meta['batches'])} batch(es) of {batch_meta.get('batch_size')}."
+            )
         _add_step(
             result, node_id=node.id, node_type=node.type, status="success",
             started_at=started_wall,
             duration_ms=(time.monotonic() - started_mono) * 1000,
             inputs=inputs_capped,
             outputs=_cap(results[node.id]),
-            note=(f"Succeeded after {retries} retr{'y' if retries == 1 else 'ies'}."
-                  if retries > 0 else None),
+            note=(batch_note or (
+                f"Succeeded after {retries} retr{'y' if retries == 1 else 'ies'}."
+                if retries > 0 else None
+            )),
             attempts=retries + 1,
             retries=retries,
         )
