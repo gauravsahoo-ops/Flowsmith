@@ -29,6 +29,10 @@ export default defineConfig({
       env: {
         SAFE_HTTP_ALLOWED_HOSTS: '127.0.0.1',
         SAFE_HTTP_ALLOWED_PORTS: '8181,8182',
+        PUBLIC_URL: 'http://localhost:5173',
+        RATE_LIMIT_ENABLED: 'false',
+        QUEUE_BACKEND: 'db',
+        QUEUE_EMBEDDED_CONSUMER: 'true',
       },
       timeout: 120000,
     },

@@ -35,10 +35,10 @@
   --text: #f3f4f6;
   --text-secondary: #b8bdc7;
   --text-dim: #858c98;
-  --muted: #626975;
+  --muted: #858c98;
 
-  --accent: #4d7cfe;
-  --accent-hover: #3d6bee;
+  --accent: #3b63d9;
+  --accent-hover: #2f57c9;
   --accent-subtle: rgba(77, 124, 254, 0.1);
   --accent-2: #5ec8e5;
   --blue: #4d7cfe;
@@ -469,7 +469,42 @@ body::before {
 }
 .sidebar-user-email {
   font-size: 9.5px;
-  color: var(--muted);
+  color: #cbd5e1;
+}
+.sidebar-user-logout {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.sidebar-user-logout:hover {
+  color: var(--red);
+  background: rgba(255, 107, 125, 0.08);
+  border-color: rgba(255, 107, 125, 0.16);
+}
+.app-sidebar-user-footer.is-collapsed .sidebar-user-card {
+  flex-direction: column;
+  gap: 6px;
+}
+.app-sidebar-user-footer.is-collapsed .sidebar-user-logout {
+  width: 100%;
+  margin-left: 0;
+  padding: 4px;
+}
+.app-sidebar-user-footer.is-collapsed .sidebar-user-logout span {
+  display: none;
 }
 .sidebar-avatar-beacon {
   display: none;
@@ -845,7 +880,7 @@ input.search-input {
   padding: 0 14px;
   background: #0c0e12;
   border-bottom: 1px solid var(--border-subtle);
-  color: #707785;
+  color: #8b93a3;
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 0.08em;
