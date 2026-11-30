@@ -6,18 +6,18 @@ test('save button persists the workflow across a browser refresh', async ({ page
   const email = `save_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post('http://localhost:8000/api/auth/register', {
+  await page.request.post('/api/auth/register', {
     data: { email, password },
   });
 
   // 2. Login to get token
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', {
+  const loginRes = await page.request.post('/api/auth/login', {
     data: { email, password },
   });
   const { data: { token } } = await loginRes.json();
 
   // 3. Go to app and set token in localStorage
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
   // 4. Reload to trigger auth, then navigate to workflow editor (new shell: root is overview)
@@ -26,11 +26,11 @@ test('save button persists the workflow across a browser refresh', async ({ page
   try {
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 5000 });
   } catch {
-    const listRes = await page.request.get('http://localhost:8000/api/workflows', { headers: { Authorization: `Bearer ${token}` } });
+    const listRes = await page.request.get('/api/workflows', { headers: { Authorization: `Bearer ${token}` } });
     const listJson = await listRes.json();
     const wfId = listJson.data?.[0]?.id;
     if (wfId) {
-      await page.goto(`http://localhost:5173/workflows/${wfId}`);
+      await page.goto(`/workflows/${wfId}`);
       await page.waitForLoadState('networkidle').catch(() => {});
     }
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
@@ -59,7 +59,7 @@ test('save button persists the workflow across a browser refresh', async ({ page
   } catch {
     const curId = await page.evaluate(() => window.__wfStore?.getState()?.workflow?.id || null);
     if (curId) {
-      await page.goto(`http://localhost:5173/workflows/${curId}`);
+      await page.goto(`/workflows/${curId}`);
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
     }

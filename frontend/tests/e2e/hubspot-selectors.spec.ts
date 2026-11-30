@@ -9,16 +9,16 @@ test('HubSpot operation and object selectors search and select', async ({ page }
   const email = `hubspot_select_${Date.now()}@example.com`
   const password = 'P@ssword1'
 
-  await page.request.post('http://localhost:8000/api/auth/register', {
+  await page.request.post('/api/auth/register', {
     data: { email, password },
   })
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', {
+  const loginRes = await page.request.post('/api/auth/login', {
     data: { email, password },
   })
   const { data: { token } } = await loginRes.json()
   const auth = { Authorization: `Bearer ${token}` }
 
-  const created = await page.request.post('http://localhost:8000/api/workflows', {
+  const created = await page.request.post('/api/workflows', {
     headers: auth,
     data: {
       name: `HubSpot Select ${Date.now()}`,
@@ -62,9 +62,9 @@ test('HubSpot operation and object selectors search and select', async ({ page }
     })
   })
 
-  await page.goto('http://localhost:5173')
+  await page.goto('/')
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token)
-  await page.goto(`http://localhost:5173/workflows/${workflowId}`)
+  await page.goto(`/workflows/${workflowId}`)
   await expect(page.locator('.react-flow__node')).toHaveCount(2, { timeout: 15000 })
 
   // 0. The node palette search must find "HubSpot methods" (operation labels

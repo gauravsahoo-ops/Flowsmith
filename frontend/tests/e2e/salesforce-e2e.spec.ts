@@ -7,8 +7,7 @@ import { test, expect } from '@playwright/test';
 // operation config -> save -> Run (queue -> embedded worker) ->
 // Salesforce REST stub -> execution history UI -> trace + stub state.
 
-const API = 'http://localhost:8000';
-const STUB = 'http://127.0.0.1:8181';
+const STUB = 'http://127.0.0.1:18181';
 const SEED_EMAIL = 'ada.e2e@example.com';
 const SEED_ID = '00Q000000000001';
 const CRED_NAME = 'E2E Salesforce';
@@ -21,21 +20,21 @@ async function registerAndLogin(page) {
   if (cachedToken) return cachedToken;
   const email = `e2e_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = 'P@ssword1';
-  await page.request.post(`${API}/api/auth/register`, { data: { email, password } });
-  const login = await page.request.post(`${API}/api/auth/login`, { data: { email, password } });
+  await page.request.post(`/api/auth/register`, { data: { email, password } });
+  const login = await page.request.post(`/api/auth/login`, { data: { email, password } });
   const { data } = await login.json();
   cachedToken = data.token;
   return cachedToken;
 }
 
 async function gotoApp(page, token) {
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
   await page.reload();
   await page.waitForLoadState('networkidle').catch(() => {});
   // Fresh workflow per test: reusing the first workflow makes test A's nodes
   // leak into test B and shifts the Salesforce step indexes.
-  const created = await page.request.post(`${API}/api/workflows`, {
+  const created = await page.request.post(`/api/workflows`, {
     headers: auth(token),
     data: {
       name: `SF E2E ${Date.now()}`,
@@ -48,7 +47,7 @@ async function gotoApp(page, token) {
   });
   const createdJson = await created.json();
   const wfId = createdJson.data?.id;
-  await page.goto(`http://localhost:5173/workflows/${wfId}`);
+  await page.goto(`/workflows/${wfId}`);
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
   await page.waitForFunction(
@@ -65,7 +64,7 @@ async function gotoApp(page, token) {
 // create the credential through the real API and verify it appears in the
 // CredentialsPanel UI. The OAuth connect flow itself is exercised live.
 async function createCredentialViaUi(page, token) {
-  const resp = await page.request.post(`${API}/api/credentials`, {
+  const resp = await page.request.post(`/api/credentials`, {
     headers: auth(token),
     data: {
       name: CRED_NAME,
@@ -217,7 +216,7 @@ async function runAndWait(page, _expectedNodeCount) {
 
 async function latestExecutionId(page, token, workflowId) {
   const res = await page.request.get(
-    `${API}/api/executions?workflow_id=${workflowId}&pageSize=20`,
+    `/api/executions?workflow_id=${workflowId}&pageSize=20`,
     { headers: auth(token) },
   );
   const list = (await res.json()).data;
@@ -227,7 +226,7 @@ async function latestExecutionId(page, token, workflowId) {
 }
 
 async function trace(page, token, executionId) {
-  const res = await page.request.get(`${API}/api/executions/${executionId}/trace`, {
+  const res = await page.request.get(`/api/executions/${executionId}/trace`, {
     headers: auth(token),
   });
   return (await res.json()).data.steps;

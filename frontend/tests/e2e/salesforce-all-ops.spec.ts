@@ -1,17 +1,16 @@
 /// <reference path="./global.d.ts" />
 import { test, expect } from '@playwright/test';
 
-const API = 'http://localhost:8000';
-const STUB = 'http://127.0.0.1:8181';
+const STUB = 'http://127.0.0.1:18181';
 
 function auth(token: string) { return { Authorization: `Bearer ${token}` }; }
 
 async function gotoApp(page: any, token: string) {
-  const listRes = await page.request.get(`${API}/api/workflows`, { headers: auth(token) });
+  const listRes = await page.request.get(`/api/workflows`, { headers: auth(token) });
   const listJson = await listRes.json();
   let wfId = listJson.data?.[0]?.id;
   if (!wfId) {
-    const cr = await page.request.post(`${API}/api/workflows`, {
+    const cr = await page.request.post(`/api/workflows`, {
       headers: auth(token),
       data: { name: `SF Ops ${Date.now()}` },
     });
@@ -21,7 +20,7 @@ async function gotoApp(page: any, token: string) {
   await page.addInitScript((t) => {
     localStorage.setItem('mat_token', t);
   }, token);
-  await page.goto(`http://localhost:5173/workflows/${wfId}`);
+  await page.goto(`/workflows/${wfId}`);
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
   await page.waitForFunction(
@@ -69,10 +68,10 @@ async function saveAndRun(page: any) {
 
 async function getTrace(page: any, token: string) {
   const execWfId = await page.evaluate(() => window.__wfStore.getState().workflow.id);
-  const eres = await page.request.get(`${API}/api/executions?workflow_id=${execWfId}&pageSize=5`, { headers: auth(token) });
+  const eres = await page.request.get(`/api/executions?workflow_id=${execWfId}&pageSize=5`, { headers: auth(token) });
   const list = (await eres.json()).data;
   const execId = list.find((e: any) => e.workflow_id === execWfId && e.status === 'success')?.id;
-  const tr = await page.request.get(`${API}/api/executions/${execId}/trace`, { headers: auth(token) });
+  const tr = await page.request.get(`/api/executions/${execId}/trace`, { headers: auth(token) });
   return (await tr.json()).data.steps;
 }
 
@@ -86,9 +85,9 @@ async function registerAndLogin(page: any) {
   // login throttle (429) partway through the suite.
   if (cachedToken) return cachedToken;
   const email = `sf_${Date.now()}_${Math.random().toString(36).slice(2,6)}@example.com`;
-  const reg = await page.request.post(`${API}/api/auth/register`, { data: { email, password: 'P@ssword1' } });
+  const reg = await page.request.post(`/api/auth/register`, { data: { email, password: 'P@ssword1' } });
   if (!reg.ok()) throw new Error(`register failed ${reg.status()}: ${await reg.text()}`);
-  const lr = await page.request.post(`${API}/api/auth/login`, { data: { email, password: 'P@ssword1' } });
+  const lr = await page.request.post(`/api/auth/login`, { data: { email, password: 'P@ssword1' } });
   const payload = await lr.json();
   if (!lr.ok() || !payload?.data?.token) {
     throw new Error(`login failed ${lr.status()}: ${JSON.stringify(payload)}`);

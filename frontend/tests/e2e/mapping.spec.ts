@@ -12,15 +12,15 @@ test('map an upstream field into a node without writing expressions', async ({ p
   const email = `map_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post('http://localhost:8000/api/auth/register', { data: { email, password } });
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', { data: { email, password } });
+  await page.request.post('/api/auth/register', { data: { email, password } });
+  const loginRes = await page.request.post('/api/auth/login', { data: { email, password } });
   const { data: { token } } = await loginRes.json();
   const api = page.request;
   const h = { Authorization: `Bearer ${token}` };
 
   // Create the workflow via API for determinism
   const wfId = `wf_e2e_map_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
-  const createRes = await api.post('http://localhost:8000/api/workflows', {
+  const createRes = await api.post('/api/workflows', {
     headers: h,
     data: {
       id: wfId,
@@ -30,7 +30,7 @@ test('map an upstream field into a node without writing expressions', async ({ p
         {
           id: 'http',
           type: 'http_request',
-          parameters: { url: 'http://127.0.0.1:8181/get', method: 'GET' },
+          parameters: { url: 'http://127.0.0.1:18181/get', method: 'GET' },
           position: { x: 300, y: 0 },
         },
       ],
@@ -44,9 +44,9 @@ test('map an upstream field into a node without writing expressions', async ({ p
   }
 
   // Seed one execution so upstream fields exist
-  const run = await api.post(`http://localhost:8000/api/workflows/${wfId}/run`, {
+  const run = await api.post(`/api/workflows/${wfId}/run`, {
     headers: h,
-    data: { data: { myUrl: 'http://127.0.0.1:8181/get' } },
+    data: { data: { myUrl: 'http://127.0.0.1:18181/get' } },
   });
   const runJson = await run.json();
   if (!run.ok() || !runJson.data?.execution_id) {
@@ -54,18 +54,18 @@ test('map an upstream field into a node without writing expressions', async ({ p
   }
   const { data: { execution_id } } = runJson;
   for (let i = 0; i < 60; i++) {
-    const st = await api.get(`http://localhost:8000/api/executions/${execution_id}`, { headers: h });
+    const st = await api.get(`/api/executions/${execution_id}`, { headers: h });
     const s = (await st.json()).data.status;
     if (!['queued', 'running'].includes(s)) break;
     await page.waitForTimeout(100);
   }
 
   // Enter the app with the workflow loaded
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
   await page.reload();
   await page.waitForLoadState('networkidle').catch(() => {});
-  await page.goto(`http://localhost:5173/workflows/${wfId}`);
+  await page.goto(`/workflows/${wfId}`);
   await page.waitForLoadState('networkidle').catch(() => {});
 
   // Wait for the store to hydrate, then load the workflow, clear the URL (to
@@ -104,7 +104,7 @@ test('map an upstream field into a node without writing expressions', async ({ p
   expect(val).toContain('myUrl');
 
   // Live preview resolved the value from the previous run
-  await expect(page.locator('.preview.ok')).toContainText('http://127.0.0.1:8181/get', { timeout: 5000 });
+  await expect(page.locator('.preview.ok')).toContainText('http://127.0.0.1:18181/get', { timeout: 5000 });
 
   // Close the editor modal and save via the store
   await page.keyboard.press('Escape');
@@ -117,15 +117,15 @@ test('map an upstream field into a node without writing expressions', async ({ p
     return s && !s.saving;
   }, { timeout: 10000 });
 
-  const run2 = await api.post(`http://localhost:8000/api/workflows/${wfId}/run`, {
+  const run2 = await api.post(`/api/workflows/${wfId}/run`, {
     headers: h,
-    data: { data: { myUrl: 'http://127.0.0.1:8181/get' } },
+    data: { data: { myUrl: 'http://127.0.0.1:18181/get' } },
   });
   const run2Json = await run2.json();
   const { data: { execution_id: eid2 } } = run2Json;
   let final;
   for (let i = 0; i < 60; i++) {
-    const r = await api.get(`http://localhost:8000/api/executions/${eid2}`, { headers: h });
+    const r = await api.get(`/api/executions/${eid2}`, { headers: h });
     final = (await r.json()).data;
     if (!['queued', 'running'].includes(final.status)) break;
     await page.waitForTimeout(100);

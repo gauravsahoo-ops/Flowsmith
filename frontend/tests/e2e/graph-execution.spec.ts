@@ -10,8 +10,8 @@ test('fan-out to 3 parallel branches then merge', async ({ page }) => {
   const email = `graph_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post('http://localhost:8000/api/auth/register', { data: { email, password } });
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', { data: { email, password } });
+  await page.request.post('/api/auth/register', { data: { email, password } });
+  const loginRes = await page.request.post('/api/auth/login', { data: { email, password } });
   const { data: { token } } = await loginRes.json();
   const api = page.request;
   const h = { Authorization: `Bearer ${token}` };
@@ -19,7 +19,7 @@ test('fan-out to 3 parallel branches then merge', async ({ page }) => {
   // Create the workflow with a fan-out, parallel branches, and a merge node.
   // Structure: trigger -> {branch_a, branch_b, branch_c} -> merge
   const wfId = `wf_e2e_graph_${Date.now()}`;
-  const createRes = await api.post('http://localhost:8000/api/workflows', {
+  const createRes = await api.post('/api/workflows', {
     headers: h,
     data: {
       id: wfId,
@@ -44,7 +44,7 @@ test('fan-out to 3 parallel branches then merge', async ({ page }) => {
   expect(createRes.ok(), await createRes.text()).toBeTruthy();
 
   // Run the workflow
-  const runRes = await api.post(`http://localhost:8000/api/workflows/${wfId}/run`, {
+  const runRes = await api.post(`/api/workflows/${wfId}/run`, {
     headers: h,
     data: { data: {} },
   });
@@ -54,7 +54,7 @@ test('fan-out to 3 parallel branches then merge', async ({ page }) => {
   // Wait for completion
   let exec;
   for (let i = 0; i < 60; i++) {
-    const st = await api.get(`http://localhost:8000/api/executions/${execution_id}`, { headers: h });
+    const st = await api.get(`/api/executions/${execution_id}`, { headers: h });
     exec = (await st.json()).data;
     if (!['queued', 'running'].includes(exec.status)) break;
     await page.waitForTimeout(100);
@@ -78,8 +78,8 @@ test('cycle in graph topology is tolerated and each node runs once', async ({ pa
   const email = `cycle_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post('http://localhost:8000/api/auth/register', { data: { email, password } });
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', { data: { email, password } });
+  await page.request.post('/api/auth/register', { data: { email, password } });
+  const loginRes = await page.request.post('/api/auth/login', { data: { email, password } });
   const { data: { token } } = await loginRes.json();
   const api = page.request;
   const h = { Authorization: `Bearer ${token}` };
@@ -88,7 +88,7 @@ test('cycle in graph topology is tolerated and each node runs once', async ({ pa
   // The cycle edge A->B->A means A appears twice in B's input edges
   // (once from trigger, once from B). A still runs exactly once.
   const wfId = `wf_e2e_cycle_${Date.now()}`;
-  const createRes = await api.post('http://localhost:8000/api/workflows', {
+  const createRes = await api.post('/api/workflows', {
     headers: h,
     data: {
       id: wfId,
@@ -110,7 +110,7 @@ test('cycle in graph topology is tolerated and each node runs once', async ({ pa
   expect(createRes.ok(), await createRes.text()).toBeTruthy();
 
   // Run the workflow
-  const runRes = await api.post(`http://localhost:8000/api/workflows/${wfId}/run`, {
+  const runRes = await api.post(`/api/workflows/${wfId}/run`, {
     headers: h,
     data: { data: {} },
   });
@@ -119,7 +119,7 @@ test('cycle in graph topology is tolerated and each node runs once', async ({ pa
 
   let exec;
   for (let i = 0; i < 60; i++) {
-    const st = await api.get(`http://localhost:8000/api/executions/${execution_id}`, { headers: h });
+    const st = await api.get(`/api/executions/${execution_id}`, { headers: h });
     exec = (await st.json()).data;
     if (!['queued', 'running'].includes(exec.status)) break;
     await page.waitForTimeout(100);

@@ -5,16 +5,16 @@ test('happy path: register, load canvas, add nodes, connect, run, see green', as
   const email = `test_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post('http://localhost:8000/api/auth/register', {
+  await page.request.post('/api/auth/register', {
     data: { email, password },
   });
 
-  const loginRes = await page.request.post('http://localhost:8000/api/auth/login', {
+  const loginRes = await page.request.post('/api/auth/login', {
     data: { email, password },
   });
   const { data: { token } } = await loginRes.json();
 
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
   await page.reload();
@@ -22,11 +22,11 @@ test('happy path: register, load canvas, add nodes, connect, run, see green', as
   try {
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 5000 });
   } catch {
-    const listRes = await page.request.get('http://localhost:8000/api/workflows', { headers: { Authorization: `Bearer ${token}` } });
+    const listRes = await page.request.get('/api/workflows', { headers: { Authorization: `Bearer ${token}` } });
     const listJson = await listRes.json();
     let wfId = listJson.data?.[0]?.id;
     if (!wfId) {
-      const createRes = await page.request.post('http://localhost:8000/api/workflows', {
+      const createRes = await page.request.post('/api/workflows', {
         headers: { Authorization: `Bearer ${token}` },
         data: { name: `Happy Path ${Date.now()}`, nodes: [{ id: 'manual_1', type: 'manual_trigger', position: { x: 50, y: 100 } }] },
       });
@@ -34,7 +34,7 @@ test('happy path: register, load canvas, add nodes, connect, run, see green', as
       wfId = createJson.data?.id;
     }
     if (wfId) {
-      await page.goto(`http://localhost:5173/workflows/${wfId}`);
+      await page.goto(`/workflows/${wfId}`);
       await page.waitForLoadState('networkidle').catch(() => {});
     }
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
@@ -50,7 +50,7 @@ test('happy path: register, load canvas, add nodes, connect, run, see green', as
     const store = window.__wfStore.getState();
     const httpNode = store.nodes.find((n) => n.data?.node?.type === 'http_request');
     if (httpNode) {
-      store.updateNode(httpNode.id, { parameters: { url: 'http://127.0.0.1:8181/get', method: 'GET' } });
+      store.updateNode(httpNode.id, { parameters: { url: 'http://127.0.0.1:18181/get', method: 'GET' } });
     }
   });
 

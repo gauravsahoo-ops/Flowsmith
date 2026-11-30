@@ -1,21 +1,18 @@
 import { test, expect } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 test.use({
   video: { mode: 'on', size: { width: 1280, height: 720 } },
   viewport: { width: 1280, height: 720 },
 });
 
-const API = 'http://127.0.0.1:8000';
 
 test('product walkthrough video', async ({ page }) => {
   test.setTimeout(120000);
   const email = `walkthrough_${Date.now()}@example.com`;
   const password = 'P@ssword1';
 
-  await page.request.post(`${API}/api/auth/register`, { data: { email, password } });
-  const login = await page.request.post(`${API}/api/auth/login`, { data: { email, password } });
+  await page.request.post(`/api/auth/register`, { data: { email, password } });
+  const login = await page.request.post(`/api/auth/login`, { data: { email, password } });
   const payload = await login.json();
   expect(login.ok()).toBeTruthy();
 
@@ -47,7 +44,7 @@ test('product walkthrough video', async ({ page }) => {
     await page.waitForTimeout(900);
   }
 
-  const workflow = await page.request.post(`${API}/api/workflows`, {
+  const workflow = await page.request.post(`/api/workflows`, {
     headers: { Authorization: `Bearer ${payload.data.token}` },
     data: {
       id: `wf_walkthrough_${Date.now()}`,
@@ -71,8 +68,7 @@ test('product walkthrough video', async ({ page }) => {
 
   const video = page.video();
   if (video) {
-    const out = resolve('..', 'docs', 'media', 'flowsmith-walkthrough.webm');
-    mkdirSync(resolve('..', 'docs', 'media'), { recursive: true });
+    const out = test.info().outputPath('flowsmith-walkthrough.webm');
     await page.close();
     await video.saveAs(out);
   }

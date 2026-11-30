@@ -2,11 +2,11 @@
 /**
  * Stub server for complex workflow E2E test.
  * Handles: login, data fetch, search, create, update
- * Port: 8182 (separate from salesforce stub on 8181)
+ * Port: 18182 (separate from Salesforce stub on 18181)
  */
 import http from 'node:http';
 
-const PORT = 8182;
+const PORT = 18182;
 const records = new Map();
 
 // Seed some existing records
@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
   sendJson(res, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`workflow stub server listening on http://127.0.0.1:${PORT}`);
 });
 

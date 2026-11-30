@@ -1,32 +1,20 @@
 /// <reference path="./global.d.ts" />
 import { test, expect } from '@playwright/test';
-import { execSync } from 'child_process';
-import path from 'path';
+import { createTestToken } from './auth';
 
 test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', () => {
   let token = '';
 
-  test.beforeAll(async () => {
-    try {
-      const isFrontendCwd = process.cwd().endsWith('frontend');
-      const rootDir = isFrontendCwd ? path.resolve(process.cwd(), '..') : process.cwd();
-      const tokenScript = path.resolve(rootDir, 'frontend', 'tests', 'e2e', 'get_token.py');
-      const output = execSync(`python "${tokenScript}"`, {
-        cwd: rootDir,
-        encoding: 'utf-8',
-      });
-      token = output.trim();
-    } catch (err) {
-      console.error('Failed to get token via python script:', err);
-    }
+  test.beforeAll(async ({ request }) => {
+    token = await createTestToken(request);
   });
 
   test('Journey 1: Workflow creation, live execution, and execution logs telemetry', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     const wfId = `wf_p6_exec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const createRes = await page.request.post('http://localhost:8000/api/workflows', {
+    const createRes = await page.request.post('/api/workflows', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         id: wfId,
@@ -43,7 +31,7 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     });
     expect(createRes.ok()).toBeTruthy();
 
-    await page.goto(`http://localhost:5173/workflows/${wfId}`);
+    await page.goto(`/workflows/${wfId}`);
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 25000 });
 
     // Wait for store to be ready
@@ -61,18 +49,18 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     await page.waitForTimeout(2500);
 
     // Navigate to Executions page to confirm recorded telemetry
-    await page.goto('http://localhost:5173/executions');
+    await page.goto('/executions');
     await page.waitForLoadState('networkidle').catch(() => {});
     await expect(page.locator('text=Executions').first()).toBeVisible({ timeout: 15000 });
   });
 
   test('Journey 2: Resilient Retries & Failed Execution Inspection', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Create workflow with a deliberate stop_and_error failure
     const wfId = `wf_p6_fail_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const createRes = await page.request.post('http://localhost:8000/api/workflows', {
+    const createRes = await page.request.post('/api/workflows', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         id: wfId,
@@ -90,7 +78,7 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     expect(createRes.ok()).toBeTruthy();
 
     // Run execution via API directly to test execution record and error capture
-    const runRes = await page.request.post(`http://localhost:8000/api/workflows/${wfId}/run`, {
+    const runRes = await page.request.post(`/api/workflows/${wfId}/run`, {
       headers: { Authorization: `Bearer ${token}` },
       data: {},
     });
@@ -100,7 +88,7 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     expect(execId).toBeTruthy();
 
     // Navigate to Execution Detail view
-    await page.goto(`http://localhost:5173/executions/${execId}`);
+    await page.goto(`/executions/${execId}`);
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Verify failed execution status is clearly displayed
@@ -109,11 +97,11 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
   });
 
   test('Journey 3: Import/Export Secret Stripping and Clean Draft Guarantee', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     const sourceWfId = `wf_p6_sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    await page.request.post('http://localhost:8000/api/workflows', {
+    await page.request.post('/api/workflows', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         id: sourceWfId,
@@ -128,7 +116,7 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     });
 
     // Call export endpoint
-    const exportRes = await page.request.get(`http://localhost:8000/api/workflows/${sourceWfId}/export`, {
+    const exportRes = await page.request.get(`/api/workflows/${sourceWfId}/export`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(exportRes.ok()).toBeTruthy();
@@ -139,7 +127,7 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
     expect(exportStr).not.toContain('super_secret_token_12345');
 
     // Duplicate workflow via API
-    const dupRes = await page.request.post(`http://localhost:8000/api/workflows/${sourceWfId}/duplicate`, {
+    const dupRes = await page.request.post(`/api/workflows/${sourceWfId}/duplicate`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(dupRes.ok()).toBeTruthy();
@@ -153,11 +141,11 @@ test.describe('Phase 6 — Quality, Performance, and Resilience E2E Journeys', (
   });
 
   test('Journey 4: AI Workflow Studio prompt synthesis and simulation view', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Navigate to AI Page
-    await page.goto('http://localhost:5173/ai');
+    await page.goto('/ai');
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Verify AI Workflow Studio header

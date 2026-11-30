@@ -1,29 +1,19 @@
 /// <reference path="./global.d.ts" />
 import { test, expect } from '@playwright/test';
-import { execSync } from 'child_process';
+import { createTestToken } from './auth';
 
-const ARTIFACT_DIR = 'C:/Users/ASUS/.gemini/antigravity-ide/brain/1b1dbbe9-670b-4a9e-ad3b-6aefbe438d36';
 
 test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
   test.setTimeout(90000);
 
   let token = '';
 
-  test.beforeAll(() => {
-    // Generate valid JWT token for User 4 (who has configured OpenRouter credential)
-    try {
-      token = execSync(
-        `c:\\Flowsmith\\.venv\\Scripts\\python.exe -c "from app.db import SessionLocal; from app.models import User; from app.security.jwt import create_token; db=SessionLocal(); u=db.query(User).filter_by(id=4).first(); print(create_token(u.id, u.email))"`,
-        { cwd: 'c:\\Flowsmith\\backend' }
-      ).toString().trim();
-    } catch (err) {
-      console.error('Failed to generate token via python:', err);
-    }
+  test.beforeAll(async ({ request }) => {
+    token = await createTestToken(request);
   });
 
   test('1. AI Workflow Builder: status badge, prompt entry, live generation, and open in canvas', async ({ page }) => {
-    // Authenticate with user 4 token
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Ensure hermetic AI status response
@@ -141,7 +131,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     });
 
     // Navigate to /ai
-    await page.goto('http://localhost:5173/ai');
+    await page.goto('/ai');
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(1000);
 
@@ -177,7 +167,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await expect(page.locator('text=Compiled Execution Pipeline')).toBeVisible();
 
     // Take screenshot of Builder blueprint result
-    await page.screenshot({ path: `${ARTIFACT_DIR}/ai_copilot_generated_audit.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('ai_copilot_generated_audit.png'), fullPage: true });
 
     // Click Open in Canvas and verify Prompt to DAG loads into Canvas editor
     await openInCanvasBtn.click();
@@ -192,11 +182,11 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     expect(nodeCount).toBeGreaterThanOrEqual(2);
 
     // Take screenshot of imported DAG on Canvas
-    await page.screenshot({ path: `${ARTIFACT_DIR}/ai_copilot_canvas_dag_audit.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('ai_copilot_canvas_dag_audit.png'), fullPage: true });
   });
 
   test('2. Universal Smith AI Assistant: launch from header, provider readiness, interactive assistant & drawer close', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Fallback if upstream external LLM quota is exhausted
@@ -233,7 +223,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
       }
     });
 
-    await page.goto('http://localhost:5173/ai');
+    await page.goto('/ai');
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Verify only 2 tabs are rendered in the AI Automation Studio
@@ -263,7 +253,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await expect(smithTabs.nth(1)).toHaveText(/Debug & Analyze/);
 
     // Capture screenshot of the clean, premium Smith Starter View
-    await page.screenshot({ path: `${ARTIFACT_DIR}/smith_starter_view_audit.png`, fullPage: false });
+    await page.screenshot({ path: test.info().outputPath('smith_starter_view_audit.png'), fullPage: false });
 
     // Test sending an interaction to Smith
     const textarea = drawer.locator('.smith-main-textarea');
@@ -271,7 +261,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await textarea.fill('What capabilities and access do you have?');
     const sendBtn = drawer.locator('.smith-send-action-btn');
     await expect(sendBtn).toHaveClass(/has-input/);
-    await page.screenshot({ path: `${ARTIFACT_DIR}/smith_active_input_audit.png`, fullPage: false });
+    await page.screenshot({ path: test.info().outputPath('smith_active_input_audit.png'), fullPage: false });
     await textarea.press('Enter');
 
     // Wait for the assistant response content to render
@@ -300,7 +290,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await page.waitForTimeout(300);
 
     // Capture screenshot of active Copilot conversation with tool trace
-    await page.screenshot({ path: `${ARTIFACT_DIR}/smith_conversation_audit.png`, fullPage: false });
+    await page.screenshot({ path: test.info().outputPath('smith_conversation_audit.png'), fullPage: false });
 
     // Switch to Debug & Analyze tab
     await smithTabs.nth(1).click();
@@ -308,7 +298,7 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await expect(drawer.locator('.smith-health-score')).toBeVisible();
 
     // Capture screenshot of Debug & Health scorecard
-    await page.screenshot({ path: `${ARTIFACT_DIR}/smith_debug_view_audit.png`, fullPage: false });
+    await page.screenshot({ path: test.info().outputPath('smith_debug_view_audit.png'), fullPage: false });
 
     // Switch back to Chat & Tools tab
     await smithTabs.first().click();
@@ -319,16 +309,16 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await expect(drawer).toBeHidden({ timeout: 5000 });
 
     // Test backward compatibility: visiting /ai?tab=chat automatically opens Smith Drawer
-    await page.goto('http://localhost:5173/ai?tab=chat');
+    await page.goto('/ai?tab=chat');
     await expect(page.locator('.smith-drawer')).toBeVisible({ timeout: 5000 });
     await page.locator('.smith-close-btn').click();
   });
 
   test('3. AI Architecture & MCP: architecture pipeline and client tabs', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
-    await page.goto('http://localhost:5173/ai');
+    await page.goto('/ai');
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Verify only 2 tabs exist
@@ -349,6 +339,6 @@ test.describe('AI Copilot & Autonomous Agent E2E Audit', () => {
     await expect(page.locator('code:has-text("/api/mcp")').first()).toBeVisible();
 
     // Take screenshot of Architecture tab
-    await page.screenshot({ path: `${ARTIFACT_DIR}/ai_mcp_architecture_audit.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath('ai_mcp_architecture_audit.png'), fullPage: true });
   });
 });
