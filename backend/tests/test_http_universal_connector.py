@@ -11,10 +11,61 @@ Verifies:
 - SafeHTTPClient execution with mock responses
 """
 
+from unittest.mock import AsyncMock
+
 import pytest
 import respx
 import httpx
 from app.connectors.http_connector import HTTPConnector, infer_json_schema
+
+
+@pytest.fixture
+def request_client(monkeypatch):
+    client = AsyncMock()
+    client.__aenter__.return_value = client
+    client.request.return_value = httpx.Response(200, json={})
+    monkeypatch.setattr("app.connectors.http_connector.get_safe_http_client", lambda: client)
+    return client
+
+
+@pytest.mark.parametrize(
+    ("params", "credentials", "headers", "query"),
+    [
+        ({"auth_type": "api_key", "auth_token": "key"}, {}, {"X-API-Key": "key"}, None),
+        ({"auth_type": "api_key", "auth_key_in": "query", "auth_key_name": "key"},
+         {"api_key": "stored"}, {}, {"key": "stored"}),
+        ({"auth_type": "oauth2"}, {"access_token": "oauth"}, {"Authorization": "Bearer oauth"}, None),
+        ({"auth_type": "none"}, {"api_key": "stored"}, {}, None),
+        ({"auth_type": "basic", "auth_username": "u", "auth_password": "p"},
+         {"api_key": "stored"}, {"Authorization": "Basic dTpw"}, None),
+        ({}, {"api_key": "legacy"}, {"Authorization": "Bearer legacy"}, None),
+    ],
+)
+async def test_auth_mode_controls_credential_placement(request_client, params, credentials, headers, query):
+    await HTTPConnector().op_execute(
+        "request", {"url": "https://api.example.com/items", **params},
+        {"credentials": {"http": credentials}},
+    )
+    options = request_client.request.await_args.kwargs
+    assert options["headers"] == headers
+    assert options["params"] == query
+
+
+async def test_paginated_request_preserves_first_http_failure(request_client):
+    request_client.request.side_effect = [
+        httpx.Response(200, json={"items": [1]}),
+        httpx.Response(403, json={"error": "denied"}),
+        httpx.Response(200, json={"items": [3]}),
+    ]
+    result = await HTTPConnector().op_execute("request", {
+        "url": "https://api.example.com/items", "paginate": True, "page_size": 1,
+        "max_pages": 3, "stop_when_short": False,
+    })
+    assert request_client.request.await_count == 2
+    assert result["success"] is False
+    assert result["output"]["status_code"] == 403
+    assert result["output"]["pagination"]["exhausted"] is False
+    assert result["output"]["body"] == [{"items": [1]}, {"error": "denied"}]
 
 
 @pytest.mark.asyncio
