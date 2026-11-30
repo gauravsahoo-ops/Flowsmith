@@ -138,6 +138,41 @@ def test_restored_credential_requires_the_encryption_key(tmp_path, monkeypatch):
             conn.exec_driver_sql(f'DROP DATABASE IF EXISTS "{tgt.rsplit("/", 1)[-1]}"')
 
 
+@requires_pg
+def test_failed_fresh_restore_preserves_previous_database(tmp_path):
+    from uuid import uuid4
+
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.engine import make_url
+
+    from app.config import get_settings
+    from app.dr import _admin_engine, _drop_db
+    from app.utils.backup import restore_backup
+
+    base = get_settings().database_url
+    name = "dr_rollback_" + uuid4().hex
+    admin = _admin_engine(base)
+    with admin.connect() as conn:
+        conn.exec_driver_sql(f'CREATE DATABASE "{name}"')
+    target = make_url(base).set(database=name)
+    engine = create_engine(target)
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("CREATE TABLE previous_data(id integer)")
+            conn.exec_driver_sql("INSERT INTO previous_data VALUES (42)")
+        dump = tmp_path / "incomplete.sql"
+        dump.write_text("CREATE TABLE partial_restore(id integer);\nSELECT 1/0;\n", encoding="utf-8")
+        with pytest.raises(RuntimeError, match="Restore failed"):
+            restore_backup(dump, dsn=target.render_as_string(hide_password=False), fresh=True)
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT id FROM previous_data")) == 42
+            assert conn.scalar(text("SELECT to_regclass('partial_restore')")) is None
+    finally:
+        engine.dispose()
+        _drop_db(admin, name)
+        admin.dispose()
+
+
 def test_backup_listing_and_retention_pruning(tmp_path):
     from datetime import UTC, datetime, timedelta
     import os

@@ -25,7 +25,6 @@ import os
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.main import app
 from tests.test_api.conftest import auth_headers, make_workflow, register
@@ -277,10 +276,8 @@ def test_restore_backup_never_spawns_a_shell(monkeypatch, tmp_path):
                                         "close": lambda s: None})()
         def wait(self, timeout=None):
             return 0
-        @property
-        def stderr(self):
-            import io
-            return io.BytesIO(b"")
+        def poll(self):
+            return 0
 
     monkeypatch.setattr(backup.subprocess, "Popen", FakeProc)
     # Hostile name WITHOUT Windows-illegal characters (the audit must run

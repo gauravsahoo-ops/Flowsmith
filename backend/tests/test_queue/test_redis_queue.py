@@ -12,7 +12,6 @@ from typing import Any
 import fakeredis
 import pytest
 
-from app.queue import QueueBackend, get_queue
 from app.queue import redis_queue as rq
 
 
@@ -131,3 +130,67 @@ def test_previous_worker_cannot_renew_or_complete_another_workers_claim(redis_qu
     monkeypatch.setattr(rq, "get_worker_id", lambda: "second")
     redis_queue.complete(job.id)
     assert redis_queue._conn.hget(key, "status") == "done"
+
+def test_repeated_resume_has_one_pending_delivery(redis_queue):
+    assert redis_queue.enqueue("resume_job", "resume_exec", _payload())
+    assert redis_queue.requeue("resume_exec", _payload("resumed"))
+    assert redis_queue.requeue("resume_exec", _payload("resumed again"))
+    assert redis_queue.claim().workflow_data["name"] == "resumed again"
+    assert redis_queue.claim() is None
+
+
+def test_enqueue_retry_after_lost_reply_has_one_delivery(redis_queue, monkeypatch):
+    pipe_type = type(redis_queue._conn.pipeline())
+    execute = pipe_type.execute
+    lost = False
+
+    def lose_first_reply(pipe, *args, **kwargs):
+        nonlocal lost
+        result = execute(pipe, *args, **kwargs)
+        if not lost:
+            lost = True
+            raise ConnectionError("lost response after commit")
+        return result
+
+    monkeypatch.setattr(pipe_type, "execute", lose_first_reply)
+    assert not redis_queue.enqueue("first_job", "one_execution", _payload())
+    assert not redis_queue.enqueue("second_job", "one_execution", _payload())
+    assert redis_queue.claim().id == "first_job"
+    assert redis_queue.claim() is None
+
+def test_sweep_cannot_republish_job_during_claim(redis_queue, monkeypatch):
+    assert redis_queue.enqueue("new_claim", "new_exec", _payload())
+    conn = redis_queue._conn
+    move = conn.lmove
+
+    def sweep_after_move(*args):
+        moved = move(*args)
+        if moved:
+            redis_queue.recover_stale(60)
+        return moved
+
+    monkeypatch.setattr(conn, "lmove", sweep_after_move)
+    assert redis_queue.claim().id == "new_claim"
+    assert redis_queue.claim() is None
+    assert conn.lrange(rq.PROCESSING_KEY, 0, -1) == ["new_claim"]
+
+
+def test_concurrent_sweeps_requeue_only_once(redis_queue, monkeypatch):
+    assert redis_queue.enqueue("stale_job", "stale_exec", _payload())
+    assert redis_queue.claim().id == "stale_job"
+    conn = redis_queue._conn
+    conn.hset(rq._meta_key("stale_job"), "heartbeat_at", "0")
+    pipe_type = type(conn.pipeline())
+    execute = pipe_type.execute
+    interleaved = False
+
+    def sweep_before_commit(pipe, *args, **kwargs):
+        nonlocal interleaved
+        if not interleaved:
+            interleaved = True
+            assert redis_queue.recover_stale(10) == 1
+        return execute(pipe, *args, **kwargs)
+
+    monkeypatch.setattr(pipe_type, "execute", sweep_before_commit)
+    assert redis_queue.recover_stale(10) == 0
+    assert conn.lrange(rq.QUEUE_KEY, 0, -1) == ["stale_job"]
