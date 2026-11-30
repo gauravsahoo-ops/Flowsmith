@@ -206,7 +206,8 @@ class TestDockerComposeNetworkBindingDefaults:
 class TestDisasterRecoveryAndBackupCLI:
     """Validates real backup creation, listing, and streaming restore operations."""
 
-    def test_docker_transport_uses_container_side_port(self, monkeypatch):
+    @pytest.mark.parametrize("mode", ["docker", "auto"])
+    def test_docker_transport_uses_container_side_port(self, monkeypatch, mode):
         from app.utils import backup
 
         settings = Settings(
@@ -214,19 +215,44 @@ class TestDisasterRecoveryAndBackupCLI:
             credentials_encryption_key=Fernet.generate_key().decode(),
             jwt_secret="secure-high-entropy-production-secret-min-32-chars",
             database_url="postgresql://u:p@127.0.0.1:55432/automate_test",
-            pg_client_mode="docker",
+            pg_client_mode=mode,
             pg_docker_container="flowsmith-test-postgres",
         )
         monkeypatch.setattr(backup, "get_settings", lambda: settings)
 
-        base, _env = backup._base_cmd(
-            "pg_dump", "postgresql://u:p@127.0.0.1:55432/automate_test"
+        monkeypatch.setattr(backup, "_local_client_available", lambda tool: False)
+        base, env = backup._base_cmd(
+            "pg_dump", "postgresql://u:p%40test@127.0.0.1:55432/automate_test"
         )
 
+        assert env["PGPASSWORD"] == "p@test"
+        assert base[base.index("-h") + 1] == "localhost"
         assert base[:2] == ["docker", "exec"]
         assert "flowsmith-test-postgres" in base
         assert "pg_dump" in base
         assert base[base.index("-p") + 1] == "5432"
+
+    @pytest.mark.parametrize("exit_code", [0, 1])
+    def test_replacing_backup_only_publishes_success(self, tmp_path, monkeypatch, exit_code):
+        import gzip
+        import sys
+
+        from app.utils import backup
+
+        target = tmp_path / "daily.sql.gz"
+        target.write_bytes(gzip.compress(b"previous dump"))
+        script = (
+            "import sys; sys.stdout.buffer.write(b'new dump'); "
+            "sys.stderr.write('diagnostic'); sys.exit(" + str(exit_code) + ")"
+        )
+        monkeypatch.setattr(backup, "_base_cmd", lambda *args: ([sys.executable, "-c", script], {}))
+        if exit_code:
+            with pytest.raises(RuntimeError, match="diagnostic"):
+                create_backup("daily", dsn="postgresql://localhost/test", out_dir=tmp_path)
+        else:
+            assert create_backup("daily", dsn="postgresql://localhost/test", out_dir=tmp_path) == target
+        assert gzip.decompress(target.read_bytes()) == (b"previous dump" if exit_code else b"new dump")
+        assert list(tmp_path.iterdir()) == [target]
 
     def test_backup_and_prune_lifecycle(self, tmp_path):
         dump_path = create_backup("lifecycle_test", out_dir=tmp_path)
