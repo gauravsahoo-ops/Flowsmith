@@ -250,16 +250,15 @@ class QueueWorker:
         return True
 
     async def _heartbeat(self, job_id: str) -> None:
-        while not self._stop.is_set():
+        # Shutdown stops new claims. The active job retains its lease until
+        # consume_once finishes it and cancels this task.
+        while True:
             _touch_alive_marker()
             try:
                 self.queue.heartbeat(job_id)
             except Exception:
                 logger.exception("heartbeat failed for %s", job_id)
-            try:
-                await asyncio.wait_for(self._stop.wait(), timeout=self.heartbeat_s)
-            except asyncio.TimeoutError:
-                pass
+            await asyncio.sleep(self.heartbeat_s)
 
     async def run_forever(self) -> None:
         """Main loop for a standalone worker process."""

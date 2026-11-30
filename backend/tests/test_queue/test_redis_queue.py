@@ -111,3 +111,23 @@ def test_recover_stale_treats_future_heartbeat_as_stale(redis_queue):
     job = redis_queue.claim()
     redis_queue._conn.hset(rq._meta_key(job.id), "heartbeat_at", str(time.time() + 100))
     assert redis_queue.recover_stale(stale_after_s=60) == 1  # clock skew -> stale
+
+
+def test_previous_worker_cannot_renew_or_complete_another_workers_claim(redis_queue, monkeypatch):
+    monkeypatch.setattr(rq, "get_worker_id", lambda: "first")
+    assert redis_queue.enqueue("job_moved", "exec_moved", _payload())
+    job = redis_queue.claim()
+    key = rq._meta_key(job.id)
+    redis_queue._conn.hset(key, "heartbeat_at", "0")
+    assert redis_queue.recover_stale(1) == 1
+    monkeypatch.setattr(rq, "get_worker_id", lambda: "second")
+    assert redis_queue.claim().id == job.id
+    current = redis_queue._conn.hgetall(key)
+    monkeypatch.setattr(rq, "get_worker_id", lambda: "first")
+    redis_queue.heartbeat(job.id)
+    redis_queue.complete(job.id)
+    assert redis_queue._conn.hgetall(key) == current
+    assert redis_queue._conn.lrange(rq.PROCESSING_KEY, 0, -1) == [job.id]
+    monkeypatch.setattr(rq, "get_worker_id", lambda: "second")
+    redis_queue.complete(job.id)
+    assert redis_queue._conn.hget(key, "status") == "done"

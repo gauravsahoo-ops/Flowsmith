@@ -194,16 +194,27 @@ class RedisJobQueue(QueueBackend):
     def _promote_due_scheduled(self) -> None:
         """Move scheduled (backoff-delayed) jobs whose retry time has
         passed back onto the FIFO queue."""
+        from redis.exceptions import WatchError
+
         now = time.time()
-        due = self._conn.zrangebyscore(SCHEDULED_KEY, "-inf", now)
-        if not due:
+        if not self._conn.zcount(SCHEDULED_KEY, "-inf", now):
             return
-        pipe = self._conn.pipeline()
-        pipe.zrem(SCHEDULED_KEY, *due)  # type: ignore[arg-type]
-        # Re-push oldest-scheduled first to keep FIFO ordering stable.
-        for job_id in sorted(due):
-            pipe.lpush(QUEUE_KEY, str(job_id))
-        pipe.execute()
+        with self._conn.pipeline() as pipe:
+            pipe.watch(SCHEDULED_KEY)
+            # Redis returns retries in due-time order. Bound each promotion
+            # so a long outage cannot produce an unbounded transaction.
+            due = cast(list[str], pipe.zrangebyscore(SCHEDULED_KEY, "-inf", now, start=0, num=500))
+            if not due:
+                return
+            pipe.multi()
+            pipe.zrem(SCHEDULED_KEY, *due)
+            pipe.lpush(QUEUE_KEY, *due)
+            try:
+                pipe.execute()
+            except WatchError:
+                # Another worker changed the schedule. The next poll picks
+                # up any due entries that remain.
+                return
 
     def claim(self) -> QueueJob | None:
         self._promote_due_scheduled()
@@ -246,33 +257,38 @@ class RedisJobQueue(QueueBackend):
         )
 
     def complete(self, job_id: str, status: str = _DONE, error: dict | None = None) -> None:
-        from app.config import get_settings
-
-        execution_id = str(self._conn.hget(_meta_key(job_id), "execution_id") or "")
-        terminal = status in (_DONE, _FAILED)
-        pipe = self._conn.pipeline()
-        pipe.lrem(PROCESSING_KEY, 0, job_id)
-        pipe.zrem(SCHEDULED_KEY, job_id)
-        pipe.hset(
-            _meta_key(job_id),
-            mapping=cast(Any, {
-                "status": status,
-                "finished_at": _now(),
-                "error": json.dumps(error) if error else "",
-            }),
-        )
-        if terminal:
-            # Terminal bookkeeping may be evicted once the TTL passes: the
-            # executions table is the authoritative record (spec 25.3).
-            ttl = max(int(get_settings().redis_job_meta_ttl_s), 1)
-            pipe.expire(_meta_key(job_id), ttl)
-            if execution_id:
-                pipe.srem(EXECS_KEY, execution_id)
-                pipe.hdel(f"{META_PREFIX}exec_to_job", execution_id)
-        pipe.execute()
+        self._update_owned_claim(job_id, status=status, error=error)
 
     def heartbeat(self, job_id: str) -> None:
-        self._conn.hset(_meta_key(job_id), "heartbeat_at", _now())
+        self._update_owned_claim(job_id)
+
+    def _update_owned_claim(self, job_id: str, *, status: str | None = None, error: dict | None = None) -> None:
+        key = _meta_key(job_id)
+        worker = get_worker_id()
+
+        def write(pipe):
+            current_status, owner, execution_id = pipe.hmget(key, "status", "claimed_by", "execution_id")
+            if current_status != _CLAIMED or owner != worker:
+                return
+            pipe.multi()
+            if status is None:
+                pipe.hset(key, "heartbeat_at", _now())
+                return
+            pipe.lrem(PROCESSING_KEY, 0, job_id)
+            pipe.zrem(SCHEDULED_KEY, job_id)
+            pipe.hset(key, mapping={
+                "status": status, "finished_at": _now(),
+                "error": json.dumps(error) if error else "",
+            })
+            if status in (_DONE, _FAILED):
+                pipe.expire(key, max(int(get_settings().redis_job_meta_ttl_s), 1))
+                if execution_id:
+                    pipe.srem(EXECS_KEY, execution_id)
+                    pipe.hdel(f"{META_PREFIX}exec_to_job", execution_id)
+
+        # Redis retries the read and the ownership check if recovery or a
+        # new owner changes this job before the transaction commits.
+        self._conn.transaction(write, key)
 
     def recover_stale(self, stale_after_s: float) -> int:
         from app.config import get_settings

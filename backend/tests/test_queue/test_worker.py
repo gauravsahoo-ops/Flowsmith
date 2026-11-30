@@ -340,6 +340,38 @@ def test_worker_heartbeat_refreshes_claim(db_and_queue):
         db.close()
 
 
+def test_standalone_worker_renews_active_claim_during_shutdown(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from app.queue import QueueBackend, QueueJob
+
+    marker = tmp_path / "worker_alive"
+    monkeypatch.setattr("app.queue.worker._alive_marker_path", lambda: marker)
+
+    async def scenario():
+        queue = Mock(spec=QueueBackend)
+        job = QueueJob(id="job_drain", execution_id="exec_drain", payload={})
+        queue.claim.return_value = job
+        worker = QueueWorker(queue=queue, event_sink=lambda ev: None, heartbeat_s=0.01)
+        renewed = asyncio.Event()
+        queue.heartbeat.side_effect = lambda job_id: renewed.set()
+
+        async def finish_active_job(job, sink):
+            await renewed.wait()
+            renewed.clear()
+            worker.stop()
+            await asyncio.wait_for(renewed.wait(), timeout=1)
+            return "success"
+
+        monkeypatch.setattr("app.queue.worker.run_job", finish_active_job)
+        await asyncio.wait_for(worker.run_forever(), timeout=3)
+        queue.claim.assert_called_once_with()
+        queue.complete.assert_called_once_with(job.id, DONE)
+        assert not marker.exists()
+
+    asyncio.run(scenario())
+
+
 def test_alive_marker_refreshes_only_when_worker_created_it(tmp_path, monkeypatch):
     """The liveness probe must not be fooled by a stale marker file.
 
