@@ -247,7 +247,7 @@ def _run_alembic_upgrade() -> None:
         else:
             raise RuntimeError(f"alembic.ini not found at {ini_path}; cannot migrate.")
     cfg = Config(str(ini_path))
-    cfg.set_main_option("sqlalchemy.url", engine.url.render_as_string(hide_password=False))
+    cfg.attributes["connection_url"] = engine.url
     import app.models  # noqa: F401  (register all tables before compare)
 
     with _migration_thread_lock:
