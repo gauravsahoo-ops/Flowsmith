@@ -1,16 +1,15 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const API = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:8000';
 
 async function seedSession(page: any) {
   const email = `a11y_${Date.now()}_${Math.random().toString(36).slice(2, 8)}@example.com`;
   const password = 'P@ssword1';
-  const reg = await page.request.post(`${API}/api/auth/register`, {
+  const reg = await page.request.post(`/api/auth/register`, {
     data: { email, password },
   });
   if (!reg.ok()) throw new Error(`register failed ${reg.status()}: ${await reg.text()}`);
-  const login = await page.request.post(`${API}/api/auth/login`, {
+  const login = await page.request.post(`/api/auth/login`, {
     data: { email, password },
   });
   const payload = await login.json();

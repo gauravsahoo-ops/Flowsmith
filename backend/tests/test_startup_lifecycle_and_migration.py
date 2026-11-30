@@ -60,6 +60,8 @@ def test_migration_idempotent_skip():
     ) as mock_upgrade:
         _run_alembic_upgrade()
         mock_upgrade.assert_called_once()
+        from app import db
+        assert mock_upgrade.call_args.args[0].attributes["connection_url"] == db.engine.url
 
 
 def test_alembic_env_advisory_locking():
@@ -78,12 +80,14 @@ def test_alembic_env_advisory_locking():
     mock_engine.connect.return_value.__enter__.return_value = mock_conn
 
     mock_alembic_config = MagicMock()
+    explicit_url = "postgresql+psycopg://probe:encoded%25value@localhost/probe"
+    mock_alembic_config.attributes = {"connection_url": explicit_url}
     mock_alembic_config.config_file_name = None
     mock_alembic_config.get_section.return_value = {}
 
     with patch.object(alembic.context, "config", mock_alembic_config, create=True), patch(
         "sqlalchemy.engine_from_config", return_value=mock_engine
-    ), patch.object(
+    ) as make_engine, patch.object(
         alembic.context, "is_offline_mode", return_value=False, create=True
     ), patch.object(
         alembic.context, "configure", create=True
@@ -95,7 +99,8 @@ def test_alembic_env_advisory_locking():
         spec.loader.exec_module(alembic_env)
 
         executed_sqls = [str(call[0][0]) for call in mock_conn.execute.call_args_list if call[0]]
-        assert any(f"pg_try_advisory_lock({FLOWSMITH_MIGRATION_LOCK_ID})" in sql for sql in executed_sqls)
+        assert make_engine.call_args.args[0]["sqlalchemy.url"] == explicit_url
+        assert any(f"pg_advisory_lock({FLOWSMITH_MIGRATION_LOCK_ID})" in sql for sql in executed_sqls)
         assert any(f"pg_advisory_unlock({FLOWSMITH_MIGRATION_LOCK_ID})" in sql for sql in executed_sqls)
         mock_configure.assert_called_once()
         mock_run.assert_called_once()

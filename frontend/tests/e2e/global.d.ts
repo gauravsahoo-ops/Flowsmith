@@ -5,6 +5,8 @@
 interface WfStoreWorkflow {
   id: string;
   name: string;
+  active?: boolean;
+  status?: string;
 }
 
 interface WfStoreNode {
@@ -55,10 +57,11 @@ interface WfStoreState {
 
 interface WfStore {
   getState(): WfStoreState;
+  setState(state: Partial<WfStoreState>): void;
 }
 
 interface UiStoreState {
-  openNodeEditor?: (nodeId: string) => void;
+  openNodeEditor?: (nodeId: string, tab?: string) => void;
   closeNodeEditor?: () => void;
   [key: string]: unknown;
 }
@@ -71,6 +74,7 @@ declare global {
   interface Window {
     __wfStore: WfStore;
     __uiStore: UiStore;
+    __credentialStore?: { getState(): { loaded: boolean } };
     __executionStore?: unknown;
     __execStore?: unknown;
   }

@@ -1,7 +1,6 @@
 /// <reference path="./global.d.ts" />
 import { test, expect } from '@playwright/test';
 
-const API = 'http://localhost:8000';
 
 function auth(token: string) {
   return { Authorization: `Bearer ${token}` };
@@ -13,14 +12,14 @@ test.describe('Step-through Execution (Previous & Execute Step)', () => {
     const password = 'P@ssword1';
 
     // 1. Register & login via API
-    await page.request.post(`${API}/api/auth/register`, { data: { email, password } });
-    const lr = await page.request.post(`${API}/api/auth/login`, { data: { email, password } });
+    await page.request.post(`/api/auth/register`, { data: { email, password } });
+    const lr = await page.request.post(`/api/auth/login`, { data: { email, password } });
     const { data: { token } } = await lr.json();
     const headers = auth(token);
 
     // 2. Create the 3-node test workflow directly via API for determinism
     const wfId = `wf_step_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const createRes = await page.request.post(`${API}/api/workflows`, {
+    const createRes = await page.request.post(`/api/workflows`, {
       headers,
       data: {
         id: wfId,
@@ -55,12 +54,12 @@ test.describe('Step-through Execution (Previous & Execute Step)', () => {
     expect(createRes.ok()).toBeTruthy();
 
     // 3. Set token in localStorage and navigate to the workflow editor
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
     await page.reload();
     await page.waitForLoadState('networkidle').catch(() => {});
 
-    await page.goto(`http://localhost:5173/workflows/${wfId}`);
+    await page.goto(`/workflows/${wfId}`);
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Wait for the store and workflow to be loaded

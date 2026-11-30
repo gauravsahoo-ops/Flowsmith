@@ -108,6 +108,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
+      - name: Typecheck
+        run: npx tsc --noEmit
       - name: Unit Tests
         run: npx vitest run --coverage
       - name: Upload coverage report
@@ -130,10 +132,10 @@ jobs:
         env:
           POSTGRES_USER: automate
           POSTGRES_PASSWORD: automate
-          POSTGRES_DB: automate
+          POSTGRES_DB: flowsmith_e2e
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U automate -d automate"
+          --health-cmd "pg_isready -U automate -d flowsmith_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -146,7 +148,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://automate:automate@localhost:5432/automate
+      DATABASE_URL: postgresql://automate:automate@localhost:5432/flowsmith_e2e
+      E2E_DATABASE_URL: postgresql://automate:automate@localhost:5432/flowsmith_e2e
       REDIS_URL: redis://localhost:6379/0
       PUBLIC_URL: http://localhost:8000
       JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
@@ -176,17 +179,6 @@ jobs:
           alembic upgrade head
           alembic downgrade -1
           alembic upgrade head
-      - name: Start backend server
-        working-directory: backend
-        run: |
-          python -m app.serve &
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:8000/api/health >/dev/null 2>&1; then
-              echo "Backend ready"
-              break
-            fi
-            sleep 2
-          done
       - name: Install Playwright browsers
         working-directory: frontend
         run: npx playwright install --with-deps chromium

@@ -17,8 +17,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, text, update
+from sqlalchemy import or_, select, text, update
 
+from app.config import get_settings
 from app.db import get_session
 from app.models import Job
 from app.models.job import CLAIMED, DONE, FAILED, QUEUED
@@ -38,26 +39,13 @@ CLAIM_SQL = text(
         FOR UPDATE SKIP LOCKED
     )
     UPDATE jobs
-    SET status = :claimed, claimed_by = :worker, claimed_at = :now,
+    SET status = :claimed, claimed_by = :worker, claimed_at = :now, heartbeat_at = :now,
         attempts = attempts + 1
     FROM next
     WHERE jobs.id = next.id
     RETURNING jobs.id
     """
 )
-
-# Poison-job guard: once a job exhausts its attempts (claims without a
-# completing run — i.e. repeated worker crashes / stalled nodes), stop
-# recycling it: fail the job AND its authoritative execution row.
-SELECT_STALE_SQL = text(
-    """
-    SELECT id, execution_id, attempts FROM jobs
-    WHERE status = :claimed AND (heartbeat_at IS NULL OR heartbeat_at < :cutoff)
-    ORDER BY created_at, id
-    LIMIT 500
-    """
-)
-
 
 @register_queue
 class DbJobQueue(QueueBackend):
@@ -84,27 +72,22 @@ class DbJobQueue(QueueBackend):
         (durable resume). Keeps job ids stable across resumes."""
         db = get_session()
         try:
-            row = db.query(Job).filter(Job.execution_id == execution_id).first()
-            if row is None:
-                return False
-            # Never reset a job a live worker is actively heartbeating —
-            # that would double-execute. Fresh claims refuse the resume;
-            # stale claims are recover_stale's territory.
-            if (
-                row.status == CLAIMED
-                and row.heartbeat_at is not None
-                and row.heartbeat_at > datetime.now(UTC) - timedelta(seconds=60)
-            ):
-                return False
-            row.status = QUEUED
-            row.payload = payload
-            row.claimed_by = None
-            row.claimed_at = None
-            row.heartbeat_at = None
-            row.error = None
-            row.finished_at = None
+            # Put the freshness check in the write. A concurrent claim or
+            # heartbeat can arrive while a resume request is in flight.
+            cutoff = datetime.now(UTC) - timedelta(seconds=get_settings().worker_stale_seconds)
+            changed = db.query(Job).filter(
+                Job.execution_id == execution_id,
+                or_(Job.status != CLAIMED, Job.heartbeat_at.is_(None), Job.heartbeat_at <= cutoff),
+            ).update(
+                {
+                    Job.status: QUEUED, Job.payload: payload, Job.claimed_by: None,
+                    Job.claimed_at: None, Job.heartbeat_at: None, Job.error: None,
+                    Job.finished_at: None,
+                },
+                synchronize_session=False,
+            )
             db.commit()
-            return True
+            return bool(changed)
         except Exception:
             db.rollback()
             return False
@@ -152,6 +135,7 @@ class DbJobQueue(QueueBackend):
                     Job.status: CLAIMED,
                     Job.claimed_by: get_worker_id(),
                     Job.claimed_at: now,
+                    Job.heartbeat_at: now,
                     Job.attempts: Job.attempts + 1,
                 },
                 synchronize_session=False,
@@ -193,42 +177,30 @@ class DbJobQueue(QueueBackend):
     def complete(self, job_id: str, status: str = DONE, error: dict | None = None) -> None:
         db = get_session()
         try:
-            row = db.get(Job, job_id)
-            if row is not None and row.status not in (DONE, FAILED):
-                # Fence: if a stale claim was requeued and re-claimed by
-                # another worker, the old worker must not close the job out
-                # from under the new run.
-                if row.status == CLAIMED and row.claimed_by is not None and row.claimed_by != get_worker_id():
-                    logger.warning(
-                        "queue.db: refusing stale complete of %s (owned by %s)",
-                        job_id, row.claimed_by,
-                    )
-                    return
-                row.status = status
-                row.finished_at = datetime.now(UTC)
-                row.error = error
-                db.commit()
+            db.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == CLAIMED,
+                       or_(Job.claimed_by.is_(None), Job.claimed_by == get_worker_id()))
+                .values(status=status, finished_at=datetime.now(UTC), error=error)
+            )
+            db.commit()
         finally:
             db.close()
 
     def heartbeat(self, job_id: str) -> None:
         db = get_session()
         try:
-            row = db.get(Job, job_id)
-            # Only the current owner refreshes: a pre-stale worker must not
-            # heartbeat a claim that was requeued and re-claimed elsewhere.
-            if (
-                row is not None
-                and row.status == CLAIMED
-                and (row.claimed_by is None or row.claimed_by == get_worker_id())
-            ):
-                row.heartbeat_at = datetime.now(UTC)
-                db.commit()
+            db.execute(
+                update(Job)
+                .where(Job.id == job_id, Job.status == CLAIMED,
+                       or_(Job.claimed_by.is_(None), Job.claimed_by == get_worker_id()))
+                .values(heartbeat_at=datetime.now(UTC))
+            )
+            db.commit()
         finally:
             db.close()
 
     def recover_stale(self, stale_after_s: float) -> int:
-        from app.config import get_settings
         from app.queue import retry_delay_s
 
         settings = get_settings()
@@ -236,71 +208,61 @@ class DbJobQueue(QueueBackend):
         try:
             now = datetime.now(UTC)
             cutoff = now - timedelta(seconds=stale_after_s)
+            stale = or_(Job.heartbeat_at.is_(None), Job.heartbeat_at < cutoff)
             stale_rows = db.execute(
-                SELECT_STALE_SQL,
-                {"claimed": CLAIMED, "cutoff": cutoff},
+                select(Job.id, Job.execution_id, Job.attempts)
+                .where(Job.status == CLAIMED, stale)
+                .order_by(Job.created_at, Job.id)
+                .limit(500)
             ).all()
-            if not stale_rows:
-                return 0
-            exhausted_ids: list[str] = []
-            requeue_updates: dict[str, datetime | None] = {}
+            exhausted_executions: list[str] = []
+            requeued_count = 0
+            error = {
+                "code": "MAX_ATTEMPTS_EXCEEDED",
+                "message": (
+                    f"Job exceeded {settings.queue_max_attempts} claim attempts "
+                    "without completing (worker crashes or stalled execution)."
+                ),
+            }
             for job_id, execution_id, attempts in stale_rows:
-                if int(attempts) >= settings.queue_max_attempts:
-                    exhausted_ids.append(str(job_id))
-                    continue
-                delay_s = retry_delay_s(int(attempts))
-                requeue_updates[str(job_id)] = (
-                    now + timedelta(seconds=delay_s) if delay_s > 0 else None
+                # A heartbeat, completion or new claim may have won since
+                # the scan. Recheck the lease in the update itself.
+                claim = db.query(Job).filter(
+                    Job.id == job_id, Job.status == CLAIMED, Job.attempts == attempts, stale
                 )
-            if exhausted_ids:
-                exec_map = {
-                    str(job_id): str(exec_id)
-                    for job_id, exec_id, _ in stale_rows
-                    if str(job_id) in set(exhausted_ids)
-                }
-                error = {
-                    "code": "MAX_ATTEMPTS_EXCEEDED",
-                    "message": (
-                        f"Job exceeded {settings.queue_max_attempts} claim attempts "
-                        "without completing (worker crashes or stalled execution)."
-                    ),
-                }
-                with db.begin_nested():
-                    db.query(Job).filter(Job.id.in_(exhausted_ids)).update(
+                if attempts >= settings.queue_max_attempts:
+                    if claim.update(
                         {Job.status: FAILED, Job.finished_at: now, Job.error: error},
                         synchronize_session=False,
-                    )
-                    from app.models import Execution
-
-                    for exec_id in exec_map.values():
-                        db.execute(
-                            update(Execution)
-                            .where(
-                                Execution.id == exec_id,
-                                Execution.status.in_(("queued", "running", "cancelling")),
-                            )
-                            .values(status="failed", finished_at=now, error=error)
-                        )
-                db.commit()
-                logger.warning(
-                    "queue.db: %d job(s) terminally failed after %d attempts: %s",
-                    len(exhausted_ids), settings.queue_max_attempts, exhausted_ids,
+                    ):
+                        exhausted_executions.append(execution_id)
+                    continue
+                delay_s = retry_delay_s(attempts)
+                requeued_count += claim.update(
+                    {
+                        Job.status: QUEUED, Job.claimed_by: None, Job.claimed_at: None,
+                        Job.heartbeat_at: None,
+                        Job.next_retry_at: now + timedelta(seconds=delay_s) if delay_s else None,
+                    },
+                    synchronize_session=False,
                 )
-            requeued_count = 0
-            if requeue_updates:
-                for job_id, next_retry_at in requeue_updates.items():
-                    db.query(Job).filter(Job.id == job_id, Job.status == CLAIMED).update(
-                        {
-                            Job.status: QUEUED,
-                            Job.claimed_by: None,
-                            Job.claimed_at: None,
-                            Job.heartbeat_at: None,
-                            Job.next_retry_at: next_retry_at,
-                        },
-                        synchronize_session=False,
+            if exhausted_executions:
+                from app.models import Execution
+
+                db.execute(
+                    update(Execution)
+                    .where(
+                        Execution.id.in_(exhausted_executions),
+                        Execution.status.in_(("queued", "running", "cancelling")),
                     )
-                db.commit()
-                requeued_count = len(requeue_updates)
+                    .values(status="failed", finished_at=now, error=error)
+                )
+            db.commit()
+            if exhausted_executions:
+                logger.warning(
+                    "queue.db: %d execution(s) terminally failed after %d attempts: %s",
+                    len(exhausted_executions), settings.queue_max_attempts, exhausted_executions,
+                )
             return requeued_count
         finally:
             db.close()

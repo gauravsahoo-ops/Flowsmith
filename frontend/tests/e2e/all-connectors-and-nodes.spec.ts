@@ -3,22 +3,16 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { execSync } from 'node:child_process';
+import { createTestToken } from './auth';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const catalogData = JSON.parse(readFileSync(join(__dirname, '../../src/all_catalog_items.json'), 'utf-8'));
 
 async function setupTestUser(page: import('@playwright/test').Page) {
-  const token = execSync('python tests/e2e/get_token.py', {
-    cwd: join(__dirname, '../..'),
-    encoding: 'utf-8',
-  })
-    .trim()
-    .split(/\r?\n/)
-    .pop()!;
+  const token = await createTestToken(page.request);
 
-  const wfRes = await page.request.post('http://localhost:8000/api/workflows', {
+  const wfRes = await page.request.post('/api/workflows', {
     headers: { Authorization: `Bearer ${token}` },
     data: { name: `Audit Workflow ${Date.now()}` },
   });
@@ -29,7 +23,7 @@ async function setupTestUser(page: import('@playwright/test').Page) {
     localStorage.setItem('mat_token', t);
   }, token);
 
-  await page.goto(`http://localhost:5173/workflows/${wfId}`);
+  await page.goto(`/workflows/${wfId}`);
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
 
@@ -216,7 +210,7 @@ test.describe('Exhaustive Connectors & Nodes Audit', () => {
     const httpId = await page.evaluate(() => {
       const store = window.__wfStore.getState();
       const id = store.addNode('http_request', { x: 500, y: 120 });
-      store.updateNode(id, { parameters: { url: 'http://127.0.0.1:8181/get', method: 'GET' } });
+      store.updateNode(id, { parameters: { url: 'http://127.0.0.1:18181/get', method: 'GET' } });
       return id;
     });
 
@@ -258,7 +252,7 @@ test.describe('Exhaustive Connectors & Nodes Audit', () => {
     let execution: any = null;
     for (let i = 0; i < 60; i += 1) {
       const res = await page.request.get(
-        `http://localhost:8000/api/executions?workflow_id=${wfId}&pageSize=5`,
+        `/api/executions?workflow_id=${wfId}&pageSize=5`,
         { headers },
       );
       const list = (await res.json()).data || [];
@@ -270,7 +264,7 @@ test.describe('Exhaustive Connectors & Nodes Audit', () => {
     expect(execution.status).toBe('success');
 
     const detailRes = await page.request.get(
-      `http://localhost:8000/api/executions/${execution.id}`,
+      `/api/executions/${execution.id}`,
       { headers },
     );
     const detail = (await detailRes.json()).data;

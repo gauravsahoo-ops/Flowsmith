@@ -85,6 +85,26 @@ def test_redis_backoff_schedules_delayed_job(monkeypatch, redis_queue):
     assert promoted.attempts == 3
 
 
+def test_concurrent_retry_promotion_preserves_order_and_uniqueness(monkeypatch, redis_queue):
+    conn = redis_queue._conn
+    conn.zadd(rq.SCHEDULED_KEY, {"z_earlier": 1, "a_later": 2})
+    pipeline_class = type(conn.pipeline())
+    execute = pipeline_class.execute
+    interleaved = False
+
+    def execute_with_second_worker(pipe, *args, **kwargs):
+        nonlocal interleaved
+        if not interleaved:
+            interleaved = True
+            redis_queue._promote_due_scheduled()
+        return execute(pipe, *args, **kwargs)
+
+    monkeypatch.setattr(pipeline_class, "execute", execute_with_second_worker)
+    redis_queue._promote_due_scheduled()
+    assert conn.zcard(rq.SCHEDULED_KEY) == 0
+    assert conn.rpop(rq.QUEUE_KEY, 10) == ["z_earlier", "a_later"]
+
+
 def test_redis_complete_sets_ttl(monkeypatch, redis_queue):
     monkeypatch.setattr(get_settings(), "redis_job_meta_ttl_s", 5)
     assert redis_queue.enqueue("job_c", "exec_c", _payload())

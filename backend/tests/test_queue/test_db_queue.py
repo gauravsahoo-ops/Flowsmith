@@ -124,9 +124,32 @@ def test_recover_stale_requeues(db_queue):
 def test_recover_stale_skips_fresh_claims(db_queue):
     assert db_queue.enqueue("job_a", "exec_a", _payload())
     job = db_queue.claim()
+    assert db_queue.recover_stale(stale_after_s=60) == 0
     db_queue.heartbeat(job.id)
     assert db_queue.recover_stale(stale_after_s=60) == 0
     assert db_queue.claim() is None
+
+
+def test_previous_owner_cannot_complete_a_reclaimed_job(db_queue, monkeypatch):
+    from app.queue import db_queue as queue_module
+
+    monkeypatch.setattr(queue_module, "get_worker_id", lambda: "worker_1")
+    assert db_queue.enqueue("job_a", "exec_a", _payload())
+    first = db_queue.claim()
+    assert db_queue.recover_stale(stale_after_s=0) == 1
+    monkeypatch.setattr(queue_module, "get_worker_id", lambda: "worker_2")
+    second = db_queue.claim()
+    assert second.id == first.id
+
+    monkeypatch.setattr(queue_module, "get_worker_id", lambda: "worker_1")
+    db_queue.complete(first.id)
+
+    from app.db import get_session
+
+    with get_session() as db:
+        row = db.get(Job, second.id)
+        assert row.status == "claimed"
+        assert row.claimed_by == "worker_2"
 
 
 def test_failed_job_is_terminal(db_queue):

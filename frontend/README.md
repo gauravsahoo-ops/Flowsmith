@@ -1,5 +1,13 @@
 # React + Vite
 
+## Browser tests
+
+Create a disposable local PostgreSQL database named `flowsmith_e2e` or
+`flowsmith_e2e_<suffix>`. Set `E2E_DATABASE_URL` to its PostgreSQL URL.
+Run `npx playwright install chromium` and `npm test` from this directory.
+Playwright starts the test UI on port 15173, the API on 18000 and the two
+connector stubs on 18181 and 18182. All four ports must be free.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

@@ -256,16 +256,23 @@ class HTTPConnector(ConnectorSDK, ConnectorOperations):
         # Resolve credentials from context or params
         creds = (context or {}).get("credentials", {}).get("http", {}) if context else {}
         auth_type = params.auth_type or creds.get("auth_type")
+        if auth_type is None:
+            if params.auth_token or creds.get("api_key"):
+                auth_type = "bearer"
+            elif params.auth_username and params.auth_password:
+                auth_type = "basic"
 
         # Query params dict
         query_params: dict[str, Any] = dict(params.query_params)
 
         # Apply Authentication
-        if auth_type == "bearer" or creds.get("api_key") or params.auth_token:
-            token = params.auth_token or creds.get("api_key") or creds.get("access_token")
+        if auth_type in ("bearer", "oauth2"):
+            token = params.auth_token or creds.get("access_token")
+            if auth_type == "bearer":
+                token = params.auth_token or creds.get("api_key") or token
             if token:
                 req_headers["Authorization"] = f"Bearer {token}"
-        elif auth_type == "basic" or (params.auth_username and params.auth_password):
+        elif auth_type == "basic":
             user = params.auth_username or creds.get("username", "")
             pwd = params.auth_password or creds.get("password", "")
             import base64
@@ -387,6 +394,8 @@ class HTTPConnector(ConnectorSDK, ConnectorOperations):
                         "status_code": last_status_code,
                         "body": parsed_body,
                     })
+                    if last_status_code >= 400:
+                        break
 
                     # Stop conditions, so a short final page or a missing cursor
                     # does not turn into a run of empty requests.
@@ -426,7 +435,7 @@ class HTTPConnector(ConnectorSDK, ConnectorOperations):
 
             # The retry loop above only breaks out of itself; stop the page
             # walk here rather than re-sending an identical request.
-            if exhausted:
+            if exhausted or last_status_code >= 400:
                 break
 
         # Assemble Output

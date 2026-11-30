@@ -3,7 +3,7 @@ from pathlib import Path
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 
 from alembic import context
 
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import logging
 from app.config import get_settings
-from app.db import Base, FLOWSMITH_MIGRATION_LOCK_ID
+from app.db import Base, FLOWSMITH_MIGRATION_LOCK_ID, _normalize_db_url
 
 logger = logging.getLogger("flowsmith.alembic")
 
@@ -30,10 +30,9 @@ from app.models import (  # noqa: F401
 # access to the values within the .ini file in use.
 config = context.config
 
-# Set the database URL from the app's config
-settings = get_settings()
-db_url = settings.database_url.strip() if settings.database_url else ""
-config.set_main_option("sqlalchemy.url", db_url)
+# Programmatic callers may be migrating a different database from the CLI
+# default. Passing the URL directly also preserves percent-encoded credentials.
+db_url = config.attributes.get("connection_url") or _normalize_db_url(get_settings().database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -57,9 +56,8 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
-        url=url,
+        url=db_url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -72,10 +70,8 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode with PostgreSQL advisory locking."""
-    import time
-
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        {**config.get_section(config.config_ini_section, {}), "sqlalchemy.url": db_url},
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
@@ -85,58 +81,12 @@ def run_migrations_online() -> None:
         lock_id = FLOWSMITH_MIGRATION_LOCK_ID
         acquired = False
         if is_postgres:
-            from sqlalchemy import text
-            try:
-                connection.execute(text("SET lock_timeout = '60s'"))
-            except Exception:
-                pass
-
-            # Attempt to acquire advisory lock with retry and orphan detection
-            for attempt in range(1, 16):
-                try:
-                    res = connection.execute(text(f"SELECT pg_try_advisory_lock({lock_id})")).scalar()
-                    if res:
-                        acquired = True
-                        logger.info("alembic: acquired PostgreSQL advisory lock (%s) for migration serialization", lock_id)
-                        break
-                except Exception as exc:
-                    logger.warning("alembic: try_advisory_lock attempt %d error: %s", attempt, exc)
-
-                logger.info("alembic: advisory lock (%s) held by another session; waiting (attempt %d/15)...", lock_id, attempt)
-                time.sleep(1)
-
-            if not acquired:
-                logger.warning("alembic: advisory lock (%s) not acquired after 15s; inspecting holding session...", lock_id)
-                try:
-                    holder = connection.execute(text(f"""
-                        SELECT l.pid, a.usename, a.state, a.backend_start, a.query
-                        FROM pg_locks l
-                        JOIN pg_stat_activity a ON l.pid = a.pid
-                        WHERE l.locktype = 'advisory' AND l.objid = {lock_id}
-                    """)).mappings().first()
-
-                    if holder:
-                        logger.warning(
-                            "alembic: lock (%s) held by PID %s (state=%s, query=%s, start=%s)",
-                            lock_id, holder.get("pid"), holder.get("state"), holder.get("query"), holder.get("backend_start")
-                        )
-                        if holder.get("state") in ("idle", "idle in transaction", "idle in transaction (aborted)"):
-                            logger.warning("alembic: terminating orphaned/idle session PID %s holding advisory lock", holder.get("pid"))
-                            connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": holder.get("pid")})
-                            time.sleep(1)
-                            res = connection.execute(text(f"SELECT pg_try_advisory_lock({lock_id})")).scalar()
-                            if res:
-                                acquired = True
-                                logger.info("alembic: acquired PostgreSQL advisory lock (%s) after clearing orphaned session", lock_id)
-                except Exception as exc:
-                    logger.warning("alembic: could not inspect or terminate lock holder: %s", exc)
-
-            if not acquired:
-                # Fallback to direct blocking lock with log
-                logger.warning("alembic: waiting on blocking pg_advisory_lock(%s)...", lock_id)
-                connection.execute(text(f"SELECT pg_advisory_lock({lock_id})"))
-                acquired = True
-                logger.info("alembic: acquired PostgreSQL advisory lock (%s)", lock_id)
+            # A live migration can appear idle between statements. PostgreSQL
+            # releases session locks on disconnect. Wait for the owner or let
+            # lock_timeout abort this startup so the orchestrator can retry.
+            connection.execute(text("SET lock_timeout = '60s'"))
+            connection.execute(text(f"SELECT pg_advisory_lock({lock_id})"))
+            acquired = True
 
             # Advisory-lock queries autobegin a SQLAlchemy transaction. If we
             # leave it open, Alembic treats it as an external transaction and
@@ -156,7 +106,6 @@ def run_migrations_online() -> None:
                 context.run_migrations()
         finally:
             if is_postgres and acquired:
-                from sqlalchemy import text
                 try:
                     connection.execute(text(f"SELECT pg_advisory_unlock({lock_id})"))
                     logger.info("alembic: released PostgreSQL advisory lock (%s)", lock_id)

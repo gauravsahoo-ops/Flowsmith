@@ -12,8 +12,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 
-const API = 'http://localhost:8000';
-const STUB = 'http://127.0.0.1:8182';
+const STUB = 'http://127.0.0.1:18182';
 
 function auth(token: string) {
   return { Authorization: `Bearer ${token}` };
@@ -21,25 +20,25 @@ function auth(token: string) {
 
 async function registerAndLogin(page: Page) {
   const email = `test_${Date.now()}@example.com`;
-  await page.request.post(`${API}/api/auth/register`, { data: { email, password: 'P@ssword1' } });
-  const lr = await page.request.post(`${API}/api/auth/login`, { data: { email, password: 'P@ssword1' } });
+  await page.request.post(`/api/auth/register`, { data: { email, password: 'P@ssword1' } });
+  const lr = await page.request.post(`/api/auth/login`, { data: { email, password: 'P@ssword1' } });
   const { data } = await lr.json();
   return { email, token: data.token as string };
 }
 
 async function gotoApp(page: Page, token: string) {
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t: string) => localStorage.setItem('mat_token', t), token);
   await page.reload();
   await page.waitForLoadState('networkidle').catch(() => {});
   try {
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 5000 });
   } catch {
-    const listRes = await page.request.get(`${API}/api/workflows`, { headers: auth(token) });
+    const listRes = await page.request.get(`/api/workflows`, { headers: auth(token) });
     const listJson = await listRes.json();
     let wfId = listJson.data?.[0]?.id;
     if (!wfId) {
-      const cr = await page.request.post(`${API}/api/workflows`, {
+      const cr = await page.request.post(`/api/workflows`, {
         headers: auth(token),
         data: { name: 'Enterprise Workflow', nodes: [{ id: 'manual_1', type: 'manual_trigger', position: { x: 50, y: 100 } }] },
       });
@@ -47,7 +46,7 @@ async function gotoApp(page: Page, token: string) {
       wfId = crJson.data?.id;
     }
     if (wfId) {
-      await page.goto(`http://localhost:5173/workflows/${wfId}`);
+      await page.goto(`/workflows/${wfId}`);
       await page.waitForLoadState('networkidle').catch(() => {});
     }
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
@@ -101,7 +100,7 @@ async function saveWorkflow(page: Page) {
 }
 
 async function latestExecutionId(page: Page, token: string, workflowId: string) {
-  const res = await page.request.get(`${API}/api/executions?workflow_id=${workflowId}&pageSize=20`, { headers: auth(token) });
+  const res = await page.request.get(`/api/executions?workflow_id=${workflowId}&pageSize=20`, { headers: auth(token) });
   const list = (await res.json()).data;
   const found = list.find((e: any) => e.workflow_id === workflowId && e.status === 'success');
   expect(found, 'a successful execution exists').toBeTruthy();
@@ -109,7 +108,7 @@ async function latestExecutionId(page: Page, token: string, workflowId: string) 
 }
 
 async function trace(page: Page, token: string, executionId: string) {
-  const res = await page.request.get(`${API}/api/executions/${executionId}/trace`, { headers: auth(token) });
+  const res = await page.request.get(`/api/executions/${executionId}/trace`, { headers: auth(token) });
   return (await res.json()).data.steps;
 }
 

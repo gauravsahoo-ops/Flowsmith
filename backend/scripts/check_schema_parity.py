@@ -12,57 +12,19 @@ Exit code 0 = identical, 1 = drift, 2 = could not run.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
+from uuid import uuid4
 
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
-from sqlalchemy import create_engine, inspect, text  # noqa: E402
+from sqlalchemy import create_engine, inspect  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
-
-
-def _scratch_url(base_url: str, name: str) -> tuple[str, str]:
-    from sqlalchemy.engine import make_url
-
-    u = make_url(base_url)
-    host = "127.0.0.1" if (u.host or "") in ("localhost", "") else u.host
-    db = f"{name}_schema_probe"
-    url = u.set(host=host, database=db).render_as_string(hide_password=False)
-    return url, db
-
-
-def _create_drop_db(admin_url: str, db: str, create: bool) -> None:
-    from sqlalchemy.engine import make_url
-
-    u = make_url(admin_url)
-    h = u.host if u.host not in ("localhost", "") else "127.0.0.1"
-    try:
-        import psycopg
-        conn = psycopg.connect(
-            host=h, port=u.port or 5432, user=u.username or "automate",
-            password=u.password or "automate", dbname="postgres",
-            autocommit=True,
-        )
-    except ImportError:
-        import psycopg2
-        conn = psycopg2.connect(
-            host=h, port=u.port or 5432, user=u.username or "automate",
-            password=u.password or "automate", dbname="postgres",
-        )
-        conn.autocommit = True
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db,))
-            exists = cur.fetchone() is not None
-            if exists and not create:
-                cur.execute(f'DROP DATABASE "{db}"')  # type: ignore
-            elif create and not exists:
-                cur.execute(f'CREATE DATABASE "{db}"')  # type: ignore
-    finally:
-        conn.close()
 
 
 def _introspect(url: str) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
@@ -102,16 +64,29 @@ DORMANT_TABLES: set[str] = {"subscriptions"}
 
 
 def main() -> int:
-    base = get_settings().database_url
-    alembic_url, alembic_db = _scratch_url(base, "alembic")
-    all_url, all_db = _scratch_url(base, "createall")
-    admin_url = base.rsplit("/", 1)[0]
+    from sqlalchemy.engine import make_url
 
-    try:
+    base = make_url(get_settings().database_url)
+    if base.drivername == "postgresql":
+        base = base.set(drivername="postgresql+psycopg")
+    if base.host == "localhost":
+        base = base.set(host="127.0.0.1")
+    run_id = uuid4().hex
+    alembic_db = f"alembic_schema_probe_{run_id}"
+    all_db = f"createall_schema_probe_{run_id}"
+    alembic_url, all_url = (
+        base.set(database=db).render_as_string(hide_password=False)
+        for db in (alembic_db, all_db)
+    )
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with ExitStack() as cleanup:
+        cleanup.callback(admin.dispose)
+        conn = cleanup.enter_context(admin.connect())
         for db in (alembic_db, all_db):
-            _create_drop_db(admin_url, db, create=True)
+            conn.exec_driver_sql(f'CREATE DATABASE "{db}"')
+            cleanup.callback(conn.exec_driver_sql, f'DROP DATABASE "{db}"')
 
-        env = {**__import__("os").environ, "DATABASE_URL": alembic_url}
+        env = {**os.environ, "DATABASE_URL": alembic_url}
         r = subprocess.run(
             [sys.executable, "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"],
             cwd=BACKEND, env=env, capture_output=True, text=True,
@@ -122,8 +97,9 @@ def main() -> int:
             print("FAIL: alembic upgrade head did not succeed.")
             return 2
 
-        # create_all side
-        env2 = {**__import__("os").environ, "DATABASE_URL": all_url}
+        # Production startup also runs Alembic. Select fresh development
+        # bootstrap here so the two sides always exercise independent paths.
+        env2 = {**os.environ, "DATABASE_URL": all_url, "APP_ENV": "development"}
         r2 = subprocess.run(
             [sys.executable, "-c", "from app.db import init_db; init_db()"],
             cwd=BACKEND, env=env2, capture_output=True, text=True,
@@ -173,12 +149,6 @@ def main() -> int:
             return 1
         print(f"OK: migrations match models ({len(mig)} tables).")
         return 0
-    finally:
-        for db in (alembic_db, all_db):
-            try:
-                _create_drop_db(admin_url, db, create=False)
-            except Exception as exc:  # pragma: no cover
-                print(f"warn: cleanup of {db} failed: {exc}")
 
 
 if __name__ == "__main__":

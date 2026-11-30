@@ -19,10 +19,13 @@ drill can run against scratch databases without touching production.
 
 from __future__ import annotations
 
+import gzip
 import logging
 import os
+import re
 import shutil
 import subprocess
+import tempfile
 import urllib.parse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -66,8 +69,8 @@ def _dsn_parts(dsn: str | None = None) -> dict[str, str]:
     return {
         "host": parsed.hostname or "localhost",
         "port": str(parsed.port or 5432),
-        "user": parsed.username or "",
-        "password": parsed.password or "",
+        "user": urllib.parse.unquote(parsed.username or ""),
+        "password": urllib.parse.unquote(parsed.password or ""),
         "dbname": parsed.path.lstrip("/") or "automate",
     }
 
@@ -95,6 +98,8 @@ def _base_cmd(tool: str, dsn: str | None, *, stdin: bool = False) -> tuple[list[
     settings = get_settings()
     mode = getattr(settings, "pg_client_mode", "auto")
     parts = _dsn_parts(dsn)
+    if mode == "auto":
+        mode = "local" if _local_client_available(tool) else "docker"
     # In docker mode the client runs inside the container, so use the
     # container-side PostgreSQL port rather than a host-mapped port.
     port = str(parts["port"])
@@ -107,12 +112,10 @@ def _base_cmd(tool: str, dsn: str | None, *, stdin: bool = False) -> tuple[list[
     ]
     env: dict[str, str] = {"PGPASSWORD": parts["password"]}
 
-    if mode == "local" or (
-        mode == "auto" and _local_client_available(tool)
-    ):
+    if mode == "local":
         return [tool, *pg_args], {**os.environ, **env}
 
-    if mode == "docker" or mode == "auto":
+    if mode == "docker":
         container = getattr(settings, "pg_docker_container", "") or "mat-postgres"
         prefix = ["docker", "exec"]
         if stdin:
@@ -150,7 +153,7 @@ def create_backup(
     directory = Path(out_dir) if out_dir else BACKUP_DIR
     directory.mkdir(parents=True, exist_ok=True)
     if name is None:
-        name = f"backup_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}"
+        name = f"backup_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S_%f')}"
     # `name` becomes the filename directly and MCP callers can pass
     # arbitrary text: enforce one safe path segment (no traversal).
     if not (
@@ -164,32 +167,35 @@ def create_backup(
         )
 
     filepath = directory / f"{name}.sql.gz"
-    # A dump contains every credential in the DB: owner-only perms from creation.
-    fd = os.open(filepath, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
-    os.close(fd)
     dbname = _db_name(dsn)
     base, env = _base_cmd("pg_dump", dsn)
     cmd = [*base, "-d", dbname, "--no-owner", "--no-privileges"]
 
     logger.info("Creating backup '%s' of database '%s'", filepath, dbname)
-    try:
-        import gzip
-
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
-        assert proc.stdout is not None
-        with gzip.open(filepath, "wb") as gz:
-            shutil.copyfileobj(proc.stdout, gz, _CHUNK)
-        proc.stdout.close()
-        stderr = proc.stderr.read().decode(errors="replace") if proc.stderr else ""
-        code = proc.wait(timeout=300)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            "No pg_dump transport available (local binary or Docker). "
-            f"Tried mode auto/local/docker: {exc}"
-        ) from exc
-    if code != 0:
-        filepath.unlink(missing_ok=True)
-        raise RuntimeError(f"pg_dump failed ({code}): {stderr[-500:]}")
+    # Keep the last complete dump visible while building its replacement.
+    # A sibling temporary file makes publication atomic on the same volume.
+    with tempfile.NamedTemporaryFile(dir=directory, suffix=".partial", delete=False) as scratch:
+        partial = Path(scratch.name)
+        try:
+            with tempfile.TemporaryFile() as errors:
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errors, env=env) as proc:
+                    assert proc.stdout is not None
+                    try:
+                        with gzip.GzipFile(fileobj=scratch, mode="wb", filename="") as gz:
+                            shutil.copyfileobj(proc.stdout, gz, _CHUNK)
+                        code = proc.wait(timeout=300)
+                    except BaseException:
+                        proc.kill()
+                        raise
+                if code:
+                    errors.seek(max(0, errors.tell() - 2000))
+                    detail = errors.read().decode(errors="replace")
+                    raise RuntimeError(f"pg_dump failed ({code}): {detail[-500:]}")
+            scratch.close()
+            os.replace(partial, filepath)
+        finally:
+            scratch.close()
+            partial.unlink(missing_ok=True)
 
     size_mb = filepath.stat().st_size / (1024 * 1024)
     logger.info("Backup created: %s (%.2f MB)", filepath, size_mb)
@@ -204,10 +210,9 @@ def restore_backup(
     Streams the (decompressed) dump into psql's stdin. Never spawns a
     shell (Phase 23/38). Returns True on success.
 
-    ``fresh=True`` drops and recreates the ``public`` schema first —
-    REQUIRED when recovering a damaged database: a plain re-restore
-    cannot replace existing rows (primary-key conflicts are skipped in
-    tolerant mode), so corrupted data would survive the "recovery".
+    With ``fresh=True`` the target public schema is replaced. FlowSmith
+    dumps are restored in one transaction, committed only after the full
+    input has been read and psql has accepted every statement.
     """
     filepath = Path(filepath)
     if not filepath.exists():
@@ -216,54 +221,53 @@ def restore_backup(
     logger.info("Restoring backup from: %s", filepath)
     dbname = _db_name(dsn)
     base, env = _base_cmd("psql", dsn, stdin=True)
-    cmd = [*base, "-d", dbname, "-q", "-v", "ON_ERROR_STOP=0"]
+    cmd = [*base, "-X", "-d", dbname, "-q", "-v", "ON_ERROR_STOP=1"]
 
-    # Strictly BYTES end to end: dumps are utf-8 SQL produced by pg_dump;
-    # decoding/re-encoding through the Windows locale (cp1252) corrupts
-    # multibyte characters before they reach psql.
-    #
-    # We pump bytes through an explicit pipe instead of handing the file
-    # handle to subprocess: on Windows, subprocess detects fileno() on
-    # the (gzipped) handle and passes the RAW COMPRESSED file to the
-    # child, bypassing Python-side decompression entirely.
-    import shutil
-
-    try:
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            env=env,
+    opener = gzip.open if filepath.suffix == ".gz" else open
+    with opener(filepath, "rb") as dump, tempfile.TemporaryFile() as errors:
+        # pg_dump 17+ emits this prologue even for older source databases.
+        # Make just its timeout setting conditional on server support.
+        header = dump.read(8192)
+        header = re.sub(
+            rb"\A(--\r?\n-- PostgreSQL database dump\r?\n--\r?\n"
+            rb"(?:--[^\r\n]*\r?\n|\\restrict [A-Za-z0-9]+\r?\n|\r?\n)*"
+            rb"SET statement_timeout = 0;\r?\nSET lock_timeout = 0;\r?\n"
+            rb"SET idle_in_transaction_session_timeout = 0;\r?\n)SET transaction_timeout = 0;",
+            rb"\1SELECT pg_catalog.set_config('transaction_timeout', '0', false) "
+            rb"WHERE pg_catalog.current_setting('transaction_timeout', true) IS NOT NULL;",
+            header, count=1,
         )
+        if not header.strip():
+            raise ValueError("Cannot restore an empty backup.")
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors, env=env)
         assert proc.stdin is not None
-        if filepath.suffix == ".gz":
-            import gzip
-
-            opener: Any = lambda: gzip.open(filepath, "rb")  # noqa: E731
-        else:
-            opener = lambda: open(filepath, "rb")  # noqa: SIM115
-        with opener() as dump_in:
+        try:
+            proc.stdin.write(b"BEGIN;\n")
             if fresh:
-                proc.stdin.write(
-                    b"DROP SCHEMA IF EXISTS public CASCADE; "
-                    b"CREATE SCHEMA public;\n"
-                )
-            shutil.copyfileobj(dump_in, proc.stdin, _CHUNK)
-        proc.stdin.close()
-        stderr = proc.stderr.read().decode(errors="replace") if proc.stderr else ""
-        code = proc.wait(timeout=600)
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"No psql transport available: {exc}"
-        ) from exc
-
-    if code != 0:
-        logger.error("Restore failed: %s", stderr)
-        raise RuntimeError(f"Restore failed: {stderr[-500:]}")
-    if stderr.strip():
-        # Surface SQL-level problems even in tolerant mode.
-        logger.warning("Restore completed with notices/errors: %s", stderr[-500:])
+                proc.stdin.write(b"DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;\n")
+            proc.stdin.write(header)
+            shutil.copyfileobj(dump, proc.stdin, _CHUNK)
+            # Do not send COMMIT if the stream is truncated or fails its gzip CRC.
+            proc.stdin.write(b"\nCOMMIT;\n")
+            proc.stdin.close()
+            code = proc.wait(timeout=600)
+        except BrokenPipeError:
+            # psql may already have exited on a SQL error while we were writing.
+            code = proc.wait(timeout=600)
+            if not code:
+                raise
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
+        if code:
+            errors.seek(max(0, errors.tell() - 2000))
+            detail = errors.read().decode(errors="replace")
+            raise RuntimeError(f"Restore failed ({code}): {detail[-500:]}")
 
     logger.info("Backup restored successfully into '%s'.", dbname)
     return True

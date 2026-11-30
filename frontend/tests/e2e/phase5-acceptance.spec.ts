@@ -1,33 +1,21 @@
 /// <reference path="./global.d.ts" />
 import { test, expect } from '@playwright/test';
-import { execSync } from 'child_process';
-import path from 'path';
+import { createTestToken } from './auth';
 
 test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () => {
   let token = '';
 
-  test.beforeAll(async () => {
-    try {
-      const isFrontendCwd = process.cwd().endsWith('frontend');
-      const rootDir = isFrontendCwd ? path.resolve(process.cwd(), '..') : process.cwd();
-      const tokenScript = path.resolve(rootDir, 'frontend', 'tests', 'e2e', 'get_token.py');
-      const output = execSync(`python "${tokenScript}"`, {
-        cwd: rootDir,
-        encoding: 'utf-8',
-      });
-      token = output.trim();
-    } catch (err) {
-      console.error('Failed to get token via python script:', err);
-    }
+  test.beforeAll(async ({ request }) => {
+    token = await createTestToken(request);
   });
 
   test('Journey 1: Canvas lifecycle, TopBar Duplicate, and safe draft state', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Create a new workflow for testing
     const sourceWfId = `wf_phase5_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const createRes = await page.request.post('http://localhost:8000/api/workflows', {
+    const createRes = await page.request.post('/api/workflows', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         id: sourceWfId,
@@ -45,7 +33,7 @@ test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () 
     expect(createRes.ok()).toBeTruthy();
 
     // Navigate to workflow canvas
-    await page.goto(`http://localhost:5173/workflows/${sourceWfId}`);
+    await page.goto(`/workflows/${sourceWfId}`);
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 25000 });
 
     // Open TopBar "More actions" menu
@@ -82,12 +70,12 @@ test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () 
   });
 
   test('Journey 2: NodeEditorModal and DynamicNodeConfigPanel test-step linkage', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Create workflow with a testable node
     const wfId = `wf_step_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const createRes = await page.request.post('http://localhost:8000/api/workflows', {
+    const createRes = await page.request.post('/api/workflows', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         id: wfId,
@@ -101,7 +89,7 @@ test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () 
     });
     expect(createRes.ok()).toBeTruthy();
 
-    await page.goto(`http://localhost:5173/workflows/${wfId}`);
+    await page.goto(`/workflows/${wfId}`);
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 25000 });
 
     // Wait for store to be ready
@@ -133,16 +121,15 @@ test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () 
     await expect(outputArea).toBeVisible();
   });
 
-  test('Journey 3: Platform Security Audit Trail rendered in SettingsPage', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+  test('Journey 3: Organization Audit Trail rendered in SettingsPage', async ({ page }) => {
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Navigate to Settings Page
-    await page.goto('http://localhost:5173/settings');
+    await page.goto('/settings');
     await page.waitForLoadState('networkidle').catch(() => {});
 
-    // Verify Platform Audit Trail section is rendered
-    const auditTitle = page.locator('text=Platform Audit Trail').first();
+    const auditTitle = page.getByRole('button', { name: /Organization Audit Trail/ });
     await expect(auditTitle).toBeVisible({ timeout: 15000 });
 
     // Verify audit table and action filter
@@ -155,18 +142,18 @@ test.describe('Phase 5 — Full-Stack UX and Functional Completeness Suite', () 
   });
 
   test('Journey 4: Execution History & Universal Search accessibility', async ({ page }) => {
-    await page.goto('http://localhost:5173');
+    await page.goto('/');
     await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
     // Navigate to Executions Page
-    await page.goto('http://localhost:5173/executions');
+    await page.goto('/executions');
     await page.waitForLoadState('networkidle').catch(() => {});
 
     // Check presence of filter controls (All, Running, Succeeded, Failed)
     await expect(page.locator('text=Executions').first()).toBeVisible({ timeout: 15000 });
 
     // Navigate to AI Page
-    await page.goto('http://localhost:5173/ai');
+    await page.goto('/ai');
     await page.waitForLoadState('networkidle').catch(() => {});
     await expect(page.locator('text=AI Workflow Studio').first()).toBeVisible({ timeout: 15000 });
   });

@@ -9,21 +9,26 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
   test.setTimeout(90000);
 
   // 1. Visit Login Page
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.waitForLoadState('networkidle').catch(() => {});
 
   // Take screenshot of Login page
   await page.screenshot({ path: `${ARTIFACT_DIR}/login_page_audit.png`, fullPage: true });
 
-  // 2. Log in using admin credentials.
+  const email = `audit_${Date.now()}@example.com`;
+  const password = 'AuditPassword123!';
+  const registration = await page.request.post('/api/auth/register', { data: { email, password } });
+  expect(registration.ok()).toBeTruthy();
+
+  // 2. Log in with the account created for this audit.
   // The login field accepts a username or an email, so it renders as
   // type="text" in login mode; target its placeholder instead.
   const emailInput = page.getByPlaceholder('name@company.com or username');
   const passwordInput = page.locator('input[autocomplete="current-password"]');
 
   await expect(emailInput).toBeVisible();
-  await emailInput.fill('admin@flowsmith.io');
-  await passwordInput.fill('Admin123!');
+  await emailInput.fill(email);
+  await passwordInput.fill(password);
   await page.locator('button[type="submit"]').click();
 
   // Wait for redirect to overview
@@ -35,7 +40,7 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
   await page.screenshot({ path: `${ARTIFACT_DIR}/overview_page_audit.png`, fullPage: true });
 
   // 3. Test Integrations Marketplace (/integrations)
-  await page.goto('http://localhost:5173/integrations');
+  await page.goto('/integrations');
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1000);
 
@@ -88,19 +93,19 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
   await expect(openApiModal).not.toBeVisible();
 
   // 4. Test AI Copilot Page (/ai)
-  await page.goto('http://localhost:5173/ai');
+  await page.goto('/ai');
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `${ARTIFACT_DIR}/ai_copilot_page_audit.png`, fullPage: true });
 
   // 5. Test Workflows Page (/workflows)
-  await page.goto('http://localhost:5173/workflows');
+  await page.goto('/workflows');
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `${ARTIFACT_DIR}/workflows_page_audit.png`, fullPage: true });
 
   // 6. Test Data Tables (/data-tables)
-  await page.goto('http://localhost:5173/data-tables');
+  await page.goto('/data-tables');
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `${ARTIFACT_DIR}/datatables_page_audit.png`, fullPage: true });
@@ -113,7 +118,7 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
     ['monitoring', '/monitoring'],
     ['help', '/help'],
   ]) {
-    await page.goto(`http://localhost:5173${path}`);
+    await page.goto(`${path}`);
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${ARTIFACT_DIR}/${name}_page_audit.png`, fullPage: true });
@@ -127,7 +132,7 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
   // 8. Workflow canvas and node editor
   const token = await page.evaluate(() => localStorage.getItem('mat_token'));
   const auditWfId = `wf_a11y_audit_${Date.now()}`;
-  const created = await page.request.post('http://localhost:8000/api/workflows', {
+  const created = await page.request.post('/api/workflows', {
     headers: { Authorization: `Bearer ${token}` },
     data: {
       id: auditWfId,
@@ -146,7 +151,7 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
     },
   });
   if (created.ok()) {
-    await page.goto(`http://localhost:5173/workflows/${auditWfId}`);
+    await page.goto(`/workflows/${auditWfId}`);
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
     await page.waitForFunction(() => {

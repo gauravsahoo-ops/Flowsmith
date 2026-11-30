@@ -1,22 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { execSync } from 'child_process';
+import { createTestToken } from './auth';
 
-const ARTIFACT_DIR = 'C:/Users/ASUS/.gemini/antigravity-ide/brain/1b1dbbe9-670b-4a9e-ad3b-6aefbe438d36';
 
 test('Verify Run Mock simulation and Open in Canvas import', async ({ page }) => {
-  // 1. Obtain auth token for user 4
-  let token = '';
-  try {
-    token = execSync(
-      `c:\\Flowsmith\\.venv\\Scripts\\python.exe -c "from app.db import SessionLocal; from app.models import User; from app.security.jwt import create_token; db=SessionLocal(); u=db.query(User).filter_by(id=4).first(); print(create_token(u.id, u.email))"`,
-      { cwd: 'c:\\Flowsmith\\backend' }
-    ).toString().trim();
-  } catch (err) {
-    console.error('Failed to get token:', err);
-  }
+  const token = await createTestToken(page.request);
 
   // 2. Set token and navigate to AI Builder tab
-  await page.goto('http://localhost:5173');
+  await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
 
   const testBlueprint = {
@@ -97,7 +87,7 @@ test('Verify Run Mock simulation and Open in Canvas import', async ({ page }) =>
     });
   });
 
-  await page.goto('http://localhost:5173/ai?tab=builder');
+  await page.goto('/ai?tab=builder');
   await page.waitForLoadState('networkidle').catch(() => {});
 
   // Click the starter prompt to fill text
@@ -118,16 +108,20 @@ test('Verify Run Mock simulation and Open in Canvas import', async ({ page }) =>
   await expect(page.getByText('Clearbit Company Enrichment').first()).toBeVisible({ timeout: 5000 });
 
   // Take screenshot of Run Mock trace
-  await page.screenshot({ path: `${ARTIFACT_DIR}/run_mock_trace_verified.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('run_mock_trace_verified.png'), fullPage: true });
 
   // 4. Click "Open in Canvas ↗"
   const openCanvasBtn = page.locator('button:has-text("Open in Canvas ↗")');
   await expect(openCanvasBtn).toBeVisible();
+  const importResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/workflows/import' && response.request().method() === 'POST'
+  );
   await openCanvasBtn.click();
-
-  // Verify successful redirection to /workflows/wf_import_...
-  await page.waitForURL(/\/workflows\/wf_import_/, { timeout: 15000 });
-  await page.waitForTimeout(2000);
+  const response = await importResponse;
+  expect(response.ok()).toBeTruthy();
+  const imported = (await response.json()).data;
+  expect(imported.id).toBeTruthy();
+  await expect(page).toHaveURL(new URL(`/workflows/${imported.id}`, page.url()).href);
 
   // Verify NO error banner
   await expect(page.locator('text=Failed to import to canvas')).not.toBeVisible();
@@ -136,5 +130,5 @@ test('Verify Run Mock simulation and Open in Canvas import', async ({ page }) =>
   await expect(page.locator('.react-flow, [data-testid="rf__wrapper"]')).toBeVisible({ timeout: 10000 });
 
   // Take screenshot of canvas
-  await page.screenshot({ path: `${ARTIFACT_DIR}/open_in_canvas_verified.png`, fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('open_in_canvas_verified.png'), fullPage: true });
 });
