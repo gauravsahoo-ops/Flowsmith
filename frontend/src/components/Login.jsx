@@ -315,11 +315,11 @@ export default function Login({ onAuthed }) {
           </div>
 
           <h1 className="hero-heading">
-            Automation with <span className="gradient-text">engineering discipline.</span>
+            Build a workflow. <span className="gradient-text">Watch it run.</span>
           </h1>
 
           <p className="hero-subheading">
-            Design, run, and observe workflows across APIs, databases, AI agents, and human approvals from one precise workspace.
+            Connect APIs, databases, and AI agents on one canvas. Run the workflow, inspect each step, and pause for approval when a person needs to decide.
           </p>
 
           {/* Interactive Visual Flow Diagram Preview */}

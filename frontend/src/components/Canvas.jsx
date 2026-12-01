@@ -639,7 +639,7 @@ function CanvasInner() {
         }}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={22} size={1.4} />
+        <Background variant="lines" gap={32} size={1} />
         {isEmpty && (
           <div className="canvas-empty-state">
             <div className="canvas-empty-card">

@@ -64,13 +64,13 @@ export default function FormFillPage() {
 
   if (status === 'loading') {
     return (
-      <div className="page"><p className="hint">Loading form…</p></div>
+      <div className="page public-workspace-page"><p className="hint">Loading form…</p></div>
     )
   }
 
   if (status === 'error') {
     return (
-      <div className="page">
+      <div className="page public-workspace-page">
         <h1>Form unavailable</h1>
         <p className="hint">{error}</p>
       </div>
@@ -79,7 +79,7 @@ export default function FormFillPage() {
 
   if (status === 'sent') {
     return (
-      <div className="page">
+      <div className="page public-workspace-page">
         <h1>Submitted</h1>
         <p className="hint">Thanks — your response was recorded.</p>
       </div>
@@ -87,7 +87,7 @@ export default function FormFillPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page public-workspace-page">
       <h1>{definition.title || 'Form'}</h1>
       <form onSubmit={submit}>
         {(definition.fields || []).map((f) => (
