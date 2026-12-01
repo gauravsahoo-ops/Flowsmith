@@ -452,7 +452,7 @@ export default function ExecutionsPage() {
     <div className="page executions-page">
       <PageHeader
         title="Execution Logs & Monitoring"
-        description="Centralized integration execution history, step traces, source & destination API calls, and record processing diagnostics."
+        description="Inspect a run to see its steps, API calls at the source and destination, and the records it processed."
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button

@@ -491,8 +491,8 @@ export default function WorkflowsPage() {
             icon="workflows"
             badge="Workspace Ready"
             title="Create your first automated workflow"
-            description="Build resilient multi-step pipelines connecting native connectors, catalog-only HTTP adapters, REST APIs, and autonomous AI agents."
-            guidance="Start with a blank canvas, create via AI Builder, or clone from pre-built production templates."
+            description="Connect steps with native integrations, catalog-only HTTP adapters, REST APIs, and AI agents."
+            guidance="Start with a blank canvas, describe a workflow to AI Builder, or copy a template."
             highlights={[
               {
                 icon: (
@@ -506,7 +506,7 @@ export default function WorkflowsPage() {
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
                 ),
                 title: 'AI Copilot & Agents',
-                desc: 'Prompt-to-workflow generation and multi-agent cognitive swarms.',
+                desc: 'Describe a workflow in a prompt or connect multiple AI agents.',
               },
               {
                 icon: (

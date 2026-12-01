@@ -77,13 +77,13 @@ export default function ChatPage() {
 
   if (status === 'loading') {
     return (
-      <div className="page"><p className="hint">Loading chat…</p></div>
+      <div className="page public-workspace-page"><p className="hint">Loading chat…</p></div>
     )
   }
 
   if (status === 'error') {
     return (
-      <div className="page">
+      <div className="page public-workspace-page">
         <h1>Chat unavailable</h1>
         <p className="hint">{error}</p>
       </div>
@@ -91,7 +91,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="page" style={{ maxWidth: 640 }}>
+    <div className="page public-workspace-page">
       <h1>{info?.title || 'Chat'}</h1>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '16px 0' }}>
         {messages.map((m, i) => (

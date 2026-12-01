@@ -18,9 +18,9 @@ describe('Login Component Suite', () => {
     expect(html).toContain('Flowsmith')
     expect(html).toContain('Enterprise Automation Cloud')
     expect(html).toContain('Self-hosted')
-    expect(html).toContain('Automation with')
-    expect(html).toContain('engineering discipline.')
-    expect(html).toContain('Design, run, and observe workflows')
+    expect(html).toContain('Build a workflow.')
+    expect(html).toContain('Watch it run.')
+    expect(html).toContain('Connect APIs, databases, and AI agents')
 
     // Workflow preview
     expect(html).toContain('Workflow preview')

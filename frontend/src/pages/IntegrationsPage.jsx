@@ -338,13 +338,7 @@ export default function IntegrationsPage() {
 
       {/* Grid of Connectors */}
       {!loading && !error && filtered.length > 0 && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
-            gap: '1.25rem',
-          }}
-        >
+        <div className="connector-grid">
           {filtered.map((conn) => {
             const connected = isConnected(conn)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
@@ -354,27 +348,13 @@ export default function IntegrationsPage() {
                 key={conn.connector_key}
                 className="card connector-card"
                 onClick={() => handleSelectConnector(conn)}
-                style={{
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  transition: 'all 0.2s ease',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-2px)'
-                  e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.4)'
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)'
-                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)'
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.02)'
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleSelectConnector(conn)
+                  }
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
