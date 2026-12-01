@@ -54,7 +54,7 @@ function RunPauseInbox({ navigate }) {
           <EmptyState
             icon="approvals"
             title="Nothing waiting for approval"
-            description="There are currently no workflow executions paused for review. When a workflow reaches a human approval node, it will appear here."
+            description="Runs appear here when they reach a human approval node."
             action={<button className="primary" onClick={() => navigate('/executions')}>View Executions</button>}
             secondaryAction={<button className="ghost" onClick={() => navigate('/workflows')}>Go to Workflows</button>}
           />
