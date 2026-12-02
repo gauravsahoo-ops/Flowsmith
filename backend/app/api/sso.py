@@ -33,6 +33,12 @@ from app.db import get_db
 from app.models import User
 from app.security.jwt import _get_jwt_secret, create_token, hash_password
 from app.security.redis_client import get_shared_redis
+from app.services.tenants import (
+    is_superadmin,
+    tenant_for_user,
+    tenant_public_payload,
+    tenant_role,
+)
 
 logger = logging.getLogger("sso")
 
@@ -150,6 +156,25 @@ def exchange_sso_code(
     if user is None or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "SSO account is inactive.")
 
+    tenant_payload = None
+    effective_role = (user.role or "").lower()
+    if not is_superadmin(user):
+        tenant = tenant_for_user(db, user)
+        if tenant is None:
+            if not get_settings().allow_self_service_registration:
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    "This SSO account is not assigned to a tenant. Contact your administrator.",
+                )
+        elif not tenant.is_active:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "This tenant has been suspended. Contact the platform administrator.",
+            )
+        else:
+            effective_role = tenant_role(db, user, tenant)
+            tenant_payload = {**tenant_public_payload(tenant), "role": effective_role}
+
     token = create_token(user.id, email=user.email)
     log_event(
         db,
@@ -165,7 +190,10 @@ def exchange_sso_code(
         "user": {
             "id": user.id,
             "email": user.email,
-            "role": user.role,
+            "role": effective_role,
+            "platform_role": user.role,
+            "organization_id": user.organization_id,
+            "tenant": tenant_payload,
             "active": user.active,
         },
     })
@@ -481,6 +509,12 @@ async def sso_callback(
                         raise HTTPException(
                             status.HTTP_403_FORBIDDEN,
                             "SSO auto-provisioning is disabled. Contact an administrator.",
+                        )
+                    if not settings.allow_self_service_registration:
+                        raise HTTPException(
+                            status.HTTP_403_FORBIDDEN,
+                            "SSO auto-provisioning is disabled. Ask your tenant administrator "
+                            "to create your account first.",
                         )
                     user = User(
                         email=email,

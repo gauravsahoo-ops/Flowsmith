@@ -32,7 +32,15 @@ async function setupUser(page: import('@playwright/test').Page) {
       headers: { Authorization: `Bearer ${token}` },
     });
     const listJson = await listRes.json();
-    const wfId = listJson.data?.[0]?.id;
+    let wfId = listJson.data?.[0]?.id;
+    if (!wfId) {
+      // New accounts start empty (no auto-created workflow).
+      const createRes = await page.request.post('/api/workflows', {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { name: 'My Workflow', nodes: [{ id: 'manual_1', type: 'manual_trigger', position: { x: 50, y: 100 } }] },
+      });
+      wfId = (await createRes.json()).data?.id;
+    }
     if (wfId) {
       await page.goto(`/workflows/${wfId}`);
       await page.waitForLoadState('networkidle').catch(() => {});

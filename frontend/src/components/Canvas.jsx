@@ -646,7 +646,7 @@ function CanvasInner() {
               <FlowsmithBrandMark size={42} variant="badge" glow />
               <h3 className="canvas-empty-title">Build your next flow</h3>
               <p className="canvas-empty-desc">
-                Drag nodes from the sidebar, press <kbd className="canvas-kbd">Ctrl</kbd> <kbd className="canvas-kbd">K</kbd>, or start with a trigger below.
+                Drag or click nodes from the sidebar, press <kbd className="canvas-kbd">Ctrl</kbd> <kbd className="canvas-kbd">K</kbd>, or start with a trigger below.
               </p>
               <div className="canvas-empty-actions">
                 <button

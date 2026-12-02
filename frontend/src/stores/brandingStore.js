@@ -141,6 +141,33 @@ export const useBrandingStore = create((set) => ({
     }
   },
 
+  loadTenantBranding: async (tenantCode) => {
+    if (!tenantCode) return null
+    try {
+      const res = await api.getTenantLookup(tenantCode)
+      const branding = res?.branding || res?.data?.branding
+      if (!branding) return null
+      const next = {
+        appName: branding.app_name || DEFAULT_BRANDING.appName,
+        tagline: branding.tagline || DEFAULT_BRANDING.tagline,
+        logoUrl: branding.logo_url || null,
+        logoData: branding.logo_data || null,
+        faviconUrl: branding.favicon_url || null,
+        primaryColor: branding.primary_color || DEFAULT_BRANDING.primaryColor,
+        documentationUrl: branding.documentation_url || null,
+        supportEmail: branding.support_email || null,
+        copyrightText: branding.copyright_text || null,
+        customCss: branding.custom_css || null,
+      }
+      set(next)
+      applyToDom(next)
+      return res
+    } catch (err) {
+      set({ error: err.message })
+      return null
+    }
+  },
+
   updateBranding: async (payload) => {
     set({ loading: true, error: null })
     try {
@@ -155,6 +182,7 @@ export const useBrandingStore = create((set) => ({
         support_email: payload.supportEmail,
         copyright_text: payload.copyrightText,
         custom_css: payload.customCss,
+        ...(payload.tenantId ? { tenant_id: payload.tenantId } : {}),
       }
       const res = await api.updateBranding(backendPayload)
       const next = {

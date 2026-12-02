@@ -3,6 +3,7 @@ import { NodeIcon } from './NodeIcons'
 import JsonTree from './JsonTree'
 import { TableView } from './DataViewer'
 import { ancestors } from '../utils/graphUtils'
+import { requestParameterInsert } from '../utils/parameterInsert'
 
 function unwrapItem(item) {
   if (item == null) return item
@@ -818,8 +819,11 @@ export default function InputPanel({
                     onDragEnd={(e) => {
                       e.currentTarget.classList.remove('is-dragging')
                     }}
-                    onClick={() => handleCopyExpression(`{{ ${item.key} }}`)}
-                    title={`Drag into parameter input or click to copy {{ ${item.key} }}`}
+                    onClick={() => {
+                      const expr = `{{ ${item.key} }}`
+                      if (!requestParameterInsert(expr)) handleCopyExpression(expr)
+                    }}
+                    title={`Drag into parameter input, or focus a field and click to insert ${`{{ ${item.key} }}`}`}
                   >
                     <span className="nem-schema-drag-handle" title="Drag variable into parameter fields">
                       <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">
@@ -960,13 +964,20 @@ function SchemaFieldRow({
             e.currentTarget.classList.remove('is-dragging')
           }}
           onClick={(e) => {
+            if (requestParameterInsert(expr)) {
+              e.preventDefault()
+              e.stopPropagation()
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+              return
+            }
             if (isObj && (e.target.closest('.nem-schema-expand-btn') || !e.target.closest('.nem-schema-copy-hint'))) {
               setExpanded(!expanded)
             } else {
               handleCopy(e)
             }
           }}
-          title={`Drag into parameter input or click to copy: ${expr}`}
+          title={`Drag into a parameter field, or focus a field and click to insert: ${expr}`}
         >
           <span className="nem-schema-drag-handle" title="Drag variable into parameter fields">
             <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor">

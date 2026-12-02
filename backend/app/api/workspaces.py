@@ -15,9 +15,17 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
 from app.api.common import ok, page_params
+from app.api.access import is_organization_admin, user_organization_id
 from app.audit import log_event
+from app.config import get_settings
 from app.db import get_db
 from app.models import Organization, OrganizationMember, User, WorkflowRecord, Workspace, WorkspaceMember
+from app.services.tenants import (
+    ensure_tenant_workspace,
+    is_superadmin,
+    tenant_for_user,
+    tenant_role,
+)
 
 router = APIRouter()
 
@@ -50,9 +58,16 @@ def _require_ws_owner(db: Session, ws_id: str, user: User) -> Workspace:
     ws = db.get(Workspace, ws_id)
     if ws is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
-    if ws.creator_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the workspace creator can perform this action.")
-    return ws
+    if is_superadmin(user):
+        return ws
+    if is_organization_admin(db, user) and user_organization_id(db, user) == ws.organization_id:
+        return ws
+    if ws.creator_id == user.id:
+        return ws
+    raise HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        "Workspace administrator access is required.",
+    )
 
 
 def _require_ws_member(db: Session, ws_id: str, user: User) -> bool:
@@ -82,6 +97,7 @@ def ensure_personal_workspace(db: Session, user: User) -> Workspace:
             name=f"Personal ({user.email or user.id})",
             founder_id=user.id,
             is_public=False,
+            is_personal=True,
         )
         db.add(org)
         db.flush()
@@ -119,28 +135,58 @@ def ensure_personal_workspace(db: Session, user: User) -> Workspace:
 
 @router.get("/api/workspaces")
 def list_workspaces(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """List workspaces the user has access to."""
-    ensure_personal_workspace(db, user)
-    page, size = page_params(1, 50)
-    # Get workspaces created by user
-    created = select(Workspace.id).where(Workspace.creator_id == user.id)
-    # Get workspaces where user is a member
-    member_of = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
-    # Get non-private workspaces in the user's organizations. Private
-    # workspaces are visible only to their creator and explicit members.
-    org_ws = select(Workspace.id).join(
-        Organization, Workspace.organization_id == Organization.id
-    ).join(
-        OrganizationMember, OrganizationMember.organization_id == Organization.id
-    ).where(
-        OrganizationMember.user_id == user.id,
-        Workspace.is_private.is_(False),
-    )
+    """List workspaces the user has access to in their tenant."""
+    tenant = tenant_for_user(db, user)
+    if tenant is not None:
+        workspace = ensure_tenant_workspace(db, tenant, tenant.founder_id)
+        if not user.workspace_id:
+            user.workspace_id = workspace.id
+            db.commit()
+    elif not is_superadmin(user):
+        ensure_personal_workspace(db, user)
 
-    stmt = select(Workspace).where(
-        Workspace.id.in_(created.union(member_of, org_ws))
-    ).order_by(Workspace.created_at.desc()).offset((page - 1) * size).limit(size)
-    workspaces = db.execute(stmt).scalars().all()
+    page, size = page_params(1, 50)
+    # Superadmins and tenant admins see every workspace in their scope.
+    if is_superadmin(user):
+        stmt = select(Workspace).order_by(Workspace.created_at.desc())
+    elif tenant is not None and tenant_role(db, user, tenant) == "admin":
+        stmt = (
+            select(Workspace)
+            .where(Workspace.organization_id == tenant.id)
+            .order_by(Workspace.created_at.desc())
+        )
+    elif tenant is not None:
+        member_of = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
+        org_ws = select(Workspace.id).where(
+            Workspace.organization_id == tenant.id,
+            Workspace.is_private.is_(False),
+        )
+        stmt = (
+            select(Workspace)
+            .where(Workspace.id.in_(member_of.union(org_ws)))
+            .order_by(Workspace.created_at.desc())
+        )
+    else:
+        # Get workspaces created by user
+        created = select(Workspace.id).where(Workspace.creator_id == user.id)
+        # Get workspaces where user is a member
+        member_of = select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user.id)
+        # Get non-private workspaces in the user's organizations.
+        org_ws = select(Workspace.id).join(
+            Organization, Workspace.organization_id == Organization.id
+        ).join(
+            OrganizationMember, OrganizationMember.organization_id == Organization.id
+        ).where(
+            OrganizationMember.user_id == user.id,
+            Workspace.is_private.is_(False),
+        )
+        stmt = select(Workspace).where(
+            Workspace.id.in_(created.union(member_of, org_ws))
+        ).order_by(Workspace.created_at.desc())
+
+    workspaces = db.execute(
+        stmt.offset((page - 1) * size).limit(size)
+    ).scalars().all()
     return ok([{
         "id": w.id,
         "name": w.name,
@@ -154,19 +200,16 @@ def list_workspaces(user: User = Depends(get_current_user), db: Session = Depend
 
 @router.post("/api/workspaces")
 def create_workspace(payload: WorkspaceCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Create a new workspace within an organization."""
-    # Verify organization exists and user is a member
+    """Create a workspace in a tenant (tenant admin or platform superadmin)."""
     org = db.get(Organization, payload.organization_id)
-    if org is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
-    is_org_member = db.execute(
-        select(OrganizationMember).where(
-            OrganizationMember.organization_id == payload.organization_id,
-            OrganizationMember.user_id == user.id,
-        )
-    ).scalar_one_or_none()
-    if is_org_member is None and org.founder_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "You are not a member of this organization.")
+    if org is None or org.is_personal:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    if not is_superadmin(user):
+        if user_organization_id(db, user) != org.id or not is_organization_admin(db, user):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Tenant administrator access is required to create workspaces.",
+            )
 
     # Check for duplicate name in same org
     existing = db.execute(
@@ -290,11 +333,22 @@ def list_ws_members(ws_id: str, user: User = Depends(get_current_user), db: Sess
 
 @router.post("/api/workspaces/{ws_id}/members")
 def add_ws_member(ws_id: str, payload: WSMemberAdd, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Add a member to the workspace (owner/admin only)."""
+    """Add a member to the workspace (tenant admin or workspace admin)."""
     ws = _require_ws_owner(db, ws_id, user)
     target_user = db.get(User, payload.user_id)
     if target_user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
+    if target_user.organization_id != ws.organization_id:
+        target_org = db.get(Organization, target_user.organization_id) if target_user.organization_id else None
+        allowed_legacy = (
+            get_settings().allow_self_service_registration
+            and (target_org is None or target_org.is_personal)
+        )
+        if not allowed_legacy:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Only users in the same tenant can join this workspace.",
+            )
     existing = db.execute(
         select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == ws_id,

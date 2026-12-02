@@ -244,8 +244,19 @@ class Settings(BaseSettings):
     app_env: str = "development"
     run_migrations_on_startup: bool = True
 
-    # Self-service registration policy. The very first account is always
-    # allowed (it bootstraps the installation and becomes the admin).
+    # Self-service registration is disabled: accounts are provisioned by the
+    # platform superadmin (tenant admins) or a tenant admin (staff). This flag
+    # exists only for test harnesses; production validation refuses to enable it.
+    allow_self_service_registration: bool = False
+
+    # Platform superadmin bootstrapped at startup. In production these are
+    # required; the seeder is idempotent and never resets an existing password.
+    superadmin_email: str = "superadmin@flowsmith.local"
+    superadmin_password: str = ""
+    superadmin_name: str = "Super Admin"
+
+    # Self-service registration policy. Kept for backwards-compatible config
+    # parsing; registration itself is always refused.
     # "open" = anyone; "invite" = requires REGISTRATION_INVITE_CODE;
     # "closed" = admins create accounts (no public self-service).
     registration_mode: str = "open"
@@ -588,6 +599,12 @@ def validate_production_settings(settings: Settings | None = None) -> None:
     if settings.app_env != "production":
         return
     missing: list[str] = []
+    if not (settings.superadmin_email or "").strip():
+        missing.append("SUPERADMIN_EMAIL (required to bootstrap the platform superadmin)")
+    if len(settings.superadmin_password or "") < 12:
+        missing.append("SUPERADMIN_PASSWORD (at least 12 characters)")
+    if settings.allow_self_service_registration:
+        missing.append("ALLOW_SELF_SERVICE_REGISTRATION (must be false in production)")
     if not settings.credentials_encryption_key:
         missing.append("CREDENTIALS_ENCRYPTION_KEY")
     elif len(settings.credentials_encryption_key) < 16:

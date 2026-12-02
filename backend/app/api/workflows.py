@@ -57,7 +57,9 @@ from app.models import (
     WorkflowRecord,
     WorkflowShare,
     WorkflowVersionRecord,
+    Workspace,
 )
+from app.services.tenants import ensure_tenant_workspace, tenant_for_user
 from app.nodes.registry import NODE_REGISTRY
 from app.repositories import ExecutionRepository
 from app.repositories.workflows import WorkflowRepository
@@ -293,17 +295,18 @@ def import_workflow(
     already taken, so re-importing never clobbers an existing workflow.
     Always creates the workflow in Draft / Inactive status without active triggers.
     """
-    target_workspace_id = body.get("workspace_id") if isinstance(body, dict) else None
+    target_workspace_id = _resolve_workspace_id(
+        db, user, body.get("workspace_id") if isinstance(body, dict) else None
+    )
     if target_workspace_id is not None:
         from app.api.workspaces import _require_ws_member
 
-        _require_ws_member(db, str(target_workspace_id), user)
-        if not workspace_can_edit(db, str(target_workspace_id), user.id):
+        _require_ws_member(db, target_workspace_id, user)
+        if not workspace_can_edit(db, target_workspace_id, user.id):
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
                 "Workspace edit access is required to import into it.",
             )
-        target_workspace_id = str(target_workspace_id)
 
     try:
         native = parse_import(body)
@@ -420,7 +423,7 @@ def duplicate_workflow(
     target_workspace_id = (
         rec.workspace_id
         if rec.workspace_id and workspace_can_edit(db, rec.workspace_id, user.id)
-        else None
+        else _tenant_default_workspace_id(db, user)
     )
     new_rec = WorkflowRecord(
         id=new_id,
@@ -463,6 +466,28 @@ def get_workflow_endpoint(
     return ok(_to_dict(rec, permission))
 
 
+def _tenant_default_workspace_id(db: Session, user: User) -> str | None:
+    tenant = tenant_for_user(db, user)
+    if tenant is None:
+        return None
+    workspace = ensure_tenant_workspace(db, tenant, tenant.founder_id)
+    return workspace.id
+
+
+def _resolve_workspace_id(db: Session, user: User, raw_workspace_id: Any) -> str | None:
+    """Validate/assign the workflow's workspace inside the caller's tenant."""
+    tenant = tenant_for_user(db, user)
+    if raw_workspace_id in (None, ""):
+        return _tenant_default_workspace_id(db, user)
+    workspace_id = str(raw_workspace_id)
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    if tenant is not None and workspace.organization_id != tenant.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    return workspace_id
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_workflow(body: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     workflow = validate_workflow_payload(body)
@@ -473,14 +498,15 @@ def create_workflow(body: dict, user: User = Depends(get_current_user), db: Sess
     _validate_webhook_paths(workflow, db)
     # Optional workspace assignment (Phase 31): env vars are scoped per
     # workspace, so a workflow must belong to one to use {{ $env.* }}.
-    workspace_id = body.get("workspace_id")
+    # Tenant users default to their tenant's General workspace.
+    workspace_id = _resolve_workspace_id(db, user, body.get("workspace_id"))
     if workspace_id is not None:
         from app.api.workspaces import _require_ws_member
 
-        _require_ws_member(db, str(workspace_id), user)
+        _require_ws_member(db, workspace_id, user)
         # Creating a workflow in a workspace is a write: a view-only member
         # must not be able to attach a workflow and read its environment.
-        if not workspace_can_edit(db, str(workspace_id), user.id):
+        if not workspace_can_edit(db, workspace_id, user.id):
             raise HTTPException(
                 status.HTTP_403_FORBIDDEN,
                 "Workspace edit access is required to create workflows in it.",
@@ -986,6 +1012,15 @@ def share_workflow(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No account with that email.")
     if target.id == user.id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You already own this workflow.")
+    owner_tenant = tenant_for_user(db, user)
+    target_tenant = tenant_for_user(db, target)
+    if owner_tenant is not None and (
+        target_tenant is None or target_tenant.id != owner_tenant.id
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Workflows can only be shared with users in the same tenant.",
+        )
     existing = db.scalar(
         select(WorkflowShare).where(
             WorkflowShare.workflow_id == workflow_id,

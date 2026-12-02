@@ -27,6 +27,7 @@ import {
   NODE_COLORS,
 } from '../utils/nodeConstants'
 import { CollapsibleSection, OpSafetyHint } from './shared/CollapsibleSection'
+import { PARAM_INSERT_EVENT, insertExpressionIntoField, isEditableParameterField } from '../utils/parameterInsert'
 
 export function NodeEditorModalDialog({ onClosed }) {
   const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
@@ -66,6 +67,8 @@ export function NodeEditorModalDialog({ onClosed }) {
   const previousFocusRef = useRef(null)
   const prevParamsRef = useRef(null)
   const prevNodeIdRef = useRef(null)
+  const paramsPanelRef = useRef(null)
+  const lastParamFieldRef = useRef(null)
 
   const flowNode = nodes.find((n) => n.id === selectedId)
   const node = flowNode?.data?.node
@@ -87,6 +90,64 @@ export function NodeEditorModalDialog({ onClosed }) {
     setConfirmDelete(false)
     setShowAutoRepair(false)
   }, [selectedId])
+
+  // Remember the parameter field the user last focused, so clicking an input
+  // JSON item afterwards can insert its expression into that field.
+  useEffect(() => {
+    if (!nodeEditorOpen) lastParamFieldRef.current = null
+  }, [nodeEditorOpen, selectedId, settingsTab])
+
+  useEffect(() => {
+    const onInsertExpression = (event) => {
+      const expression = event.detail?.expression
+      const field = lastParamFieldRef.current
+      if (!expression || !field || !field.isConnected) return
+      if (!field.closest('.nem-params')) return
+      if (insertExpressionIntoField(field, expression)) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener(PARAM_INSERT_EVENT, onInsertExpression)
+    return () => window.removeEventListener(PARAM_INSERT_EVENT, onInsertExpression)
+  }, [])
+
+  const handleParamsFocus = useCallback((event) => {
+    if (isEditableParameterField(event.target)) {
+      lastParamFieldRef.current = event.target
+    }
+  }, [])
+
+  const handleParamsDragOver = useCallback((event) => {
+    const types = event.dataTransfer?.types || []
+    if (types.includes('application/flowsmith-variable') || types.includes('text/plain')) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+  }, [])
+
+  const handleParamsDrop = useCallback((event) => {
+    let expression = ''
+    const raw = event.dataTransfer?.getData('application/flowsmith-variable')
+    if (raw) {
+      try {
+        expression = JSON.parse(raw)?.expr || ''
+      } catch {
+        expression = ''
+      }
+    }
+    if (!expression) {
+      const text = event.dataTransfer?.getData('text/plain') || ''
+      if (text.startsWith('{{')) expression = text
+    }
+    if (!expression) return
+    const target = event.target?.closest?.('input, textarea, [contenteditable="true"]') || lastParamFieldRef.current
+    if (!target || !target.closest('.nem-params')) return
+    if (insertExpressionIntoField(target, expression)) {
+      event.preventDefault()
+      event.stopPropagation()
+      lastParamFieldRef.current = target
+    }
+  }, [])
 
   // Animate open/close
   useEffect(() => {
@@ -629,7 +690,13 @@ export function NodeEditorModalDialog({ onClosed }) {
           </div>
 
           {/* PARAMETERS / SETTINGS panel */}
-          <div className={`nem-panel nem-params ${activeTab === 'parameters' ? 'mobile-active' : ''}`}>
+          <div
+            className={`nem-panel nem-params ${activeTab === 'parameters' ? 'mobile-active' : ''}`}
+            ref={paramsPanelRef}
+            onFocus={handleParamsFocus}
+            onDragOver={handleParamsDragOver}
+            onDrop={handleParamsDrop}
+          >
             <div className="nem-panel-head">
               <h3>{settingsTab ? 'Settings' : 'Parameters'}</h3>
               <Tabs
@@ -644,6 +711,11 @@ export function NodeEditorModalDialog({ onClosed }) {
               />
             </div>
             <div className="nem-panel-body">
+              {!settingsTab && (
+                <p className="hint" style={{ margin: '0 0 12px', fontSize: 11.5 }}>
+                  Tip: click a parameter field, then click or drag an input item to insert its expression.
+                </p>
+              )}
               {!settingsTab ? (
                 <>
                   {meta?.idempotency && (

@@ -27,7 +27,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import Message
 
-from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, sso, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
+from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, sso, tenants, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
 from app.api.auth import get_metrics_user
 from app.api.common import ok
 from app.config import get_settings
@@ -136,6 +136,9 @@ async def lifespan(_app: FastAPI):
         lifecycle.transition_to(StartupStage.SERVICE_INITIALIZATION, "Initializing runner, scheduler, and workers")
         db = get_session()
         try:
+            from app.services.tenants import ensure_superadmin
+
+            ensure_superadmin(db)
             sync_webhooks(db)
         finally:
             db.close()
@@ -583,6 +586,7 @@ app.include_router(environments.router)
 app.include_router(mcp.router)
 app.include_router(mcp_servers.router)
 app.include_router(organizations.router)
+app.include_router(tenants.router)
 app.include_router(workspaces.router)
 app.include_router(workflows.router)
 app.include_router(executions.router)

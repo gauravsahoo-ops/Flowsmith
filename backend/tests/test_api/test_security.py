@@ -136,19 +136,27 @@ def test_non_operator_cannot_manage_another_account(client):
         headers=auth_headers(owner["token"]),
     )
 
-    # Even an organization founder cannot see or manage another account.
-    for payload in ({"role": "admin"}, {"active": False}):
-        denied = client.patch(
-            f"/api/users/{member['user']['id']}",
-            json=payload,
-            headers=auth_headers(owner["token"]),
-        )
-        assert denied.status_code == 404
+    # The tenant admin can manage staff inside their own tenant, but never
+    # an account that belongs to a different tenant.
+    outsider = register(client, "outsider@x.com")
+    denied = client.patch(
+        f"/api/users/{outsider['user']['id']}",
+        json={"active": False},
+        headers=auth_headers(owner["token"]),
+    )
+    assert denied.status_code == 404
 
-    # The platform operator can deactivate a global account.
     allowed = client.patch(
         f"/api/users/{member['user']['id']}",
         json={"active": False},
+        headers=auth_headers(owner["token"]),
+    )
+    assert allowed.status_code == 200
+
+    # The platform operator can reactivate a global account.
+    allowed = client.patch(
+        f"/api/users/{member['user']['id']}",
+        json={"active": True},
         headers=auth_headers(operator["token"]),
     )
     assert allowed.status_code == 200

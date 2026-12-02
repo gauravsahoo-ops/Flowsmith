@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { escapeHtml } from '../utils/escapeHtml'
@@ -21,6 +21,13 @@ import ConnectionAuthSettingsModal from '../components/ConnectionAuthSettingsMod
 function renderConnectionStatusPill(c) {
   const state = (c.expired ? 'REAUTHORIZATION_REQUIRED' : (c.state || 'CONNECTED')).toUpperCase()
   switch (state) {
+    case 'NOT_AUTHORIZED':
+      return (
+        <span className="status-pill status-danger" title="Connected App saved, but no account has been authorized yet" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(239, 68, 68, 0.12)', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
+          <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444' }} />
+          <span style={{ color: '#f87171', fontWeight: 600 }}>Not Authorized</span>
+        </span>
+      )
     case 'CONNECTED':
       return (
         <span className="status-pill status-success" title="Active connection encrypted at rest" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -100,11 +107,23 @@ function defaultsFromSchema(schema) {
   return out
 }
 
+const OAUTH_CONNECTED_APP_PROVIDERS = [
+  { key: 'salesforce', type: 'salesforce', name: 'Salesforce Connected App' },
+  { key: 'hubspot', type: 'hubspot', name: 'HubSpot Connected App' },
+  { key: 'dynamics_crm', type: 'dynamics_crm', name: 'Dynamics 365 Connected App' },
+]
+
 export default function CredentialsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const storeCreds = useCredentialStore(s => s.credentials)
-  const credentials = (storeCreds && storeCreds.length > 0) ? storeCreds : useCredentialStore.getState().credentials
+  const baseCredentials = (storeCreds && storeCreds.length > 0) ? storeCreds : useCredentialStore.getState().credentials
+  const [appConfigRows, setAppConfigRows] = useState([])
+  const [configRefreshKey, setConfigRefreshKey] = useState(0)
+  const credentials = useMemo(
+    () => [...(Array.isArray(baseCredentials) ? baseCredentials : []), ...appConfigRows],
+    [baseCredentials, appConfigRows],
+  )
   const storeTypes = useCredentialStore(s => s.types)
   const types = (storeTypes && storeTypes.length > 0) ? storeTypes : useCredentialStore.getState().types
   const load = useCredentialStore(s => s.load)
@@ -144,6 +163,45 @@ export default function CredentialsPage() {
   const [googleModalOpen, setGoogleModalOpen] = useState(false)
   const [googleModalData, setGoogleModalData] = useState(null)
   const [googleModalService, setGoogleModalService] = useState('google_calendar')
+
+  // Saved OAuth Connected App settings are stored as hidden *_oauth_config
+  // credentials. Surface them in the list as an unauthorized row until the
+  // first real account for that provider is authorized.
+  useEffect(() => {
+    let alive = true
+    Promise.all(
+      OAUTH_CONNECTED_APP_PROVIDERS.map((provider) =>
+        api.getOAuthConfig(provider.key)
+          .then((cfg) => ({ provider, cfg: cfg?.data || cfg }))
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      if (!alive) return
+      const rows = []
+      for (const result of results) {
+        if (!result) continue
+        const { provider, cfg } = result
+        if (!cfg?.configured || cfg.source !== 'database') continue
+        const hasRealAccount = (Array.isArray(baseCredentials) ? baseCredentials : []).some(
+          (c) => c.type === provider.type,
+        )
+        if (hasRealAccount) continue
+        rows.push({
+          id: `appcfg_${provider.key}`,
+          name: provider.name,
+          type: provider.type,
+          auth_method: 'OAuth 2.0',
+          credential_mode: 'app_config',
+          state: 'NOT_AUTHORIZED',
+          expired: false,
+          app_config: true,
+          provider_key: provider.key,
+        })
+      }
+      setAppConfigRows(rows)
+    })
+    return () => { alive = false }
+  }, [baseCredentials, configRefreshKey])
 
   useEffect(() => {
     const requestedType = searchParams.get('type')
@@ -339,6 +397,23 @@ export default function CredentialsPage() {
   const schema = types.find(t => t.type === form.type)?.parameters_schema
   const secretFields = new Set(types.find(t => t.type === form.type)?.secret_fields || [])
   const isOAuthType = ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(form.type)
+
+  function openConnectedAppModal(providerKey) {
+    if (providerKey === 'salesforce') {
+      setSfModalData(null)
+      setSfModalOpen(true)
+    } else if (providerKey === 'hubspot') {
+      setHsModalData(null)
+      setHsModalOpen(true)
+    } else if (providerKey === 'dynamics_crm') {
+      setDynModalData(null)
+      setDynModalOpen(true)
+    } else if (providerKey?.startsWith('google') || providerKey === 'gmail') {
+      setGoogleModalService(providerKey)
+      setGoogleModalData(null)
+      setGoogleModalOpen(true)
+    }
+  }
 
   async function handleReconnect(c) {
     setReconnectingId(c.id)
@@ -904,6 +979,22 @@ export default function CredentialsPage() {
                   </td>
                   <td style={{ textAlign: 'right', paddingRight: '20px', whiteSpace: 'nowrap' }}>
                     <div className="cred-actions-cell">
+                      {c.app_config ? (
+                        <button
+                          type="button"
+                          className="primary small cred-action-btn"
+                          onClick={() => openConnectedAppModal(c.provider_key || c.type)}
+                          title="Authorize an account with this saved Connected App"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                            <polyline points="10 17 15 12 10 7" />
+                            <line x1="15" y1="12" x2="3" y2="12" />
+                          </svg>
+                          <span>Connect account</span>
+                        </button>
+                      ) : (
+                      <>
                       {c.expired && ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
                         <button
                           type="button"
@@ -1217,6 +1308,8 @@ export default function CredentialsPage() {
                           </div>
                         )}
                       </div>
+                      </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -1987,6 +2080,7 @@ export default function CredentialsPage() {
               setNotice('Salesforce Connected App saved.')
             }
             await load()
+            setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
           } catch (err) {
             setError(err?.message || 'Failed to save Salesforce configuration.')
@@ -2038,6 +2132,7 @@ export default function CredentialsPage() {
               setNotice('HubSpot Developer App saved.')
             }
             await load()
+            setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
           } catch (err) {
             setError(err?.message || 'Failed to save HubSpot configuration.')
@@ -2075,6 +2170,7 @@ export default function CredentialsPage() {
               setNotice('Google Cloud App saved for all Google services.')
             }
             await load()
+            setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
           } catch (err) {
             setError(err?.message || 'Failed to save Google configuration.')
@@ -2121,6 +2217,7 @@ export default function CredentialsPage() {
               setNotice('Microsoft Dynamics 365 App configuration saved.')
             }
             await load()
+            setConfigRefreshKey(k => k + 1)
           } catch (err) {
             setError(err?.message || 'Failed to save Microsoft Dynamics 365 configuration.')
           }
