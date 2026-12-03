@@ -547,3 +547,22 @@ class TestConnectorCatalogParameters:
             "params": {"status": "active"},
         }
         assert _normalize_connector_payload(payload, set()) == payload
+
+    def test_generic_optional_envelopes_are_advanced(self):
+        from app.api.nodes import _connector_parameters_schema, _operations_meta_from_definitions
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        definition = get_registry().get_definition("contentful")
+        schema = _connector_parameters_schema("contentful")
+        fields = {
+            f.name: f
+            for f in BUILDER.extract_from_json_schema(
+                schema,
+                _operations_meta_from_definitions(definition.operations),
+            )
+        }
+        assert fields["params"].advanced is True
+        assert fields["body"].advanced is True
+        assert fields["space_id"].advanced is False
+        assert fields["space_id"].required is True

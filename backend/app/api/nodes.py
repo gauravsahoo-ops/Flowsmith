@@ -125,6 +125,38 @@ def _connector_parameters_schema(connector_key: str) -> dict:
                 **prop,
                 "description": f"{label} is required for this operation.",
             }
+
+    # Vendor REST/AWS/Google definitions currently expose only the generic
+    # params/body envelopes. Keep the required identifiers in the main form,
+    # but move the raw optional envelopes into Advanced so the primary form is
+    # not just two empty JSON boxes. Native connectors that declare their own
+    # fields (PostgreSQL bind params, for example) are untouched.
+    generic_contract = bool(definition.operations) and all(
+        set(((op.input_schema or {}).get("properties") or {}).keys())
+        <= {"params", "body"}
+        for op in definition.operations.values()
+    )
+    if generic_contract:
+        if "params" in properties:
+            properties["params"] = {
+                **properties["params"],
+                "title": "Query parameters (optional)",
+                "description": (
+                    "Optional query or path values accepted by this operation. "
+                    "Enter a JSON object of key/value pairs."
+                ),
+                "x-group": "advanced",
+            }
+        if "body" in properties:
+            properties["body"] = {
+                **properties["body"],
+                "title": "Request body (optional)",
+                "description": (
+                    "Optional JSON body used by write operations. "
+                    "Leave empty for read-only calls."
+                ),
+                "x-group": "advanced",
+            }
     return {"type": "object", "properties": properties}
 
 
