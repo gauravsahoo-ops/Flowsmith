@@ -20,7 +20,6 @@ pipeline {
         // Non-secret bootstrap identity. The password comes from the Jenkins
         // credential `flowsmith_superadmin_password` on every deployment.
         SUPERADMIN_EMAIL = 'superadmin@flowsmith.local'
-        SUPERADMIN_NAME = 'Super Admin'
     }
 
     stages {
@@ -98,8 +97,8 @@ pipeline {
                             withEnv(["SA_BOOTSTRAP_PASSWORD=${superadminPassword}"]) {
                                 sh '''
                                 set -euo pipefail
-                                printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
-                                    "${SUPERADMIN_EMAIL}" "${SA_BOOTSTRAP_PASSWORD}" "${SUPERADMIN_NAME}" |
+                                printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+                                    "${SUPERADMIN_EMAIL}" "${SA_BOOTSTRAP_PASSWORD}" |
                                 ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
                                     "umask 077; cat > '${BASE_PATH}/secrets/superadmin.env'"
                                 '''
@@ -109,18 +108,21 @@ pipeline {
                         sh '''
                         set -euo pipefail
                         ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
-                            "BASE_PATH='${BASE_PATH}' SUPERADMIN_EMAIL='${SUPERADMIN_EMAIL}' SUPERADMIN_NAME='${SUPERADMIN_NAME}' bash -s" <<'REMOTE'
+                            "BASE_PATH='${BASE_PATH}' SUPERADMIN_EMAIL='${SUPERADMIN_EMAIL}' bash -s" <<'REMOTE'
 set -euo pipefail
 secret="$BASE_PATH/secrets/superadmin.env"
 mkdir -p "$BASE_PATH/secrets"
 if [ ! -s "$secret" ] || ! grep -Eq '^SUPERADMIN_PASSWORD=.{12,}' "$secret"; then
     umask 077
     generated="$(openssl rand -hex 32)"
-    printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
-        "${SUPERADMIN_EMAIL}" "$generated" "${SUPERADMIN_NAME}" > "$secret"
+    printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+        "${SUPERADMIN_EMAIL}" "$generated" > "$secret"
     echo "Generated a new platform superadmin password in $secret"
     echo "Retrieve it as the deployment user; it is not printed in this log."
 fi
+# Older builds wrote an unquoted SUPERADMIN_NAME with a space, which shell
+# sourcing rejects. The display name is not needed in the env file.
+sed -i '/^SUPERADMIN_NAME=/d' "$secret"
 chmod 600 "$secret"
 REMOTE
                         '''
