@@ -44,3 +44,8 @@ tmp
 **/*.db-wal
 **/*.db-shm
 **/benchmark*.db
+
+# Large local backups and test exports must never enter the build context.
+*.sql
+mat_backup_*
+flowsmith_salesforce_contact_10000.csv
