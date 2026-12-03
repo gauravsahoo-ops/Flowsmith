@@ -24,6 +24,14 @@ from sqlalchemy.orm import Session
 
 from app.models import PollingTrigger, ScheduleTrigger, WebhookTrigger, WorkflowRecord
 from app.schemas.workflow import Workflow
+from app.triggers.native_handshake_triggers import IMPLEMENTED_HANDSHAKE_TRIGGERS
+from app.triggers.native_pollers_extra import (
+    EXTRA_NATIVE_POLLER_NODE_TYPES,
+    EXTRA_NODE_OPTION_FIELDS,
+)
+from app.triggers.native_secret_triggers import IMPLEMENTED_SECRET_TRIGGERS
+from app.triggers.native_secret_url_triggers import IMPLEMENTED_SECRET_URL_TRIGGERS
+from app.triggers.native_webhook_presets import IMPLEMENTED_WEBHOOK_PRESETS
 
 
 def make_schedule_trigger_id(wf_id: str, node_id: str, rule_id: str) -> str:
@@ -77,14 +85,67 @@ WEBHOOK_TRIGGER_TYPES = {
     "slack_trigger",
     "typeform_trigger",
     "gitlab_trigger",
+    # Phase 41 W19: native signed-webhook providers (real verification in
+    # app/triggers/native_providers.py and app/api/webhooks.py).
+    "facebook_trigger",
+    "facebook_lead_ads_trigger",
+    "whats_app_trigger",
+    "telegram_trigger",
+    "hubspot_trigger",
+    "calendly_trigger",
+    "twilio_trigger",
+    "box_trigger",
+    "airtable_trigger",
+    # Phase 44 W22: the remaining native webhook presets.  Their verifiers
+    # and challenge handlers live in app/triggers/native_webhook_presets.py
+    # and are exercised by the public receiver before JSON parsing/queueing.
+    *IMPLEMENTED_WEBHOOK_PRESETS,
+    # Phase 45 W26: shared-secret/token presets (query, body field, HTTP
+    # Basic, custom header, and HMAC).  Their verifiers live in
+    # app/triggers/native_secret_triggers.py and use the same receiver.
+    *IMPLEMENTED_SECRET_TRIGGERS,
+    # Phase 47 W28: Keap POST, Strava GET and Clockify RS256 handshake
+    # presets.  Their verifiers live in app/triggers/native_handshake_triggers.py
+    # and are invoked by the same public receiver before JSON parsing.
+    *IMPLEMENTED_HANDSHAKE_TRIGGERS,
+    # Phase 48 W31: secret-URL presets (path/query/header bearer secret) use
+    # the same receiver and a ``secret_url:`` idempotency key.
+    *IMPLEMENTED_SECRET_URL_TRIGGERS,
 }
-POLL_TRIGGER_TYPES = {"http_poll_trigger"}
+POLL_TRIGGER_TYPES = {
+    "http_poll_trigger",
+    # Phase 42 W20: provider-specific polling is executed by the same daemon
+    # but through app/triggers/native_pollers.py.
+    "gmail_trigger",
+    "google_calendar_trigger",
+    "microsoft_outlook_trigger",
+    "email_read_imap",
+    "rss_feed_read_trigger",
+    # Phase 46 W27: the extra pollers are registered by
+    # app.triggers.native_pollers_extra.register_extra_native_pollers() from
+    # the built-in node loader and share the same polling daemon.
+    *EXTRA_NATIVE_POLLER_NODE_TYPES,
+}
+# Phase 43 W21: long-lived broker/database subscriptions. They are owned by
+# app/services/stream_triggers.py, not by the webhook/schedule/polling tables,
+# so they are deliberately a separate trigger partition.
+STREAM_TRIGGER_TYPES = {
+    "postgres_trigger",
+    "redis_trigger",
+    "rabbit_m_q_trigger",
+    "amqp_trigger",
+    "mqtt_trigger",
+    "kafka_trigger",
+}
 TRIGGER_NODE_TYPES = {
     "schedule",
     "salesforce_trigger",
     "form_trigger",
     "chat_trigger",
-} | WEBHOOK_TRIGGER_TYPES | POLL_TRIGGER_TYPES
+    # Phase 47 W28: test-only lifecycle trigger backed by the saved
+    # WorkflowTest/manual-run runtime; it never opens a webhook path.
+    "simulate_trigger",
+} | WEBHOOK_TRIGGER_TYPES | POLL_TRIGGER_TYPES | STREAM_TRIGGER_TYPES
 
 #: Reserved path namespace owned by the Salesforce Outbound Message
 #: endpoint (Phase 10); generic webhook routes refuse it.
@@ -144,6 +205,19 @@ def schedule_rule_dicts(params: dict[str, Any]) -> list[dict[str, Any]]:
 
 def sync_webhooks(db: Session) -> None:
     """Reconcile webhook + schedule rows with active workflows."""
+    from app.triggers.native_pollers import (
+        NATIVE_POLLER_NODE_TYPES,
+        poller_options_from_node,
+    )
+
+    # The extra pollers are registered at loader time; merge the static
+    # mapping as well so reconciliation also works when a caller imports the
+    # registry before the built-in node loader runs.
+    poller_node_types = {
+        **NATIVE_POLLER_NODE_TYPES,
+        **EXTRA_NATIVE_POLLER_NODE_TYPES,
+    }
+
     recs = db.scalars(
         select(WorkflowRecord).where(
             WorkflowRecord.active.is_(True),
@@ -381,6 +455,90 @@ def sync_webhooks(db: Session) -> None:
                     existing.items_path = params.items_path
                     existing.dedupe_field = params.dedupe_field
                     existing.interval_seconds = params.interval_seconds
+                    existing.status = "active"
+
+            poller_key = poller_node_types.get(trig["type"])
+            if poller_key:
+                from app.nodes.native_polling_triggers import NATIVE_POLLING_NODE_CLASSES
+
+                node_cls = next(
+                    (
+                        cls
+                        for cls in NATIVE_POLLING_NODE_CLASSES
+                        if cls.node_type == trig["type"]
+                    ),
+                    None,
+                )
+                if node_cls is None:
+                    continue
+                try:
+                    params = node_cls.parameters_schema.model_validate(trig["params"])
+                except Exception:
+                    logger.warning(
+                        "skipping invalid native polling trigger workflow=%s node=%s",
+                        rec.id,
+                        trig["node_id"],
+                    )
+                    continue
+
+                row_id = make_polling_trigger_id(rec.id, trig["node_id"])
+                wanted_polling_ids.add(row_id)
+                existing = db.scalar(
+                    select(PollingTrigger).where(PollingTrigger.id == row_id)
+                )
+                cursor = None
+                if existing is not None and isinstance(existing.json_body, dict):
+                    cursor = existing.json_body.get("cursor")
+                options = poller_options_from_node(trig["type"], params.model_dump())
+                extra_fields = EXTRA_NODE_OPTION_FIELDS.get(trig["type"])
+                if extra_fields:
+                    dumped = params.model_dump()
+                    options = {
+                        name: dumped[name]
+                        for name in extra_fields
+                        if name in dumped
+                    }
+                interval_seconds = int(
+                    getattr(params, "interval_seconds", 60) or 60
+                )
+                json_body = {
+                    "native_poller": poller_key,
+                    "options": options,
+                    "cursor": cursor,
+                }
+                if existing is None:
+                    db.add(PollingTrigger(
+                        id=row_id,
+                        workflow_id=rec.id,
+                        user_id=rec.user_id,
+                        workflow_version=rec.version,
+                        workflow_data=rec.data,
+                        node_id=trig["node_id"],
+                        url=f"native://{poller_key}",
+                        method="GET",
+                        headers={},
+                        json_body=json_body,
+                        items_path="",
+                        dedupe_field="",
+                        interval_seconds=interval_seconds,
+                        status="active",
+                        next_poll_at=datetime.now(UTC) + timedelta(seconds=interval_seconds),
+                        seen_keys=[],
+                    ))
+                    logger.info(
+                        "registered native polling trigger row=%s workflow=%s node=%s poller=%s",
+                        row_id, rec.id, trig["node_id"], poller_key,
+                    )
+                else:
+                    existing.workflow_version = rec.version
+                    existing.workflow_data = rec.data
+                    existing.url = f"native://{poller_key}"
+                    existing.method = "GET"
+                    existing.headers = {}
+                    existing.json_body = json_body
+                    existing.items_path = ""
+                    existing.dedupe_field = ""
+                    existing.interval_seconds = interval_seconds
                     existing.status = "active"
 
     # Drop trigger rows whose workflow is no longer active / no longer

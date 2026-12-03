@@ -14,12 +14,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-# Huge predefined list (exact as requested) — all implemented to make them work
-try:
-    from .predefined_big import PREDEFINED_CREDENTIALS_BIG as _HUGE_PREDEFINED
-except Exception:
-    _HUGE_PREDEFINED = []
-
 MISSING_FIELD = ""
 
 
@@ -1333,9 +1327,30 @@ CREDENTIAL_IMPLEMENTED: dict[str, bool] = {
 }
 
 # Predefined credential registry — exact huge list as requested, all implemented to make them work
-PREDEFINED_CREDENTIALS: list[dict[str, Any]] = _HUGE_PREDEFINED if _HUGE_PREDEFINED else [
-    {"id": "salesforce-oauth2", "displayName": "Salesforce OAuth2 API", "category": "predefined", "authType": "oauth2", "credentialType": "salesforce", "provider": "salesforce", "implemented": True, "supportsOAuth": True, "supportsRefresh": True, "supportsTest": True},
+# Real, generic credential types exposed in the HTTP Request node's
+# "predefined" picker. These map directly to working Pydantic schemas; the
+# former 391 placeholder provider names were removed because no connector
+# declared them.
+PREDEFINED_CREDENTIALS: list[dict[str, Any]] = [
+    {"id": "basic_auth", "displayName": "Basic Auth", "category": "generic", "authType": "basic", "credentialType": "basic_auth", "provider": "basic", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
+    {"id": "bearer_auth", "displayName": "Bearer Auth", "category": "generic", "authType": "bearer", "credentialType": "bearer_auth", "provider": "bearer", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
+    {"id": "custom_auth", "displayName": "Custom Auth", "category": "generic", "authType": "custom", "credentialType": "custom_auth", "provider": "custom", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
+    {"id": "digest_auth", "displayName": "Digest Auth", "category": "generic", "authType": "digest", "credentialType": "digest_auth", "provider": "digest", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
+    {"id": "header_auth", "displayName": "Header Auth", "category": "generic", "authType": "header", "credentialType": "header_auth", "provider": "header", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
+    {"id": "oauth1", "displayName": "OAuth1 API", "category": "generic", "authType": "oauth1", "credentialType": "oauth1", "provider": "oauth1", "implemented": True, "supportsOAuth": True, "supportsRefresh": False, "supportsTest": True},
+    {"id": "oauth2", "displayName": "OAuth2 API", "category": "generic", "authType": "oauth2", "credentialType": "oauth2", "provider": "oauth2", "implemented": True, "supportsOAuth": True, "supportsRefresh": True, "supportsTest": True},
+    {"id": "query_auth", "displayName": "Query Auth", "category": "generic", "authType": "query", "credentialType": "query_auth", "provider": "query", "implemented": True, "supportsOAuth": False, "supportsRefresh": False, "supportsTest": True},
 ]
+
+# Legacy schemas kept for existing credentials/imports but hidden from the
+# marketplace because no current connector or node declares them.
+HIDDEN_CREDENTIAL_TYPE_IDS: frozenset[str] = frozenset({
+    "deepseek",
+    "groq",
+    "onedrive",
+    "s3",
+    "sharepoint",
+})
 
 
 def get_provider_for_type(cred_type: str) -> str | None:
@@ -1402,6 +1417,8 @@ def list_types() -> list[dict[str, Any]]:
 
     # 1. Built-in Pydantic credential types
     for t, schema in CREDENTIAL_TYPES.items():
+        if t in HIDDEN_CREDENTIAL_TYPE_IDS:
+            continue
         seen.add(t)
         meta = TYPE_META.get(t, {"name": t, "description": ""})
         auth_meta = get_connector_auth_metadata(t)
@@ -1435,9 +1452,12 @@ def list_types() -> list[dict[str, Any]]:
     # 2. Connector-declared credentials
     try:
         from app.connectors import get_registry, ensure_builtin_connectors
+        from app.connectors.naming import is_hidden_in_catalog
         ensure_builtin_connectors()
         registry = get_registry()
         for info in registry.list_all():
+            if is_hidden_in_catalog(info.connector_id):
+                continue
             definition = registry.get_definition(info.connector_id)
             if not definition or not definition.credential_types:
                 continue
@@ -1482,7 +1502,7 @@ def list_types() -> list[dict[str, Any]]:
     # 3. Predefined credentials
     for p in PREDEFINED_CREDENTIALS:
         pid = p.get("id")
-        if not pid or pid in seen:
+        if not pid or pid in seen or pid in HIDDEN_CREDENTIAL_TYPE_IDS:
             continue
         seen.add(pid)
         auth = p.get("authType", "header")

@@ -117,6 +117,29 @@ def test_save_persists_exact_payload_round_trip(client):
     assert saved["connections"] == [{"source": "trigger", "sourceHandle": "main", "target": "transform", "targetHandle": "main"}]
 
 
+def test_save_preserves_runtime_static_data(client):
+    """Editor saves must not erase execution_data values stored on the record."""
+    headers = _setup(client)
+    client.post("/api/workflows", json=make_workflow(), headers=headers)
+
+    with get_session() as db:
+        rec = db.get(WorkflowRecord, "wf_1")
+        data = dict(rec.data)
+        data["static_data"] = {"counter": {"value": 7}}
+        rec.data = data
+        db.commit()
+
+    resp = client.put(
+        "/api/workflows/wf_1",
+        json=make_workflow(name="Renamed after static write"),
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    saved = client.get("/api/workflows/wf_1", headers=headers).json()["data"]
+    assert saved["name"] == "Renamed after static write"
+    assert saved["static_data"] == {"counter": {"value": 7}}
+
+
 def test_save_creates_immutable_version_snapshots(client):
     """Each save appends an immutable workflow_versions row; the latest is active."""
     headers = _setup(client)

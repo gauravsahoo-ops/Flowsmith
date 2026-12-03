@@ -781,6 +781,25 @@ def register_builtin_connectors(generated_dir: str | None = None) -> None:
     from app.connectors.vendor_rest_batch20 import build_batch20_connectors
     from app.connectors.vendor_rest_batch21 import build_batch21_connectors
     from app.connectors.vendor_rest_batch22 import build_batch22_connectors
+    from app.connectors.vendor_rest_batch23 import build_batch23_connectors
+    from app.connectors.vendor_rest_batch24 import build_batch24_connectors
+    from app.connectors.vendor_rest_batch25 import build_batch25_connectors
+    from app.connectors.vendor_rest_batch26 import build_batch26_connectors
+    from app.connectors.vendor_rest_batch27 import build_batch27_connectors
+    from app.connectors.vendor_rest_batch28 import build_batch28_connectors
+    from app.connectors.vendor_rest_batch29 import build_batch29_connectors
+    from app.connectors.vendor_rest_batch30 import (
+        build_batch30_connectors,
+        build_batch30_ldap_connectors,
+    )
+    from app.connectors.vendor_rest_batch31 import build_batch31_connectors
+    from app.connectors.vendor_rest_batch32 import build_batch32_connectors
+    from app.connectors.vendor_rest_batch33 import build_batch33_connectors
+    from app.connectors.vendor_rest_batch34 import build_batch34_connectors
+    from app.connectors.vendor_rest_batch35 import build_batch35_connectors
+    from app.connectors.vendor_rest_batch36 import build_batch36_connectors
+    from app.connectors.vendor_rest_batch37 import build_batch37_connectors
+    from app.connectors.vendor_rest_batch38 import build_batch38_connectors
 
     builtins.extend(build_vendor_connectors())
     builtins.extend(build_batch6_connectors())
@@ -799,6 +818,23 @@ def register_builtin_connectors(generated_dir: str | None = None) -> None:
     builtins.extend(build_batch20_connectors())
     builtins.extend(build_batch21_connectors())
     builtins.extend(build_batch22_connectors())
+    builtins.extend(build_batch23_connectors())
+    builtins.extend(build_batch24_connectors())
+    builtins.extend(build_batch25_connectors())
+    builtins.extend(build_batch26_connectors())
+    builtins.extend(build_batch27_connectors())
+    builtins.extend(build_batch28_connectors())
+    builtins.extend(build_batch29_connectors())
+    builtins.extend(build_batch30_connectors())
+    builtins.extend(build_batch30_ldap_connectors())
+    builtins.extend(build_batch31_connectors())
+    builtins.extend(build_batch32_connectors())
+    builtins.extend(build_batch33_connectors())
+    builtins.extend(build_batch34_connectors())
+    builtins.extend(build_batch35_connectors())
+    builtins.extend(build_batch36_connectors())
+    builtins.extend(build_batch37_connectors())
+    builtins.extend(build_batch38_connectors())
 
     with _builtin_reg_lock:
         registry = get_registry()
@@ -840,6 +876,18 @@ def register_builtin_connectors(generated_dir: str | None = None) -> None:
         except Exception:
             logging.getLogger("connectors").exception("generated connector scan failed")
 
+        # Native aliases replace catalog-only entries that already have a
+        # first-class native node or connector target. Genuine native
+        # implementations are never replaced.
+        try:
+            from app.connectors.native_aliases import register_native_alias_connectors
+
+            _alias_count = register_native_alias_connectors(registry)
+            if _alias_count:
+                logging.getLogger("connectors").info("registered %d native alias connectors", _alias_count)
+        except Exception:
+            logging.getLogger("connectors").exception("native alias registration failed")
+
         # Parity Connectors: registers all connectors from the reference parity inventory
         try:
             from app.connectors.parity_connectors import register_parity_connectors
@@ -849,6 +897,25 @@ def register_builtin_connectors(generated_dir: str | None = None) -> None:
                 logging.getLogger("connectors").info("registered %d parity connectors", _parity_count)
         except Exception:
             logging.getLogger("connectors").exception("parity connector scan failed")
+
+        # Native trigger aliases upgrade the four trigger entries that are
+        # backed by a real schedule/polling runtime. The remaining trigger
+        # catalog entries stay explicitly unsupported.
+        try:
+            from app.connectors.native_triggers import build_native_trigger_aliases
+
+            _trigger_alias_count = 0
+            for _connector, _definition in build_native_trigger_aliases():
+                registry.register(
+                    _connector, _definition, allow_idempotent=True
+                )
+                _trigger_alias_count += 1
+            if _trigger_alias_count:
+                logging.getLogger("connectors").info(
+                    "registered %d native trigger aliases", _trigger_alias_count
+                )
+        except Exception:
+            logging.getLogger("connectors").exception("native trigger alias registration failed")
 
 
 def _builtin_operations(connector_key: str, connector_version: str) -> Dict[str, ConnectorOperationV1]:

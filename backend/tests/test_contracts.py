@@ -48,7 +48,11 @@ def test_node_registry_invariants():
         # however produce output through at least one handle.
         assert cls.output_handles, f"{node_type}: output handles required"
         if not cls.input_handles:
-            assert node_type in {"manual_trigger", "webhook", "schedule"} or "trigger" in node_type, (
+            assert (
+                node_type in {"manual_trigger", "webhook", "schedule"}
+                or "trigger" in node_type
+                or node_type == "email_read_imap"  # legacy polling-trigger key
+            ), (
                 f"{node_type}: non-trigger node without input handles?"
             )
         # parameters_schema must be a pydantic model class with model_json_schema
@@ -57,11 +61,17 @@ def test_node_registry_invariants():
 
 def test_node_credential_types_are_registered():
     """A node may only declare credential types the platform knows."""
+    from app.connectors import ensure_builtin_connectors, get_registry
+
+    ensure_builtin_connectors()
+    known = set(CREDENTIAL_TYPES)
+    for definition in get_registry().list_definitions():
+        known.update((definition.credential_types or {}).keys())
     unknown = {
         (node_type, ct)
         for node_type, cls in NODE_REGISTRY.items()
         for ct in cls.credential_types
-        if ct not in CREDENTIAL_TYPES
+        if ct not in known
     }
     assert not unknown, f"nodes declare unknown credential types: {unknown}"
 

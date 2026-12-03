@@ -100,6 +100,10 @@ def _tenant_for_branding(
         assert tenant is not None
         return tenant
     tenant = tenant_for_user(db, user)
+    if tenant is None and user.organization_id:
+        personal = db.get(Organization, user.organization_id)
+        if personal is not None and personal.is_personal:
+            tenant = personal
     if tenant is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No tenant assigned.")
     if requested_tenant_id and requested_tenant_id != tenant.id:
@@ -162,6 +166,10 @@ def get_my_branding(
     if is_superadmin(user):
         return ok(_branding_to_dict(_default_branding(db)))
     tenant = tenant_for_user(db, user)
+    if tenant is None and user.organization_id:
+        personal = db.get(Organization, user.organization_id)
+        if personal is not None and personal.is_personal:
+            tenant = personal
     if tenant is None:
         return ok(_branding_to_dict(_default_branding(db)))
     return ok(

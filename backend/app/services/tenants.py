@@ -30,7 +30,7 @@ from app.models import (
     Workspace,
     WorkspaceMember,
 )
-from app.security.jwt import hash_password
+from app.security.jwt import hash_password, verify_password
 
 logger = logging.getLogger("tenants")
 
@@ -328,8 +328,11 @@ def create_tenant(
 def ensure_superadmin(db: Session) -> User | None:
     """Idempotently create the platform superadmin from environment config.
 
-    Existing accounts are promoted (never re-passworded): rotating the env
-    secret must not silently lock the operator out after a deployment.
+    Existing superadmins are never re-passworded, so rotating the env secret
+    does not lock the operator out. A non-superadmin account with the
+    configured email is promoted only when it already has the configured
+    password, which prevents a pre-registered account from seizing the
+    platform on the next restart.
     """
     settings = get_settings()
     email = (settings.superadmin_email or "").strip().lower()
@@ -342,6 +345,18 @@ def ensure_superadmin(db: Session) -> User | None:
 
     existing = db.scalar(select(User).where(User.email == email))
     if existing is not None:
+        if (existing.role or "").lower() != SUPERADMIN_ROLE and not verify_password(
+            password, existing.password_hash or ""
+        ):
+            # Never promote an account that merely shares the configured
+            # email: an attacker who pre-registered it could otherwise take
+            # over the platform on the next restart.
+            logger.error(
+                "superadmin seeding skipped: %s exists without the configured "
+                "password; refusing to grant platform privileges",
+                email,
+            )
+            return None
         changed = False
         if (existing.role or "").lower() != SUPERADMIN_ROLE:
             existing.role = SUPERADMIN_ROLE

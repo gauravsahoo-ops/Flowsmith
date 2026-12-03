@@ -190,12 +190,39 @@ def _resolve_access(db: Session, access: RagAccess) -> None:
     """Fill workspace sets from membership when the caller did not.
 
     Mirrors ``app.api.access.workspace_can_view``/``workspace_can_edit``:
+    superadmins and tenant admins can read/edit every workspace in scope,
     creators keep full access, member edit = role or permission grant,
     and org-level grants cover workspaces with no membership row.
     """
-    from app.models import OrganizationMember, Workspace, WorkspaceMember
+    from app.models import OrganizationMember, User, Workspace, WorkspaceMember
+    from app.services.tenants import (
+        TENANT_ADMIN_ROLE,
+        is_superadmin,
+        tenant_for_user,
+        tenant_role,
+    )
 
     if not access.readable_workspaces:
+        actor = db.get(User, access.user_id)
+        if actor is not None and is_superadmin(actor):
+            ids = list(db.scalars(select(Workspace.id)).all())
+            access.readable_workspaces.update(ids)
+            access.editable_workspaces.update(ids)
+            return
+        tenant = tenant_for_user(db, actor) if actor is not None else None
+        if (
+            actor is not None
+            and tenant is not None
+            and tenant_role(db, actor, tenant) == TENANT_ADMIN_ROLE
+        ):
+            ids = list(
+                db.scalars(
+                    select(Workspace.id).where(Workspace.organization_id == tenant.id)
+                ).all()
+            )
+            access.readable_workspaces.update(ids)
+            access.editable_workspaces.update(ids)
+            return
         rows = db.scalars(
             select(WorkspaceMember).where(WorkspaceMember.user_id == access.user_id)
         ).all()

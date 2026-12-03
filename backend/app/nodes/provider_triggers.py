@@ -139,3 +139,9 @@ class GitLabTriggerNode(WebhookTriggerNode):
     display_name = "GitLab Trigger"
     description = "Receive GitLab webhooks authenticated with the X-Gitlab-Token header."
     parameters_schema = GitLabTriggerParams
+
+
+# Phase 41 W19: importing the module registers the first native signed-webhook
+# trigger wave (Meta, Telegram, HubSpot, Calendly, Twilio, Box, Airtable) on the
+# same builtin import path as the curated provider triggers above.
+from app.nodes import native_provider_triggers as _native_provider_triggers  # noqa: E402,F401

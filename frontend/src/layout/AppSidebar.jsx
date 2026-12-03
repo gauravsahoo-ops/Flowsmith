@@ -228,7 +228,12 @@ export default function AppSidebar({ collapsed, onToggle, isMobile, mobileOpen, 
   const visibleNav = NAV
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !item.roles || item.roles.includes(role)),
+      items: group.items.filter((item) => {
+        // Staff management belongs to tenant admins; legacy personal-org
+        // admins have no tenant and would only hit a 404 page.
+        if (item.id === 'staff' && !user.tenant) return false
+        return !item.roles || item.roles.includes(role)
+      }),
     }))
     .filter((group) => group.items.length > 0)
   const tenantCode = user.tenant?.short_code

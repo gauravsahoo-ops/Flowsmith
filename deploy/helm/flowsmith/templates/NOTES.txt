@@ -11,9 +11,10 @@ Access the app with:
   open http://127.0.0.1:8080
 {{- end }}
 
-Initial admin:
-  The first account can be created through the UI. If
-  secrets.registrationBootstrapToken was set, use it as the bootstrap token.
+Initial superadmin:
+  The startup seeder creates the platform superadmin from
+  secrets.superadminEmail and secrets.superadminPassword. Sign in with those
+  credentials, then create tenants from the Tenants page.
 
 Database migrations:
   A pre-install/pre-upgrade Job runs `python -m app.scripts.migrate`.

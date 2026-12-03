@@ -32,7 +32,7 @@ from app.ai.rag import (
     reciprocal_rank_fusion,
     simple_bm25_search,
 )
-from app.ai.tools import TOOLS, run_tool, ToolSpec
+from app.ai.tools import TOOLS, run_tool, ToolSpec, _to_message, MAX_TOOL_RESULT_CHARS
 from app.ai.mcp_client import MCPClient
 from app.nodes.ai_agent import AIAgentNode, AgentParams
 from app.engine.node_base import NodeContext, MemoryKVStore
@@ -439,6 +439,15 @@ async def test_platform_list_connectors_tool():
     connector_types = [c["type"] for c in data["connectors"]]
     assert "ai_agent" in connector_types or "llm" in connector_types
     assert "http_request" in connector_types
+
+def test_oversized_tool_result_is_still_valid_json():
+    """The model must never receive half-serialized JSON."""
+    payload = {"items": ["x" * 100 for _ in range(1000)]}
+    out = _to_message(payload)
+    assert len(out) <= MAX_TOOL_RESULT_CHARS + 200
+    data = json.loads(out)
+    assert data["truncated"] is True
+    assert data["original_chars"] > MAX_TOOL_RESULT_CHARS
 
 
 @pytest.mark.asyncio

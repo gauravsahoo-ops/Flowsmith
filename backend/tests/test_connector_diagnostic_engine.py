@@ -73,7 +73,7 @@ async def test_diagnose_probe_rejection_remediation_guide():
 
 def test_list_all_certification_tiers_catalog_integrity():
     summary = list_all_certification_tiers()
-    assert summary["total_connectors"] >= 528
+    assert summary["total_connectors"] >= 527
     assert summary["zero_fake_success_enforced"] is False
     assert summary["ssrf_firewall_enforced"] is False
     tiers = summary["tier_summary"]

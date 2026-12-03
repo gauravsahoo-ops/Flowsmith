@@ -16,7 +16,10 @@ pipeline {
 
     environment {
         // Manage SSH credentials safely via Jenkins Credentials Manager
-        SSH_CRED_ID = 'flowsmith_ssh_key_user' 
+        SSH_CRED_ID = 'flowsmith_ssh_key_user'
+        // Non-secret bootstrap identity. The password comes from the Jenkins
+        // credential `flowsmith_superadmin_password` on every deployment.
+        SUPERADMIN_EMAIL = 'superadmin@flowsmith.local'
     }
 
     stages {
@@ -56,6 +59,77 @@ pipeline {
         }
 
 
+
+        stage('Sync Platform Secrets') {
+            steps {
+                script {
+                    // Prefer the Jenkins secret. Support both Secret text and
+                    // Username/password so the credential kind cannot block a
+                    // deployment. If neither exists, the host generates and
+                    // preserves a random bootstrap password in secrets/.
+                    def superadminPassword = ''
+                    try {
+                        withCredentials([
+                            string(credentialsId: 'flowsmith_superadmin_password', variable: 'SA_PASSWORD')
+                        ]) {
+                            superadminPassword = env.SA_PASSWORD ?: ''
+                        }
+                        echo 'Using Jenkins Secret text credential for the platform superadmin.'
+                    } catch (stringCredentialError) {
+                        try {
+                            withCredentials([
+                                usernamePassword(
+                                    credentialsId: 'flowsmith_superadmin_password',
+                                    usernameVariable: 'SA_USER',
+                                    passwordVariable: 'SA_PASSWORD'
+                                )
+                            ]) {
+                                superadminPassword = env.SA_PASSWORD ?: ''
+                            }
+                            echo 'Using Jenkins username/password credential for the platform superadmin.'
+                        } catch (passwordCredentialError) {
+                            echo 'WARNING: Jenkins credential flowsmith_superadmin_password not found; the host will preserve or generate one.'
+                        }
+                    }
+
+                    sshagent([env.SSH_CRED_ID]) {
+                        if (superadminPassword?.trim()) {
+                            withEnv(["SA_BOOTSTRAP_PASSWORD=${superadminPassword}"]) {
+                                sh '''
+                                set -euo pipefail
+                                printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+                                    "${SUPERADMIN_EMAIL}" "${SA_BOOTSTRAP_PASSWORD}" |
+                                ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
+                                    "umask 077; cat > '${BASE_PATH}/secrets/superadmin.env'"
+                                '''
+                            }
+                        }
+
+                        sh '''
+                        set -euo pipefail
+                        ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
+                            "BASE_PATH='${BASE_PATH}' SUPERADMIN_EMAIL='${SUPERADMIN_EMAIL}' bash -s" <<'REMOTE'
+set -euo pipefail
+secret="$BASE_PATH/secrets/superadmin.env"
+mkdir -p "$BASE_PATH/secrets"
+if [ ! -s "$secret" ] || ! grep -Eq '^SUPERADMIN_PASSWORD=.{12,}' "$secret"; then
+    umask 077
+    generated="$(openssl rand -hex 32)"
+    printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+        "${SUPERADMIN_EMAIL}" "$generated" > "$secret"
+    echo "Generated a new platform superadmin password in $secret"
+    echo "Retrieve it as the deployment user; it is not printed in this log."
+fi
+# Older builds wrote an unquoted SUPERADMIN_NAME with a space, which shell
+# sourcing rejects. The display name is not needed in the env file.
+sed -i '/^SUPERADMIN_NAME=/d' "$secret"
+chmod 600 "$secret"
+REMOTE
+                        '''
+                    }
+                }
+            }
+        }
 
         stage('Deploy & Launch Container') {
             steps {
@@ -100,6 +174,39 @@ pipeline {
                         "BASE_PATH='${BASE_PATH}' COMPOSE_FILE='${COMPOSE_FILE}' bash -s" <<'EOF'
 set -euo pipefail
 cd "$BASE_PATH"
+
+# Export the Jenkins-managed bootstrap credentials. Shell environment wins
+# over the host .env, so rotating the Jenkins secret is enough.
+if [ -s secrets/superadmin.env ]; then
+    set -a
+    . secrets/superadmin.env
+    set +a
+else
+    echo "ERROR: missing secrets/superadmin.env; configure the Jenkins credential flowsmith_superadmin_password"
+    exit 1
+fi
+
+# Persist the bootstrap values in the host .env as well. Docker restarts and
+# troubleshooting commands then keep working even without this shell.
+upsert_env() {
+    key="$1"
+    value="$2"
+    file="$3"
+    if grep -q "^${key}=" "$file"; then
+        awk -v key="$key" -v value="$value" '
+            BEGIN { FS=OFS="=" }
+            $1 == key { print key "=" value; next }
+            { print }
+        ' "$file" > "${file}.tmp"
+        mv "${file}.tmp" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+touch .env
+upsert_env SUPERADMIN_EMAIL "$SUPERADMIN_EMAIL" .env
+upsert_env SUPERADMIN_PASSWORD "$SUPERADMIN_PASSWORD" .env
+upsert_env ALLOW_SELF_SERVICE_REGISTRATION "false" .env
 
 docker compose -f "$COMPOSE_FILE" up -d postgres redis
 docker compose -f "$COMPOSE_FILE" up --build --exit-code-from migrate migrate

@@ -2,16 +2,18 @@ import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { NodeIcon } from './NodeIcons'
 import { isTrustedOAuthOrigin } from '../utils/oauthOrigins'
+import HubSpotSetupGuide, { HUBSPOT_CORE_SCOPES, ScopeTags } from './HubSpotSetupGuide'
 import './HubSpotOAuthModal.css'
 
 export default function HubSpotOAuthModal({
   isOpen,
   onClose,
   initialData = null,
+  initialTab = 'connection',
   onConnected,
   onSave,
 }) {
-  const [tab, setTab] = useState('connection') // 'connection' | 'private_app' | 'guide'
+  const [tab, setTab] = useState(initialTab) // 'connection' | 'private_app' | 'guide'
   const [name, setName] = useState(initialData?.name || 'HubSpot account')
   const [clientId, setClientId] = useState(initialData?.data?.client_id || '')
   const [clientSecret, setClientSecret] = useState('')
@@ -32,6 +34,11 @@ export default function HubSpotOAuthModal({
     ? `${window.location.protocol}//${window.location.hostname}${window.location.port === '5173' ? ':8000' : (window.location.port ? `:${window.location.port}` : '')}/api/auth/hubspot/callback`
     : 'http://localhost:8000/api/auth/hubspot/callback'
   const redirectUrl = canonicalRedirectUrl || fallbackRedirectUrl
+
+  useEffect(() => {
+    if (!isOpen) return
+    setTab(initialTab || 'connection')
+  }, [isOpen, initialTab])
 
   useEffect(() => {
     if (!isOpen) return
@@ -341,7 +348,7 @@ export default function HubSpotOAuthModal({
 
     if (tab === 'private_app') {
       if (!privateToken.trim()) {
-        setError('Please enter a HubSpot Private App token.')
+        setError('Please enter a HubSpot service key or private app token.')
         return
       }
       if (onSave) {
@@ -387,9 +394,9 @@ export default function HubSpotOAuthModal({
             <div className="hs-header-meta">
               <h3 id="hs-modal-title">
                 {initialData?.id ? 'Edit HubSpot Credential' : 'HubSpot App & Authentication'}
-                <span className="hs-badge-flow">OAuth 2.0</span>
+                <span className="hs-badge-flow">OAuth 2.0 / Service Key</span>
               </h3>
-              <p>Configure custom HubSpot Developer App or connect with CRM</p>
+              <p>Connect with OAuth 2.0 or a HubSpot service key</p>
             </div>
           </div>
           <button
@@ -422,7 +429,7 @@ export default function HubSpotOAuthModal({
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Private App Token</span>
+            <span>Service Key</span>
           </button>
           <button
             type="button"
@@ -586,15 +593,15 @@ export default function HubSpotOAuthModal({
                   className="hs-input"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. HubSpot Private App"
+                  placeholder="e.g. HubSpot Service Key"
                   required
                 />
               </div>
 
               <div className="hs-form-group">
                 <label className="hs-form-label">
-                  <span>Private App Access Token <span style={{ color: '#ef4444' }}>*</span></span>
-                  <span className="hs-form-hint">Starts with pat-na1- or similar</span>
+                  <span>Service Key / Private App Access Token <span style={{ color: '#ef4444' }}>*</span></span>
+                  <span className="hs-form-hint">Starts with pat-na1- or pat-eu1-</span>
                 </label>
                 <div className="hs-input-wrap">
                   <input
@@ -617,70 +624,30 @@ export default function HubSpotOAuthModal({
               <div className="hs-step-card" style={{ marginTop: 8 }}>
                 <div className="hs-step-title" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                  <span>What is a Private App Token?</span>
+                  <span>Create a service key (formerly private app token)</span>
                 </div>
                 <p className="hs-step-body" style={{ paddingLeft: 0, fontSize: 12 }}>
-                  Private Apps allow you to connect Flowsmith to a single HubSpot portal without creating a developer app or going through OAuth redirects.
-                  Generate one in your HubSpot portal under <strong>Settings &gt; Integrations &gt; Private Apps</strong>.
+                  In HubSpot, open <strong>Development &gt; Keys &gt; Service keys</strong>, click{' '}
+                  <strong>Create service key</strong>, add the scopes below, then copy the key.
+                  Super Admin or Developer tools access is required. Service keys only authenticate
+                  REST API requests, not webhooks or UI extensions.
+                </p>
+                <div style={{ paddingLeft: 0 }}>
+                  <ScopeTags scopes={HUBSPOT_CORE_SCOPES} />
+                </div>
+                <p className="hs-step-body" style={{ paddingLeft: 0, fontSize: 12 }}>
+                  <a href="https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys" target="_blank" rel="noopener noreferrer" style={{ color: '#ff7a59' }}>
+                    Official HubSpot service-key guide
+                  </a>
+                  {' '}· Rotate the key every 3–6 months, and update this credential immediately
+                  when it changes.
                 </p>
               </div>
             </>
           )}
 
           {tab === 'guide' && (
-            <div className="hs-guide-wrap">
-              <div className="hs-step-card">
-                <div className="hs-step-header">
-                  <span className="hs-step-num">1</span>
-                  <span className="hs-step-title">Create a HubSpot Developer App</span>
-                </div>
-                <p className="hs-step-body">
-                  Log into your HubSpot Developer account at <a href="https://developers.hubspot.com" target="_blank" rel="noopener noreferrer" style={{ color: '#ff7a59' }}>developers.hubspot.com</a>, navigate to <strong>Apps</strong>, and click <strong>Create App</strong>.
-                </p>
-              </div>
-
-              <div className="hs-step-card">
-                <div className="hs-step-header">
-                  <span className="hs-step-num">2</span>
-                  <span className="hs-step-title">Configure Auth &amp; Redirect URL</span>
-                </div>
-                <p className="hs-step-body">
-                  In your App's <strong>Auth</strong> tab, paste the Flowsmith Callback URL into <strong>Redirect URLs</strong>:
-                  <br />
-                  <code style={{ background: 'rgba(0,0,0,0.3)', padding: '2px 6px', borderRadius: 4, display: 'inline-block', marginTop: 4, color: '#ff7a59' }}>
-                    {redirectUrl}
-                  </code>
-                </p>
-              </div>
-
-              <div className="hs-step-card">
-                <div className="hs-step-header">
-                  <span className="hs-step-num">3</span>
-                  <span className="hs-step-title">Enable Required Scopes</span>
-                </div>
-                <p className="hs-step-body">
-                  Add the required CRM scopes under <strong>Scopes</strong>:
-                  <div className="hs-scope-tags">
-                    <span className="hs-scope-tag">crm.objects.contacts.read</span>
-                    <span className="hs-scope-tag">crm.objects.contacts.write</span>
-                    <span className="hs-scope-tag">crm.objects.companies.read</span>
-                    <span className="hs-scope-tag">crm.objects.companies.write</span>
-                    <span className="hs-scope-tag">crm.objects.deals.read</span>
-                    <span className="hs-scope-tag">crm.objects.deals.write</span>
-                  </div>
-                </p>
-              </div>
-
-              <div className="hs-step-card">
-                <div className="hs-step-header">
-                  <span className="hs-step-num">4</span>
-                  <span className="hs-step-title">Copy Credentials to Flowsmith</span>
-                </div>
-                <p className="hs-step-body">
-                  Copy your <strong>Client ID</strong> and <strong>Client Secret</strong> into the App Credentials tab, then click <strong>Connect with HubSpot</strong>.
-                </p>
-              </div>
-            </div>
+            <HubSpotSetupGuide redirectUrl={redirectUrl} />
           )}
         </div>
 
@@ -697,15 +664,17 @@ export default function HubSpotOAuthModal({
             </button>
           </div>
           <div className="hs-footer-right">
-            <button
-              type="button"
-              className="hs-btn-save"
-              onClick={handleSaveModal}
-              disabled={busy}
-            >
-              Save Configuration
-            </button>
-            {tab !== 'private_app' && (
+            {tab !== 'guide' && (
+              <button
+                type="button"
+                className="hs-btn-save"
+                onClick={handleSaveModal}
+                disabled={busy}
+              >
+                Save Configuration
+              </button>
+            )}
+            {tab !== 'private_app' && tab !== 'guide' && (
               <button
                 type="button"
                 className="hs-btn-connect"
