@@ -113,7 +113,7 @@ pipeline {
 set -euo pipefail
 secret="$BASE_PATH/secrets/superadmin.env"
 mkdir -p "$BASE_PATH/secrets"
-if [ ! -s "$secret" ] || ! grep -q '^SUPERADMIN_PASSWORD=.\{12,\}' "$secret"; then
+if [ ! -s "$secret" ] || ! grep -Eq '^SUPERADMIN_PASSWORD=.{12,}' "$secret"; then
     umask 077
     generated="$(openssl rand -hex 32)"
     printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
