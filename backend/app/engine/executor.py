@@ -481,41 +481,40 @@ _CONNECTOR_PAYLOAD_RESERVED = frozenset(
 )
 
 
-def _connector_uses_params_contract(connector: Any) -> bool:
-    """Whether a connector consumes path/query fields from ``params``.
+def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]:
+    """Required operation fields that are not declared as schema properties.
 
-    Only generic REST families declare a ``params`` input. Native connectors
-    keep their own top-level contracts and must not receive duplicated keys.
+    These are the generic REST path/body identifiers the panel promotes into
+    the form. They are the only fields that need mirroring into ``params``;
+    operation fields that already have their own top-level property (for
+    example the Postgres connector's ``sql`` field) must not be duplicated.
     """
     try:
+        operation = str((payload or {}).get("operation") or "").lower()
         definition = get_connector_registry().get_definition(connector.connector_id)
-        if definition is None:
-            return False
-        return any(
-            "params" in ((op.input_schema or {}).get("properties") or {})
-            for op in (definition.operations or {}).values()
-        )
+        if definition is None or not operation:
+            return set()
+        op = (definition.operations or {}).get(operation)
+        if op is None:
+            return set()
+        schema = op.input_schema or {}
+        required = set(schema.get("required") or [])
+        properties = set((schema.get("properties") or {}).keys())
+        return required - properties
     except Exception:
-        return False
+        return set()
 
 
-def _normalize_connector_payload(payload: Any) -> dict[str, Any]:
-    """Make top-level path fields available to generic REST connectors.
-
-    Several catalog connectors declare path/body identifiers as required at
-    the operation level but consume them from ``params``. The configuration
-    panel now renders those identifiers as top-level fields, so mirror them
-    into ``params`` for connectors that use the generic REST contract while
-    leaving the original top-level values intact for native connectors.
-    """
+def _normalize_connector_payload(payload: Any, mirror_fields: set[str]) -> dict[str, Any]:
+    """Mirror promoted path/body identifiers into a generic connector's params."""
     normalized = dict(payload) if isinstance(payload, dict) else {}
     raw_params = normalized.get("params")
     params = dict(raw_params) if isinstance(raw_params, dict) else {}
-    for key, value in normalized.items():
-        if key in _CONNECTOR_PAYLOAD_RESERVED:
+    for key in mirror_fields:
+        if key in _CONNECTOR_PAYLOAD_RESERVED or key not in normalized:
             continue
-        params.setdefault(key, value)
-    if params or raw_params is not None:
+        params.setdefault(key, normalized[key])
+    if mirror_fields and (params or raw_params is not None):
         normalized["params"] = params
     return normalized
 
@@ -547,9 +546,10 @@ async def _run_via_connector(
     interface regardless of whether a connector or node class ran.
     """
     raw_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    mirror_fields = _connector_missing_required_fields(connector, raw_payload)
     connector_payload = (
-        _normalize_connector_payload(raw_payload)
-        if _connector_uses_params_contract(connector)
+        _normalize_connector_payload(raw_payload, mirror_fields)
+        if mirror_fields
         else raw_payload
     )
     connector_context: dict[str, Any] = {
@@ -778,7 +778,6 @@ async def _run_one(
     if connector is not None:
         raw_op = (node.parameters or {}).get("operation", "")
         is_bulk = raw_op == "bulk"
-        normalize_connector_payload = _connector_uses_params_contract(connector)
         # Batch-aware per-item execution for loop scenarios: when input is a
         # batch of items (e.g., after Loop/Split), run the connector once per
         # item with per-item $json resolution, aggregating outputs. Bulk ops
@@ -798,10 +797,12 @@ async def _run_one(
                 per_params = expressions.resolve(node.parameters, per_ctx)
                 if cancelled.is_set() or ctx.is_cancelled():
                     raise NodeCancelledError(node.id)
+                per_payload = per_params if isinstance(per_params, dict) else {}
+                per_mirror_fields = _connector_missing_required_fields(connector, per_payload)
                 connector_payload = (
-                    _normalize_connector_payload(per_params)
-                    if normalize_connector_payload
-                    else (per_params if isinstance(per_params, dict) else {})
+                    _normalize_connector_payload(per_payload, per_mirror_fields)
+                    if per_mirror_fields
+                    else per_payload
                 )
                 connector_context: dict[str, Any] = {
                     "credentials": ctx.credentials,

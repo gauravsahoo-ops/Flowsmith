@@ -530,10 +530,20 @@ class TestConnectorCatalogParameters:
                 "environment_id": "master",
                 "entry_id": "entry-1",
                 "params": {"include": 2},
-            }
+            },
+            {"space_id", "environment_id", "entry_id"},
         )
         assert normalized["space_id"] == "space-1"
         assert normalized["params"]["space_id"] == "space-1"
         assert normalized["params"]["environment_id"] == "master"
         assert normalized["params"]["entry_id"] == "entry-1"
         assert normalized["params"]["include"] == 2
+
+        # A declared top-level field such as Postgres `sql` must not be
+        # duplicated into its bind-parameter map.
+        payload = {
+            "operation": "query",
+            "sql": "SELECT id FROM accounts WHERE status = :status",
+            "params": {"status": "active"},
+        }
+        assert _normalize_connector_payload(payload, set()) == payload
