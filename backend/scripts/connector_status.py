@@ -5,12 +5,14 @@ Run from the backend directory:
 
     python scripts/connector_status.py
 
-The registry has three distinct populations:
+The registry has five distinct populations:
 
-* native      - hand-written vendor-specific connector classes
-* generated   - connectors generated from an OpenAPI description
-* catalog_only- generic reference-inventory entries that require an explicit
-                endpoint_url and have no vendor-specific execution code
+* native       - hand-written vendor-specific connector classes
+* native_alias - compatibility aliases backed by a real native node/connector
+* generated    - connectors generated from an OpenAPI description
+* catalog_only - generic reference-inventory entries that require an explicit
+                 endpoint_url and have no vendor-specific execution code
+* deprecated   - retired/unsafe compatibility keys hidden from discovery
 
 Catalog-only connectors must never be presented as equivalent to native
 integrations.
@@ -27,17 +29,51 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.connectors import get_registry, register_builtin_connectors
+from app.connectors.naming import (
+    CATALOG_ALIAS_TARGETS,
+    DEPRECATED_CONNECTOR_KEYS,
+    INTERNAL_CONNECTOR_KEYS,
+)
 from app.connectors.parity_connectors import ParityConnector
 from app.nodes.registry import NODE_REGISTRY
 
 
 def classify(connector: object) -> str:
     if isinstance(connector, ParityConnector):
+        key = str(getattr(connector, "connector_id", "") or "")
+        if key in DEPRECATED_CONNECTOR_KEYS:
+            return "deprecated"
         return "catalog_only"
+    if getattr(connector, "implementation_kind", "") in (
+        "native_alias",
+        "native_trigger",
+    ):
+        return "native_alias"
     module = type(connector).__module__
     if module.startswith("app.connectors.generated."):
         return "generated"
     return "native"
+
+
+def catalog_scope(definition: object) -> str:
+    """Classify a catalog-only definition for truthful parity accounting.
+
+    Node shadows and trigger aliases keep their existing meaning.  Hidden
+    compatibility keys (internal fixtures and catalog aliases) are never
+    counted as vendor conversion candidates.
+    """
+    key = str(getattr(definition, "connector_key", "") or "")
+    if key in INTERNAL_CONNECTOR_KEYS:
+        return "internal"
+    if key in DEPRECATED_CONNECTOR_KEYS:
+        return "deprecated"
+    if key in NODE_REGISTRY:
+        return "node_shadow"
+    if getattr(definition, "triggers", None) or key.endswith("_trigger"):
+        return "trigger_alias"
+    if key in CATALOG_ALIAS_TARGETS:
+        return "alias"
+    return "vendor"
 
 
 def main() -> int:
@@ -55,12 +91,7 @@ def main() -> int:
         kind = classify(connector)
         kinds[kind] += 1
         if definition and isinstance(connector, ParityConnector):
-            if definition.connector_key in NODE_REGISTRY:
-                scopes["node_shadow"] += 1
-            elif definition.triggers or definition.connector_key.endswith("_trigger"):
-                scopes["trigger_alias"] += 1
-            else:
-                scopes["vendor"] += 1
+            scopes[catalog_scope(definition)] += 1
         operations = len(definition.operations) if definition else 0
         total_operations += operations
         rows.append(
@@ -76,16 +107,21 @@ def main() -> int:
 
     total = len(rows)
     native = kinds["native"]
+    native_alias = kinds["native_alias"]
     generated = kinds["generated"]
     catalog_only = kinds["catalog_only"]
+    deprecated = kinds["deprecated"]
 
     print(f"Total registered names: {total}")
-    print(f"  native:       {native}")
-    print(f"  generated:    {generated}")
-    print(f"  catalog_only: {catalog_only}")
+    print(f"  native:        {native}")
+    print(f"  native_alias:  {native_alias}")
+    print(f"  generated:     {generated}")
+    print(f"  catalog_only:  {catalog_only}")
+    print(f"  deprecated:    {deprecated}")
     print(f"Total declared operations: {total_operations}")
     if scopes:
         print(f"  catalog scopes: {dict(scopes)}")
+    print(f"  native-conversion candidates (vendor): {scopes.get('vendor', 0)}")
     print()
     print("Catalog-only connectors require an explicit endpoint_url.")
     print("They are not vendor-specific integrations.")

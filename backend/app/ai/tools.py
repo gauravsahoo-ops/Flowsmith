@@ -28,7 +28,7 @@ from app.security.safe_http_client import SafeHTTPClient
 
 logger = logging.getLogger("ai.tools")
 
-MAX_TOOL_RESULT_CHARS = 8000
+MAX_TOOL_RESULT_CHARS = 32000
 
 
 @dataclass
@@ -42,9 +42,23 @@ class ToolSpec:
 
 
 def _to_message(value: Any) -> str:
-    text = json.dumps(value, ensure_ascii=False, default=str) if not isinstance(value, str) else value
+    if isinstance(value, str):
+        text = value
+        if len(text) > MAX_TOOL_RESULT_CHARS:
+            text = text[:MAX_TOOL_RESULT_CHARS] + "... (truncated)"
+        return text
+    text = json.dumps(value, ensure_ascii=False, default=str)
     if len(text) > MAX_TOOL_RESULT_CHARS:
-        text = text[:MAX_TOOL_RESULT_CHARS] + "... (truncated)"
+        # Never return a half-serialized object: callers (and the model)
+        # must always receive valid JSON, even for oversized tool results.
+        return json.dumps(
+            {
+                "truncated": True,
+                "original_chars": len(text),
+                "preview": text[: max(0, MAX_TOOL_RESULT_CHARS // 2)],
+            },
+            ensure_ascii=False,
+        )
     return text
 
 

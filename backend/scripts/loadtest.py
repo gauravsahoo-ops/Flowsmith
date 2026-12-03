@@ -87,6 +87,10 @@ async def main() -> int:
     parser.add_argument("--iterations", type=int, default=100)
     parser.add_argument("--concurrency", type=int, default=10)
     parser.add_argument(
+        "--rate-per-second", type=float, default=0.0,
+        help="Optional global submission pace (0 = unlimited). Keep below the API rate limit for a soak.",
+    )
+    parser.add_argument(
         "--poll-interval", type=float, default=0.5,
         help="Seconds between terminal-status polls (default: 0.5)",
     )
@@ -116,10 +120,35 @@ async def main() -> int:
 
         results: list[dict[str, Any]] = []
         sem = asyncio.Semaphore(args.concurrency)
+        rate = max(0.0, args.rate_per_second)
+        rate_lock = asyncio.Lock()
+        next_slot = [time.monotonic()]
+
+        async def pace() -> None:
+            if rate <= 0:
+                return
+            interval = 1.0 / rate
+            async with rate_lock:
+                now = time.monotonic()
+                if next_slot[0] < now:
+                    next_slot[0] = now
+                delay = next_slot[0] - now
+                next_slot[0] += interval
+            if delay > 0:
+                await asyncio.sleep(delay)
 
         async def worker() -> None:
             async with sem:
-                await one_run(client, headers, results, args.poll_interval)
+                try:
+                    await pace()
+                    await one_run(client, headers, results, args.poll_interval)
+                except Exception as exc:  # noqa: BLE001 - one bad request must not abort the run
+                    results.append({
+                        "ok": False,
+                        "phase": "transport",
+                        "ms": 0.0,
+                        "error": f"{type(exc).__name__}: {str(exc)[:160]}",
+                    })
 
         t0 = time.perf_counter()
         await asyncio.gather(*(worker() for _ in range(args.iterations)))

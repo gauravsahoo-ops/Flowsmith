@@ -1318,6 +1318,9 @@
 .json-tree { max-height: 380px; overflow: auto; background: #16181d; border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
 .json-tree-container .json-tree { border-radius: 0 0 7px 7px; }
 .jt-node, .jt-row { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 11.5px; line-height: 1.55; }
+.jt-draggable { cursor: grab; }
+.jt-draggable:hover { background: rgba(56, 189, 248, 0.06); }
+.jt-draggable.is-dragging { opacity: 0.55; cursor: grabbing; }
 .jt-node summary { cursor: pointer; list-style: none; user-select: none; }
 .jt-node summary::before { content: "▸ "; color: var(--muted); }
 .jt-node[open] > summary::before { content: "▾ "; }

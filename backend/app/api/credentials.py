@@ -430,7 +430,10 @@ def save_oauth_provider_config(
     for c in creds_to_update:
         try:
             c_data = json.loads(decrypt_text(c.data))
-            if not c_data.get("client_id") or not c_data.get("client_secret"):
+            if (
+                c_data.get("client_id") != cid
+                or c_data.get("client_secret") != csec
+            ):
                 c_data["client_id"] = cid
                 c_data["client_secret"] = csec
                 if body.login_url and not c_data.get("login_url"):
@@ -571,7 +574,10 @@ async def test_credential(
         # instead of only checking that token fields exist. This matters for
         # HubSpot private-app tokens and for connector-specific auth shapes.
         live = await _connector_live_test(
-            rec.type, target_data, db=db, user_id=user.id
+            rec.type,
+            {**target_data, "_credential_id": rec.id},
+            db=db,
+            user_id=user.id,
         )
         if live is not None:
             return {**live, "provider": rec.type}

@@ -146,7 +146,11 @@ export default function IntegrationsPage() {
         description={
           loading
             ? 'Loading connector catalog…'
-            : `${connectorSummaryText(connectorSummary)} Catalog-only entries require an explicit endpoint URL.`
+            : `${connectorSummaryText(connectorSummary)} ${
+                connectorSummary.catalogOnly
+                  ? 'Catalog-only entries require an explicit endpoint URL.'
+                  : 'All visible product connectors are native or native aliases.'
+              }`
         }
         actions={
           <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -200,8 +204,8 @@ export default function IntegrationsPage() {
             color: 'var(--text-muted)',
           }}
         >
-          <span className="badge" style={{ padding: '3px 8px', borderRadius: 6 }}>
-            {connectorSummary.total} registered names
+          <span className="badge" style={{ padding: '3px 8px', borderRadius: 6 }} title="Visible canonical connectors. The full registry also contains hidden compatibility, deprecated, and internal entries.">
+            {connectorSummary.total} visible connectors
           </span>
           {nodeCount > 0 && (
             <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#34d399' }}>
@@ -211,12 +215,21 @@ export default function IntegrationsPage() {
           <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#60a5fa' }}>
             {connectorSummary.native} native
           </span>
-          <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#a78bfa' }}>
-            {connectorSummary.generated} generated
-          </span>
-          <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#fbbf24' }}>
-            {connectorSummary.catalogOnly} catalog-only
-          </span>
+          {connectorSummary.nativeAliases > 0 && (
+            <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#22d3ee' }}>
+              {connectorSummary.nativeAliases} native aliases
+            </span>
+          )}
+          {connectorSummary.generated > 0 && (
+            <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#a78bfa' }}>
+              {connectorSummary.generated} generated
+            </span>
+          )}
+          {connectorSummary.catalogOnly > 0 && (
+            <span className="badge" style={{ padding: '3px 8px', borderRadius: 6, color: '#fbbf24' }} title="Visible product catalog-only connectors. A hidden internal test fixture is not shown.">
+              {connectorSummary.catalogOnly} visible catalog-only
+            </span>
+          )}
         </div>
       )}
 

@@ -23,7 +23,6 @@ from app.connectors.vendor_rest import VendorOperation, VendorRESTConnector, Ven
 
 BATCH14_CATALOG_KEYS = frozenset({
     "my_sql",
-    "n8n",
     "netscaler_adc",
     "next_cloud",
     "no_op",
@@ -36,104 +35,6 @@ BATCH14_CATALOG_KEYS = frozenset({
 
 
 VENDOR_SPECS: dict[str, VendorSpec] = {
-    "n8n": VendorSpec(
-        key="n8n",
-        display_name="n8n",
-        description=(
-            "n8n workflows, executions, credentials, projects, and audit log on a "
-            "self-hosted instance. Provide the hostname of the instance; the public "
-            "API v1 prefix is appended to it."
-        ),
-        category="developer",
-        base_url="https://{host}/api/v1",
-        auth_kind="header",
-        auth_header="X-N8N-API-KEY",
-        credential_fields=("api_key",),
-        extra_required=("host",),
-        operations={
-            "generate_audit": VendorOperation(
-                "generate_audit", "Generate Audit", "POST", "/audit", (),
-                retryable=False, idempotency="non_idempotent",
-                description=(
-                    "Generate an audit report. The body accepts additionalOptions, "
-                    "categories, and daysAbandonedWorkflow."
-                ),
-            ),
-            "create_credential": VendorOperation(
-                "create_credential", "Create Credential", "POST", "/credentials", (),
-                retryable=False, idempotency="non_idempotent",
-                description="Create a credential with name, type, and data.",
-            ),
-            "delete_credential": VendorOperation(
-                "delete_credential", "Delete Credential", "DELETE",
-                "/credentials/{credential_id}", ("credential_id",),
-            ),
-            "get_credential_schema": VendorOperation(
-                "get_credential_schema", "Get Credential Schema", "GET",
-                "/credentials/schema/{credential_type_name}", ("credential_type_name",),
-            ),
-            "get_execution": VendorOperation(
-                "get_execution", "Get Execution", "GET", "/executions/{execution_id}",
-                ("execution_id",),
-            ),
-            "list_executions": VendorOperation(
-                "list_executions", "List Executions", "GET", "/executions",
-                description=(
-                    "List executions; pass cursor, limit, status, workflowId, and "
-                    "includeData as query parameters."
-                ),
-            ),
-            "delete_execution": VendorOperation(
-                "delete_execution", "Delete Execution", "DELETE", "/executions/{execution_id}",
-                ("execution_id",),
-            ),
-            "add_project_user": VendorOperation(
-                "add_project_user", "Add Project User", "POST",
-                "/projects/{project_id}/users", ("project_id",),
-                retryable=False, idempotency="non_idempotent",
-                description="Add a user to a project with relations and role.",
-            ),
-            "create_workflow": VendorOperation(
-                "create_workflow", "Create Workflow", "POST", "/workflows", (),
-                retryable=False, idempotency="non_idempotent",
-                description="Create a workflow from a workflow object.",
-            ),
-            "list_workflows": VendorOperation(
-                "list_workflows", "List Workflows", "GET", "/workflows",
-                description=(
-                    "List workflows; pass active, tags, name, projectId, limit, and "
-                    "cursor as query parameters."
-                ),
-            ),
-            "activate_workflow": VendorOperation(
-                "activate_workflow", "Activate Workflow", "POST",
-                "/workflows/{workflow_id}/activate", ("workflow_id",),
-                retryable=False, idempotency="non_idempotent",
-            ),
-            "deactivate_workflow": VendorOperation(
-                "deactivate_workflow", "Deactivate Workflow", "POST",
-                "/workflows/{workflow_id}/deactivate", ("workflow_id",),
-                retryable=False, idempotency="non_idempotent",
-            ),
-            "delete_workflow": VendorOperation(
-                "delete_workflow", "Delete Workflow", "DELETE", "/workflows/{workflow_id}",
-                ("workflow_id",),
-            ),
-            "get_workflow": VendorOperation(
-                "get_workflow", "Get Workflow", "GET", "/workflows/{workflow_id}",
-                ("workflow_id",),
-            ),
-            "get_workflow_version": VendorOperation(
-                "get_workflow_version", "Get Workflow Version", "GET",
-                "/workflows/{workflow_id}/{version_id}", ("workflow_id", "version_id"),
-            ),
-            "update_workflow": VendorOperation(
-                "update_workflow", "Update Workflow", "PUT", "/workflows/{workflow_id}",
-                ("workflow_id",),
-                description="Update a workflow from a workflow object.",
-            ),
-        },
-    ),
     "netscaler_adc": VendorSpec(
         key="netscaler_adc",
         display_name="Netscaler ADC",

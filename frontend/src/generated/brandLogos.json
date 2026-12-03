@@ -1085,13 +1085,6 @@
       "label": "MSG91",
       "color": null
     },
-    "n8n": {
-      "src": "/brand-logos/iconify-n8n-icon.svg",
-      "kind": "iconify",
-      "tone": "light",
-      "label": "n8n",
-      "color": "#ea4b71"
-    },
     "netscaler_adc": {
       "src": "/brand-logos/domain-netscaler-com.png",
       "kind": "domain",
@@ -2317,13 +2310,6 @@
       "label": "MQTT",
       "color": "#660066"
     },
-    "n8n_trigger": {
-      "src": "/brand-logos/iconify-n8n-icon.svg",
-      "kind": "iconify",
-      "tone": "light",
-      "label": "n8n",
-      "color": "#ea4b71"
-    },
     "netlify_trigger": {
       "src": "/brand-logos/iconify-netlify-icon.svg",
       "kind": "iconify",
@@ -2977,7 +2963,6 @@
     "misp": "misp",
     "mistral ai": "mistral_ai",
     "msg91": "msg91",
-    "n8n": "n8n",
     "netscaler adc": "netscaler_adc",
     "one simple api": "one_simple_api",
     "openthesaurus": "open_thesaurus",
@@ -3200,7 +3185,6 @@
     "mindee": "mindee",
     "mocean": "mocean",
     "mqtt trigger": "mqtt_trigger",
-    "n8n trigger": "n8n_trigger",
     "netlify trigger": "netlify_trigger",
     "nextcloud": "next_cloud",
     "next cloud": "next_cloud",

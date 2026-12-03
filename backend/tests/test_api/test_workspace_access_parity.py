@@ -73,9 +73,10 @@ CASES = [
     ("creator", "creator", True, True),
     ("ws-viewer", "viewer", True, False),
     ("ws-editor", "editor", True, True),
-    # Private workspaces are member-only: org membership alone grants nothing.
+    # Private workspaces are member-only for ordinary org members. Tenant
+    # admins (including the org founder) can manage every workspace in scope.
     ("org-member", "org_member", False, False),
-    ("org-founder", "org_founder", False, False),
+    ("org-founder", "org_founder", True, True),
     ("outsider", "outsider", False, False),
 ]
 

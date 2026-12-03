@@ -28,6 +28,20 @@ class Organization(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     description: Mapped[str] = mapped_column(Text, default="")
+    # Tenant URL key. Public, unique, immutable once assigned; generated from
+    # the tenant name plus a short random suffix when the tenant is created.
+    short_code: Mapped[str | None] = mapped_column(
+        String(32), unique=True, index=True, nullable=True
+    )
+    # Superadmins can suspend a tenant without deleting its data.
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
+    # Personal organizations are internal bookkeeping for legacy accounts and
+    # are never exposed as tenants.
+    is_personal: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
     # The user who founded/created the organization. Plain column (no FK):
     # organizations <-> users would create an unresolvable FK cycle that
     # breaks SQLAlchemy's flush ordering (users.organization_id points

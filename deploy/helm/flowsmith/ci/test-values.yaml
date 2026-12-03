@@ -2,6 +2,8 @@
 secrets:
   jwtSecret: test-jwt-secret-not-for-production
   credentialsEncryptionKey: test-fernet-key-not-for-production
+  superadminEmail: superadmin@example.test
+  superadminPassword: test-superadmin-password-not-for-production
   registrationBootstrapToken: test-bootstrap-token
 postgresql:
   password: test-postgres-password

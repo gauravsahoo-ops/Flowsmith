@@ -228,19 +228,19 @@ describe('deleteWorkflow', () => {
     expect(useWorkflowStore.getState().nodes).toHaveLength(0)
   })
 
-  it('creates a fresh workflow when the last one is deleted', async () => {
+  it('leaves the canvas empty when the last workflow is deleted', async () => {
     const wf = { id: 'wf_1', name: 'Solo', version: 1, active: false, nodes: [], connections: [], settings: {} }
-    const fresh = { id: 'fresh', name: 'My Workflow', version: 1, active: false, nodes: [], connections: [], settings: {} }
     useWorkflowStore.setState({ workflow: wf })
+    add('set_data', 0)
     mockApi.deleteWorkflow.mockResolvedValue(undefined)
     mockApi.listWorkflows.mockResolvedValue([])
-    mockApi.createWorkflow.mockResolvedValue(fresh)
 
     await useWorkflowStore.getState().deleteWorkflow('wf_1')
 
-    expect(mockApi.createWorkflow).toHaveBeenCalled()
-    expect(useWorkflowStore.getState().workflow).toBe(fresh)
+    expect(mockApi.createWorkflow).not.toHaveBeenCalled()
+    expect(useWorkflowStore.getState().workflow).toBeNull()
     expect(useWorkflowStore.getState().nodes).toEqual([])
+    expect(useWorkflowStore.getState().loading).toBe(false)
   })
 
   it('propagates API errors and leaves the current workflow intact', async () => {
@@ -412,36 +412,30 @@ describe('load / refresh', () => {
   })
 
   it('init is idempotent under double invocation (StrictMode)', async () => {
-    const wf = { id: 'wf_1', name: 'Only One', version: 1, active: false, nodes: [], connections: [], settings: {} }
     mockApi.listNodes.mockResolvedValue([])
     mockApi.listWorkflows.mockResolvedValue([])
-    mockApi.createWorkflow.mockResolvedValue(wf)
     useWorkflowStore.setState({ loading: true, workflow: null })
 
     await Promise.all([useWorkflowStore.getState().init(), useWorkflowStore.getState().init()])
 
-    expect(mockApi.createWorkflow).toHaveBeenCalledTimes(1)
-    expect(useWorkflowStore.getState().workflow.id).toBe('wf_1')
+    expect(mockApi.listWorkflows).toHaveBeenCalledTimes(1)
+    expect(mockApi.createWorkflow).not.toHaveBeenCalled()
   })
 
-  it('keeps loading=true until the workflow is hydrated (no early-canvas race)', async () => {
-    let resolveCreate
+  it('leaves the canvas empty for an account with no workflows', async () => {
     mockApi.listNodes.mockResolvedValue([])
     mockApi.listWorkflows.mockResolvedValue([])
-    mockApi.createWorkflow.mockImplementation(
-      () => new Promise((res) => { resolveCreate = res }),
-    )
     useWorkflowStore.setState({ loading: true, workflow: null })
 
-    const p = useWorkflowStore.getState().init()
-    await vi.waitFor(() => expect(resolveCreate).toBeDefined())
-    // While createNew is in flight, the canvas must stay hidden so edits
-    // cannot race the hydration and be clobbered.
-    expect(useWorkflowStore.getState().loading).toBe(true)
-    resolveCreate({ id: 'wf_1', name: 'My Workflow', version: 1, active: false, nodes: [], connections: [], settings: {} })
-    await p
-    expect(useWorkflowStore.getState().loading).toBe(false)
-    expect(useWorkflowStore.getState().workflow.id).toBe('wf_1')
+    await useWorkflowStore.getState().init()
+
+    const state = useWorkflowStore.getState()
+    expect(mockApi.createWorkflow).not.toHaveBeenCalled()
+    expect(state.workflow).toBeNull()
+    expect(state.hydratedId).toBeNull()
+    expect(state.nodes).toEqual([])
+    expect(state.edges).toEqual([])
+    expect(state.loading).toBe(false)
   })
 })
 

@@ -404,7 +404,14 @@ class SubWorkflowNode(BaseNode[SubWorkflowParams]):
                     )
 
                 from app.api.access import get_permission
-                perm = get_permission(db, target_wf_id.strip(), type("User", (), {"id": ctx.user_id})())  # type: ignore[arg-type]
+                from app.models import User
+
+                actor = db.get(User, ctx.user_id) if ctx.user_id is not None else None
+                perm = (
+                    get_permission(db, target_wf_id.strip(), actor)
+                    if actor is not None
+                    else None
+                )
                 if perm is None or perm == "view":
                     raise NodeExecutionError(
                         f"Insufficient permissions to run sub-workflow '{target_wf_id}'.",

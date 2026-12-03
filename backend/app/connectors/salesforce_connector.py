@@ -261,7 +261,7 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
         from app.security.safe_http_client import get_safe_http_client
 
         try:
-            token = await self._provider.authenticate(creds, force=True)
+            token = await self._provider.authenticate(creds, force=False)
             if not token:
                 return {"ok": False, "message": "Failed to obtain Salesforce access token."}
             inst = self._provider._instance_url or creds.get("instance_url") or "https://login.salesforce.com"
@@ -305,18 +305,19 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
         creds = {}
         if context and context.get("credentials"):
             creds = context["credentials"].get("salesforce") or {}
-        # A usable credential needs app identity (either stored for manual
-        # grants, or server-config-injected for 'Connect Salesforce' OAuth
-        # connections) plus an auth method (username+password or refresh).
-        has_app_identity = bool(creds.get("client_id")) or bool(creds.get("oauth"))
+        # A usable credential needs an auth method. Manual grants need app
+        # identity to refresh; an OAuth connection carries `oauth`; a cached
+        # access token is enough on its own until it expires.
+        has_app_identity = bool(creds.get("client_id")) or bool(creds.get("oauth")) or bool(creds.get("access_token"))
         has_auth_method = bool(creds.get("refresh_token")) or bool(
             creds.get("username") and creds.get("password")
-        )
+        ) or bool(creds.get("access_token"))
         if not has_app_identity or not has_auth_method:
             raise make_connector_error(
                 ConnectorErrorCode.NOT_CONFIGURED,
-                "Salesforce connector needs a 'salesforce' credential — connect it from the UI "
-                "or provide client_id/client_secret and either username/password or a refresh_token.",
+                "Salesforce connector needs a 'salesforce' credential - connect it from the UI "
+                "or provide client_id/client_secret and either username/password, a refresh_token, "
+                "or an unexpired access_token.",
                 retryable=False,
             )
 

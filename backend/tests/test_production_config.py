@@ -15,7 +15,9 @@ def _settings(**overrides) -> Settings:
         "database_url": "postgresql://u:p@localhost:5432/db",
         "public_url": "https://app.example.com",
         "cors_origins": "https://app.example.com",
-        "registration_bootstrap_token": "bootstrap-token-with-at-least-32-characters",
+        "superadmin_email": "superadmin@example.com",
+        "superadmin_password": "superadmin-password-32-characters",
+        "allow_self_service_registration": False,
         # Hermetic: the ambient backend\.env sets a dev SSRF allowlist that
         # would otherwise trip the production bypass gate.
         "safe_http_allowed_hosts": "",
