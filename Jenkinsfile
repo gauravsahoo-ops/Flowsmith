@@ -186,6 +186,28 @@ else
     exit 1
 fi
 
+# Persist the bootstrap values in the host .env as well. Docker restarts and
+# troubleshooting commands then keep working even without this shell.
+upsert_env() {
+    key="$1"
+    value="$2"
+    file="$3"
+    if grep -q "^${key}=" "$file"; then
+        awk -v key="$key" -v value="$value" '
+            BEGIN { FS=OFS="=" }
+            $1 == key { print key "=" value; next }
+            { print }
+        ' "$file" > "${file}.tmp"
+        mv "${file}.tmp" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+touch .env
+upsert_env SUPERADMIN_EMAIL "$SUPERADMIN_EMAIL" .env
+upsert_env SUPERADMIN_PASSWORD "$SUPERADMIN_PASSWORD" .env
+upsert_env ALLOW_SELF_SERVICE_REGISTRATION "false" .env
+
 docker compose -f "$COMPOSE_FILE" up -d postgres redis
 docker compose -f "$COMPOSE_FILE" up --build --exit-code-from migrate migrate
 docker compose -f "$COMPOSE_FILE" up -d --build --force-recreate app worker
