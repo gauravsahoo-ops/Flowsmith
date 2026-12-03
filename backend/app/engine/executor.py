@@ -476,6 +476,49 @@ async def _run_nodes(
     )
 
 
+_CONNECTOR_PAYLOAD_RESERVED = frozenset(
+    {"operation", "params", "body", "timeout_seconds"}
+)
+
+
+def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]:
+    """Required operation fields that are not declared as schema properties.
+
+    These are the generic REST path/body identifiers the panel promotes into
+    the form. They are the only fields that need mirroring into ``params``;
+    operation fields that already have their own top-level property (for
+    example the Postgres connector's ``sql`` field) must not be duplicated.
+    """
+    try:
+        operation = str((payload or {}).get("operation") or "").lower()
+        definition = get_connector_registry().get_definition(connector.connector_id)
+        if definition is None or not operation:
+            return set()
+        op = (definition.operations or {}).get(operation)
+        if op is None:
+            return set()
+        schema = op.input_schema or {}
+        required = set(schema.get("required") or [])
+        properties = set((schema.get("properties") or {}).keys())
+        return required - properties
+    except Exception:
+        return set()
+
+
+def _normalize_connector_payload(payload: Any, mirror_fields: set[str]) -> dict[str, Any]:
+    """Mirror promoted path/body identifiers into a generic connector's params."""
+    normalized = dict(payload) if isinstance(payload, dict) else {}
+    raw_params = normalized.get("params")
+    params = dict(raw_params) if isinstance(raw_params, dict) else {}
+    for key in mirror_fields:
+        if key in _CONNECTOR_PAYLOAD_RESERVED or key not in normalized:
+            continue
+        params.setdefault(key, normalized[key])
+    if mirror_fields and (params or raw_params is not None):
+        normalized["params"] = params
+    return normalized
+
+
 async def _run_via_connector(
     connector: Any,
     node: WorkflowNode,
@@ -502,7 +545,13 @@ async def _run_via_connector(
     converted to NodeResult format so downstream nodes see the same
     interface regardless of whether a connector or node class ran.
     """
-    connector_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    raw_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    mirror_fields = _connector_missing_required_fields(connector, raw_payload)
+    connector_payload = (
+        _normalize_connector_payload(raw_payload, mirror_fields)
+        if mirror_fields
+        else raw_payload
+    )
     connector_context: dict[str, Any] = {
         "credentials": ctx.credentials,
         "execution_id": ctx.execution_id,
@@ -748,7 +797,13 @@ async def _run_one(
                 per_params = expressions.resolve(node.parameters, per_ctx)
                 if cancelled.is_set() or ctx.is_cancelled():
                     raise NodeCancelledError(node.id)
-                connector_payload = per_params if isinstance(per_params, dict) else {}
+                per_payload = per_params if isinstance(per_params, dict) else {}
+                per_mirror_fields = _connector_missing_required_fields(connector, per_payload)
+                connector_payload = (
+                    _normalize_connector_payload(per_payload, per_mirror_fields)
+                    if per_mirror_fields
+                    else per_payload
+                )
                 connector_context: dict[str, Any] = {
                     "credentials": ctx.credentials,
                     "execution_id": ctx.execution_id,
