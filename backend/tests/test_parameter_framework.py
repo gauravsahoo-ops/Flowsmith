@@ -500,3 +500,40 @@ class TestEndToEnd:
 
     def test_no_fields_are_invented_for_empty_schema(self):
         assert BUILDER.extract_from_json_schema({"type": "object"}) == []
+
+
+class TestConnectorCatalogParameters:
+    def test_every_required_connector_input_is_renderable(self):
+        """Every operation-required field must reach the configuration panel."""
+        from app.api.nodes import _connector_parameters_schema
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        missing = []
+        for definition in get_registry().list_definitions():
+            schema = _connector_parameters_schema(definition.connector_key)
+            properties = (schema or {}).get("properties") or {}
+            for op_key, operation in definition.operations.items():
+                required = (operation.input_schema or {}).get("required") or []
+                for name in required:
+                    if name not in properties:
+                        missing.append(f"{definition.connector_key}.{op_key}.{name}")
+        assert not missing, f"Unrendered required connector fields: {missing[:20]}"
+
+    def test_generic_required_fields_are_mirrored_into_params(self):
+        from app.engine.executor import _normalize_connector_payload
+
+        normalized = _normalize_connector_payload(
+            {
+                "operation": "get_entry",
+                "space_id": "space-1",
+                "environment_id": "master",
+                "entry_id": "entry-1",
+                "params": {"include": 2},
+            }
+        )
+        assert normalized["space_id"] == "space-1"
+        assert normalized["params"]["space_id"] == "space-1"
+        assert normalized["params"]["environment_id"] == "master"
+        assert normalized["params"]["entry_id"] == "entry-1"
+        assert normalized["params"]["include"] == 2

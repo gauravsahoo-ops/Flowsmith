@@ -476,6 +476,50 @@ async def _run_nodes(
     )
 
 
+_CONNECTOR_PAYLOAD_RESERVED = frozenset(
+    {"operation", "params", "body", "timeout_seconds"}
+)
+
+
+def _connector_uses_params_contract(connector: Any) -> bool:
+    """Whether a connector consumes path/query fields from ``params``.
+
+    Only generic REST families declare a ``params`` input. Native connectors
+    keep their own top-level contracts and must not receive duplicated keys.
+    """
+    try:
+        definition = get_connector_registry().get_definition(connector.connector_id)
+        if definition is None:
+            return False
+        return any(
+            "params" in ((op.input_schema or {}).get("properties") or {})
+            for op in (definition.operations or {}).values()
+        )
+    except Exception:
+        return False
+
+
+def _normalize_connector_payload(payload: Any) -> dict[str, Any]:
+    """Make top-level path fields available to generic REST connectors.
+
+    Several catalog connectors declare path/body identifiers as required at
+    the operation level but consume them from ``params``. The configuration
+    panel now renders those identifiers as top-level fields, so mirror them
+    into ``params`` for connectors that use the generic REST contract while
+    leaving the original top-level values intact for native connectors.
+    """
+    normalized = dict(payload) if isinstance(payload, dict) else {}
+    raw_params = normalized.get("params")
+    params = dict(raw_params) if isinstance(raw_params, dict) else {}
+    for key, value in normalized.items():
+        if key in _CONNECTOR_PAYLOAD_RESERVED:
+            continue
+        params.setdefault(key, value)
+    if params or raw_params is not None:
+        normalized["params"] = params
+    return normalized
+
+
 async def _run_via_connector(
     connector: Any,
     node: WorkflowNode,
@@ -502,7 +546,12 @@ async def _run_via_connector(
     converted to NodeResult format so downstream nodes see the same
     interface regardless of whether a connector or node class ran.
     """
-    connector_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    raw_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    connector_payload = (
+        _normalize_connector_payload(raw_payload)
+        if _connector_uses_params_contract(connector)
+        else raw_payload
+    )
     connector_context: dict[str, Any] = {
         "credentials": ctx.credentials,
         "execution_id": ctx.execution_id,
@@ -729,6 +778,7 @@ async def _run_one(
     if connector is not None:
         raw_op = (node.parameters or {}).get("operation", "")
         is_bulk = raw_op == "bulk"
+        normalize_connector_payload = _connector_uses_params_contract(connector)
         # Batch-aware per-item execution for loop scenarios: when input is a
         # batch of items (e.g., after Loop/Split), run the connector once per
         # item with per-item $json resolution, aggregating outputs. Bulk ops
@@ -748,7 +798,11 @@ async def _run_one(
                 per_params = expressions.resolve(node.parameters, per_ctx)
                 if cancelled.is_set() or ctx.is_cancelled():
                     raise NodeCancelledError(node.id)
-                connector_payload = per_params if isinstance(per_params, dict) else {}
+                connector_payload = (
+                    _normalize_connector_payload(per_params)
+                    if normalize_connector_payload
+                    else (per_params if isinstance(per_params, dict) else {})
+                )
                 connector_context: dict[str, Any] = {
                     "credentials": ctx.credentials,
                     "execution_id": ctx.execution_id,
