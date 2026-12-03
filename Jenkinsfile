@@ -63,20 +63,66 @@ pipeline {
 
         stage('Sync Platform Secrets') {
             steps {
-                // The only manual setup is creating this Jenkins credential.
-                // Every deployment writes it to the host secret file, so
-                // rotating the Jenkins credential updates staging/production
-                // on the next deploy without editing the server .env by hand.
-                withCredentials([
-                    string(credentialsId: 'flowsmith_superadmin_password', variable: 'SUPERADMIN_PASSWORD')
-                ]) {
+                script {
+                    // Prefer the Jenkins secret. Support both Secret text and
+                    // Username/password so the credential kind cannot block a
+                    // deployment. If neither exists, the host generates and
+                    // preserves a random bootstrap password in secrets/.
+                    def superadminPassword = ''
+                    try {
+                        withCredentials([
+                            string(credentialsId: 'flowsmith_superadmin_password', variable: 'SA_PASSWORD')
+                        ]) {
+                            superadminPassword = env.SA_PASSWORD ?: ''
+                        }
+                        echo 'Using Jenkins Secret text credential for the platform superadmin.'
+                    } catch (stringCredentialError) {
+                        try {
+                            withCredentials([
+                                usernamePassword(
+                                    credentialsId: 'flowsmith_superadmin_password',
+                                    usernameVariable: 'SA_USER',
+                                    passwordVariable: 'SA_PASSWORD'
+                                )
+                            ]) {
+                                superadminPassword = env.SA_PASSWORD ?: ''
+                            }
+                            echo 'Using Jenkins username/password credential for the platform superadmin.'
+                        } catch (passwordCredentialError) {
+                            echo 'WARNING: Jenkins credential flowsmith_superadmin_password not found; the host will preserve or generate one.'
+                        }
+                    }
+
                     sshagent([env.SSH_CRED_ID]) {
+                        if (superadminPassword?.trim()) {
+                            withEnv(["SA_BOOTSTRAP_PASSWORD=${superadminPassword}"]) {
+                                sh '''
+                                set -euo pipefail
+                                printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+                                    "${SUPERADMIN_EMAIL}" "${SA_BOOTSTRAP_PASSWORD}" "${SUPERADMIN_NAME}" |
+                                ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
+                                    "umask 077; cat > '${BASE_PATH}/secrets/superadmin.env'"
+                                '''
+                            }
+                        }
+
                         sh '''
                         set -euo pipefail
-                        printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
-                            "${SUPERADMIN_EMAIL}" "${SUPERADMIN_PASSWORD}" "${SUPERADMIN_NAME}" |
                         ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
-                            "umask 077; cat > '${BASE_PATH}/secrets/superadmin.env'"
+                            "BASE_PATH='${BASE_PATH}' SUPERADMIN_EMAIL='${SUPERADMIN_EMAIL}' SUPERADMIN_NAME='${SUPERADMIN_NAME}' bash -s" <<'REMOTE'
+set -euo pipefail
+secret="$BASE_PATH/secrets/superadmin.env"
+mkdir -p "$BASE_PATH/secrets"
+if [ ! -s "$secret" ] || ! grep -q '^SUPERADMIN_PASSWORD=.\{12,\}' "$secret"; then
+    umask 077
+    generated="$(openssl rand -hex 32)"
+    printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+        "${SUPERADMIN_EMAIL}" "$generated" "${SUPERADMIN_NAME}" > "$secret"
+    echo "Generated a new platform superadmin password in $secret"
+    echo "Retrieve it as the deployment user; it is not printed in this log."
+fi
+chmod 600 "$secret"
+REMOTE
                         '''
                     }
                 }
