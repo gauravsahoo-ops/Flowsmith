@@ -16,7 +16,11 @@ pipeline {
 
     environment {
         // Manage SSH credentials safely via Jenkins Credentials Manager
-        SSH_CRED_ID = 'flowsmith_ssh_key_user' 
+        SSH_CRED_ID = 'flowsmith_ssh_key_user'
+        // Non-secret bootstrap identity. The password comes from the Jenkins
+        // credential `flowsmith_superadmin_password` on every deployment.
+        SUPERADMIN_EMAIL = 'superadmin@flowsmith.local'
+        SUPERADMIN_NAME = 'Super Admin'
     }
 
     stages {
@@ -56,6 +60,28 @@ pipeline {
         }
 
 
+
+        stage('Sync Platform Secrets') {
+            steps {
+                // The only manual setup is creating this Jenkins credential.
+                // Every deployment writes it to the host secret file, so
+                // rotating the Jenkins credential updates staging/production
+                // on the next deploy without editing the server .env by hand.
+                withCredentials([
+                    string(credentialsId: 'flowsmith_superadmin_password', variable: 'SUPERADMIN_PASSWORD')
+                ]) {
+                    sshagent([env.SSH_CRED_ID]) {
+                        sh '''
+                        set -euo pipefail
+                        printf 'SUPERADMIN_EMAIL=%s\nSUPERADMIN_PASSWORD=%s\nSUPERADMIN_NAME=%s\nALLOW_SELF_SERVICE_REGISTRATION=false\n' \
+                            "${SUPERADMIN_EMAIL}" "${SUPERADMIN_PASSWORD}" "${SUPERADMIN_NAME}" |
+                        ssh -o StrictHostKeyChecking=accept-new "${REMOTE_USER}@${REMOTE_HOST}" \
+                            "umask 077; cat > '${BASE_PATH}/secrets/superadmin.env'"
+                        '''
+                    }
+                }
+            }
+        }
 
         stage('Deploy & Launch Container') {
             steps {
@@ -100,6 +126,17 @@ pipeline {
                         "BASE_PATH='${BASE_PATH}' COMPOSE_FILE='${COMPOSE_FILE}' bash -s" <<'EOF'
 set -euo pipefail
 cd "$BASE_PATH"
+
+# Export the Jenkins-managed bootstrap credentials. Shell environment wins
+# over the host .env, so rotating the Jenkins secret is enough.
+if [ -s secrets/superadmin.env ]; then
+    set -a
+    . secrets/superadmin.env
+    set +a
+else
+    echo "ERROR: missing secrets/superadmin.env; configure the Jenkins credential flowsmith_superadmin_password"
+    exit 1
+fi
 
 docker compose -f "$COMPOSE_FILE" up -d postgres redis
 docker compose -f "$COMPOSE_FILE" up --build --exit-code-from migrate migrate
