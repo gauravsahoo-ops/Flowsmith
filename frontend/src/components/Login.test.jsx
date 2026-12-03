@@ -35,9 +35,9 @@ describe('Login Component Suite', () => {
     expect(html).toContain('AI agents')
     expect(html).toContain('Human approvals')
 
-    // Auth form and security strip
-    expect(html).toContain('Log in')
-    expect(html).toContain('Sign up')
+    // Auth form and security strip; self-service signup is disabled
+    expect(html).not.toContain('Sign up')
+    expect(html).not.toContain('Create Account')
     expect(html).toContain('Email or username')
     expect(html).toContain('Password')
     expect(html).toContain('Sign In to Workspace')

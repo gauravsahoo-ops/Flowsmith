@@ -9,8 +9,9 @@ import {
   serializeCredential,
 } from '../utils/webauthn'
 
-// Login / Register / Forgot-password / Reset-password / SSO (Phase 42 + SSO EE).
-// Premium Enterprise Grade Auth UI with interactive workflow showcase.
+// Login / Forgot-password / Reset-password / SSO / tenant-branded login.
+// Self-service registration is intentionally not offered: accounts are
+// provisioned by a tenant admin or the platform superadmin.
 
 const SSO_ICONS = {
   google: (
@@ -26,7 +27,9 @@ const SSO_ICONS = {
 
 export default function Login({ onAuthed }) {
   const navigate = useNavigate()
-  const [mode, setMode] = useState('login') // login | register | forgot | reset
+  const [mode, setMode] = useState('login') // login | forgot | reset
+  const [tenantCode, setTenantCode] = useState('')
+  const [tenantName, setTenantName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -77,9 +80,15 @@ export default function Login({ onAuthed }) {
       } catch (err) { console.error('[flowsmith] components/Login.jsx', err) }
     }
     onAuthed(result)
-    // Reset links keep the browser on /reset-password; move cleanly into the
-    // workspace after any successful auth instead of leaving a stale URL.
-    navigate('/overview', { replace: true })
+    // Keep the tenant's short code in the URL so tenant-scoped links are
+    // visible and shareable (e.g. /overview?tenant=acme).
+    const code = result?.user?.tenant?.short_code || tenantCode
+    navigate(
+      code
+        ? `/overview?tenant=${encodeURIComponent(code)}`
+        : '/overview',
+      { replace: true },
+    )
   }
 
   function cancelMfa() {
@@ -172,8 +181,8 @@ export default function Login({ onAuthed }) {
       }
       const result =
         mode === 'login'
-          ? await api.login(email, password)
-          : await api.register(email, password)
+          ? await api.login(email, password, tenantCode)
+          : null
       if (result.mfa_required || result.webauthn_required) {
         setMfaChallenge(result.mfa_required ? result.challenge_token : null)
         setWebauthnChallenge(result.webauthn_required ? {
@@ -211,7 +220,22 @@ export default function Login({ onAuthed }) {
   const mfaFlow = Boolean(mfaChallenge || mfaEnrollment || mfaRecovery || webauthnChallenge)
 
   useEffect(() => {
-    useBrandingStore.getState().init().catch(() => {})
+    const params = new URLSearchParams(window.location.search)
+    const fromQuery = (params.get('tenant') || '').trim().toLowerCase()
+    const pathMatch = window.location.pathname.match(/^\/t\/([a-z0-9-]+)/i)
+    const code = (fromQuery || (pathMatch ? pathMatch[1].toLowerCase() : '')).trim()
+    if (code) {
+      setTenantCode(code)
+      useBrandingStore
+        .getState()
+        .loadTenantBranding(code)
+        .then((res) => {
+          if (res?.name) setTenantName(res.name)
+        })
+        .catch(() => {})
+    } else {
+      useBrandingStore.getState().init().catch(() => {})
+    }
   }, [])
 
   useEffect(() => {
@@ -455,29 +479,21 @@ export default function Login({ onAuthed }) {
               </div>
               <h2 className="login-brand-title">{appName}</h2>
               <p className="login-brand-tagline">{tagline}</p>
+              {tenantCode && (
+                <p className="login-brand-tagline" style={{ marginTop: 4, fontSize: 12 }}>
+                  Tenant: <strong>{tenantName || tenantCode}</strong> · <code>{tenantCode}</code>
+                </p>
+              )}
             </div>
 
-            {/* Segmented Tab Switch */}
-            {!mfaFlow && (mode === 'login' || mode === 'register') && (
-              <div className="login-tabs-segmented" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  className={`segmented-tab ${mode === 'login' ? 'active' : ''}`}
-                  onClick={() => { setMode('login'); setError(null); setNotice(null); }}
-                >
-                  Log in
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'register'}
-                  className={`segmented-tab ${mode === 'register' ? 'active' : ''}`}
-                  onClick={() => { setMode('register'); setError(null); setNotice(null); }}
-                >
-                  Sign up
-                </button>
+            {/* Tenant scoping replaces the former self-service signup tabs. */}
+            {tenantCode && !mfaFlow && mode === 'login' && (
+              <div className="login-subheading-box">
+                <h3 className="login-subheading-title">Tenant sign in</h3>
+                <p className="login-subheading-desc">
+                  Sign in with the account provisioned by {tenantName || 'your tenant'}.
+                  Need access? Contact your tenant administrator.
+                </p>
               </div>
             )}
 
@@ -533,7 +549,7 @@ export default function Login({ onAuthed }) {
             )}
 
             {/* SSO Providers */}
-            {!mfaFlow && ssoProviders.length > 0 && (mode === 'login' || mode === 'register') && (
+            {!mfaFlow && ssoProviders.length > 0 && mode === 'login' && (
               <>
                 <div className="sso-providers">
                   {ssoProviders.map(p => (
@@ -751,11 +767,9 @@ export default function Login({ onAuthed }) {
                       ? 'Verify & Sign In'
                       : mode === 'login'
                       ? 'Sign In to Workspace'
-                      : mode === 'register'
-                        ? 'Create Account'
-                        : mode === 'forgot'
-                          ? 'Send Password Reset Link'
-                          : 'Update Password & Login'}
+                      : mode === 'forgot'
+                        ? 'Send Password Reset Link'
+                        : 'Update Password & Login'}
                   </span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
                 </span>

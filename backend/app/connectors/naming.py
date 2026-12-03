@@ -23,8 +23,10 @@ INTERNAL_CONNECTOR_KEYS: Final[frozenset[str]] = frozenset({
 # they are omitted from user-facing discovery to avoid duplicate names.
 CATALOG_ALIAS_TARGETS: Final[dict[str, str]] = {
     "active_campaign": "activecampaign",
+    "amqp": "rabbitmq",
     "click_up": "clickup",
     "google_big_query": "bigquery",
+    "microsoft_sql": "mssql",
     "monday_com": "monday",
     "mongo_db": "mongodb",
     "my_sql": "mysql",
@@ -34,12 +36,25 @@ CATALOG_ALIAS_TARGETS: Final[dict[str, str]] = {
     "pager_duty": "pagerduty",
     "service_now": "servicenow",
     "aws_s3": "s3",
+    # TimescaleDB is a PostgreSQL extension; the native PostgreSQL connector
+    # runs parameterised SQL against any compatible backend.
+    "timescale_db": "postgres",
     # These are represented by first-class workflow nodes.
     "crypto": "crypto_tools",
+    "execute_workflow": "sub_workflow",
+    "function": "code",
+    "function_item": "code",
     "graph_q_l": "graphql",
     "graphql": "graphql",
     "if": "if_condition",
     "markdown": "markdown_text",
+    "no_op": "noop",
+    "read_binary_file": "file_io",
+    "read_binary_files": "file_io",
+    "read_write_file": "file_io",
+    "rss_feed_read": "rss_feed",
+    "set": "set_data",
+    "write_binary_file": "file_io",
     "xml": "xml_ops",
     "email_send": "send_email",
     "schedule_trigger": "schedule",
@@ -48,8 +63,21 @@ CATALOG_ALIAS_TARGETS: Final[dict[str, str]] = {
     "split_out": "split_out",
 }
 
+# Retired or unsafe compatibility keys. They remain registered so old workflows
+# still resolve, but they are hidden from discovery and never presented as
+# native connectors.
+DEPRECATED_CONNECTOR_KEYS: Final[dict[str, str]] = {
+    "flow": "Upstream Flow service has shut down; the connector is retired.",
+    "execute_command": "Arbitrary OS shell execution is disabled for security (RCE risk).",
+    "form": "UI-only mid-execution form surface; use form_trigger + respond_to_webhook.",
+    "flow_trigger": "Upstream Flow service has shut down; no trigger subscription or callback runtime exists.",
+    "workflow_trigger": "Flowsmith has no workflow-update/activation trigger source; use execute_workflow_trigger or a manual trigger.",
+}
+
 HIDDEN_CATALOG_KEYS: Final[frozenset[str]] = frozenset(
-    INTERNAL_CONNECTOR_KEYS | set(CATALOG_ALIAS_TARGETS)
+    INTERNAL_CONNECTOR_KEYS
+    | set(CATALOG_ALIAS_TARGETS)
+    | set(DEPRECATED_CONNECTOR_KEYS)
 )
 
 # User-facing names for reference-inventory entries whose source label was a

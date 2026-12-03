@@ -31,7 +31,6 @@ BATCH20_CATALOG_KEYS = frozenset({
     "totp",
     "twake",
     "twist",
-    "twitter",
 })
 
 # Alias matching the shorter catalog-batch constant used by earlier batches.
@@ -336,7 +335,7 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
                 "get_case", "Get Case", "POST", "/v1/query", (),
                 description=(
                     "Get a case through the query API. The body accepts a query "
-                    "wrapping getCase with the target case id, as the n8n node does."
+                    "wrapping getCase with the target case id."
                 ),
             ),
             "create_task": VendorOperation(
@@ -373,7 +372,7 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         key="twake",
         display_name="Twake",
         description=(
-            "Twake Cloud messages through the n8n Twake plugin endpoint. The "
+            "Twake Cloud messages through the Twake plugin endpoint. The "
             "workspace key is sent as a bearer token."
         ),
         category="communication",
@@ -430,13 +429,6 @@ UNSUPPORTED_BATCH20_KEYS: dict[str, str] = {
         "authorization-code flow and token refresh. VendorRESTConnector only "
         "supports static credentials and has no OAuth2 exchange or refresh, so "
         "Twist channels, threads, comments, and messages cannot authenticate."
-    ),
-    "twitter": (
-        "n8n's X (Twitter) node calls https://api.x.com/2 through requestOAuth2 "
-        "with the twitterOAuth2Api credential, which requires an OAuth2 "
-        "authorization-code flow (with PKCE) and token refresh. VendorRESTConnector "
-        "only supports static credentials and has no OAuth2 exchange or refresh, so "
-        "tweets, users, lists, and direct messages cannot authenticate."
     ),
 }
 

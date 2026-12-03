@@ -90,9 +90,9 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         display_name="PagerDuty",
         description=(
             "PagerDuty incidents, incident notes, log entries, and users using a "
-            "general-access API token. Read operations only: PagerDuty writes in the "
-            "n8n node require the acting user's email in a From header, which "
-            "VendorRESTConnector cannot set."
+            "general-access API token. Read operations only: PagerDuty writes in "
+            "the upstream node require the acting user's email in a From header, "
+            "which VendorRESTConnector cannot set."
         ),
         category="productivity",
         base_url="https://api.pagerduty.com",
@@ -166,8 +166,8 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         display_name="Perplexity",
         description=(
             "Perplexity Agent responses, text and contextualized embeddings, and "
-            "ranked web search. The deprecated Sonar chat resource from older n8n "
-            "versions is not exposed."
+            "ranked web search. The deprecated Sonar chat resource from older "
+            "upstream versions is not exposed."
         ),
         category="ai",
         base_url="https://api.perplexity.ai",

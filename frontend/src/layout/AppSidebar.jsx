@@ -100,6 +100,22 @@ function NavIcon({ name, size = 18 }) {
           <rect x="8" y="8" width="8" height="8" rx="2" />
         </svg>
       )
+    case 'tenants':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 21h18" />
+          <path d="M5 21V7l7-4 7 4v14" />
+          <path d="M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1" />
+        </svg>
+      )
+    case 'staff':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      )
     case 'ai':
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -125,40 +141,45 @@ function NavIcon({ name, size = 18 }) {
   }
 }
 
+const ADMIN_OR_SUPER = ['admin', 'superadmin']
+const ALL_ROLES = ['admin', 'superadmin', 'staff']
+
 const NAV = [
   {
     section: 'Main',
     items: [
-      { id: 'overview', label: 'Overview', path: '/overview', desc: 'Dashboard' },
-      { id: 'workflows', label: 'Workflows', path: '/workflows', desc: 'Your workflows' },
-      { id: 'integrations', label: 'Integrations', path: '/integrations', desc: 'Marketplace' },
-      { id: 'shared', label: 'Shared with you', path: '/shared', desc: 'Shared workflows' },
+      { id: 'overview', label: 'Overview', path: '/overview', desc: 'Dashboard', roles: ALL_ROLES },
+      { id: 'workflows', label: 'Workflows', path: '/workflows', desc: 'Your workflows', roles: ALL_ROLES },
+      { id: 'integrations', label: 'Integrations', path: '/integrations', desc: 'Marketplace', roles: ALL_ROLES },
+      { id: 'shared', label: 'Shared with you', path: '/shared', desc: 'Shared workflows', roles: ADMIN_OR_SUPER },
     ],
   },
   {
     section: 'Workspace',
     items: [
-      { id: 'credentials', label: 'Credentials', path: '/credentials', desc: 'Connections' },
-      { id: 'executions', label: 'Executions', path: '/executions', desc: 'Run history' },
-      { id: 'variables', label: 'Variables', path: '/variables', desc: 'Environment' },
-      { id: 'data-tables', label: 'Data Tables', path: '/data-tables', desc: 'Structured data' },
-      { id: 'knowledge', label: 'Knowledge', path: '/knowledge', desc: 'RAG collections' },
+      { id: 'credentials', label: 'Credentials', path: '/credentials', desc: 'Connections', roles: ADMIN_OR_SUPER },
+      { id: 'executions', label: 'Executions', path: '/executions', desc: 'Run history', roles: ADMIN_OR_SUPER },
+      { id: 'variables', label: 'Variables', path: '/variables', desc: 'Environment', roles: ADMIN_OR_SUPER },
+      { id: 'data-tables', label: 'Data Tables', path: '/data-tables', desc: 'Structured data', roles: ADMIN_OR_SUPER },
+      { id: 'knowledge', label: 'Knowledge', path: '/knowledge', desc: 'RAG collections', roles: ADMIN_OR_SUPER },
     ],
   },
   {
     section: 'Automate & AI',
     items: [
-      { id: 'ai', label: 'AI Studio', path: '/ai', desc: 'Generative workflows' },
-      { id: 'approvals', label: 'Approvals', path: '/approvals', desc: 'Awaiting decision' },
-      { id: 'templates', label: 'Templates', path: '/templates', desc: 'Gallery' },
+      { id: 'ai', label: 'AI Studio', path: '/ai', desc: 'Generative workflows', roles: ADMIN_OR_SUPER },
+      { id: 'approvals', label: 'Approvals', path: '/approvals', desc: 'Awaiting decision', roles: ADMIN_OR_SUPER },
+      { id: 'templates', label: 'Templates', path: '/templates', desc: 'Gallery', roles: ADMIN_OR_SUPER },
     ],
   },
   {
     section: 'Administration',
     items: [
-      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health' },
-      { id: 'settings', label: 'Settings', path: '/settings', desc: 'Preferences' },
-      { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support' },
+      { id: 'staff', label: 'Staff', path: '/staff', desc: 'Tenant users', roles: ['admin'] },
+      { id: 'tenants', label: 'Tenants', path: '/tenants', desc: 'All customers', roles: ['superadmin'] },
+      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: ['superadmin'] },
+      { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: ADMIN_OR_SUPER },
+      { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: ADMIN_OR_SUPER },
     ],
   },
 ]
@@ -202,6 +223,20 @@ export default function AppSidebar({ collapsed, onToggle, isMobile, mobileOpen, 
     window.addEventListener('flowsmith_user_updated', onUserUpdate)
     return () => window.removeEventListener('flowsmith_user_updated', onUserUpdate)
   }, [])
+
+  const role = user.role === 'member' ? 'staff' : (user.role || 'staff')
+  const visibleNav = NAV
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        // Staff management belongs to tenant admins; legacy personal-org
+        // admins have no tenant and would only hit a 404 page.
+        if (item.id === 'staff' && !user.tenant) return false
+        return !item.roles || item.roles.includes(role)
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
+  const tenantCode = user.tenant?.short_code
 
   const handleLogout = () => {
     try { localStorage.removeItem('flowsmith_user') } catch {}
@@ -250,7 +285,7 @@ export default function AppSidebar({ collapsed, onToggle, isMobile, mobileOpen, 
       </div>
 
       <nav className="app-sidebar-nav" aria-label="Main navigation">
-        {NAV.map((group) => (
+        {visibleNav.map((group) => (
           <div key={group.section} className="app-sidebar-group">
             <div className="app-sidebar-group-label">{group.section}</div>
             <div className="app-sidebar-group-sep" aria-hidden="true" />
@@ -279,6 +314,11 @@ export default function AppSidebar({ collapsed, onToggle, isMobile, mobileOpen, 
             <div className="sidebar-user-info">
               <span className="sidebar-user-name">{user.name}</span>
               <span className="sidebar-user-email">{user.email}</span>
+              {tenantCode && (
+                <span className="sidebar-user-email" style={{ fontSize: 10.5, opacity: 0.75 }}>
+                  tenant: {tenantCode}
+                </span>
+              )}
             </div>
           )}
           <button

@@ -19,6 +19,7 @@ import Status from './shared/Status'
 import { NodeIcon } from './NodeIcons'
 import ExpressionHelper from './ExpressionHelper'
 import NodeAutoRepair from './NodeAutoRepair'
+import './parameters/DynamicNodeConfigPanel.css'
 
 import { resolveNodeEditor, lazyEditor } from '../utils/nodeEditorRegistry'
 import {
@@ -27,9 +28,68 @@ import {
   NODE_COLORS,
 } from '../utils/nodeConstants'
 import { CollapsibleSection, OpSafetyHint } from './shared/CollapsibleSection'
+import { PARAM_INSERT_EVENT, insertExpressionIntoField, isEditableParameterField } from '../utils/parameterInsert'
 
-export function NodeEditorModalDialog({ onClosed }) {
-  const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
+function NodeCredentialBlock({ node, credTypes, credentials, onChange }) {
+  const connected = credTypes.filter((type) => Boolean(node?.credentials?.[type])).length
+  const matches = (credType) => {
+    const wanted = (credType || '').toLowerCase()
+    if (!wanted) return []
+    return credentials.filter((c) => {
+      const cType = (c.type || c.type_key || '').toLowerCase()
+      return cType === wanted || cType.includes(wanted) || wanted.includes(cType)
+    })
+  }
+  return (
+    <div className="dncp-credential-section" data-testid="nem-credential-section" style={{ marginBottom: 12 }}>
+      <div className="dncp-credential-header">
+        <div className="dncp-credential-title">
+          <span>Authentication</span>
+          <span className={`dncp-status-badge ${connected === credTypes.length ? 'dncp-status-connected' : 'dncp-status-missing'}`}>
+            <span className="dncp-status-dot" />
+            {connected === credTypes.length
+              ? 'Connected'
+              : connected > 0
+                ? `${connected}/${credTypes.length} set`
+                : 'Missing'}
+          </span>
+        </div>
+        <span style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)' }}>
+          {credTypes.join(', ')}
+        </span>
+      </div>
+      {credTypes.map((type) => {
+        const options = matches(type)
+        const value = node?.credentials?.[type] || ''
+        return (
+          <div className="dncp-credential-picker" key={type}>
+            <label className="dncp-field-label" htmlFor={`nem-cred-${type}`}>Credential</label>
+            <select
+              id={`nem-cred-${type}`}
+              className="dncp-credential-select"
+              value={value}
+              aria-label={`${type} credential`}
+              onChange={(e) => onChange(type, e.target.value)}
+              data-testid={`nem-credential-select-${type}`}
+            >
+              <option value="">-- Select {type} credential --</option>
+              {options.map((c) => (
+                <option key={c.id} value={c.id}>{c.name || `${type} connection`}</option>
+              ))}
+            </select>
+            {options.length === 0 && (
+              <span className="dncp-field-hint">
+                No {type} credential exists in this workspace yet - create one from the Credentials page.
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
   const activeTab = useUiStore((s) => s.nodeEditorTab)
   const setNodeEditorTab = useUiStore((s) => s.setNodeEditorTab)
   const close = useUiStore((s) => s.closeNodeEditor)
@@ -66,6 +126,8 @@ export function NodeEditorModalDialog({ onClosed }) {
   const previousFocusRef = useRef(null)
   const prevParamsRef = useRef(null)
   const prevNodeIdRef = useRef(null)
+  const paramsPanelRef = useRef(null)
+  const lastParamFieldRef = useRef(null)
 
   const flowNode = nodes.find((n) => n.id === selectedId)
   const node = flowNode?.data?.node
@@ -87,6 +149,64 @@ export function NodeEditorModalDialog({ onClosed }) {
     setConfirmDelete(false)
     setShowAutoRepair(false)
   }, [selectedId])
+
+  // Remember the parameter field the user last focused, so clicking an input
+  // JSON item afterwards can insert its expression into that field.
+  useEffect(() => {
+    if (!nodeEditorOpen) lastParamFieldRef.current = null
+  }, [nodeEditorOpen, selectedId, settingsTab])
+
+  useEffect(() => {
+    const onInsertExpression = (event) => {
+      const expression = event.detail?.expression
+      const field = lastParamFieldRef.current
+      if (!expression || !field || !field.isConnected) return
+      if (!field.closest('.nem-params')) return
+      if (insertExpressionIntoField(field, expression)) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener(PARAM_INSERT_EVENT, onInsertExpression)
+    return () => window.removeEventListener(PARAM_INSERT_EVENT, onInsertExpression)
+  }, [])
+
+  const handleParamsFocus = useCallback((event) => {
+    if (isEditableParameterField(event.target)) {
+      lastParamFieldRef.current = event.target
+    }
+  }, [])
+
+  const handleParamsDragOver = useCallback((event) => {
+    const types = event.dataTransfer?.types || []
+    if (types.includes('application/flowsmith-variable') || types.includes('text/plain')) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+  }, [])
+
+  const handleParamsDrop = useCallback((event) => {
+    let expression = ''
+    const raw = event.dataTransfer?.getData('application/flowsmith-variable')
+    if (raw) {
+      try {
+        expression = JSON.parse(raw)?.expr || ''
+      } catch {
+        expression = ''
+      }
+    }
+    if (!expression) {
+      const text = event.dataTransfer?.getData('text/plain') || ''
+      if (text.startsWith('{{')) expression = text
+    }
+    if (!expression) return
+    const target = event.target?.closest?.('input, textarea, [contenteditable="true"]') || lastParamFieldRef.current
+    if (!target || !target.closest('.nem-params')) return
+    if (insertExpressionIntoField(target, expression)) {
+      event.preventDefault()
+      event.stopPropagation()
+      lastParamFieldRef.current = target
+    }
+  }, [])
 
   // Animate open/close
   useEffect(() => {
@@ -216,6 +336,21 @@ export function NodeEditorModalDialog({ onClosed }) {
     () => new Set(['salesforce', 'dynamics_crm', 'ai', 'http_request']),
     [],
   )
+
+  // Editors that already render their own credential picker. Dynamic
+  // connectors get one from DynamicNodeConfigPanel; these dedicated editors
+  // render theirs inside their own form.
+  const editorOwnsCredentials = useMemo(
+    () =>
+      editorKind === 'dynamic' ||
+      ['ai', 'http_request', 'webhook'].includes(node?.type) ||
+      Boolean(node?.type?.endsWith('_trigger')),
+    [editorKind, node?.type],
+  )
+
+  // Salesforce, Dynamics, and other dedicated editors without a credential
+  // control get one at the top of Parameters, matching the connector layout.
+  const showTopCredentialBlock = !editorOwnsCredentials && credTypes.length > 0
 
   const dedicatedEditorProps = useMemo(() => {
     const base = { ...editorBaseProps }
@@ -629,7 +764,13 @@ export function NodeEditorModalDialog({ onClosed }) {
           </div>
 
           {/* PARAMETERS / SETTINGS panel */}
-          <div className={`nem-panel nem-params ${activeTab === 'parameters' ? 'mobile-active' : ''}`}>
+          <div
+            className={`nem-panel nem-params ${activeTab === 'parameters' ? 'mobile-active' : ''}`}
+            ref={paramsPanelRef}
+            onFocus={handleParamsFocus}
+            onDragOver={handleParamsDragOver}
+            onDrop={handleParamsDrop}
+          >
             <div className="nem-panel-head">
               <h3>{settingsTab ? 'Settings' : 'Parameters'}</h3>
               <Tabs
@@ -644,8 +785,24 @@ export function NodeEditorModalDialog({ onClosed }) {
               />
             </div>
             <div className="nem-panel-body">
+              {!settingsTab && (
+                <p className="hint" style={{ margin: '0 0 12px', fontSize: 11.5 }}>
+                  Tip: click a parameter field, then click or drag an input item to insert its expression.
+                </p>
+              )}
               {!settingsTab ? (
                 <>
+                  {showTopCredentialBlock && (
+                    <NodeCredentialBlock
+                      node={node}
+                      credTypes={credTypes}
+                      credentials={credentials}
+                      onChange={(type, id) => {
+                        setCredential(type, id)
+                        setExecError(null)
+                      }}
+                    />
+                  )}
                   {meta?.idempotency && (
                     <p className={`hint idempotency idem-${meta.idempotency}`} title={IDEMPOTENCY_HINT[meta.idempotency]}>
                       {IDEMPOTENCY_LABEL[meta.idempotency] || meta.idempotency}
@@ -735,82 +892,6 @@ export function NodeEditorModalDialog({ onClosed }) {
                         </label>
                       </CollapsibleSection>
 
-                      <CollapsibleSection title="Credential" defaultOpen={credTypes.length > 0} badge={credTypes.length || ''}>
-                        {credTypes.length === 0 ? (
-                          <p className="hint">This node needs no credentials.</p>
-                        ) : (
-                          <>
-                            {credTypes.map((type) => {
-                              const isMatch = (cType, targetType) => {
-                                if (cType === targetType) return true
-                                if (targetType === 'salesforce') {
-                                  return cType === 'salesforce' || cType === 'salesforce-oauth2' || cType?.includes('salesforce')
-                                }
-                                if (targetType === 'dynamics_crm') {
-                                  return cType === 'dynamics_crm' || cType?.includes('dynamics')
-                                }
-                                if (targetType === 'hubspot') {
-                                  return cType === 'hubspot' || cType?.includes('hubspot')
-                                }
-                                if (targetType === 'google') {
-                                  return cType?.startsWith('google_') || cType === 'gmail'
-                                }
-                                return false
-                              }
-                              const options = credentials.filter((c) => isMatch(c.type, type))
-                              const value = node.credentials?.[type] || ''
-                              const isConnStrType = ['database','postgres','mysql','redis','mongodb'].includes(type)
-                              const selectedName = options.find(o => o.id === value)?.name || ''
-                              return (
-                                <div key={type} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-                                  <label>
-                                    {type} {isConnStrType && <span className="hint" style={{ fontWeight: 400 }}>(connection string)</span>}
-                                    <select
-                                      value={value}
-                                      onChange={(e) => {
-                                        setCredential(type, e.target.value)
-                                        setExecError(null)
-                                      }}
-                                    >
-                                      <option value="">None</option>
-                                      {options.map((c) => (
-                                        <option key={c.id} value={c.id}>{c.name} ({c.type})</option>
-                                      ))}
-                                    </select>
-                                  </label>
-                                  {options.length === 0 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-                                      <span className="hint" style={{ color: '#fbbf24', fontSize: 11 }}>
-                                        No {type} credentials found in vault.
-                                      </span>
-                                      <a
-                                        href="/credentials"
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        style={{ fontSize: 11, color: '#34d399', textDecoration: 'underline' }}
-                                      >
-                                        + Open Credentials
-                                      </a>
-                                    </div>
-                                  )}
-                                  {isConnStrType && value && (
-                                    <button type="button" className="ghost small" style={{ alignSelf: 'flex-start', color: 'var(--red)', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={async () => {
-                                      if (!window.confirm(`Delete connection string “${selectedName}”? This will remove the credential permanently.`)) return
-                                      try { await useCredentialStore.getState().remove(value); setCredential(type, '') } catch (e) { alert(e.message) }
-                                    }} title="Delete connection string">
-                                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-                                      Delete connection string
-                                    </button>
-                                  )}
-                                </div>
-                              )
-                            })}
-                            {credentials.length === 0 && (
-                              <p className="hint">No credentials stored yet — open Credentials in the sidebar.</p>
-                            )}
-                          </>
-                        )}
-                      </CollapsibleSection>
                     </>
 
                   <div className="panel-actions">

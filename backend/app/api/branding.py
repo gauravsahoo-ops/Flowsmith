@@ -1,11 +1,17 @@
-"""Branding and white-labeling configuration API endpoints."""
+"""Tenant branding and white-labeling configuration API.
+
+Branding is scoped to the tenant (organization), not the individual account:
+a tenant admin customizes the name, logo, and colors that everyone in the
+tenant sees on the login screen and in the app. The row with id ``default`` is
+the platform fallback used before login and for the superadmin console.
+"""
 
 from __future__ import annotations
 
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,8 +20,14 @@ from app.api.auth import get_current_user
 from app.api.common import ok
 from app.audit import log_event
 from app.db import get_db
-from app.models import User
+from app.models import Organization, User
 from app.models.branding import BrandingSetting
+from app.services.tenants import (
+    is_superadmin,
+    require_tenant_admin,
+    tenant_for_user,
+    tenant_role,
+)
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 
@@ -57,19 +69,55 @@ def _default_branding(db: Session) -> BrandingSetting | None:
     return db.scalar(select(BrandingSetting).where(BrandingSetting.id == "default"))
 
 
-def _user_branding(db: Session, user_id: int | None) -> BrandingSetting | None:
-    if not user_id:
-        return None
+def branding_for_tenant(db: Session, tenant_id: str | None) -> dict[str, Any]:
+    """Public tenant branding, falling back to the platform default."""
+    if not tenant_id:
+        return _branding_to_dict(_default_branding(db))
+    rec = db.scalar(
+        select(BrandingSetting).where(BrandingSetting.organization_id == tenant_id)
+    )
+    return _branding_to_dict(rec or _default_branding(db))
+
+
+def _branding_row(db: Session, tenant_id: str) -> BrandingSetting | None:
     return db.scalar(
-        select(BrandingSetting).where(BrandingSetting.user_id == user_id)
+        select(BrandingSetting).where(BrandingSetting.organization_id == tenant_id)
     )
 
 
-def _branding_for(db: Session, user_id: int | None) -> BrandingSetting | None:
-    return _user_branding(db, user_id) or _default_branding(db)
+def _tenant_for_branding(
+    db: Session,
+    user: User,
+    requested_tenant_id: str | None,
+) -> Organization:
+    if is_superadmin(user):
+        if not requested_tenant_id:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "tenant_id is required for a superadmin branding update.",
+            )
+        tenant = require_tenant_admin(db, user, requested_tenant_id)
+        assert tenant is not None
+        return tenant
+    tenant = tenant_for_user(db, user)
+    if tenant is None and user.organization_id:
+        personal = db.get(Organization, user.organization_id)
+        if personal is not None and personal.is_personal:
+            tenant = personal
+    if tenant is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No tenant assigned.")
+    if requested_tenant_id and requested_tenant_id != tenant.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    if tenant_role(db, user, tenant) != "admin":
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant administrator access is required to change branding.",
+        )
+    return tenant
 
 
 class BrandingUpdateRequest(BaseModel):
+    tenant_id: str | None = None
     app_name: str | None = Field(default=None, max_length=128)
     tagline: str | None = Field(default=None, max_length=255)
     logo_url: str | None = None
@@ -83,9 +131,30 @@ class BrandingUpdateRequest(BaseModel):
 
 
 @router.get("")
-def get_branding(db: Session = Depends(get_db)) -> dict:
-    """Public fallback branding used before login."""
-    return ok(_branding_to_dict(_default_branding(db)))
+def get_branding(
+    tenant: str | None = Query(default=None, max_length=32),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Public branding for a tenant login URL, or the platform fallback."""
+    if not tenant:
+        return ok(_branding_to_dict(_default_branding(db)))
+    tenant_rec = db.scalar(
+        select(Organization).where(
+            Organization.short_code == tenant.strip().lower(),
+            Organization.is_personal.is_(False),
+            Organization.is_active.is_(True),
+        )
+    )
+    if tenant_rec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    return ok(
+        {
+            **branding_for_tenant(db, tenant_rec.id),
+            "tenant_id": tenant_rec.id,
+            "tenant_name": tenant_rec.name,
+            "tenant_short_code": tenant_rec.short_code,
+        }
+    )
 
 
 @router.get("/me")
@@ -93,8 +162,24 @@ def get_my_branding(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Branding for the signed-in user, falling back to the platform default."""
-    return ok(_branding_to_dict(_branding_for(db, user.id)))
+    """Branding for the signed-in user's tenant."""
+    if is_superadmin(user):
+        return ok(_branding_to_dict(_default_branding(db)))
+    tenant = tenant_for_user(db, user)
+    if tenant is None and user.organization_id:
+        personal = db.get(Organization, user.organization_id)
+        if personal is not None and personal.is_personal:
+            tenant = personal
+    if tenant is None:
+        return ok(_branding_to_dict(_default_branding(db)))
+    return ok(
+        {
+            **branding_for_tenant(db, tenant.id),
+            "tenant_id": tenant.id,
+            "tenant_name": tenant.name,
+            "tenant_short_code": tenant.short_code,
+        }
+    )
 
 
 @router.put("")
@@ -103,10 +188,9 @@ def update_branding(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Update the caller's private branding (white-labeling)."""
-    user_id = user.id
+    """Update tenant branding (tenant admin, or superadmin with tenant_id)."""
+    tenant = _tenant_for_branding(db, user, body.tenant_id)
 
-    # Validation
     if body.primary_color:
         trimmed_color = body.primary_color.strip()
         if not HEX_COLOR_PATTERN.match(trimmed_color):
@@ -114,16 +198,15 @@ def update_branding(
                 status.HTTP_400_BAD_REQUEST,
                 "Invalid primary_color format; expected hex color like #10b981",
             )
-
     if body.logo_data and len(body.logo_data) > 5 * 1024 * 1024:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "Logo image is too large (maximum 5MB allowed).",
         )
 
-    rec = _user_branding(db, user_id)
+    rec = _branding_row(db, tenant.id)
     if rec is None:
-        rec = BrandingSetting(id=f"user_{user_id}", user_id=user_id)
+        rec = BrandingSetting(id=f"brand_{tenant.id}", organization_id=tenant.id)
         db.add(rec)
 
     if body.app_name is not None:
@@ -158,35 +241,50 @@ def update_branding(
 
     log_event(
         db,
-        "branding.update",
-        target_type="user",
-        target_id=str(user_id),
+        "tenant.branding_updated",
+        target_type="tenant",
+        target_id=tenant.id,
         user_id=user.id,
         detail={"app_name": rec.app_name, "has_logo": bool(rec.logo_data or rec.logo_url)},
     )
 
-    return ok(_branding_to_dict(rec))
+    return ok(
+        {
+            **_branding_to_dict(rec),
+            "tenant_id": tenant.id,
+            "tenant_name": tenant.name,
+            "tenant_short_code": tenant.short_code,
+        }
+    )
 
 
 @router.post("/reset")
 def reset_branding(
+    tenant_id: str | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Reset the caller's private branding to the platform default."""
-    user_id = user.id
-    rec = _user_branding(db, user_id)
+    """Reset tenant branding to the platform defaults."""
+    tenant = _tenant_for_branding(db, user, tenant_id)
+    rec = _branding_row(db, tenant.id)
     if rec is not None:
         db.delete(rec)
         db.commit()
 
     log_event(
         db,
-        "branding.reset",
-        target_type="user",
-        target_id=str(user_id),
+        "tenant.branding_reset",
+        target_type="tenant",
+        target_id=tenant.id,
         user_id=user.id,
         detail={"app_name": DEFAULT_BRANDING["app_name"]},
     )
 
-    return ok(_branding_to_dict(_default_branding(db)))
+    return ok(
+        {
+            **branding_for_tenant(db, tenant.id),
+            "tenant_id": tenant.id,
+            "tenant_name": tenant.name,
+            "tenant_short_code": tenant.short_code,
+        }
+    )

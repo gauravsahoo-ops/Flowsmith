@@ -146,6 +146,8 @@ secrets:
   existingSecret: ""
   jwtSecret: ""
   credentialsEncryptionKey: ""
+  superadminEmail: ""
+  superadminPassword: ""
   registrationBootstrapToken: ""
 
 persistence:

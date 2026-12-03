@@ -155,11 +155,15 @@ export const useWorkflowStore = create((set, get) => ({
         // the most-recent workflow from this list.
         if (loadSeq !== loadSeqAtStart) return
 
-        // Keep loading=true until load/createNew finishes: showing the
-        // canvas early lets edits race with the workflow hydration and
-        // get clobbered (e.g. the first setName is lost).
+        // Keep loading=true until load finishes: showing the canvas early
+        // lets edits race with the workflow hydration and get clobbered
+        // (e.g. the first setName is lost).
+        //
+        // An empty account must stay empty. Never create a workflow as a
+        // side effect of signing in or opening the list: new tenants should
+        // see the empty state until they explicitly create one.
         if (list.length) await get().load(list[0].id)
-        else await get().createNew('My Workflow')
+        else get().resetCanvas()
       } catch (err) {
         set({ loading: false, error: err.message })
       }
@@ -219,6 +223,37 @@ export const useWorkflowStore = create((set, get) => ({
       set({ error: err.message })
       throw err
     }
+  },
+
+  // Clear the editor to the empty state without creating a workflow.
+  // Used when the user has no workflows (fresh tenant, or last one deleted).
+  resetCanvas() {
+    clearTimeout(saveTimer)
+    get()._history.reset()
+    set({
+      workflow: null,
+      hydratedId: null,
+      nodes: [],
+      edges: [],
+      comments: [],
+      groups: [],
+      edgeLabels: {},
+      versions: [],
+      previewVersion: null,
+      previewLoading: false,
+      generated: null,
+      clipboard: null,
+      savedAt: null,
+      loading: false,
+      saving: false,
+      error: null,
+      _dirty: false,
+      _editSeq: 0,
+      canUndo: false,
+      canRedo: false,
+    })
+    useUiStore.getState().closeNodeEditor()
+    useUiStore.getState().selectNode(null)
   },
 
   async createNew(name) {
@@ -347,7 +382,7 @@ export const useWorkflowStore = create((set, get) => ({
     set({ canUndo: false, canRedo: false })
     const list = await api.listWorkflows()
     if (list.length) await get().load(list[0].id)
-    else await get().createNew('My Workflow')
+    else get().resetCanvas()
   },
 
   async generateWorkflow(prompt) {

@@ -168,7 +168,12 @@ async function requestEnvelope(method, path, body, opts = {}) {
 
 export const api = {
   register: (email, password) => request('POST', '/auth/register', { email, password }),
-  login: (email, password) => request('POST', '/auth/login', { email, password }),
+  login: (email, password, tenantCode) =>
+    request('POST', '/auth/login', {
+      email,
+      password,
+      ...(tenantCode ? { tenant_code: tenantCode } : {}),
+    }),
   getMfaStatus: () => request('GET', '/auth/mfa'),
   setupMfa: (password) => request('POST', '/auth/mfa/setup', { password }),
   startMfaEnrollment: (enrollmentToken) =>
@@ -553,11 +558,27 @@ export const api = {
     const q = provider ? `?provider=${encodeURIComponent(provider)}&force=${force}` : `?force=${force}`
     return requestEnvelope('POST', `/workflows/${workflowId}/auth-state/refresh${q}`)
   },
+  // Tenant management (superadmin + tenant admin)
+  listTenants: () => request('GET', '/tenants'),
+  createTenant: (data) => request('POST', '/tenants', data),
+  getTenant: (id) => request('GET', `/tenants/${encodeURIComponent(id)}`),
+  getCurrentTenant: () => request('GET', '/tenants/current'),
+  getTenantLookup: (code) => request('GET', `/tenants/lookup/${encodeURIComponent(code)}`),
+  updateTenant: (id, data) => request('PATCH', `/tenants/${encodeURIComponent(id)}`, data),
+  deactivateTenant: (id) => request('DELETE', `/tenants/${encodeURIComponent(id)}`),
+  listTenantUsers: (id) => request('GET', `/tenants/${encodeURIComponent(id)}/users`),
+  createTenantUser: (id, data) => request('POST', `/tenants/${encodeURIComponent(id)}/users`, data),
+  updateTenantUser: (id, userId, data) =>
+    request('PATCH', `/tenants/${encodeURIComponent(id)}/users/${userId}`, data),
+  deactivateTenantUser: (id, userId) =>
+    request('DELETE', `/tenants/${encodeURIComponent(id)}/users/${userId}`),
   // Custom company branding & white-labeling
-  getBranding: () => request('GET', '/branding'),
+  getBranding: (tenantCode) =>
+    request('GET', tenantCode ? `/branding?tenant=${encodeURIComponent(tenantCode)}` : '/branding'),
   getMyBranding: () => request('GET', '/branding/me'),
   updateBranding: (data) => request('PUT', '/branding', data),
-  resetBranding: () => request('POST', '/branding/reset'),
+  resetBranding: (tenantId) =>
+    request('POST', `/branding/reset${tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''}`),
   // Connectors & OpenAPI Importer
   listConnectors: () => request('GET', '/connectors'),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),

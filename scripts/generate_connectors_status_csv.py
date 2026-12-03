@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -21,13 +22,21 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "CONNECTORS_STATUS.csv"
 MANIFEST_PATH = ROOT / "docs" / "audit" / "flowsmith_connector_manifest.json"
 
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app.connectors import get_registry, register_builtin_connectors  # noqa: E402
+from app.connectors.naming import DEPRECATED_CONNECTOR_KEYS  # noqa: E402
+from app.connectors.parity_connectors import ParityConnector  # noqa: E402
+
 SUMMARY_LABELS = {
     "SUMMARY",
     "Development Status",
     "Stable native",
     "Beta native",
+    "Native alias",
     "Generated beta",
     "Catalog only",
+    "Deprecated",
     "Testing Status",
     "Mock validated",
     "Contract validated",
@@ -93,27 +102,57 @@ def main() -> None:
         and row.get("Connector Name")
         and row["Connector Name"] not in SUMMARY_LABELS
     ]
+    existing_by_key = {row["Connector Key"]: row for row in connector_rows}
     manifest = sorted(
         json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["connectors"],
         key=lambda c: (c["display_name"].casefold(), c["connector_key"]),
     )
-    if len(connector_rows) != len(manifest):
+    if len(existing_by_key) != len(manifest):
         raise SystemExit(
-            f"row count mismatch: csv={len(connector_rows)} manifest={len(manifest)}"
+            f"row count mismatch: csv={len(existing_by_key)} manifest={len(manifest)}"
         )
 
+    register_builtin_connectors()
+    registry = get_registry()
+
+    def _kind(connector_key: str) -> str:
+        connector = registry.get(connector_key)
+        if isinstance(connector, ParityConnector):
+            if connector_key in DEPRECATED_CONNECTOR_KEYS:
+                return "deprecated"
+            return "catalog_only"
+        if getattr(connector, "implementation_kind", "") in (
+            "native_alias",
+            "native_trigger",
+        ):
+            return "native_alias"
+        if type(connector).__module__.startswith("app.connectors.generated."):
+            return "generated"
+        return "native"
+
     output: list[list[str]] = []
-    for row, connector in zip(connector_rows, manifest):
-        name = row["Connector Name"]
-        if name.casefold() != connector["display_name"].casefold():
-            raise SystemExit(
-                f"row order mismatch: {name!r} vs {connector['display_name']!r}"
+    for connector in manifest:
+        key = connector["connector_key"]
+        row = existing_by_key.get(key, {})
+        name = connector["display_name"]
+        kind = _kind(key)
+        old_status = row.get("Development Status", "")
+        if kind == "native_alias":
+            development_status = "Native alias"
+        elif kind == "deprecated":
+            development_status = "Deprecated"
+        elif kind == "catalog_only":
+            development_status = "Catalog only"
+        elif kind == "generated":
+            development_status = "Generated beta"
+        else:
+            development_status = (
+                "Stable native" if old_status == "Stable native" else "Beta native"
             )
+
         expected = TIER_STATUS.get(
             connector["certification_tier"], connector["certification_tier"]
         )
-        key = connector["connector_key"]
-
         live_verified = ""
         evidence = connector.get("evidence") or {}
         if connector["certification_tier"] == "LIVE_API_VALIDATED":
@@ -122,17 +161,31 @@ def main() -> None:
         elif key == "salesforce":
             live_verified = "2026-11-19 (reads only)"
 
+        description = row.get("Description", "")
+        if not description or "catalog-level" in description.lower():
+            definition = registry.get_definition(key)
+            if definition is not None:
+                description = definition.description
+
+        note = NOTES.get(key, "")
+        if kind == "native_alias":
+            native = registry.get(key)
+            target = str(getattr(native, "native_target", "") or "")
+            note = note or (
+                f"Native alias of {target}." if target else "Native compatibility alias."
+            )
+
         output.append(
             [
                 key,
                 name,
                 connector.get("category", ""),
-                row.get("Description", ""),
-                row["Development Status"],
+                description,
+                development_status,
                 expected,
                 connector.get("availability_status", ""),
                 live_verified,
-                NOTES.get(key, ""),
+                note,
             ]
         )
 
@@ -158,7 +211,7 @@ def main() -> None:
         writer.writerow([""] * 9)
         writer.writerow(["", "SUMMARY", "", "", "", "", "", "", ""])
         writer.writerow(["", "Development Status", "Count", "", "", "", "", "", ""])
-        for label in ["Stable native", "Beta native", "Generated beta", "Catalog only"]:
+        for label in ["Stable native", "Beta native", "Native alias", "Generated beta", "Catalog only", "Deprecated"]:
             writer.writerow(["", label, development_counts.get(label, 0), "", "", "", "", "", ""])
         writer.writerow(["", "Testing Status", "Count", "", "", "", "", "", ""])
         for label in ["Mock validated", "Contract validated", "Live API validated"]:

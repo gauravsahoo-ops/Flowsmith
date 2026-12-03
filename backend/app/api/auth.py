@@ -84,6 +84,12 @@ from app.services.ldap_auth import (
 from app.services.ldap_org_access import sync_ldap_organization_access
 from app.services.ldap_workspace_access import sync_ldap_workspace_access
 from app.services.user_provisioning import apply_default_scope
+from app.services.tenants import (
+    is_superadmin,
+    tenant_for_user,
+    tenant_public_payload,
+    tenant_role,
+)
 from app.services.webauthn import (
     WebAuthnConfigError,
     WebAuthnPolicyError,
@@ -123,7 +129,7 @@ class _StrippedBody(BaseModel):
     @classmethod
     def _strip_identity_fields(cls, data: Any):
         if isinstance(data, dict):
-            for key in ("email", "password", "invite_code", "bootstrap_token"):
+            for key in ("email", "password", "invite_code", "bootstrap_token", "tenant_code"):
                 if isinstance(data.get(key), str):
                     data[key] = data[key].strip()
         return data
@@ -143,6 +149,8 @@ class LoginRequest(_StrippedBody):
     password: str
     remember_device: bool = False
     auto_renew: bool = True
+    # Optional tenant scope for tenant-branded login URLs.
+    tenant_code: str | None = Field(default=None, max_length=32)
 
 
 class SessionSettingsRequest(BaseModel):
@@ -246,6 +254,16 @@ def _auth_payload(
         except Exception:
             logger.exception("Failed to create AuthSession for user %s", user.email)
     roles = organization_roles(db, user) if db is not None else set()
+    tenant_payload = None
+    effective_role = (user.role or "").lower()
+    if db is not None and not is_superadmin(user):
+        tenant = tenant_for_user(db, user)
+        if tenant is not None:
+            effective_role = tenant_role(db, user, tenant)
+            tenant_payload = {
+                **tenant_public_payload(tenant),
+                "role": effective_role,
+            }
     organization_role = (
         "admin" if roles & ORG_ADMIN_ROLES else ("member" if roles else None)
     )
@@ -254,9 +272,11 @@ def _auth_payload(
         "user": {
             "id": user.id,
             "email": user.email,
-            "role": user.role,
+            "role": effective_role,
+            "platform_role": user.role,
             "organization_id": user.organization_id,
             "organization_role": organization_role,
+            "tenant": tenant_payload,
         },
     }
     if session_id:
@@ -498,6 +518,12 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     allowed, retry = _register_limiter.allow(f"reg:{ip}")
     if not allowed:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many registration attempts.", headers={"Retry-After": str(retry)})
+    if not get_settings().allow_self_service_registration:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Self-service registration is disabled. Ask your tenant administrator "
+            "or the platform superadmin to create your account.",
+        )
     _validate_password_complexity(body.password)
     # Normalize inputs deterministically: stray whitespace (autofill,
     # copy-paste) must not silently change identity material. Email is
@@ -1369,6 +1395,33 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -
                   target_id=str(user.id) if user else "",
                   detail={"email": body.email.lower()})
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password.")
+
+    if not is_superadmin(user):
+        tenant = tenant_for_user(db, user)
+        if tenant is None:
+            # Legacy/test installations may still have self-registered users
+            # in personal organizations. The product path never reaches this
+            # branch because signup is disabled.
+            if not get_settings().allow_self_service_registration:
+                log_event(db, LOGIN_FAILED, target_type="user",
+                          target_id=str(user.id), detail={"email": body.email.lower(), "reason": "no_tenant"})
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    "This account is not assigned to an active tenant. Contact your administrator.",
+                )
+        elif not tenant.is_active:
+            log_event(db, LOGIN_FAILED, target_type="user",
+                      target_id=str(user.id), detail={"email": body.email.lower(), "reason": "tenant_inactive"})
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "This tenant has been suspended. Contact the platform administrator.",
+            )
+        elif body.tenant_code and (tenant.short_code or "").lower() != body.tenant_code.lower():
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "This account does not belong to the requested tenant.",
+            )
+
     login_throttle.clear(email_key)
     login_throttle.clear(ip_key)
     ip = _client_key(request)
@@ -1549,6 +1602,13 @@ def authenticate_token(token_str: str, db: Session) -> User:
     user = db.get(User, user_id)
     if user is None or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token.")
+    if not is_superadmin(user) and user.organization_id:
+        tenant = db.get(Organization, user.organization_id)
+        if tenant is not None and not tenant.is_personal and not tenant.is_active:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Tenant is suspended. Contact the platform administrator.",
+            )
     if token_is_stale(payload, user):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired. Please log in again.")
     return user
@@ -1721,17 +1781,26 @@ def get_me(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Return the authenticated user profile."""
+    """Return the authenticated user profile, including tenant scope."""
     roles = organization_roles(db, user)
+    tenant_payload = None
+    effective_role = (user.role or "").lower()
+    if not is_superadmin(user):
+        tenant = tenant_for_user(db, user)
+        if tenant is not None:
+            effective_role = tenant_role(db, user, tenant)
+            tenant_payload = {**tenant_public_payload(tenant), "role": effective_role}
     organization_role = (
         "admin" if roles & ORG_ADMIN_ROLES else ("member" if roles else None)
     )
     return ok({
         "id": user.id,
         "email": user.email,
-        "role": user.role,
+        "role": effective_role,
+        "platform_role": user.role,
         "organization_id": user.organization_id,
         "organization_role": organization_role,
+        "tenant": tenant_payload,
         "active": user.active,
         "mfa_enabled": bool(user.mfa_enabled),
         "created_at": str(user.created_at) if hasattr(user, "created_at") else None,

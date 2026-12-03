@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import CredentialSetupGuide from './CredentialSetupGuide'
+
+const slackType = {
+  type: 'slack',
+  name: 'Slack',
+  auth_method: 'Bearer Token',
+  parameters_schema: {
+    type: 'object',
+    required: ['token'],
+    properties: {
+      token: { type: 'string', title: 'Bot Token', description: 'Slack bot OAuth token.' },
+    },
+  },
+}
+
+const postgresType = {
+  type: 'postgres',
+  name: 'PostgreSQL',
+  auth_method: 'Database',
+  parameters_schema: {
+    type: 'object',
+    required: ['dsn'],
+    properties: {
+      dsn: { type: 'string', title: 'DSN', description: 'PostgreSQL connection string.' },
+    },
+  },
+}
+
+describe('CredentialSetupGuide', () => {
+  it('renders a provider checklist with official docs and required fields', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, { credentialType: slackType })
+    )
+    expect(html).toContain('Setup guide: Slack')
+    expect(html).toContain('Setup checklist')
+    expect(html).toContain('Create an API key or access token')
+    expect(html).toContain('Required fields')
+    expect(html).toContain('Bot Token')
+    expect(html).toContain('https://api.slack.com/apps')
+  })
+
+  it('renders database-specific guidance', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, { credentialType: postgresType })
+    )
+    expect(html).toContain('least-privilege database user')
+    expect(html).toContain('PostgreSQL connection string')
+    expect(html).toContain('https://www.postgresql.org/docs/current/libpq-connect.html')
+  })
+
+  it('renders service-account steps for Firebase credentials', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'google_firebase_cloud_firestore',
+          name: 'Google Cloud Firestore Service Account',
+          auth_method: 'OAuth 2.0',
+          parameters_schema: {
+            type: 'object',
+            required: ['project_id', 'client_email', 'private_key', 'token_uri'],
+            properties: {
+              project_id: { type: 'string', title: 'Project ID' },
+              client_email: { type: 'string', title: 'Client Email' },
+              private_key: { type: 'string', title: 'Private Key' },
+              token_uri: { type: 'string', title: 'Token URI' },
+            },
+          },
+        },
+      })
+    )
+    expect(html).toContain('Create a service account')
+    expect(html).toContain('private_key')
+    expect(html).toContain('https://firebase.google.com/docs/firestore/quickstart')
+  })
+
+  it('renders API-key guidance for Google Translate', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'google_translate',
+          name: 'Google Translate',
+          auth_method: 'API Key',
+          parameters_schema: {
+            type: 'object',
+            required: ['api_key'],
+            properties: { api_key: { type: 'string', title: 'API Key' } },
+          },
+        },
+      })
+    )
+    expect(html).toContain('Create an API key or access token')
+    expect(html).toContain('https://cloud.google.com/translate/docs/setup')
+  })
+
+  it('renders nothing without a selected credential type', () => {
+    expect(renderToStaticMarkup(React.createElement(CredentialSetupGuide, { credentialType: null }))).toBe('')
+  })
+})

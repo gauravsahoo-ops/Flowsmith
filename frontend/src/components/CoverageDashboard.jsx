@@ -38,6 +38,7 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
   const registryStats = connectorStats || {
     total: 0,
     native: 0,
+    nativeAliases: 0,
     generated: 0,
     catalogOnly: 0,
   }
@@ -92,9 +93,9 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
       </div>
 
       <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 1rem 0' }}>
-        Counts distinguish vendor-specific native connectors from OpenAPI-generated
-        connectors and catalog-only generic HTTP adapters. Catalog-only entries are
-        not equivalent to native integrations.
+        Counts distinguish full native connectors from native compatibility aliases,
+        OpenAPI-generated connectors, and deprecated entries. The product catalog
+        has no catalog-only connectors.
       </p>
 
       {activeTab === 'overview' && (
@@ -102,25 +103,36 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
           {/* Summary Metric Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #10b981' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Registered Names</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Visible Entries</div>
               <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0' }}>{registryStats.total}</div>
-              <div style={{ fontSize: '12px', color: '#10b981' }}>Native + generated + catalog-only</div>
+              <div style={{ fontSize: '12px', color: '#10b981' }}>Native + aliases + generated</div>
             </div>
             <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #10b981' }}>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Native Connectors</div>
               <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#10b981' }}>{registryStats.native}</div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Vendor-specific implementations</div>
             </div>
-            <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #3b82f6' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Generated Connectors</div>
-              <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#3b82f6' }}>{registryStats.generated}</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>OpenAPI-generated</div>
-            </div>
-            <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #f59e0b' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Catalog-only</div>
-              <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#f59e0b' }}>{registryStats.catalogOnly}</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Generic HTTP; endpoint required</div>
-            </div>
+            {registryStats.nativeAliases > 0 && (
+              <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #22d3ee' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Native Aliases</div>
+                <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#22d3ee' }}>{registryStats.nativeAliases || 0}</div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Compatibility aliases to native nodes/connectors</div>
+              </div>
+            )}
+            {registryStats.generated > 0 && (
+              <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #3b82f6' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Generated Connectors</div>
+                <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#3b82f6' }}>{registryStats.generated}</div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>OpenAPI-generated</div>
+              </div>
+            )}
+            {registryStats.catalogOnly > 0 && (
+              <div className="card" style={{ padding: '1.25rem', borderLeft: '4px solid #f59e0b' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Visible Catalog-only</div>
+                <div style={{ fontSize: '2rem', fontWeight: 700, margin: '0.35rem 0', color: '#f59e0b' }}>{registryStats.catalogOnly}</div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Hidden internal fixture not shown</div>
+              </div>
+            )}
           </div>
 
           {/* Benchmark Comparison Matrix */}

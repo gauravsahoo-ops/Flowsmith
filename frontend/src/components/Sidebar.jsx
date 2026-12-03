@@ -27,7 +27,12 @@ function PaletteRow({ node, onCanvasCount, onJump, onClick }) {
       title={node.description}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') onClick?.() }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick?.()
+        }
+      }}
     >
       <span className="node-icon">
         <NodeIcon type={node.type} name={node.display_name} icon={node.icon} size={24} color="#cbd5e1" />
@@ -86,9 +91,10 @@ function Sidebar({ onOpenCredentials }) {
   const nodeTypesKey = useWorkflowStore(
     (s) => s.nodes.map((n) => (n.type === 'custom' ? n.data?.node?.type : null)).filter(Boolean).sort().join(',')
   )
+  const addNode = useWorkflowStore((s) => s.addNode)
   const selectNode = useUiStore((s) => s.selectNode)
   const closeSidebar = useUiStore((s) => s.closeSidebar)
-  const { fitView } = useReactFlow()
+  const { fitView, screenToFlowPosition } = useReactFlow()
   const [query, setQuery] = useState('')
   const [salesforceOpen, setSalesforceOpen] = useState(false)
   const [subWorkflowOpen, setSubWorkflowOpen] = useState(false)
@@ -102,6 +108,42 @@ function Sidebar({ onOpenCredentials }) {
 
   const toggleSubgroup = (key) => {
     setCollapsedSubgroups((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  // Click-to-add: place the node at the centre of the visible canvas and
+  // cascade repeats so they do not stack exactly on top of each other.
+  function addNodeToCanvas(type) {
+    const state = useWorkflowStore.getState()
+    if (state.previewVersion) return
+
+    const wrapper = document.querySelector('.react-flow') || document.querySelector('.canvas')
+    const rect = wrapper?.getBoundingClientRect()
+    const point = rect
+      ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+
+    const position = screenToFlowPosition(point)
+    position.x -= 60
+    position.y -= 20
+
+    const occupied = new Set(
+      state.nodes.map((n) => `${Math.round(n.position?.x ?? 0)}:${Math.round(n.position?.y ?? 0)}`)
+    )
+    let guard = 0
+    while (occupied.has(`${Math.round(position.x)}:${Math.round(position.y)}`) && guard < 24) {
+      position.x += 36
+      position.y += 36
+      guard += 1
+    }
+
+    const id = addNode(type, position)
+    if (id) selectNode(id)
+  }
+
+  function handlePaletteClick(node) {
+    if (node.type === 'salesforce') setSalesforceOpen(true)
+    else if (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') setSubWorkflowOpen(true)
+    else addNodeToCanvas(node.type)
   }
 
   // Hide the nodes panel when touching/clicking anywhere on screen outside the sidebar
@@ -500,7 +542,7 @@ function Sidebar({ onOpenCredentials }) {
         <div className="sidebar-header">
           <div className="sidebar-header-title">
             <h2>Nodes</h2>
-            <p>Drag a node onto the canvas</p>
+            <p>Drag or click a node to add it</p>
           </div>
         </div>
       )}
@@ -605,7 +647,7 @@ function Sidebar({ onOpenCredentials }) {
                         node={node}
                         onCanvasCount={countsByType.get(node.type) || 0}
                         onJump={jumpToType}
-                        onClick={node.type === 'salesforce' ? () => setSalesforceOpen(true) : (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') ? () => setSubWorkflowOpen(true) : undefined}
+                        onClick={() => handlePaletteClick(node)}
                       />
                     ))}
                   </div>
@@ -628,7 +670,7 @@ function Sidebar({ onOpenCredentials }) {
                         node={node}
                         onCanvasCount={countsByType.get(node.type) || 0}
                         onJump={jumpToType}
-                        onClick={node.type === 'salesforce' ? () => setSalesforceOpen(true) : (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') ? () => setSubWorkflowOpen(true) : undefined}
+                        onClick={() => handlePaletteClick(node)}
                       />
                     ))}
                   </div>
@@ -651,7 +693,7 @@ function Sidebar({ onOpenCredentials }) {
                         node={node}
                         onCanvasCount={countsByType.get(node.type) || 0}
                         onJump={jumpToType}
-                        onClick={node.type === 'salesforce' ? () => setSalesforceOpen(true) : (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') ? () => setSubWorkflowOpen(true) : undefined}
+                        onClick={() => handlePaletteClick(node)}
                       />
                     ))}
                   </div>
@@ -689,7 +731,7 @@ function Sidebar({ onOpenCredentials }) {
                   node={node}
                   onCanvasCount={countsByType.get(node.type) || 0}
                   onJump={jumpToType}
-                  onClick={node.type === 'salesforce' ? () => setSalesforceOpen(true) : (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') ? () => setSubWorkflowOpen(true) : undefined}
+                  onClick={() => handlePaletteClick(node)}
                 />
               ))}
             </div>
@@ -732,7 +774,7 @@ function Sidebar({ onOpenCredentials }) {
               node={node}
               onCanvasCount={countsByType.get(node.type) || 0}
               onJump={jumpToType}
-              onClick={node.type === 'salesforce' ? () => setSalesforceOpen(true) : (node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') ? () => setSubWorkflowOpen(true) : undefined}
+              onClick={() => handlePaletteClick(node)}
             />
           ))}
           {connectorNodes.length > 10 && (

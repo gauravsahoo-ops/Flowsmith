@@ -59,6 +59,16 @@ class VendorSpec:
     basic_password_field: str = ""
     default_password: str = ""
     extra_required: tuple[str, ...] = ()
+    # Static/templated headers/query params required in addition to auth.
+    # Values may reference credential or payload fields, e.g. "{user_id}".
+    extra_headers: dict[str, str] = field(default_factory=dict)
+    extra_query: dict[str, str] = field(default_factory=dict)
+    # Optional templated header value (e.g. "token {api_key}:{api_secret}").
+    auth_value_template: str = ""
+    # "json" or "form"; form APIs receive application/x-www-form-urlencoded.
+    body_format: str = "json"
+    # Values injected into POST/PUT/PATCH bodies (API keys, tokens, user IDs).
+    extra_body: dict[str, str] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -805,7 +815,11 @@ class VendorRESTConnector(ConnectorSDK):
                     f"{self.display_name} requires an API key.",
                     retryable=False,
                 )
-            headers[self.spec.auth_header] = self.spec.auth_prefix + token
+            headers[self.spec.auth_header] = (
+                self._format(self.spec.auth_value_template, params.params, creds)
+                if self.spec.auth_value_template
+                else self.spec.auth_prefix + token
+            )
         elif self.spec.auth_kind == "query":
             token = str(creds.get(self.spec.query_param) or creds.get("api_key") or "").strip()
             if not token:
@@ -831,6 +845,11 @@ class VendorRESTConnector(ConnectorSDK):
             headers["Authorization"] = "Basic " + base64.b64encode(
                 f"{username}:{password}".encode()
             ).decode()
+        elif self.spec.auth_kind == "none":
+            pass
+
+        for header_name, template in self.spec.extra_headers.items():
+            headers[header_name] = self._format(template, params.params, creds)
 
         # Preserve the established vendor contract: GET params are forwarded
         # as query parameters (some vendors, and existing connector users,
@@ -838,10 +857,20 @@ class VendorRESTConnector(ConnectorSDK):
         query = dict(params.params) if op.method == "GET" and params.params else {}
         if self.spec.auth_kind == "query":
             query[self.spec.query_param] = creds.get(self.spec.query_param) or creds.get("api_key")
+        for name, template in self.spec.extra_query.items():
+            query[name] = self._format(template, params.params, creds)
         body = params.body
+        request_body: dict[str, Any] | None = None
         if op.method in {"POST", "PUT", "PATCH"}:
-            headers["Content-Type"] = "application/json"
-            body = body if body is not None else params.params
+            body = dict(body if body is not None else params.params)
+            for name, template in self.spec.extra_body.items():
+                body[name] = self._format(template, params.params, creds)
+            request_body = body
+            headers["Content-Type"] = (
+                "application/x-www-form-urlencoded"
+                if self.spec.body_format == "form"
+                else "application/json"
+            )
         try:
             from app.security.safe_http_client import get_safe_http_client
 
@@ -851,7 +880,8 @@ class VendorRESTConnector(ConnectorSDK):
                 f"{base}{path}",
                 headers=headers,
                 params=query or None,
-                json=body if op.method in {"POST", "PUT", "PATCH"} else None,
+                json=request_body if request_body is not None and self.spec.body_format != "form" else None,
+                data=request_body if request_body is not None and self.spec.body_format == "form" else None,
                 timeout=params.timeout_seconds,
             )
         except httpx.TimeoutException as exc:

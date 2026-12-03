@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom'
 import Login from './components/Login'
 import AppShell from './layout/AppShell'
 import OverviewPage from './pages/OverviewPage'
@@ -27,6 +27,35 @@ const FormFillPage = lazy(() => import('./pages/FormFillPage'))
 const ChatPage = lazy(() => import('./pages/ChatPage'))
 const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage'))
 const AIPage = lazy(() => import('./pages/AIPage'))
+const TenantsPage = lazy(() => import('./pages/TenantsPage'))
+const StaffPage = lazy(() => import('./pages/StaffPage'))
+
+function readStoredUser() {
+  try {
+    const raw = localStorage.getItem('flowsmith_user')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+// Keep the tenant short code visible in the address bar for every tenant page.
+function TenantQuerySync() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    const code = readStoredUser()?.tenant?.short_code
+    if (!code) return
+    const params = new URLSearchParams(location.search)
+    if (params.get('tenant') === code) return
+    params.set('tenant', code)
+    navigate(
+      { pathname: location.pathname, search: `?${params.toString()}` },
+      { replace: true },
+    )
+  }, [location.pathname, location.search, navigate])
+  return null
+}
 
 // Fallback for unknown routes
 function NotFound() {
@@ -78,7 +107,14 @@ class ErrorBoundary extends Component {
   }
 }
 
-function AuthenticatedRoutes({ onLogout }) {
+function AuthenticatedRoutes({ onLogout, user }) {
+  const role = user?.role === 'member' ? 'staff' : (user?.role || 'staff')
+  const isStaff = role === 'staff'
+  const isSuperadmin = role === 'superadmin'
+  // A legacy personal-organization admin is not a tenant admin. Keep the
+  // Staff page hidden unless the account actually belongs to a tenant.
+  const isTenantAdmin = role === 'admin' && Boolean(user?.tenant)
+
   return (
     <>
       <Suspense fallback={<div className="page"><p className="hint">Loading…</p></div>}>
@@ -89,25 +125,40 @@ function AuthenticatedRoutes({ onLogout }) {
           <Route path="workflows" element={<WorkflowsPage />} />
           <Route path="workflows/:id" element={<WorkflowEditorPage />} />
           <Route path="integrations" element={<IntegrationsPage />} />
-          <Route path="credentials" element={<CredentialsPage />} />
-          <Route path="executions" element={<ExecutionsPage />} />
-          <Route path="executions/:id" element={<ExecutionDetailPage />} />
-          <Route path="templates" element={<TemplatesPage />} />
-          <Route path="variables" element={<VariablesPage />} />
-          <Route path="data-tables" element={<DataTablesPage />} />
-          <Route path="data-tables/:tableId" element={<DataTableEditorPage />} />
-          <Route path="knowledge" element={<KnowledgePage />} />
-          <Route path="approvals" element={<ApprovalsPage />} />
-          <Route path="shared" element={<SharedPage />} />
-          <Route path="monitoring" element={<MonitoringPage />} />
-          <Route path="notifications" element={<Navigate to="/monitoring?tab=alerts" replace />} />
-          <Route path="alerts" element={<Navigate to="/monitoring?tab=alerts" replace />} />
-          <Route path="monitoring/alerts" element={<Navigate to="/monitoring?tab=alerts" replace />} />
-          <Route path="settings/notifications" element={<Navigate to="/settings" replace />} />
-          <Route path="ai" element={<AIPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="help" element={<HelpPage />} />
-          <Route path="*" element={<NotFound />} />
+
+          {isStaff ? (
+            <Route path="*" element={<Navigate to="/overview" replace />} />
+          ) : (
+            <>
+              <Route path="credentials" element={<CredentialsPage />} />
+              <Route path="executions" element={<ExecutionsPage />} />
+              <Route path="executions/:id" element={<ExecutionDetailPage />} />
+              <Route path="templates" element={<TemplatesPage />} />
+              <Route path="variables" element={<VariablesPage />} />
+              <Route path="data-tables" element={<DataTablesPage />} />
+              <Route path="data-tables/:tableId" element={<DataTableEditorPage />} />
+              <Route path="knowledge" element={<KnowledgePage />} />
+              <Route path="approvals" element={<ApprovalsPage />} />
+              <Route path="shared" element={<SharedPage />} />
+              <Route path="monitoring" element={<MonitoringPage />} />
+              <Route path="notifications" element={<Navigate to="/monitoring?tab=alerts" replace />} />
+              <Route path="alerts" element={<Navigate to="/monitoring?tab=alerts" replace />} />
+              <Route path="monitoring/alerts" element={<Navigate to="/monitoring?tab=alerts" replace />} />
+              <Route path="settings/notifications" element={<Navigate to="/settings" replace />} />
+              <Route path="ai" element={<AIPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="help" element={<HelpPage />} />
+              <Route
+                path="tenants"
+                element={isSuperadmin ? <TenantsPage /> : <Navigate to="/overview" replace />}
+              />
+              <Route
+                path="staff"
+                element={isTenantAdmin ? <StaffPage /> : <Navigate to={isSuperadmin ? '/tenants' : '/overview'} replace />}
+              />
+              <Route path="*" element={<NotFound />} />
+            </>
+          )}
         </Route>
       </Routes>
       </Suspense>
@@ -177,6 +228,7 @@ function handleOAuthPopup() {
 
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
+  const [user, setUser] = useState(() => readStoredUser())
 
   useEffect(() => {
     // Handle OAuth popup callback even when not authed (popup window has no token)
@@ -184,6 +236,7 @@ export default function App() {
     function onExpired() {
       purgeUserStorage()
       setToken(null)
+      setUser(null)
       setAuthed(false)
     }
     window.addEventListener('auth:expired', onExpired)
@@ -193,6 +246,7 @@ export default function App() {
     if (token && tokenLooksExpired(token)) {
       // Expired locally: clear without a doomed round-trip.
       setToken(null)
+      setUser(null)
       setAuthed(false)
     } else if (token) {
       api.getMe()
@@ -201,6 +255,7 @@ export default function App() {
           if (getToken() !== token) return
           const u = data?.data || data
           if (u && (u.email || u.name)) {
+            setUser(u)
             try {
               localStorage.setItem('flowsmith_user', JSON.stringify(u))
               window.dispatchEvent(new CustomEvent('flowsmith_user_updated', { detail: u }))
@@ -210,6 +265,7 @@ export default function App() {
         .catch((err) => {
           if (getToken() === token && err.status === 401) {
             setToken(null)
+            setUser(null)
             setAuthed(false)
           }
         })
@@ -221,6 +277,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ErrorBoundary>
+      <TenantQuerySync />
       <Routes>
         <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
         <Route path="/oauth/callback/:provider" element={<OAuthCallbackPage />} />
@@ -238,12 +295,17 @@ export default function App() {
           path="*"
           element={
             !authed ? (
-              <Login onAuthed={() => setAuthed(true)} />
+              <Login onAuthed={(result) => {
+                setUser(result?.user || readStoredUser())
+                setAuthed(true)
+              }} />
             ) : (
               <AuthenticatedRoutes
+                user={user}
                 onLogout={() => {
                   purgeUserStorage()
                   setToken(null)
+                  setUser(null)
                   setAuthed(false)
                   // A full navigation guarantees the logout lands on the
                   // clean login URL and drops any in-flight authenticated

@@ -2,6 +2,7 @@
 // progressive chunking, search highlighting, copy path/value, and expandable long strings.
 
 import { memo, useEffect, useState, useCallback, useMemo } from 'react'
+import { requestParameterInsert } from '../utils/parameterInsert'
 
 function Highlight({ text, search }) {
   if (!search || !text) return <>{text}</>
@@ -137,6 +138,7 @@ function isLargePayload(value) {
 function Node({ label, value, depth, search, path = '', forceOpen = null, defaultExpandDepth = 3 }) {
   const [chunkLimit, setChunkLimit] = useState(CHUNK_SIZE)
   const [copiedPath, setCopiedPath] = useState(false)
+  const [inserted, setInserted] = useState(false)
   const isObj = value && typeof value === 'object'
   const isArr = Array.isArray(value)
 
@@ -150,6 +152,35 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
     if (isArr || /^\d+$/.test(label)) return `${path}[${label}]`
     return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(label) ? `${path}.${label}` : `${path}['${label.replace(/'/g, "\\'")}']`
   }, [label, path, isArr])
+
+  const expression = `{{ ${currentPath} }}`
+
+  // Clicking a data node inserts its expression into the parameter field the
+  // user focused last. Without a focused field, the existing copy behaviour
+  // (copy path / scalar value) is left untouched.
+  const tryInsert = (event) => {
+    if (!requestParameterInsert(expression)) return false
+    event.preventDefault()
+    event.stopPropagation()
+    setInserted(true)
+    setTimeout(() => setInserted(false), 1500)
+    return true
+  }
+
+  const handleDragStart = (event) => {
+    event.stopPropagation()
+    event.dataTransfer.setData('text/plain', expression)
+    event.dataTransfer.setData(
+      'application/flowsmith-variable',
+      JSON.stringify({ expr: expression, path: currentPath }),
+    )
+    event.dataTransfer.effectAllowed = 'copy'
+    event.currentTarget.classList.add('is-dragging')
+  }
+
+  const handleDragEnd = (event) => {
+    event.currentTarget.classList.remove('is-dragging')
+  }
 
   const copyPath = (e) => {
     e.stopPropagation()
@@ -178,7 +209,15 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
 
   if (!isObj) {
     return (
-      <div className="jt-row" style={{ paddingLeft: depth * 14 }}>
+      <div
+        className="jt-row jt-draggable"
+        style={{ paddingLeft: depth * 14 }}
+        draggable
+        onClickCapture={tryInsert}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        title={`Focus a parameter field and click, or drag, to insert ${expression}`}
+      >
         {label != null && (
           <span className="jt-key" title={`Path: ${currentPath} (click to copy)`} onClick={copyPath}>
             <Highlight text={label} search={search} />:
@@ -186,6 +225,7 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
           </span>
         )}
         <Scalar value={value} search={search} />
+        {inserted && <span className="jt-copied-pill">inserted</span>}
       </div>
     )
   }
@@ -199,7 +239,14 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary style={{ paddingLeft: depth * 14 }}>
+      <summary
+        style={{ paddingLeft: depth * 14 }}
+        draggable
+        onClickCapture={tryInsert}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        title={`Focus a parameter field and click, or drag, to insert ${expression}`}
+      >
         {label != null && (
           <span
             className="jt-key"
@@ -213,6 +260,7 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
         <span className="jt-brace">
           {isArr ? `[${entries.length}]` : `{${entries.length}}`}
         </span>
+        {inserted && <span className="jt-copied-pill">inserted</span>}
       </summary>
       {open && (
         <div className="jt-children">

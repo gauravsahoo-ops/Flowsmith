@@ -15,8 +15,9 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
-from app.api.common import ok, page_params
+from app.api.common import ok
 from app.audit import log_event
+from app.config import get_settings
 from app.db import get_db
 from app.models import (
     BrandingSetting,
@@ -30,6 +31,16 @@ from app.models import (
     WorkflowRecord,
     Workspace,
     WorkspaceMember,
+)
+from app.services.tenants import (
+    STAFF_ROLE,
+    TENANT_ADMIN_ROLE,
+    is_superadmin,
+    require_superadmin,
+    require_tenant_admin,
+    tenant_for_user,
+    tenant_id_for,
+    tenant_role,
 )
 
 router = APIRouter()
@@ -65,31 +76,40 @@ class MemberUpdate(BaseModel):
 
 
 def _require_org_owner(db: Session, org_id: str, user: User) -> Organization:
-    """Return org if user is owner/founder, else 404/403."""
+    """Return the tenant if the caller is its admin, or the platform superadmin."""
     org = db.get(Organization, org_id)
-    if org is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
-    if org.founder_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the organization founder can perform this action.")
+    if org is None or org.is_personal:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    if is_superadmin(user):
+        return org
+    if tenant_id_for(db, user) != org.id or tenant_role(db, user, org) != TENANT_ADMIN_ROLE:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Tenant administrator access is required.",
+        )
     return org
 
 
 @router.get("/api/organizations")
 def list_organizations(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """List organizations the user belongs to or that are public."""
-    page, size = page_params(1, 50)
-    stmt = select(Organization).where(
-        (Organization.is_public == True) | (Organization.id.in_(
-            select(OrganizationMember.organization_id).where(OrganizationMember.user_id == user.id)
-        ))
-    ).order_by(Organization.created_at.desc()).offset((page - 1) * size).limit(size)
-    orgs = db.execute(stmt).scalars().all()
+    """List the caller's tenant (superadmins see all tenants)."""
+    if is_superadmin(user):
+        orgs = db.scalars(
+            select(Organization)
+            .where(Organization.is_personal.is_(False))
+            .order_by(Organization.created_at.desc())
+        ).all()
+    else:
+        tenant = tenant_for_user(db, user)
+        orgs = [tenant] if tenant is not None else []
     return ok([{
         "id": o.id,
         "name": o.name,
+        "short_code": o.short_code,
         "description": o.description,
         "founder_id": o.founder_id,
         "is_public": o.is_public,
+        "is_active": bool(o.is_active),
         "require_mfa": bool(o.require_mfa),
         "created_at": str(o.created_at),
     } for o in orgs])
@@ -97,7 +117,21 @@ def list_organizations(user: User = Depends(get_current_user), db: Session = Dep
 
 @router.post("/api/organizations")
 def create_organization(payload: OrganizationCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Create a new organization. Creator becomes the founder."""
+    """Direct organization creation is disabled outside the test harness.
+
+    Superadmins create tenants through /api/tenants so the admin account and
+    default workspace are provisioned atomically.
+    """
+    from app.services.tenants import generate_short_code
+
+    if not get_settings().allow_self_service_registration:
+        require_superadmin(user)
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Create tenants through POST /api/tenants so the admin account and "
+            "default workspace are provisioned atomically.",
+        )
+    # Legacy/test path: the fixture user creates an organization directly.
     existing = db.execute(
         select(Organization).where(Organization.name == payload.name)
     ).scalar_one_or_none()
@@ -108,48 +142,46 @@ def create_organization(payload: OrganizationCreate, user: User = Depends(get_cu
         id=org_id,
         name=payload.name,
         description=payload.description,
+        short_code=generate_short_code(db, payload.name),
         founder_id=user.id,
+        is_public=False,
+        is_active=True,
+        is_personal=False,
     )
     db.add(org)
-    # Add founder as admin member
-    member = OrganizationMember(
-        organization_id=org_id,
-        user_id=user.id,
-        role="admin",
-        permission="admin",
+    db.flush()
+    db.add(
+        OrganizationMember(
+            organization_id=org_id,
+            user_id=user.id,
+            role="admin",
+            permission="admin",
+        )
     )
-    db.add(member)
-    # A user who creates a team organization joins its settings scope. The
-    # personal organization remains available as a fallback after removal.
     if user.organization_id in (None, f"org_personal_{user.id}"):
         user.organization_id = org_id
     db.commit()
     log_event(db, ORG_CREATED, target_type="organization", target_id=org_id, user_id=user.id)
-    return ok({"id": org_id, "name": org.name})
+    return ok({"id": org_id, "name": org.name, "short_code": org.short_code})
 
 
 @router.get("/api/organizations/{org_id}")
 def get_organization(org_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Get organization details."""
+    """Get tenant details for members of that tenant."""
     org = db.get(Organization, org_id)
-    if org is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
-    if not org.is_public:
-        # Check membership
-        is_member = db.execute(
-            select(OrganizationMember).where(
-                OrganizationMember.organization_id == org_id,
-                OrganizationMember.user_id == user.id,
-            )
-        ).scalar_one_or_none()
-        if is_member is None and org.founder_id != user.id:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
+    if org is None or org.is_personal:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
+    if not is_superadmin(user):
+        if tenant_id_for(db, user) != org.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Tenant not found.")
     return ok({
         "id": org.id,
         "name": org.name,
+        "short_code": org.short_code,
         "description": org.description,
         "founder_id": org.founder_id,
         "is_public": org.is_public,
+        "is_active": bool(org.is_active),
         "require_mfa": bool(org.require_mfa),
         "created_at": str(org.created_at),
     })
@@ -202,13 +234,15 @@ def update_organization(org_id: str, payload: OrganizationUpdate, user: User = D
 
 @router.delete("/api/organizations/{org_id}")
 def delete_organization(org_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Delete an organization (founder only).
+    """Delete an organization (platform superadmin only).
 
     Refuses to delete while its workspaces still contain workflows: those
     rows own credentials, versions, and execution history that must not be
     destroyed implicitly. Empty workspaces and memberships
     are cleaned up with the organization.
     """
+    if not get_settings().allow_self_service_registration:
+        require_superadmin(user)
     org = _require_org_owner(db, org_id, user)
     ws_ids = list(
         db.scalars(select(Workspace.id).where(Workspace.organization_id == org_id)).all()
@@ -254,19 +288,8 @@ def delete_organization(org_id: str, user: User = Depends(get_current_user), db:
 
 @router.get("/api/organizations/{org_id}/members")
 def list_members(org_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """List organization members (members only; 404 hides existence)."""
-    org = db.get(Organization, org_id)
-    if org is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
-    if org.founder_id != user.id:
-        member = db.scalar(
-            select(OrganizationMember).where(
-                OrganizationMember.organization_id == org_id,
-                OrganizationMember.user_id == user.id,
-            )
-        )
-        if member is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Organization not found.")
+    """List tenant members (tenant admin or platform superadmin)."""
+    require_tenant_admin(db, user, org_id)
     members = db.execute(
         select(OrganizationMember).where(OrganizationMember.organization_id == org_id)
     ).scalars().all()
@@ -280,13 +303,28 @@ def list_members(org_id: str, user: User = Depends(get_current_user), db: Sessio
 
 @router.post("/api/organizations/{org_id}/members")
 def add_member(org_id: str, payload: MemberAdd, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Add a member to the organization (founder/admin only)."""
-    org = _require_org_owner(db, org_id, user)
-    # Check if user exists
+    """Add an existing user to the tenant (tenant admin is staff-only)."""
+    org = require_tenant_admin(db, user, org_id)
+    assert org is not None
+    role = (payload.role or "staff").lower()
+    if role == "member":
+        role = "staff"
+    if role not in {"admin", "staff"}:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "role must be 'admin' or 'staff'.")
+    if not is_superadmin(user) and role != "staff":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Tenant admins can add staff accounts only.")
     target_user = db.get(User, payload.user_id)
     if target_user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
-    # Check if already a member
+    target_org = db.get(Organization, target_user.organization_id) if target_user.organization_id else None
+    if (
+        target_user.organization_id not in (None, org.id)
+        and not (target_org is not None and target_org.is_personal)
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This account already belongs to another tenant.",
+        )
     existing = db.execute(
         select(OrganizationMember).where(
             OrganizationMember.organization_id == org_id,
@@ -298,24 +336,23 @@ def add_member(org_id: str, payload: MemberAdd, user: User = Depends(get_current
     member = OrganizationMember(
         organization_id=org_id,
         user_id=payload.user_id,
-        role=payload.role,
-        permission=payload.permission,
+        role=role,
+        permission="admin" if role == "admin" else "edit",
     )
     db.add(member)
-    # Invited members follow the organization's branding/audit scope unless
-    # they already belong to another team organization.
-    if target_user.organization_id in (None, f"org_personal_{target_user.id}"):
-        target_user.organization_id = org_id
+    target_user.organization_id = org.id
+    target_user.role = role
     db.commit()
     log_event(db, ORG_MEMBER_ADDED, target_type="organization", target_id=org_id, user_id=user.id,
-              detail={"member_user_id": payload.user_id})
-    return ok({"user_id": payload.user_id, "role": payload.role})
+              detail={"member_user_id": payload.user_id, "role": role})
+    return ok({"user_id": payload.user_id, "role": role})
 
 
 @router.delete("/api/organizations/{org_id}/members/{member_user_id}")
 def remove_member(org_id: str, member_user_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Remove a member from the organization (founder/admin only)."""
-    org = _require_org_owner(db, org_id, user)
+    """Remove a member from the tenant (tenant admin is staff-only)."""
+    org = require_tenant_admin(db, user, org_id)
+    assert org is not None
     member = db.execute(
         select(OrganizationMember).where(
             OrganizationMember.organization_id == org_id,
@@ -324,15 +361,15 @@ def remove_member(org_id: str, member_user_id: int, user: User = Depends(get_cur
     ).scalar_one_or_none()
     if member is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Member not found.")
-    db.delete(member)
-    # Restore the removed member's personal organization as the primary
-    # settings scope.
+    if member_user_id == user.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "You cannot remove your own account.")
     target_user = db.get(User, member_user_id)
-    if target_user is not None and target_user.organization_id == org_id:
-        personal_org = f"org_personal_{member_user_id}"
-        target_user.organization_id = (
-            personal_org if db.get(Organization, personal_org) is not None else None
-        )
+    if not is_superadmin(user) and target_user is not None and tenant_role(db, target_user, org) != STAFF_ROLE:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Tenant admins can remove staff accounts only.")
+    db.delete(member)
+    if target_user is not None and target_user.organization_id == org.id:
+        target_user.organization_id = None
+        target_user.workspace_id = None
     db.commit()
     log_event(db, ORG_MEMBER_REMOVED, target_type="organization", target_id=org_id, user_id=user.id,
               detail={"member_user_id": member_user_id})

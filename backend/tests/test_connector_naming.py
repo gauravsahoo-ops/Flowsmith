@@ -69,6 +69,6 @@ def test_generated_and_trigger_operation_labels_are_readable_and_unique():
         assert len(labels) == len(set(labels)), definition.connector_key
         assert all(label and label == label.strip() for label in labels), definition.connector_key
 
-    assert registry.get_definition("databricks_trigger").operations["runstarted"].display_name == "Run Started"
+    assert registry.get_definition("databricks_trigger").operations["execute"].display_name == "Execute"
     assert registry.get_definition("frankfurter").operations["get_start_date"].display_name == "Get rates for a start date"
-    assert registry.get_definition("httpbin").operations["delete_anything"].display_name == "Delete Anything"
+    assert registry.get_definition("httpbin").operations["get_json"].display_name == "JSON"

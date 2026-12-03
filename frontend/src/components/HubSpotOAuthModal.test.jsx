@@ -31,11 +31,11 @@ describe('HubSpotOAuthModal Component', () => {
     // Header & badges
     expect(html).toContain('Edit HubSpot Credential')
     expect(html).toContain('OAuth 2.0')
-    expect(html).toContain('Configure custom HubSpot Developer App')
+    expect(html).toContain('Connect with OAuth 2.0 or a HubSpot service key')
 
     // Tabs
     expect(html).toContain('OAuth App Credentials')
-    expect(html).toContain('Private App Token')
+    expect(html).toContain('Service Key')
     expect(html).toContain('Setup Guide')
 
     // Active connection preview
@@ -46,5 +46,26 @@ describe('HubSpotOAuthModal Component', () => {
     expect(html).toContain('Save Configuration')
     expect(html).toContain('Connect with HubSpot')
     expect(html).toContain('Cancel')
+  })
+
+  it('renders the researched setup guide with OAuth and service-key steps', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(HubSpotOAuthModal, {
+        isOpen: true,
+        onClose: vi.fn(),
+        initialTab: 'guide',
+      })
+    )
+
+    expect(html).toContain('Option A')
+    expect(html).toContain('Option B')
+    expect(html).toContain('crm.objects.contacts.read')
+    expect(html).toContain('crm.objects.owners.read')
+    expect(html).toContain('Development')
+    expect(html).toContain('Keys')
+    expect(html).toContain('Service keys')
+    expect(html).toContain('pat-na1-')
+    expect(html).toContain('account-service-keys')
+    expect(html).toContain('/api/auth/hubspot/callback')
   })
 })

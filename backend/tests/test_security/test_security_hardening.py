@@ -212,6 +212,9 @@ class TestSSRFGuards:
         with patch("app.config.get_settings") as mock_settings:
             mock_settings.return_value = MagicMock(
                 app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
                 safe_http_allowed_hosts="",
                 safe_http_allowed_ports="",
                 allow_ssrf_bypass="",
@@ -382,6 +385,9 @@ class TestProductionStartupValidation:
     def test_rejects_missing_credentials_encryption_key(self):
         s = Settings(
             app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
             credentials_encryption_key="",
             jwt_secret="super-strong-jwt-secret-with-sufficient-entropy-12345",
             database_url="postgresql+psycopg://user:pass@db:5432/automate",
@@ -395,6 +401,9 @@ class TestProductionStartupValidation:
     def test_rejects_insecure_jwt_secret(self):
         s = Settings(
             app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
             credentials_encryption_key="a" * 44,
             jwt_secret="dev-only-secret-change-me",
             database_url="postgresql+psycopg://user:pass@db:5432/automate",
@@ -408,6 +417,9 @@ class TestProductionStartupValidation:
     def test_rejects_sqlite_database_url_in_production(self):
         s = Settings(
             app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
             credentials_encryption_key="a" * 44,
             jwt_secret="super-strong-jwt-secret-with-sufficient-entropy-12345",
             database_url="sqlite:///test.db",
@@ -421,6 +433,9 @@ class TestProductionStartupValidation:
     def test_rejects_wildcard_cors_in_production(self):
         s = Settings(
             app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
             credentials_encryption_key="a" * 44,
             jwt_secret="super-strong-jwt-secret-with-sufficient-entropy-12345",
             database_url="postgresql+psycopg://user:pass@db:5432/automate",
@@ -434,6 +449,9 @@ class TestProductionStartupValidation:
     def test_rejects_ssrf_bypass_without_explicit_opt_in(self):
         s = Settings(
             app_env="production",
+            superadmin_email="superadmin@example.com",
+            superadmin_password="superadmin-password-32-characters",
+            allow_self_service_registration=False,
             credentials_encryption_key="a" * 44,
             jwt_secret="super-strong-jwt-secret-with-sufficient-entropy-12345",
             database_url="postgresql+psycopg://user:pass@db:5432/automate",

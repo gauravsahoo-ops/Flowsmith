@@ -29,6 +29,9 @@ export function getDynamicUser() {
               name,
               email: email || `${name.toLowerCase()}@flowsmith.local`,
               initials,
+              role: u.role || u.platform_role || null,
+              platformRole: u.platform_role || null,
+              tenant: u.tenant || null,
             }
           }
         }
@@ -63,6 +66,9 @@ export function getDynamicUser() {
             name,
             email: email || `${name.toLowerCase()}@flowsmith.local`,
             initials,
+            role: null,
+            platformRole: null,
+            tenant: null,
           }
         }
       }
@@ -71,7 +77,14 @@ export function getDynamicUser() {
     console.warn('Failed to parse dynamic user:', err)
   }
 
-  return { name: 'Operator', email: 'operator@flowsmith.local', initials: 'OP' }
+  return {
+    name: 'Operator',
+    email: 'operator@flowsmith.local',
+    initials: 'OP',
+    role: null,
+    platformRole: null,
+    tenant: null,
+  }
 }
 
 /**

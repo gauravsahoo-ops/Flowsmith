@@ -408,7 +408,6 @@ def test_batch20_reports_unimplemented_catalog_keys():
         "timescale_db",
         "totp",
         "twist",
-        "twitter",
     }
 
     for key, reason in UNSUPPORTED_BATCH20_KEYS.items():
@@ -426,5 +425,3 @@ def test_batch20_unsupported_reasons_are_specific():
     assert "locally" in UNSUPPORTED_BATCH20_KEYS["totp"]
     assert "twistOAuth2Api" in UNSUPPORTED_BATCH20_KEYS["twist"]
     assert "OAuth2" in UNSUPPORTED_BATCH20_KEYS["twist"]
-    assert "twitterOAuth2Api" in UNSUPPORTED_BATCH20_KEYS["twitter"]
-    assert "PKCE" in UNSUPPORTED_BATCH20_KEYS["twitter"]

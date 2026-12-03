@@ -46,9 +46,13 @@ export default function SettingsPage() {
   const [keyBusy, setKeyBusy] = useState(false)
 
   const branding = useBrandingStore()
-  // Branding is private to the signed-in account; every authenticated user
-  // can customize their own brand.
-  const canEditBranding = Boolean(getToken())
+  // Branding is tenant-wide. Only that tenant's admin (or a superadmin acting
+  // through the tenant API) may change it; staff and members are read-only.
+  let currentUser = null
+  try { currentUser = JSON.parse(localStorage.getItem('flowsmith_user') || 'null') } catch { currentUser = null }
+  const canEditBranding = Boolean(
+    getToken() && currentUser?.role === 'admin' && currentUser?.tenant?.id
+  )
   const soundEffects = useUiStore((s) => s.soundEffects)
   const toggleSoundEffects = useUiStore((s) => s.toggleSoundEffects)
   const showMiniMap = useUiStore((s) => s.showMiniMap)
@@ -174,7 +178,7 @@ export default function SettingsPage() {
     setBrandNotice(null)
     try {
       await branding.updateBranding(brandForm)
-      setBrandNotice('Branding configuration saved and applied to your account!')
+      setBrandNotice('Tenant branding saved and applied to everyone in this tenant!')
       setTimeout(() => setBrandNotice(null), 4000)
     } catch (err) {
       setError(err.message || 'Failed to update branding.')
@@ -566,9 +570,34 @@ export default function SettingsPage() {
 
   return (
     <div className="page settings-page">
-      <PageHeader title="Settings" description="Manage your account, workspaces, organizations, and integrations." />
+      <PageHeader title="Settings" description="Manage your account, tenant, workspaces, and integrations." />
 
       {error && <div className="banner-inline err">{error}</div>}
+
+      {profile?.tenant && (
+        <Section title="Tenant" description="Your tenant identity. The short code is used in the tenant login URL.">
+          <div className="settings-grid">
+            <div className="settings-attr">
+              <div className="settings-attr-label">Tenant</div>
+              <div className="settings-attr-value">{profile.tenant.name}</div>
+            </div>
+            <div className="settings-attr">
+              <div className="settings-attr-label">Short code</div>
+              <div className="settings-attr-value"><code>{profile.tenant.short_code}</code></div>
+            </div>
+            <div className="settings-attr">
+              <div className="settings-attr-label">Login URL</div>
+              <div className="settings-attr-value">
+                <code>{window.location.origin}/t/{profile.tenant.short_code}</code>
+              </div>
+            </div>
+            <div className="settings-attr">
+              <div className="settings-attr-label">Your role</div>
+              <div className="settings-attr-value">{profile.role}</div>
+            </div>
+          </div>
+        </Section>
+      )}
 
       <Section title="General" description="Deployment and platform configuration.">
         <div className="settings-grid">
@@ -593,9 +622,14 @@ export default function SettingsPage() {
 
       <Section
         title="Branding & White-Labeling"
-        description="Customize the software name, company logo, tagline, and brand colors for your own account."
+        description="Customize the software name, company logo, tagline, and brand colors for everyone in your tenant."
       >
         {brandNotice && <div className="banner-inline ok" style={{ marginBottom: 14 }}>{brandNotice}</div>}
+        {!canEditBranding && (
+          <p className="hint" style={{ marginBottom: 14 }}>
+            Only a tenant administrator can change tenant branding. Superadmins manage each tenant separately.
+          </p>
+        )}
         <div className="branding-grid">
           {/* Left column: Branding Form */}
           <form onSubmit={handleSaveBranding} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -795,7 +829,7 @@ export default function SettingsPage() {
             </div>
 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8 }}>
-              <button className="primary" type="submit" disabled={brandBusy} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <button className="primary" type="submit" disabled={brandBusy || !canEditBranding} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {!brandBusy && (
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />
@@ -806,7 +840,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 className="ghost"
-                disabled={brandBusy}
+                disabled={brandBusy || !canEditBranding}
                 onClick={handleResetBranding}
               >
                 Reset to Defaults

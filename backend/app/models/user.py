@@ -1,9 +1,10 @@
 """User account model (spec 5: users).
 
-`role` is admin | member (first registered account becomes admin);
+`role` is superadmin | admin | staff (legacy rows may still carry member).
+The first account is no longer self-registered: a startup seeder creates the
+platform superadmin, and tenant admins create staff inside their tenant.
 `active` gates login and token use (deactivated accounts are locked out).
-`organization_id` and `workspace_id` gate workspace-scoped access
-(spec 38: multi-tenancy).
+`organization_id` and `workspace_id` gate tenant/workspace-scoped access.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(512), nullable=False)
-    role: Mapped[str] = mapped_column(String(16), default="member", nullable=False)
+    role: Mapped[str] = mapped_column(String(16), default="staff", nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Multi-tenancy fields (spec 38)
     organization_id: Mapped[str | None] = mapped_column(

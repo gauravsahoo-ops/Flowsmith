@@ -10,6 +10,9 @@ import os
 # The middleware itself has dedicated tests that enable and exercise it.
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 os.environ["QUEUE_EMBEDDED_CONSUMER"] = "true"
+# Tests exercise the historical self-service registration flow to provision
+# fixtures; the product default (and production) keeps signup disabled.
+os.environ.setdefault("ALLOW_SELF_SERVICE_REGISTRATION", "true")
 
 from typing import Any
 

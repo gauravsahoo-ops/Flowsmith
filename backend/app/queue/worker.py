@@ -463,11 +463,14 @@ def main() -> None:
 
     async def _run_worker() -> None:
         from app.services.connector_pack_reconciler import pack_reconciler
+        from app.services.stream_triggers import stream_trigger_daemon
 
         await pack_reconciler.ensure_started()
+        await stream_trigger_daemon.ensure_started()
         try:
             await worker.run_forever()
         finally:
+            await stream_trigger_daemon.stop()
             await pack_reconciler.stop()
 
     try:

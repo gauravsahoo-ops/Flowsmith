@@ -206,7 +206,9 @@ def test_03_environment_variables_and_secret_configuration():
         database_url="postgresql://produser:str0ng_p4ssw0rd!@prodhost:5432/automate",
         cors_origins="https://flowsmith.example.com,https://app.flowsmith.com",
         redis_password="secure_redis_pwd_12345",
-        registration_bootstrap_token="bootstrap-token-with-at-least-32-characters",
+        superadmin_email="superadmin@flowsmith.example.com",
+        superadmin_password="superadmin-password-32-characters",
+        allow_self_service_registration=False,
         safe_http_allowed_hosts="",
         safe_http_allowed_ports="",
     )
@@ -391,6 +393,7 @@ def test_07_tls_secure_cookies_cors_and_network_configuration(client):
 # 8. Backup restoration and disaster recovery drills
 # ===========================================================================
 
+@pytest.mark.docker
 def test_08_backup_restoration_and_disaster_recovery_drills():
     """Verify real disaster recovery drill: backup, corruption, restore, repair, and RTO/RPO report."""
     from app.dr import run_drill

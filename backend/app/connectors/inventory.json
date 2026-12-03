@@ -1,7 +1,6 @@
 [
   {
     "integration_id": "action_network",
-    "n8n_node_type": "n8n-nodes-base.actionNetwork",
     "display_name": "Action Network",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -30,7 +29,6 @@
   },
   {
     "integration_id": "active_campaign",
-    "n8n_node_type": "n8n-nodes-base.activeCampaign",
     "display_name": "ActiveCampaign",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -59,7 +57,6 @@
   },
   {
     "integration_id": "active_campaign_trigger",
-    "n8n_node_type": "n8n-nodes-base.activeCampaignTrigger",
     "display_name": "ActiveCampaign Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -91,7 +88,6 @@
   },
   {
     "integration_id": "activecampaign",
-    "n8n_node_type": "flowsmith-connector.activecampaign",
     "display_name": "ActiveCampaign",
     "category": "marketing",
     "trigger_or_action": "action",
@@ -125,7 +121,6 @@
   },
   {
     "integration_id": "acuity_scheduling_trigger",
-    "n8n_node_type": "n8n-nodes-base.acuitySchedulingTrigger",
     "display_name": "Acuity Scheduling Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -157,7 +152,6 @@
   },
   {
     "integration_id": "adalo",
-    "n8n_node_type": "n8n-nodes-base.adalo",
     "display_name": "Adalo",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -191,7 +185,6 @@
   },
   {
     "integration_id": "affinity",
-    "n8n_node_type": "n8n-nodes-base.affinity",
     "display_name": "Affinity",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -220,7 +213,6 @@
   },
   {
     "integration_id": "affinity_trigger",
-    "n8n_node_type": "n8n-nodes-base.affinityTrigger",
     "display_name": "Affinity Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -249,7 +241,6 @@
   },
   {
     "integration_id": "aggregate",
-    "n8n_node_type": "n8n-nodes-base.aggregate",
     "display_name": "Aggregate",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -279,7 +270,6 @@
   },
   {
     "integration_id": "agile_crm",
-    "n8n_node_type": "n8n-nodes-base.agileCrm",
     "display_name": "Agile CRM",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -308,7 +298,6 @@
   },
   {
     "integration_id": "ai",
-    "n8n_node_type": "flowsmith-node.ai",
     "display_name": "AI",
     "category": "AI",
     "trigger_or_action": "action",
@@ -334,7 +323,6 @@
   },
   {
     "integration_id": "ai_agent",
-    "n8n_node_type": "flowsmith-node.ai_agent",
     "display_name": "AI Agent",
     "category": "AI",
     "trigger_or_action": "action",
@@ -360,7 +348,6 @@
   },
   {
     "integration_id": "ai_transform",
-    "n8n_node_type": "n8n-nodes-base.aiTransform",
     "display_name": "AI Transform",
     "category": "Development",
     "trigger_or_action": "action",
@@ -390,7 +377,6 @@
   },
   {
     "integration_id": "airtable",
-    "n8n_node_type": "n8n-nodes-base.airtable",
     "display_name": "Airtable",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -423,7 +409,6 @@
   },
   {
     "integration_id": "airtable_trigger",
-    "n8n_node_type": "n8n-nodes-base.airtableTrigger",
     "display_name": "Airtable Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -459,7 +444,6 @@
   },
   {
     "integration_id": "airtop",
-    "n8n_node_type": "n8n-nodes-base.airtop",
     "display_name": "Airtop",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -488,7 +472,6 @@
   },
   {
     "integration_id": "amqp",
-    "n8n_node_type": "n8n-nodes-base.amqp",
     "display_name": "AMQP Sender",
     "category": "Development",
     "trigger_or_action": "action",
@@ -517,7 +500,6 @@
   },
   {
     "integration_id": "amqp_trigger",
-    "n8n_node_type": "n8n-nodes-base.amqpTrigger",
     "display_name": "AMQP Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -546,7 +528,6 @@
   },
   {
     "integration_id": "anthropic",
-    "n8n_node_type": "flowsmith-connector.anthropic",
     "display_name": "Anthropic Claude",
     "category": "ai",
     "trigger_or_action": "action",
@@ -577,7 +558,6 @@
   },
   {
     "integration_id": "api_template_io",
-    "n8n_node_type": "n8n-nodes-base.apiTemplateIo",
     "display_name": "APITemplate.io",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -611,7 +591,6 @@
   },
   {
     "integration_id": "asana",
-    "n8n_node_type": "n8n-nodes-base.asana",
     "display_name": "Asana",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -650,7 +629,6 @@
   },
   {
     "integration_id": "asana_trigger",
-    "n8n_node_type": "n8n-nodes-base.asanaTrigger",
     "display_name": "Asana Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -685,7 +663,6 @@
   },
   {
     "integration_id": "auth_fetch",
-    "n8n_node_type": "flowsmith-node.auth_fetch",
     "display_name": "Auth Fetch",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -707,7 +684,6 @@
   },
   {
     "integration_id": "auth_store",
-    "n8n_node_type": "flowsmith-node.auth_store",
     "display_name": "Auth Store",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -729,7 +705,6 @@
   },
   {
     "integration_id": "autopilot",
-    "n8n_node_type": "n8n-nodes-base.autopilot",
     "display_name": "Autopilot",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -758,7 +733,6 @@
   },
   {
     "integration_id": "autopilot_trigger",
-    "n8n_node_type": "n8n-nodes-base.autopilotTrigger",
     "display_name": "Autopilot Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -788,7 +762,6 @@
   },
   {
     "integration_id": "aws_certificate_manager",
-    "n8n_node_type": "n8n-nodes-base.awsCertificateManager",
     "display_name": "AWS Certificate Manager",
     "category": "Development",
     "trigger_or_action": "action",
@@ -818,7 +791,6 @@
   },
   {
     "integration_id": "aws_cognito",
-    "n8n_node_type": "n8n-nodes-base.awsCognito",
     "display_name": "AWS Cognito",
     "category": "Development",
     "trigger_or_action": "action",
@@ -848,7 +820,6 @@
   },
   {
     "integration_id": "aws_comprehend",
-    "n8n_node_type": "n8n-nodes-base.awsComprehend",
     "display_name": "AWS Comprehend",
     "category": "Development",
     "trigger_or_action": "action",
@@ -880,7 +851,6 @@
   },
   {
     "integration_id": "aws_dynamo_d_b",
-    "n8n_node_type": "n8n-nodes-base.awsDynamoDb",
     "display_name": "AWS DynamoDB",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -913,7 +883,6 @@
   },
   {
     "integration_id": "aws_elb",
-    "n8n_node_type": "n8n-nodes-base.awsElb",
     "display_name": "AWS ELB",
     "category": "Development",
     "trigger_or_action": "action",
@@ -943,7 +912,6 @@
   },
   {
     "integration_id": "aws_iam",
-    "n8n_node_type": "n8n-nodes-base.awsiam",
     "display_name": "AWS IAM",
     "category": "Development",
     "trigger_or_action": "action",
@@ -973,7 +941,6 @@
   },
   {
     "integration_id": "aws_lambda",
-    "n8n_node_type": "n8n-nodes-base.awsLambda",
     "display_name": "AWS Lambda",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1005,7 +972,6 @@
   },
   {
     "integration_id": "aws_rekognition",
-    "n8n_node_type": "n8n-nodes-base.awsRekognition",
     "display_name": "AWS Rekognition",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1035,7 +1001,6 @@
   },
   {
     "integration_id": "aws_s3",
-    "n8n_node_type": "n8n-nodes-base.awsS3",
     "display_name": "AwsS3",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1065,7 +1030,6 @@
   },
   {
     "integration_id": "aws_ses",
-    "n8n_node_type": "n8n-nodes-base.awsSes",
     "display_name": "AWS SES",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -1096,7 +1060,6 @@
   },
   {
     "integration_id": "aws_sns",
-    "n8n_node_type": "n8n-nodes-base.awsSns",
     "display_name": "AWS SNS",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1127,7 +1090,6 @@
   },
   {
     "integration_id": "aws_sns_trigger",
-    "n8n_node_type": "n8n-nodes-base.awsSnsTrigger",
     "display_name": "AWS SNS Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -1157,7 +1119,6 @@
   },
   {
     "integration_id": "aws_sqs",
-    "n8n_node_type": "n8n-nodes-base.awsSqs",
     "display_name": "AWS SQS",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1189,7 +1150,6 @@
   },
   {
     "integration_id": "aws_textract",
-    "n8n_node_type": "n8n-nodes-base.awsTextract",
     "display_name": "AWS Textract",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -1219,7 +1179,6 @@
   },
   {
     "integration_id": "aws_transcribe",
-    "n8n_node_type": "n8n-nodes-base.awsTranscribe",
     "display_name": "AWS Transcribe",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1252,7 +1211,6 @@
   },
   {
     "integration_id": "azure_cosmos_db",
-    "n8n_node_type": "n8n-nodes-base.azureCosmosDb",
     "display_name": "Azure Cosmos DB",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -1284,7 +1242,6 @@
   },
   {
     "integration_id": "azure_storage",
-    "n8n_node_type": "n8n-nodes-base.azureStorage",
     "display_name": "Azure Storage",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -1318,7 +1275,6 @@
   },
   {
     "integration_id": "bamboo_hr",
-    "n8n_node_type": "n8n-nodes-base.bambooHr",
     "display_name": "BambooHr",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -1348,7 +1304,6 @@
   },
   {
     "integration_id": "bannerbear",
-    "n8n_node_type": "n8n-nodes-base.bannerbear",
     "display_name": "Bannerbear",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -1377,7 +1332,6 @@
   },
   {
     "integration_id": "baserow",
-    "n8n_node_type": "n8n-nodes-base.baserow",
     "display_name": "Baserow",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -1415,7 +1369,6 @@
   },
   {
     "integration_id": "beeminder",
-    "n8n_node_type": "n8n-nodes-base.beeminder",
     "display_name": "Beeminder",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -1447,7 +1400,6 @@
   },
   {
     "integration_id": "bigquery",
-    "n8n_node_type": "flowsmith-connector.bigquery",
     "display_name": "Google BigQuery",
     "category": "database",
     "trigger_or_action": "action",
@@ -1481,7 +1433,6 @@
   },
   {
     "integration_id": "bitbucket",
-    "n8n_node_type": "flowsmith-connector.bitbucket",
     "display_name": "Bitbucket",
     "category": "developer",
     "trigger_or_action": "action",
@@ -1515,7 +1466,6 @@
   },
   {
     "integration_id": "bitbucket_trigger",
-    "n8n_node_type": "n8n-nodes-base.bitbucketTrigger",
     "display_name": "Bitbucket Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -1550,7 +1500,6 @@
   },
   {
     "integration_id": "bitly",
-    "n8n_node_type": "n8n-nodes-base.bitly",
     "display_name": "Bitly",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -1581,7 +1530,6 @@
   },
   {
     "integration_id": "bitwarden",
-    "n8n_node_type": "n8n-nodes-base.bitwarden",
     "display_name": "Bitwarden",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -1613,7 +1561,6 @@
   },
   {
     "integration_id": "box",
-    "n8n_node_type": "n8n-nodes-base.box",
     "display_name": "Box",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -1647,7 +1594,6 @@
   },
   {
     "integration_id": "box_trigger",
-    "n8n_node_type": "n8n-nodes-base.boxTrigger",
     "display_name": "Box Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -1681,7 +1627,6 @@
   },
   {
     "integration_id": "brandfetch",
-    "n8n_node_type": "n8n-nodes-base.Brandfetch",
     "display_name": "Brandfetch",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -1711,7 +1656,6 @@
   },
   {
     "integration_id": "brevo",
-    "n8n_node_type": "n8n-nodes-base.brevo",
     "display_name": "Brevo",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -1744,7 +1688,6 @@
   },
   {
     "integration_id": "brevo_trigger",
-    "n8n_node_type": "n8n-nodes-base.brevoTrigger",
     "display_name": "Brevo Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -1777,7 +1720,6 @@
   },
   {
     "integration_id": "bubble",
-    "n8n_node_type": "n8n-nodes-base.bubble",
     "display_name": "Bubble",
     "category": "Development",
     "trigger_or_action": "action",
@@ -1806,7 +1748,6 @@
   },
   {
     "integration_id": "cal_trigger",
-    "n8n_node_type": "n8n-nodes-base.calTrigger",
     "display_name": "Cal.com Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -1836,7 +1777,6 @@
   },
   {
     "integration_id": "calendly",
-    "n8n_node_type": "flowsmith-connector.calendly",
     "display_name": "Calendly",
     "category": "productivity",
     "trigger_or_action": "action",
@@ -1869,7 +1809,6 @@
   },
   {
     "integration_id": "calendly_trigger",
-    "n8n_node_type": "n8n-nodes-base.calendlyTrigger",
     "display_name": "Calendly Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -1902,7 +1841,6 @@
   },
   {
     "integration_id": "chargebee",
-    "n8n_node_type": "n8n-nodes-base.chargebee",
     "display_name": "Chargebee",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -1937,7 +1875,6 @@
   },
   {
     "integration_id": "chargebee_trigger",
-    "n8n_node_type": "n8n-nodes-base.chargebeeTrigger",
     "display_name": "Chargebee Trigger",
     "category": "Finance & Accounting",
     "trigger_or_action": "trigger",
@@ -1980,7 +1917,6 @@
   },
   {
     "integration_id": "chat_trigger",
-    "n8n_node_type": "flowsmith-node.chat_trigger",
     "display_name": "Chat Trigger",
     "category": "Triggers",
     "trigger_or_action": "trigger",
@@ -2002,7 +1938,6 @@
   },
   {
     "integration_id": "circle_ci",
-    "n8n_node_type": "n8n-nodes-base.circleCi",
     "display_name": "CircleCI",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2031,7 +1966,6 @@
   },
   {
     "integration_id": "cisco_webex",
-    "n8n_node_type": "n8n-nodes-base.ciscoWebex",
     "display_name": "Webex by Cisco",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -2060,7 +1994,6 @@
   },
   {
     "integration_id": "cisco_webex_trigger",
-    "n8n_node_type": "n8n-nodes-base.ciscoWebexTrigger",
     "display_name": "Webex by Cisco Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -2089,7 +2022,6 @@
   },
   {
     "integration_id": "clearbit",
-    "n8n_node_type": "n8n-nodes-base.clearbit",
     "display_name": "Clearbit",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -2119,7 +2051,6 @@
   },
   {
     "integration_id": "click_up",
-    "n8n_node_type": "n8n-nodes-base.clickUp",
     "display_name": "ClickUp",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -2150,7 +2081,6 @@
   },
   {
     "integration_id": "click_up_trigger",
-    "n8n_node_type": "n8n-nodes-base.clickUpTrigger",
     "display_name": "ClickUp Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -2182,7 +2112,6 @@
   },
   {
     "integration_id": "clickup",
-    "n8n_node_type": "flowsmith-connector.clickup",
     "display_name": "ClickUp",
     "category": "productivity",
     "trigger_or_action": "action",
@@ -2216,7 +2145,6 @@
   },
   {
     "integration_id": "clockify",
-    "n8n_node_type": "n8n-nodes-base.clockify",
     "display_name": "Clockify",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -2245,7 +2173,6 @@
   },
   {
     "integration_id": "clockify_trigger",
-    "n8n_node_type": "n8n-nodes-base.clockifyTrigger",
     "display_name": "Clockify Trigger",
     "category": "Utility",
     "trigger_or_action": "trigger",
@@ -2274,7 +2201,6 @@
   },
   {
     "integration_id": "cloudflare",
-    "n8n_node_type": "n8n-nodes-base.cloudflare",
     "display_name": "Cloudflare",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2303,7 +2229,6 @@
   },
   {
     "integration_id": "cockpit",
-    "n8n_node_type": "n8n-nodes-base.cockpit",
     "display_name": "Cockpit",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -2332,7 +2257,6 @@
   },
   {
     "integration_id": "coda",
-    "n8n_node_type": "n8n-nodes-base.coda",
     "display_name": "Coda",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -2365,7 +2289,6 @@
   },
   {
     "integration_id": "code",
-    "n8n_node_type": "n8n-nodes-base.code",
     "display_name": "Code",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2396,7 +2319,6 @@
   },
   {
     "integration_id": "coin_gecko",
-    "n8n_node_type": "n8n-nodes-base.coinGecko",
     "display_name": "CoinGecko",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -2475,7 +2397,6 @@
   },
   {
     "integration_id": "compare_datasets",
-    "n8n_node_type": "n8n-nodes-base.compareDatasets",
     "display_name": "Compare Datasets",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -2508,7 +2429,6 @@
   },
   {
     "integration_id": "compression",
-    "n8n_node_type": "n8n-nodes-base.compression",
     "display_name": "Compression",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -2540,7 +2460,6 @@
   },
   {
     "integration_id": "confluence",
-    "n8n_node_type": "n8n-nodes-base.confluence",
     "display_name": "Confluence",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -2570,7 +2489,6 @@
   },
   {
     "integration_id": "contentful",
-    "n8n_node_type": "n8n-nodes-base.contentful",
     "display_name": "Contentful",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -2599,7 +2517,6 @@
   },
   {
     "integration_id": "convert_kit",
-    "n8n_node_type": "n8n-nodes-base.convertKit",
     "display_name": "ConvertKit",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -2628,7 +2545,6 @@
   },
   {
     "integration_id": "convert_kit_trigger",
-    "n8n_node_type": "n8n-nodes-base.convertKitTrigger",
     "display_name": "ConvertKit Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -2660,7 +2576,6 @@
   },
   {
     "integration_id": "convert_to_file",
-    "n8n_node_type": "n8n-nodes-base.convertToFile",
     "display_name": "Convert to File",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -2699,7 +2614,6 @@
   },
   {
     "integration_id": "copper",
-    "n8n_node_type": "n8n-nodes-base.copper",
     "display_name": "Copper",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -2728,7 +2642,6 @@
   },
   {
     "integration_id": "copper_trigger",
-    "n8n_node_type": "n8n-nodes-base.copperTrigger",
     "display_name": "Copper Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -2761,7 +2674,6 @@
   },
   {
     "integration_id": "cortex",
-    "n8n_node_type": "n8n-nodes-base.cortex",
     "display_name": "Cortex",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2790,7 +2702,6 @@
   },
   {
     "integration_id": "crate_db",
-    "n8n_node_type": "n8n-nodes-base.crateDb",
     "display_name": "CrateDB",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2823,7 +2734,6 @@
   },
   {
     "integration_id": "cron",
-    "n8n_node_type": "n8n-nodes-base.cron",
     "display_name": "Cron",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -2853,7 +2763,6 @@
   },
   {
     "integration_id": "crypto",
-    "n8n_node_type": "n8n-nodes-base.crypto",
     "display_name": "Crypto",
     "category": "Development",
     "trigger_or_action": "action",
@@ -2883,7 +2792,6 @@
   },
   {
     "integration_id": "crypto_tools",
-    "n8n_node_type": "flowsmith-node.crypto_tools",
     "display_name": "Crypto",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -2914,7 +2822,6 @@
   },
   {
     "integration_id": "csv_json_transform",
-    "n8n_node_type": "flowsmith-node.csv_json_transform",
     "display_name": "CSV / JSON Transform",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -2936,7 +2843,6 @@
   },
   {
     "integration_id": "customer_io",
-    "n8n_node_type": "n8n-nodes-base.customerIo",
     "display_name": "Customer.io",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -2965,7 +2871,6 @@
   },
   {
     "integration_id": "customer_io_trigger",
-    "n8n_node_type": "n8n-nodes-base.customerIoTrigger",
     "display_name": "Customer.io Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -2995,7 +2900,6 @@
   },
   {
     "integration_id": "data_table",
-    "n8n_node_type": "n8n-nodes-base.dataTable",
     "display_name": "Data table",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -3025,7 +2929,6 @@
   },
   {
     "integration_id": "database_query",
-    "n8n_node_type": "flowsmith-node.database_query",
     "display_name": "Database Query",
     "category": "Database",
     "trigger_or_action": "action",
@@ -3049,7 +2952,6 @@
   },
   {
     "integration_id": "databricks",
-    "n8n_node_type": "n8n-nodes-base.databricks",
     "display_name": "Databricks",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -3085,7 +2987,6 @@
   },
   {
     "integration_id": "databricks_trigger",
-    "n8n_node_type": "n8n-nodes-base.databricksTrigger",
     "display_name": "Databricks Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -3121,7 +3022,6 @@
   },
   {
     "integration_id": "date_time",
-    "n8n_node_type": "n8n-nodes-base.dateTime",
     "display_name": "Date & Time",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -3151,7 +3051,6 @@
   },
   {
     "integration_id": "debug_helper",
-    "n8n_node_type": "n8n-nodes-base.debughelper",
     "display_name": "DebugHelper",
     "category": "Development",
     "trigger_or_action": "action",
@@ -3184,7 +3083,6 @@
   },
   {
     "integration_id": "deep_l",
-    "n8n_node_type": "n8n-nodes-base.deepL",
     "display_name": "DeepL",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -3213,7 +3111,6 @@
   },
   {
     "integration_id": "demio",
-    "n8n_node_type": "n8n-nodes-base.demio",
     "display_name": "Demio",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3242,7 +3139,6 @@
   },
   {
     "integration_id": "dhl",
-    "n8n_node_type": "n8n-nodes-base.dhl",
     "display_name": "DHL",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -3272,7 +3168,6 @@
   },
   {
     "integration_id": "discord",
-    "n8n_node_type": "n8n-nodes-base.discord",
     "display_name": "Discord",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3303,7 +3198,6 @@
   },
   {
     "integration_id": "discourse",
-    "n8n_node_type": "n8n-nodes-base.discourse",
     "display_name": "Discourse",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3332,7 +3226,6 @@
   },
   {
     "integration_id": "disqus",
-    "n8n_node_type": "n8n-nodes-base.disqus",
     "display_name": "Disqus",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3365,7 +3258,6 @@
   },
   {
     "integration_id": "docusign",
-    "n8n_node_type": "flowsmith-connector.docusign",
     "display_name": "DocuSign",
     "category": "productivity",
     "trigger_or_action": "action",
@@ -3398,7 +3290,6 @@
   },
   {
     "integration_id": "drift",
-    "n8n_node_type": "n8n-nodes-base.drift",
     "display_name": "Drift",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -3429,7 +3320,6 @@
   },
   {
     "integration_id": "dropbox",
-    "n8n_node_type": "n8n-nodes-base.dropbox",
     "display_name": "Dropbox",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -3467,7 +3357,6 @@
   },
   {
     "integration_id": "dropcontact",
-    "n8n_node_type": "n8n-nodes-base.dropcontact",
     "display_name": "Dropcontact",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -3497,7 +3386,6 @@
   },
   {
     "integration_id": "dummy_json",
-    "n8n_node_type": "flowsmith-connector.dummy_json",
     "display_name": "DummyJSON",
     "category": "developer",
     "trigger_or_action": "action",
@@ -3536,7 +3424,6 @@
   },
   {
     "integration_id": "dynamics_crm",
-    "n8n_node_type": "flowsmith-connector.dynamics_crm",
     "display_name": "Microsoft Dynamics 365",
     "category": "crm",
     "trigger_or_action": "action",
@@ -3573,7 +3460,6 @@
   },
   {
     "integration_id": "e2e_test",
-    "n8n_node_type": "n8n-nodes-base.e2eTest",
     "display_name": "E2E Test",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -3603,7 +3489,6 @@
   },
   {
     "integration_id": "e2e_test_polling_trigger",
-    "n8n_node_type": "n8n-nodes-base.e2eTestPollingTrigger",
     "display_name": "E2E Test Polling Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -3632,7 +3517,6 @@
   },
   {
     "integration_id": "e_r_p_next",
-    "n8n_node_type": "n8n-nodes-base.erpNext",
     "display_name": "ERPNext",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -3661,7 +3545,6 @@
   },
   {
     "integration_id": "edit_image",
-    "n8n_node_type": "n8n-nodes-base.editImage",
     "display_name": "Background Color",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -3705,7 +3588,6 @@
   },
   {
     "integration_id": "egoi",
-    "n8n_node_type": "n8n-nodes-base.egoi",
     "display_name": "E-goi",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3739,7 +3621,6 @@
   },
   {
     "integration_id": "elastic_security",
-    "n8n_node_type": "n8n-nodes-base.elasticSecurity",
     "display_name": "Elastic Security",
     "category": "Development",
     "trigger_or_action": "action",
@@ -3768,7 +3649,6 @@
   },
   {
     "integration_id": "elasticsearch",
-    "n8n_node_type": "n8n-nodes-base.elasticsearch",
     "display_name": "Elasticsearch",
     "category": "Development",
     "trigger_or_action": "action",
@@ -3798,7 +3678,6 @@
   },
   {
     "integration_id": "email_read",
-    "n8n_node_type": "flowsmith-node.email_read",
     "display_name": "Read Email",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3822,7 +3701,6 @@
   },
   {
     "integration_id": "email_read_imap",
-    "n8n_node_type": "n8n-nodes-base.emailReadImap",
     "display_name": "Email Trigger (IMAP)",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -3852,7 +3730,6 @@
   },
   {
     "integration_id": "email_send",
-    "n8n_node_type": "n8n-nodes-base.emailSend",
     "display_name": "Send Email",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3882,7 +3759,6 @@
   },
   {
     "integration_id": "embeddings",
-    "n8n_node_type": "flowsmith-node.embeddings",
     "display_name": "Embeddings",
     "category": "AI",
     "trigger_or_action": "action",
@@ -3904,7 +3780,6 @@
   },
   {
     "integration_id": "emelia",
-    "n8n_node_type": "n8n-nodes-base.emelia",
     "display_name": "Emelia",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -3933,7 +3808,6 @@
   },
   {
     "integration_id": "emelia_trigger",
-    "n8n_node_type": "n8n-nodes-base.emeliaTrigger",
     "display_name": "Emelia Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -3963,7 +3837,6 @@
   },
   {
     "integration_id": "error_trigger",
-    "n8n_node_type": "n8n-nodes-base.errorTrigger",
     "display_name": "Error Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -3993,7 +3866,6 @@
   },
   {
     "integration_id": "eventbrite_trigger",
-    "n8n_node_type": "n8n-nodes-base.eventbriteTrigger",
     "display_name": "Eventbrite Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -4026,7 +3898,6 @@
   },
   {
     "integration_id": "execute_command",
-    "n8n_node_type": "n8n-nodes-base.executeCommand",
     "display_name": "Execute Command",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4056,7 +3927,6 @@
   },
   {
     "integration_id": "execute_workflow",
-    "n8n_node_type": "n8n-nodes-base.executeWorkflow",
     "display_name": "Workflow Inputs",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -4091,7 +3961,6 @@
   },
   {
     "integration_id": "execute_workflow_trigger",
-    "n8n_node_type": "n8n-nodes-base.executeWorkflowTrigger",
     "display_name": "Execute Workflow Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -4123,7 +3992,6 @@
   },
   {
     "integration_id": "execution_data",
-    "n8n_node_type": "n8n-nodes-base.executionData",
     "display_name": "Execution Data",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4153,7 +4021,6 @@
   },
   {
     "integration_id": "extract_from_file",
-    "n8n_node_type": "n8n-nodes-base.extractFromFile",
     "display_name": "Extract from File",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -4194,7 +4061,6 @@
   },
   {
     "integration_id": "facebook_graph_api",
-    "n8n_node_type": "n8n-nodes-base.facebookGraphApi",
     "display_name": "Facebook Graph API",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4226,7 +4092,6 @@
   },
   {
     "integration_id": "facebook_lead_ads_trigger",
-    "n8n_node_type": "n8n-nodes-base.facebookLeadAdsTrigger",
     "display_name": "Facebook Lead Ads Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -4256,7 +4121,6 @@
   },
   {
     "integration_id": "facebook_trigger",
-    "n8n_node_type": "n8n-nodes-base.facebookTrigger",
     "display_name": "Facebook Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -4298,7 +4162,6 @@
   },
   {
     "integration_id": "figma_trigger",
-    "n8n_node_type": "n8n-nodes-base.figmaTrigger",
     "display_name": "Figma Trigger (Beta)",
     "category": "Miscellaneous",
     "trigger_or_action": "trigger",
@@ -4334,7 +4197,6 @@
   },
   {
     "integration_id": "file_io",
-    "n8n_node_type": "flowsmith-node.file_io",
     "display_name": "File I/O",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -4356,7 +4218,6 @@
   },
   {
     "integration_id": "file_maker",
-    "n8n_node_type": "n8n-nodes-base.filemaker",
     "display_name": "FileMaker",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4386,7 +4247,6 @@
   },
   {
     "integration_id": "filter",
-    "n8n_node_type": "n8n-nodes-base.filter",
     "display_name": "Filter",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -4416,7 +4276,6 @@
   },
   {
     "integration_id": "flow",
-    "n8n_node_type": "n8n-nodes-base.flow",
     "display_name": "Flow",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -4445,7 +4304,6 @@
   },
   {
     "integration_id": "flow_trigger",
-    "n8n_node_type": "n8n-nodes-base.flowTrigger",
     "display_name": "Flow Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -4476,7 +4334,6 @@
   },
   {
     "integration_id": "form",
-    "n8n_node_type": "n8n-nodes-base.form",
     "display_name": "Limit Wait Time",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -4509,7 +4366,6 @@
   },
   {
     "integration_id": "form_io_trigger",
-    "n8n_node_type": "n8n-nodes-base.formIoTrigger",
     "display_name": "Form.io Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -4538,7 +4394,6 @@
   },
   {
     "integration_id": "form_trigger",
-    "n8n_node_type": "n8n-nodes-base.formTrigger",
     "display_name": "n8n Form Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -4568,7 +4423,6 @@
   },
   {
     "integration_id": "formstack_trigger",
-    "n8n_node_type": "n8n-nodes-base.formstackTrigger",
     "display_name": "Formstack Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -4599,7 +4453,6 @@
   },
   {
     "integration_id": "frankfurter",
-    "n8n_node_type": "flowsmith-connector.frankfurter",
     "display_name": "Frankfurter FX",
     "category": "finance",
     "trigger_or_action": "action",
@@ -4633,7 +4486,6 @@
   },
   {
     "integration_id": "freshdesk",
-    "n8n_node_type": "n8n-nodes-base.freshdesk",
     "display_name": "Freshdesk",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -4675,7 +4527,6 @@
   },
   {
     "integration_id": "freshsales",
-    "n8n_node_type": "flowsmith-connector.freshsales",
     "display_name": "Freshsales",
     "category": "crm",
     "trigger_or_action": "action",
@@ -4709,7 +4560,6 @@
   },
   {
     "integration_id": "freshservice",
-    "n8n_node_type": "n8n-nodes-base.freshservice",
     "display_name": "Freshservice",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -4738,7 +4588,6 @@
   },
   {
     "integration_id": "freshworks_crm",
-    "n8n_node_type": "n8n-nodes-base.freshworksCrm",
     "display_name": "Freshworks CRM",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -4767,7 +4616,6 @@
   },
   {
     "integration_id": "ftp",
-    "n8n_node_type": "n8n-nodes-base.ftp",
     "display_name": "Timeout",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -4806,7 +4654,6 @@
   },
   {
     "integration_id": "function",
-    "n8n_node_type": "n8n-nodes-base.function",
     "display_name": "Function",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4836,7 +4683,6 @@
   },
   {
     "integration_id": "function_item",
-    "n8n_node_type": "n8n-nodes-base.functionItem",
     "display_name": "Function Item",
     "category": "Development",
     "trigger_or_action": "action",
@@ -4866,7 +4712,6 @@
   },
   {
     "integration_id": "g_suite_admin",
-    "n8n_node_type": "n8n-nodes-base.gSuiteAdmin",
     "display_name": "Google Workspace Admin",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -4895,7 +4740,6 @@
   },
   {
     "integration_id": "gemini",
-    "n8n_node_type": "flowsmith-connector.gemini",
     "display_name": "Google Gemini",
     "category": "ai",
     "trigger_or_action": "action",
@@ -4927,7 +4771,6 @@
   },
   {
     "integration_id": "get_response",
-    "n8n_node_type": "n8n-nodes-base.getResponse",
     "display_name": "GetResponse",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -4958,7 +4801,6 @@
   },
   {
     "integration_id": "get_response_trigger",
-    "n8n_node_type": "n8n-nodes-base.getResponseTrigger",
     "display_name": "GetResponse Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -4993,7 +4835,6 @@
   },
   {
     "integration_id": "ghost",
-    "n8n_node_type": "n8n-nodes-base.ghost",
     "display_name": "Ghost",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -5024,7 +4865,6 @@
   },
   {
     "integration_id": "git",
-    "n8n_node_type": "n8n-nodes-base.git",
     "display_name": "Git",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -5067,7 +4907,6 @@
   },
   {
     "integration_id": "github",
-    "n8n_node_type": "n8n-nodes-base.github",
     "display_name": "GitHub",
     "category": "Development",
     "trigger_or_action": "action",
@@ -5108,7 +4947,6 @@
   },
   {
     "integration_id": "github_trigger",
-    "n8n_node_type": "n8n-nodes-base.githubTrigger",
     "display_name": "Github Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -5142,7 +4980,6 @@
   },
   {
     "integration_id": "gitlab",
-    "n8n_node_type": "n8n-nodes-base.gitlab",
     "display_name": "GitLab",
     "category": "Development",
     "trigger_or_action": "action",
@@ -5184,7 +5021,6 @@
   },
   {
     "integration_id": "gitlab_trigger",
-    "n8n_node_type": "n8n-nodes-base.gitlabTrigger",
     "display_name": "GitLab Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -5220,7 +5056,6 @@
   },
   {
     "integration_id": "gmail",
-    "n8n_node_type": "n8n-nodes-base.gmail",
     "display_name": "Gmail",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -5250,7 +5085,6 @@
   },
   {
     "integration_id": "gmail_trigger",
-    "n8n_node_type": "n8n-nodes-base.gmailTrigger",
     "display_name": "Gmail Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -5280,7 +5114,6 @@
   },
   {
     "integration_id": "go_to_webinar",
-    "n8n_node_type": "n8n-nodes-base.goToWebinar",
     "display_name": "GoToWebinar",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -5309,7 +5142,6 @@
   },
   {
     "integration_id": "gong",
-    "n8n_node_type": "n8n-nodes-base.gong",
     "display_name": "Gong",
     "category": "Development",
     "trigger_or_action": "action",
@@ -5340,7 +5172,6 @@
   },
   {
     "integration_id": "google_ads",
-    "n8n_node_type": "n8n-nodes-base.googleAds",
     "display_name": "Google Ads",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -5369,7 +5200,6 @@
   },
   {
     "integration_id": "google_analytics",
-    "n8n_node_type": "n8n-nodes-base.googleAnalytics",
     "display_name": "Google Analytics",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -5399,7 +5229,6 @@
   },
   {
     "integration_id": "google_big_query",
-    "n8n_node_type": "n8n-nodes-base.googleBigQuery",
     "display_name": "Google BigQuery",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -5432,7 +5261,6 @@
   },
   {
     "integration_id": "google_books",
-    "n8n_node_type": "n8n-nodes-base.googleBooks",
     "display_name": "Google Books",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -5474,7 +5302,6 @@
   },
   {
     "integration_id": "google_business_profile",
-    "n8n_node_type": "n8n-nodes-base.googleBusinessProfile",
     "display_name": "Google Business Profile",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -5503,7 +5330,6 @@
   },
   {
     "integration_id": "google_business_profile_trigger",
-    "n8n_node_type": "n8n-nodes-base.googleBusinessProfileTrigger",
     "display_name": "Google Business Profile Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -5538,7 +5364,6 @@
   },
   {
     "integration_id": "google_calendar",
-    "n8n_node_type": "n8n-nodes-base.googleCalendar",
     "display_name": "Google Calendar",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -5571,7 +5396,6 @@
   },
   {
     "integration_id": "google_calendar_trigger",
-    "n8n_node_type": "n8n-nodes-base.googleCalendarTrigger",
     "display_name": "Google Calendar Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -5605,7 +5429,6 @@
   },
   {
     "integration_id": "google_chat",
-    "n8n_node_type": "n8n-nodes-base.googleChat",
     "display_name": "Google Chat",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -5638,7 +5461,6 @@
   },
   {
     "integration_id": "google_cloud_natural_language",
-    "n8n_node_type": "n8n-nodes-base.googleCloudNaturalLanguage",
     "display_name": "Google Cloud Natural Language",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -5669,7 +5491,6 @@
   },
   {
     "integration_id": "google_cloud_storage",
-    "n8n_node_type": "n8n-nodes-base.googleCloudStorage",
     "display_name": "Google Cloud Storage",
     "category": "Development",
     "trigger_or_action": "action",
@@ -5700,7 +5521,6 @@
   },
   {
     "integration_id": "google_contacts",
-    "n8n_node_type": "n8n-nodes-base.googleContacts",
     "display_name": "Google Contacts",
     "category": "Miscellaneous ",
     "trigger_or_action": "action",
@@ -5729,7 +5549,6 @@
   },
   {
     "integration_id": "google_docs",
-    "n8n_node_type": "n8n-nodes-base.googleDocs",
     "display_name": "Google Docs",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -5762,7 +5581,6 @@
   },
   {
     "integration_id": "google_drive",
-    "n8n_node_type": "n8n-nodes-base.googleDrive",
     "display_name": "Google Drive",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -5794,7 +5612,6 @@
   },
   {
     "integration_id": "google_drive_trigger",
-    "n8n_node_type": "n8n-nodes-base.googleDriveTrigger",
     "display_name": "Google Drive Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -5827,7 +5644,6 @@
   },
   {
     "integration_id": "google_firebase_cloud_firestore",
-    "n8n_node_type": "n8n-nodes-base.googleFirebaseCloudFirestore",
     "display_name": "Google Cloud Firestore",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -5861,7 +5677,6 @@
   },
   {
     "integration_id": "google_firebase_realtime_database",
-    "n8n_node_type": "n8n-nodes-base.googleFirebaseRealtimeDatabase",
     "display_name": "Google Cloud Realtime Database",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -5894,7 +5709,6 @@
   },
   {
     "integration_id": "google_perspective",
-    "n8n_node_type": "n8n-nodes-base.googlePerspective",
     "display_name": "Google Perspective",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -5924,7 +5738,6 @@
   },
   {
     "integration_id": "google_sheets",
-    "n8n_node_type": "n8n-nodes-base.googleSheets",
     "display_name": "Google Sheets",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -5956,7 +5769,6 @@
   },
   {
     "integration_id": "google_sheets_trigger",
-    "n8n_node_type": "n8n-nodes-base.googleSheetsTrigger",
     "display_name": "Document",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -5988,7 +5800,6 @@
   },
   {
     "integration_id": "google_slides",
-    "n8n_node_type": "n8n-nodes-base.googleSlides",
     "display_name": "Google Slides",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -6027,7 +5838,6 @@
   },
   {
     "integration_id": "google_tasks",
-    "n8n_node_type": "n8n-nodes-base.googleTasks",
     "display_name": "Google Tasks",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -6056,7 +5866,6 @@
   },
   {
     "integration_id": "google_translate",
-    "n8n_node_type": "n8n-nodes-base.googleTranslate",
     "display_name": "Google Translate",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -6088,7 +5897,6 @@
   },
   {
     "integration_id": "gotify",
-    "n8n_node_type": "n8n-nodes-base.gotify",
     "display_name": "Gotify",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -6121,7 +5929,6 @@
   },
   {
     "integration_id": "grafana",
-    "n8n_node_type": "n8n-nodes-base.grafana",
     "display_name": "Grafana",
     "category": "Development",
     "trigger_or_action": "action",
@@ -6150,7 +5957,6 @@
   },
   {
     "integration_id": "graph_q_l",
-    "n8n_node_type": "n8n-nodes-base.graphql",
     "display_name": "GraphQL",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -6196,7 +6002,6 @@
   },
   {
     "integration_id": "graphql",
-    "n8n_node_type": "flowsmith-node.graphql",
     "display_name": "GraphQL",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -6220,7 +6025,6 @@
   },
   {
     "integration_id": "grist",
-    "n8n_node_type": "n8n-nodes-base.grist",
     "display_name": "Grist",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -6254,7 +6058,6 @@
   },
   {
     "integration_id": "gumroad_trigger",
-    "n8n_node_type": "n8n-nodes-base.gumroadTrigger",
     "display_name": "Gumroad Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -6290,7 +6093,6 @@
   },
   {
     "integration_id": "hacker_news",
-    "n8n_node_type": "n8n-nodes-base.hackerNews",
     "display_name": "Hacker News",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -6324,7 +6126,6 @@
   },
   {
     "integration_id": "halo_p_s_a",
-    "n8n_node_type": "n8n-nodes-base.haloPSA",
     "display_name": "HaloPSA",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -6353,7 +6154,6 @@
   },
   {
     "integration_id": "harvest",
-    "n8n_node_type": "n8n-nodes-base.harvest",
     "display_name": "Harvest",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -6385,7 +6185,6 @@
   },
   {
     "integration_id": "help_scout",
-    "n8n_node_type": "n8n-nodes-base.helpScout",
     "display_name": "Help Scout",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -6414,7 +6213,6 @@
   },
   {
     "integration_id": "help_scout_trigger",
-    "n8n_node_type": "n8n-nodes-base.helpScoutTrigger",
     "display_name": "Help Scout Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -6443,7 +6241,6 @@
   },
   {
     "integration_id": "high_level",
-    "n8n_node_type": "n8n-nodes-base.highLevel",
     "display_name": "HighLevel",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -6473,7 +6270,6 @@
   },
   {
     "integration_id": "home_assistant",
-    "n8n_node_type": "n8n-nodes-base.homeAssistant",
     "display_name": "Home Assistant",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -6502,7 +6298,6 @@
   },
   {
     "integration_id": "html",
-    "n8n_node_type": "n8n-nodes-base.html",
     "display_name": "Extraction Values",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -6534,7 +6329,6 @@
   },
   {
     "integration_id": "html_extract",
-    "n8n_node_type": "n8n-nodes-base.htmlExtract",
     "display_name": "HTML Extract",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -6567,7 +6361,6 @@
   },
   {
     "integration_id": "http",
-    "n8n_node_type": "flowsmith-connector.http",
     "display_name": "Universal HTTP Connector",
     "category": "api",
     "trigger_or_action": "action",
@@ -6604,7 +6397,6 @@
   },
   {
     "integration_id": "http_request",
-    "n8n_node_type": "n8n-nodes-base.httpRequest",
     "display_name": "HTTP Request",
     "category": "Development",
     "trigger_or_action": "action",
@@ -6671,7 +6463,6 @@
   },
   {
     "integration_id": "httpbin",
-    "n8n_node_type": "flowsmith-connector.httpbin",
     "display_name": "httpbin",
     "category": "developer",
     "trigger_or_action": "action",
@@ -6750,7 +6541,6 @@
   },
   {
     "integration_id": "hubspot",
-    "n8n_node_type": "n8n-nodes-base.hubspot",
     "display_name": "HubSpot",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -6785,7 +6575,6 @@
   },
   {
     "integration_id": "hubspot_trigger",
-    "n8n_node_type": "n8n-nodes-base.hubspotTrigger",
     "display_name": "HubSpot Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -6819,7 +6608,6 @@
   },
   {
     "integration_id": "human_approval",
-    "n8n_node_type": "flowsmith-node.human_approval",
     "display_name": "Human Approval",
     "category": "Logic",
     "trigger_or_action": "action",
@@ -6841,7 +6629,6 @@
   },
   {
     "integration_id": "humantic_ai",
-    "n8n_node_type": "n8n-nodes-base.humanticAi",
     "display_name": "Humantic AI",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -6870,7 +6657,6 @@
   },
   {
     "integration_id": "hunter",
-    "n8n_node_type": "n8n-nodes-base.hunter",
     "display_name": "Hunter",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -6901,7 +6687,6 @@
   },
   {
     "integration_id": "i_calendar",
-    "n8n_node_type": "n8n-nodes-base.iCal",
     "display_name": "iCalendar",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -6931,7 +6716,6 @@
   },
   {
     "integration_id": "if",
-    "n8n_node_type": "n8n-nodes-base.if",
     "display_name": "If",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -6961,7 +6745,6 @@
   },
   {
     "integration_id": "if_condition",
-    "n8n_node_type": "flowsmith-node.if_condition",
     "display_name": "If",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -6983,7 +6766,6 @@
   },
   {
     "integration_id": "intercom",
-    "n8n_node_type": "n8n-nodes-base.intercom",
     "display_name": "Intercom",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -7017,7 +6799,6 @@
   },
   {
     "integration_id": "interval",
-    "n8n_node_type": "n8n-nodes-base.interval",
     "display_name": "Interval",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -7047,7 +6828,6 @@
   },
   {
     "integration_id": "invoice_ninja",
-    "n8n_node_type": "n8n-nodes-base.invoiceNinja",
     "display_name": "Invoice Ninja",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -7076,7 +6856,6 @@
   },
   {
     "integration_id": "invoice_ninja_trigger",
-    "n8n_node_type": "n8n-nodes-base.invoiceNinjaTrigger",
     "display_name": "Invoice Ninja Trigger",
     "category": "Finance & Accounting",
     "trigger_or_action": "trigger",
@@ -7105,7 +6884,6 @@
   },
   {
     "integration_id": "item_lists",
-    "n8n_node_type": "n8n-nodes-base.itemLists",
     "display_name": "Item Lists",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -7135,7 +6913,6 @@
   },
   {
     "integration_id": "iterable",
-    "n8n_node_type": "n8n-nodes-base.iterable",
     "display_name": "Iterable",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -7164,7 +6941,6 @@
   },
   {
     "integration_id": "jenkins",
-    "n8n_node_type": "n8n-nodes-base.jenkins",
     "display_name": "Jenkins",
     "category": "Development",
     "trigger_or_action": "action",
@@ -7203,7 +6979,6 @@
   },
   {
     "integration_id": "jina_ai",
-    "n8n_node_type": "n8n-nodes-base.jinaAi",
     "display_name": "Jina AI",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -7237,7 +7012,6 @@
   },
   {
     "integration_id": "jira",
-    "n8n_node_type": "n8n-nodes-base.jira",
     "display_name": "Jira Software",
     "category": "Development",
     "trigger_or_action": "action",
@@ -7273,7 +7047,6 @@
   },
   {
     "integration_id": "jira_trigger",
-    "n8n_node_type": "n8n-nodes-base.jiraTrigger",
     "display_name": "Jira Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -7308,7 +7081,6 @@
   },
   {
     "integration_id": "jot_form_trigger",
-    "n8n_node_type": "n8n-nodes-base.jotFormTrigger",
     "display_name": "Jotform Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -7338,7 +7110,6 @@
   },
   {
     "integration_id": "json_placeholder",
-    "n8n_node_type": "flowsmith-connector.json_placeholder",
     "display_name": "JSONPlaceholder",
     "category": "developer",
     "trigger_or_action": "action",
@@ -7376,7 +7147,6 @@
   },
   {
     "integration_id": "jwt",
-    "n8n_node_type": "n8n-nodes-base.jwt",
     "display_name": "JWT",
     "category": "Development",
     "trigger_or_action": "action",
@@ -7407,7 +7177,6 @@
   },
   {
     "integration_id": "kafka",
-    "n8n_node_type": "flowsmith-connector.kafka",
     "display_name": "Apache Kafka",
     "category": "developer",
     "trigger_or_action": "action",
@@ -7442,7 +7211,6 @@
   },
   {
     "integration_id": "kafka_trigger",
-    "n8n_node_type": "n8n-nodes-base.kafkaTrigger",
     "display_name": "Kafka Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -7472,7 +7240,6 @@
   },
   {
     "integration_id": "keap",
-    "n8n_node_type": "n8n-nodes-base.keap",
     "display_name": "Keap",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -7501,7 +7268,6 @@
   },
   {
     "integration_id": "keap_trigger",
-    "n8n_node_type": "n8n-nodes-base.keapTrigger",
     "display_name": "Keap Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -7530,7 +7296,6 @@
   },
   {
     "integration_id": "ko_bo_toolbox",
-    "n8n_node_type": "n8n-nodes-base.koBoToolbox",
     "display_name": "KoBoToolbox",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -7559,7 +7324,6 @@
   },
   {
     "integration_id": "ko_bo_toolbox_trigger",
-    "n8n_node_type": "n8n-nodes-base.koBoToolboxTrigger",
     "display_name": "KoBoToolbox Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -7589,7 +7353,6 @@
   },
   {
     "integration_id": "ldap",
-    "n8n_node_type": "n8n-nodes-base.ldap",
     "display_name": "Ldap",
     "category": "Development",
     "trigger_or_action": "action",
@@ -7623,7 +7386,6 @@
   },
   {
     "integration_id": "lemlist",
-    "n8n_node_type": "n8n-nodes-base.lemlist",
     "display_name": "Lemlist",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -7653,7 +7415,6 @@
   },
   {
     "integration_id": "lemlist_trigger",
-    "n8n_node_type": "n8n-nodes-base.lemlistTrigger",
     "display_name": "Lemlist Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -7683,7 +7444,6 @@
   },
   {
     "integration_id": "limit",
-    "n8n_node_type": "n8n-nodes-base.limit",
     "display_name": "Limit",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -7713,7 +7473,6 @@
   },
   {
     "integration_id": "line",
-    "n8n_node_type": "n8n-nodes-base.line",
     "display_name": "Line",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -7742,7 +7501,6 @@
   },
   {
     "integration_id": "linear",
-    "n8n_node_type": "n8n-nodes-base.linear",
     "display_name": "Linear",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -7776,7 +7534,6 @@
   },
   {
     "integration_id": "linear_trigger",
-    "n8n_node_type": "n8n-nodes-base.linearTrigger",
     "display_name": "Linear Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -7810,7 +7567,6 @@
   },
   {
     "integration_id": "lingva_nex",
-    "n8n_node_type": "n8n-nodes-base.lingvaNex",
     "display_name": "LingvaNex",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -7840,7 +7596,6 @@
   },
   {
     "integration_id": "linked_in",
-    "n8n_node_type": "n8n-nodes-base.linkedIn",
     "display_name": "LinkedIn",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -7871,7 +7626,6 @@
   },
   {
     "integration_id": "local_file_trigger",
-    "n8n_node_type": "n8n-nodes-base.localFileTrigger",
     "display_name": "Local File Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -7907,7 +7661,6 @@
   },
   {
     "integration_id": "lone_scale",
-    "n8n_node_type": "n8n-nodes-base.lonescale",
     "display_name": "LoneScale",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -7939,7 +7692,6 @@
   },
   {
     "integration_id": "lone_scale_trigger",
-    "n8n_node_type": "n8n-nodes-base.lonescaleTrigger",
     "display_name": "LoneScale Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -7968,7 +7720,6 @@
   },
   {
     "integration_id": "loop",
-    "n8n_node_type": "flowsmith-node.loop",
     "display_name": "Loop / ForEach",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -7990,7 +7741,6 @@
   },
   {
     "integration_id": "loop_over_items",
-    "n8n_node_type": "flowsmith-node.loop_over_items",
     "display_name": "Loop Over Items",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -8012,7 +7762,6 @@
   },
   {
     "integration_id": "loop_while",
-    "n8n_node_type": "flowsmith-node.loop_while",
     "display_name": "Loop While",
     "category": "Logic",
     "trigger_or_action": "action",
@@ -8034,7 +7783,6 @@
   },
   {
     "integration_id": "magento2",
-    "n8n_node_type": "n8n-nodes-base.magento2",
     "display_name": "Magento 2",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -8063,7 +7811,6 @@
   },
   {
     "integration_id": "mailcheck",
-    "n8n_node_type": "n8n-nodes-base.mailcheck",
     "display_name": "Mailcheck",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -8092,7 +7839,6 @@
   },
   {
     "integration_id": "mailchimp",
-    "n8n_node_type": "n8n-nodes-base.mailchimp",
     "display_name": "Mailchimp",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -8132,7 +7878,6 @@
   },
   {
     "integration_id": "mailchimp_trigger",
-    "n8n_node_type": "n8n-nodes-base.mailchimpTrigger",
     "display_name": "Mailchimp Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -8169,7 +7914,6 @@
   },
   {
     "integration_id": "mailer_lite",
-    "n8n_node_type": "n8n-nodes-base.mailerLite",
     "display_name": "MailerLite",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8199,7 +7943,6 @@
   },
   {
     "integration_id": "mailer_lite_trigger",
-    "n8n_node_type": "n8n-nodes-base.mailerLiteTrigger",
     "display_name": "MailerLite Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -8229,7 +7972,6 @@
   },
   {
     "integration_id": "mailgun",
-    "n8n_node_type": "n8n-nodes-base.mailgun",
     "display_name": "Mailgun",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8260,7 +8002,6 @@
   },
   {
     "integration_id": "mailjet",
-    "n8n_node_type": "n8n-nodes-base.mailjet",
     "display_name": "Mailjet",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8291,7 +8032,6 @@
   },
   {
     "integration_id": "mailjet_trigger",
-    "n8n_node_type": "n8n-nodes-base.mailjetTrigger",
     "display_name": "Mailjet Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -8321,7 +8061,6 @@
   },
   {
     "integration_id": "mandrill",
-    "n8n_node_type": "n8n-nodes-base.mandrill",
     "display_name": "Mandrill",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8354,7 +8093,6 @@
   },
   {
     "integration_id": "manual_trigger",
-    "n8n_node_type": "n8n-nodes-base.manualTrigger",
     "display_name": "Manual Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -8384,7 +8122,6 @@
   },
   {
     "integration_id": "markdown",
-    "n8n_node_type": "n8n-nodes-base.markdown",
     "display_name": "Markdown",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -8415,7 +8152,6 @@
   },
   {
     "integration_id": "markdown_text",
-    "n8n_node_type": "flowsmith-node.markdown_text",
     "display_name": "Markdown",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -8437,7 +8173,6 @@
   },
   {
     "integration_id": "marketstack",
-    "n8n_node_type": "n8n-nodes-base.marketstack",
     "display_name": "Marketstack",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -8468,7 +8203,6 @@
   },
   {
     "integration_id": "matrix",
-    "n8n_node_type": "n8n-nodes-base.matrix",
     "display_name": "Matrix",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8497,7 +8231,6 @@
   },
   {
     "integration_id": "mattermost",
-    "n8n_node_type": "n8n-nodes-base.mattermost",
     "display_name": "Mattermost",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8527,7 +8260,6 @@
   },
   {
     "integration_id": "mautic",
-    "n8n_node_type": "n8n-nodes-base.mautic",
     "display_name": "Mautic",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -8563,7 +8295,6 @@
   },
   {
     "integration_id": "mautic_trigger",
-    "n8n_node_type": "n8n-nodes-base.mauticTrigger",
     "display_name": "Mautic Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -8595,7 +8326,6 @@
   },
   {
     "integration_id": "medium",
-    "n8n_node_type": "n8n-nodes-base.medium",
     "display_name": "Medium",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -8630,7 +8360,6 @@
   },
   {
     "integration_id": "memory",
-    "n8n_node_type": "flowsmith-node.memory",
     "display_name": "Memory",
     "category": "AI",
     "trigger_or_action": "action",
@@ -8654,7 +8383,6 @@
   },
   {
     "integration_id": "merge",
-    "n8n_node_type": "n8n-nodes-base.merge",
     "display_name": "Merge",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -8684,7 +8412,6 @@
   },
   {
     "integration_id": "message_an_agent",
-    "n8n_node_type": "n8n-nodes-base.messageAnAgent",
     "display_name": "Message an Agent",
     "category": "AI",
     "trigger_or_action": "action",
@@ -8714,7 +8441,6 @@
   },
   {
     "integration_id": "message_bird",
-    "n8n_node_type": "n8n-nodes-base.messageBird",
     "display_name": "MessageBird",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -8747,7 +8473,6 @@
   },
   {
     "integration_id": "metabase",
-    "n8n_node_type": "n8n-nodes-base.metabase",
     "display_name": "Metabase",
     "category": "Development",
     "trigger_or_action": "action",
@@ -8776,7 +8501,6 @@
   },
   {
     "integration_id": "microsoft_dataverse",
-    "n8n_node_type": "n8n-nodes-base.microsoftDataverse",
     "display_name": "Microsoft Dataverse",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -8805,7 +8529,6 @@
   },
   {
     "integration_id": "microsoft_dynamics_crm",
-    "n8n_node_type": "n8n-nodes-base.microsoftDynamicsCrm",
     "display_name": "Microsoft Dynamics CRM",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -8834,7 +8557,6 @@
   },
   {
     "integration_id": "microsoft_entra",
-    "n8n_node_type": "n8n-nodes-base.microsoftEntra",
     "display_name": "Microsoft Entra ID",
     "category": "Development",
     "trigger_or_action": "action",
@@ -8863,7 +8585,6 @@
   },
   {
     "integration_id": "microsoft_excel",
-    "n8n_node_type": "n8n-nodes-base.microsoftExcel",
     "display_name": "Microsoft Excel (OneDrive)",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -8896,7 +8617,6 @@
   },
   {
     "integration_id": "microsoft_excel_share_point",
-    "n8n_node_type": "n8n-nodes-base.microsoftExcelSharePoint",
     "display_name": "Microsoft Excel (SharePoint)",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -8940,7 +8660,6 @@
   },
   {
     "integration_id": "microsoft_graph_security",
-    "n8n_node_type": "n8n-nodes-base.microsoftGraphSecurity",
     "display_name": "Microsoft Graph Security",
     "category": "Development",
     "trigger_or_action": "action",
@@ -8971,7 +8690,6 @@
   },
   {
     "integration_id": "microsoft_one_drive",
-    "n8n_node_type": "n8n-nodes-base.microsoftOneDrive",
     "display_name": "Microsoft OneDrive",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -9005,7 +8723,6 @@
   },
   {
     "integration_id": "microsoft_one_drive_trigger",
-    "n8n_node_type": "n8n-nodes-base.microsoftOneDriveTrigger",
     "display_name": "Microsoft OneDrive Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -9039,7 +8756,6 @@
   },
   {
     "integration_id": "microsoft_outlook",
-    "n8n_node_type": "n8n-nodes-base.microsoftOutlook",
     "display_name": "Microsoft Outlook",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -9069,7 +8785,6 @@
   },
   {
     "integration_id": "microsoft_outlook_trigger",
-    "n8n_node_type": "n8n-nodes-base.microsoftOutlookTrigger",
     "display_name": "Microsoft Outlook Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -9102,7 +8817,6 @@
   },
   {
     "integration_id": "microsoft_share_point_trigger",
-    "n8n_node_type": "n8n-nodes-base.microsoftSharePointTrigger",
     "display_name": "Microsoft SharePoint Trigger",
     "category": "ECM",
     "trigger_or_action": "trigger",
@@ -9139,7 +8853,6 @@
   },
   {
     "integration_id": "microsoft_sharepoint",
-    "n8n_node_type": "n8n-nodes-base.microsoftSharePoint",
     "display_name": "Microsoft SharePoint",
     "category": "ECM",
     "trigger_or_action": "action",
@@ -9169,7 +8882,6 @@
   },
   {
     "integration_id": "microsoft_sql",
-    "n8n_node_type": "n8n-nodes-base.microsoftSql",
     "display_name": "Microsoft SQL",
     "category": "Development",
     "trigger_or_action": "action",
@@ -9201,7 +8913,6 @@
   },
   {
     "integration_id": "microsoft_teams",
-    "n8n_node_type": "n8n-nodes-base.microsoftTeams",
     "display_name": "Microsoft Teams",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -9231,7 +8942,6 @@
   },
   {
     "integration_id": "microsoft_teams_trigger",
-    "n8n_node_type": "n8n-nodes-base.microsoftTeamsTrigger",
     "display_name": "Microsoft Teams Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -9267,7 +8977,6 @@
   },
   {
     "integration_id": "microsoft_to_do",
-    "n8n_node_type": "n8n-nodes-base.microsoftToDo",
     "display_name": "Microsoft To Do",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -9301,7 +9010,6 @@
   },
   {
     "integration_id": "mindee",
-    "n8n_node_type": "n8n-nodes-base.mindee",
     "display_name": "Mindee",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -9333,7 +9041,6 @@
   },
   {
     "integration_id": "misp",
-    "n8n_node_type": "n8n-nodes-base.misp",
     "display_name": "MISP",
     "category": "Development",
     "trigger_or_action": "action",
@@ -9362,7 +9069,6 @@
   },
   {
     "integration_id": "mistral_ai",
-    "n8n_node_type": "n8n-nodes-base.mistralAi",
     "display_name": "Mistral AI",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -9391,7 +9097,6 @@
   },
   {
     "integration_id": "mocean",
-    "n8n_node_type": "n8n-nodes-base.mocean",
     "display_name": "Mocean",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -9423,7 +9128,6 @@
   },
   {
     "integration_id": "monday",
-    "n8n_node_type": "flowsmith-connector.monday",
     "display_name": "Monday.com",
     "category": "productivity",
     "trigger_or_action": "action",
@@ -9457,7 +9161,6 @@
   },
   {
     "integration_id": "monday_com",
-    "n8n_node_type": "n8n-nodes-base.mondayCom",
     "display_name": "Monday.com",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -9488,7 +9191,6 @@
   },
   {
     "integration_id": "mongo_db",
-    "n8n_node_type": "n8n-nodes-base.mongoDb",
     "display_name": "MongoDB",
     "category": "Development",
     "trigger_or_action": "action",
@@ -9517,7 +9219,6 @@
   },
   {
     "integration_id": "mongodb",
-    "n8n_node_type": "flowsmith-connector.mongodb",
     "display_name": "MongoDB",
     "category": "database",
     "trigger_or_action": "action",
@@ -9550,7 +9251,6 @@
   },
   {
     "integration_id": "monica_crm",
-    "n8n_node_type": "n8n-nodes-base.monicaCrm",
     "display_name": "Monica CRM",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -9579,7 +9279,6 @@
   },
   {
     "integration_id": "move_binary_data",
-    "n8n_node_type": "n8n-nodes-base.moveBinaryData",
     "display_name": "Convert to/from binary data",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -9610,7 +9309,6 @@
   },
   {
     "integration_id": "mqtt",
-    "n8n_node_type": "flowsmith-connector.mqtt",
     "display_name": "MQTT",
     "category": "developer",
     "trigger_or_action": "action",
@@ -9643,7 +9341,6 @@
   },
   {
     "integration_id": "mqtt_trigger",
-    "n8n_node_type": "n8n-nodes-base.mqttTrigger",
     "display_name": "MQTT Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -9672,7 +9369,6 @@
   },
   {
     "integration_id": "msg91",
-    "n8n_node_type": "n8n-nodes-base.msg91",
     "display_name": "MSG91",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -9704,7 +9400,6 @@
   },
   {
     "integration_id": "mssql",
-    "n8n_node_type": "flowsmith-connector.mssql",
     "display_name": "Microsoft SQL Server",
     "category": "database",
     "trigger_or_action": "action",
@@ -9738,7 +9433,6 @@
   },
   {
     "integration_id": "msteams",
-    "n8n_node_type": "flowsmith-connector.msteams",
     "display_name": "Microsoft Teams",
     "category": "communication",
     "trigger_or_action": "action",
@@ -9770,7 +9464,6 @@
   },
   {
     "integration_id": "my_sql",
-    "n8n_node_type": "n8n-nodes-base.mySql",
     "display_name": "MySQL",
     "category": "Development",
     "trigger_or_action": "action",
@@ -9800,7 +9493,6 @@
   },
   {
     "integration_id": "mysql",
-    "n8n_node_type": "flowsmith-connector.mysql",
     "display_name": "MySQL",
     "category": "database",
     "trigger_or_action": "action",
@@ -9832,68 +9524,7 @@
     "execution_fidelity": "deep_vendor_api_client"
   },
   {
-    "integration_id": "n8n",
-    "n8n_node_type": "n8n-nodes-base.n8n",
-    "display_name": "n8n",
-    "category": "Development",
-    "trigger_or_action": "action",
-    "operations": [
-      "execute"
-    ],
-    "required_inputs": [
-      "n8nApi"
-    ],
-    "optional_inputs": [
-      "options",
-      "additionalFields"
-    ],
-    "authentication": [
-      "n8nApi"
-    ],
-    "pagination": "none",
-    "output_schema": {
-      "type": "object",
-      "properties": {}
-    },
-    "license_status": "sustainable_use_license_1_0",
-    "implementation_status": "verified_parity_connector",
-    "test_status": "verified_automated_tests",
-    "execution_fidelity": "verified_native_runtime"
-  },
-  {
-    "integration_id": "n8n_trigger",
-    "n8n_node_type": "n8n-nodes-base.n8nTrigger",
-    "display_name": "n8n Trigger",
-    "category": "Core Nodes",
-    "trigger_or_action": "trigger",
-    "operations": [
-      "update",
-      "init",
-      "activate"
-    ],
-    "required_inputs": [
-      "events"
-    ],
-    "optional_inputs": [
-      "options",
-      "additionalFields"
-    ],
-    "authentication": [
-      "none"
-    ],
-    "pagination": "none",
-    "output_schema": {
-      "type": "object",
-      "properties": {}
-    },
-    "license_status": "sustainable_use_license_1_0",
-    "implementation_status": "verified_parity_connector",
-    "test_status": "verified_automated_tests",
-    "execution_fidelity": "verified_native_runtime"
-  },
-  {
     "integration_id": "nasa",
-    "n8n_node_type": "n8n-nodes-base.nasa",
     "display_name": "NASA",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -9925,7 +9556,6 @@
   },
   {
     "integration_id": "netlify",
-    "n8n_node_type": "n8n-nodes-base.netlify",
     "display_name": "Netlify",
     "category": "Development",
     "trigger_or_action": "action",
@@ -9954,7 +9584,6 @@
   },
   {
     "integration_id": "netlify_trigger",
-    "n8n_node_type": "n8n-nodes-base.netlifyTrigger",
     "display_name": "Netlify Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -9987,7 +9616,6 @@
   },
   {
     "integration_id": "netscaler_adc",
-    "n8n_node_type": "n8n-nodes-base.netscalerAdc",
     "display_name": "Netscaler ADC",
     "category": "Development",
     "trigger_or_action": "action",
@@ -10016,7 +9644,6 @@
   },
   {
     "integration_id": "netsuite",
-    "n8n_node_type": "flowsmith-connector.netsuite",
     "display_name": "Oracle NetSuite ERP",
     "category": "finance",
     "trigger_or_action": "action",
@@ -10052,7 +9679,6 @@
   },
   {
     "integration_id": "next_cloud",
-    "n8n_node_type": "n8n-nodes-base.nextCloud",
     "display_name": "Nextcloud",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -10103,7 +9729,6 @@
   },
   {
     "integration_id": "no_op",
-    "n8n_node_type": "n8n-nodes-base.noOp",
     "display_name": "No Operation, do nothing",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -10133,7 +9758,6 @@
   },
   {
     "integration_id": "noco_d_b",
-    "n8n_node_type": "n8n-nodes-base.nocoDb",
     "display_name": "NocoDB",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -10166,7 +9790,6 @@
   },
   {
     "integration_id": "noop",
-    "n8n_node_type": "flowsmith-node.noop",
     "display_name": "NoOp",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -10188,7 +9811,6 @@
   },
   {
     "integration_id": "notion",
-    "n8n_node_type": "n8n-nodes-base.notion",
     "display_name": "Notion",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -10220,7 +9842,6 @@
   },
   {
     "integration_id": "notion_trigger",
-    "n8n_node_type": "n8n-nodes-base.notionTrigger",
     "display_name": "Notion Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -10252,7 +9873,6 @@
   },
   {
     "integration_id": "npm",
-    "n8n_node_type": "n8n-nodes-base.npm",
     "display_name": "Npm",
     "category": "Development",
     "trigger_or_action": "action",
@@ -10281,7 +9901,6 @@
   },
   {
     "integration_id": "odoo",
-    "n8n_node_type": "n8n-nodes-base.odoo",
     "display_name": "Odoo",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -10314,7 +9933,6 @@
   },
   {
     "integration_id": "okta",
-    "n8n_node_type": "n8n-nodes-base.okta",
     "display_name": "Okta",
     "category": "Development",
     "trigger_or_action": "action",
@@ -10343,7 +9961,6 @@
   },
   {
     "integration_id": "one_simple_api",
-    "n8n_node_type": "n8n-nodes-base.oneSimpleApi",
     "display_name": "One Simple API",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -10390,7 +10007,6 @@
   },
   {
     "integration_id": "onfleet",
-    "n8n_node_type": "n8n-nodes-base.onfleet",
     "display_name": "Onfleet",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -10419,7 +10035,6 @@
   },
   {
     "integration_id": "onfleet_trigger",
-    "n8n_node_type": "n8n-nodes-base.onfleetTrigger",
     "display_name": "Onfleet Trigger",
     "category": "Miscellaneous",
     "trigger_or_action": "trigger",
@@ -10448,7 +10063,6 @@
   },
   {
     "integration_id": "open_ai",
-    "n8n_node_type": "n8n-nodes-base.openAi",
     "display_name": "OpenAI",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -10477,7 +10091,6 @@
   },
   {
     "integration_id": "open_meteo",
-    "n8n_node_type": "flowsmith-connector.open_meteo",
     "display_name": "Open-Meteo",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10507,7 +10120,6 @@
   },
   {
     "integration_id": "open_meteo_air",
-    "n8n_node_type": "flowsmith-connector.open_meteo_air",
     "display_name": "Open-Meteo Air Quality",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10537,7 +10149,6 @@
   },
   {
     "integration_id": "open_meteo_climate",
-    "n8n_node_type": "flowsmith-connector.open_meteo_climate",
     "display_name": "Open-Meteo climate",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10567,7 +10178,6 @@
   },
   {
     "integration_id": "open_meteo_elevation",
-    "n8n_node_type": "flowsmith-connector.open_meteo_elevation",
     "display_name": "Open-Meteo Elevation",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10597,7 +10207,6 @@
   },
   {
     "integration_id": "open_meteo_ensemble",
-    "n8n_node_type": "flowsmith-connector.open_meteo_ensemble",
     "display_name": "Open-Meteo ensemble",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10627,7 +10236,6 @@
   },
   {
     "integration_id": "open_meteo_flood",
-    "n8n_node_type": "flowsmith-connector.open_meteo_flood",
     "display_name": "Open-Meteo flood",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10657,7 +10265,6 @@
   },
   {
     "integration_id": "open_meteo_historical_weather",
-    "n8n_node_type": "flowsmith-connector.open_meteo_historical_weather",
     "display_name": "Open-Meteo historical-weather",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10687,7 +10294,6 @@
   },
   {
     "integration_id": "open_meteo_marine",
-    "n8n_node_type": "flowsmith-connector.open_meteo_marine",
     "display_name": "Open-Meteo marine",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10717,7 +10323,6 @@
   },
   {
     "integration_id": "open_meteo_seasonal",
-    "n8n_node_type": "flowsmith-connector.open_meteo_seasonal",
     "display_name": "Open-Meteo seasonal",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10747,7 +10352,6 @@
   },
   {
     "integration_id": "open_notify",
-    "n8n_node_type": "flowsmith-connector.open_notify",
     "display_name": "Open Notify",
     "category": "developer",
     "trigger_or_action": "action",
@@ -10778,7 +10382,6 @@
   },
   {
     "integration_id": "open_router",
-    "n8n_node_type": "flowsmith-connector.open_router",
     "display_name": "OpenRouter",
     "category": "ai",
     "trigger_or_action": "action",
@@ -10810,7 +10413,6 @@
   },
   {
     "integration_id": "open_thesaurus",
-    "n8n_node_type": "n8n-nodes-base.openThesaurus",
     "display_name": "OpenThesaurus",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -10839,7 +10441,6 @@
   },
   {
     "integration_id": "open_weather_map",
-    "n8n_node_type": "n8n-nodes-base.openWeatherMap",
     "display_name": "OpenWeatherMap",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -10877,7 +10478,6 @@
   },
   {
     "integration_id": "openai",
-    "n8n_node_type": "flowsmith-connector.openai",
     "display_name": "OpenAI",
     "category": "ai",
     "trigger_or_action": "action",
@@ -10909,7 +10509,6 @@
   },
   {
     "integration_id": "oracle",
-    "n8n_node_type": "flowsmith-connector.oracle",
     "display_name": "Oracle Database",
     "category": "database",
     "trigger_or_action": "action",
@@ -10947,7 +10546,6 @@
   },
   {
     "integration_id": "orbit",
-    "n8n_node_type": "n8n-nodes-base.orbit",
     "display_name": "Orbit",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -10976,7 +10574,6 @@
   },
   {
     "integration_id": "oura",
-    "n8n_node_type": "n8n-nodes-base.oura",
     "display_name": "Oura",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -11005,7 +10602,6 @@
   },
   {
     "integration_id": "outlook",
-    "n8n_node_type": "flowsmith-connector.outlook",
     "display_name": "Microsoft Outlook",
     "category": "communication",
     "trigger_or_action": "action",
@@ -11036,7 +10632,6 @@
   },
   {
     "integration_id": "output_parser",
-    "n8n_node_type": "flowsmith-node.output_parser",
     "display_name": "Output Parser",
     "category": "AI",
     "trigger_or_action": "action",
@@ -11058,7 +10653,6 @@
   },
   {
     "integration_id": "paddle",
-    "n8n_node_type": "n8n-nodes-base.paddle",
     "display_name": "Paddle",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -11087,7 +10681,6 @@
   },
   {
     "integration_id": "pager_duty",
-    "n8n_node_type": "n8n-nodes-base.pagerDuty",
     "display_name": "PagerDuty",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -11118,7 +10711,6 @@
   },
   {
     "integration_id": "pagerduty",
-    "n8n_node_type": "flowsmith-connector.pagerduty",
     "display_name": "PagerDuty",
     "category": "devops",
     "trigger_or_action": "action",
@@ -11153,7 +10745,6 @@
   },
   {
     "integration_id": "pagination",
-    "n8n_node_type": "flowsmith-node.pagination",
     "display_name": "Pagination",
     "category": "Logic",
     "trigger_or_action": "action",
@@ -11175,7 +10766,6 @@
   },
   {
     "integration_id": "pay_pal",
-    "n8n_node_type": "n8n-nodes-base.payPal",
     "display_name": "PayPal",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -11204,7 +10794,6 @@
   },
   {
     "integration_id": "pay_pal_trigger",
-    "n8n_node_type": "n8n-nodes-base.payPalTrigger",
     "display_name": "PayPal Trigger",
     "category": "Finance & Accounting",
     "trigger_or_action": "trigger",
@@ -11234,7 +10823,6 @@
   },
   {
     "integration_id": "peekalink",
-    "n8n_node_type": "n8n-nodes-base.peekalink",
     "display_name": "Peekalink",
     "category": "Development",
     "trigger_or_action": "action",
@@ -11265,7 +10853,6 @@
   },
   {
     "integration_id": "perplexity",
-    "n8n_node_type": "n8n-nodes-base.perplexity",
     "display_name": "Perplexity",
     "category": "AI",
     "trigger_or_action": "action",
@@ -11295,7 +10882,6 @@
   },
   {
     "integration_id": "phantombuster",
-    "n8n_node_type": "n8n-nodes-base.phantombuster",
     "display_name": "Phantombuster",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -11324,7 +10910,6 @@
   },
   {
     "integration_id": "philips_hue",
-    "n8n_node_type": "n8n-nodes-base.philipsHue",
     "display_name": "Philips Hue",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -11353,7 +10938,6 @@
   },
   {
     "integration_id": "pinecone",
-    "n8n_node_type": "flowsmith-connector.pinecone",
     "display_name": "Pinecone",
     "category": "database",
     "trigger_or_action": "action",
@@ -11385,7 +10969,6 @@
   },
   {
     "integration_id": "pipedrive",
-    "n8n_node_type": "n8n-nodes-base.pipedrive",
     "display_name": "Pipedrive",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -11419,7 +11002,6 @@
   },
   {
     "integration_id": "pipedrive_trigger",
-    "n8n_node_type": "n8n-nodes-base.pipedriveTrigger",
     "display_name": "Pipedrive Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -11454,7 +11036,6 @@
   },
   {
     "integration_id": "plivo",
-    "n8n_node_type": "n8n-nodes-base.plivo",
     "display_name": "Plivo",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -11483,7 +11064,6 @@
   },
   {
     "integration_id": "poke_api",
-    "n8n_node_type": "flowsmith-connector.poke_api",
     "display_name": "PokeAPI",
     "category": "developer",
     "trigger_or_action": "action",
@@ -11525,7 +11105,6 @@
   },
   {
     "integration_id": "post_bin",
-    "n8n_node_type": "n8n-nodes-base.postbin",
     "display_name": "PostBin",
     "category": "Development",
     "trigger_or_action": "action",
@@ -11555,7 +11134,6 @@
   },
   {
     "integration_id": "post_hog",
-    "n8n_node_type": "n8n-nodes-base.postHog",
     "display_name": "PostHog",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -11584,7 +11162,6 @@
   },
   {
     "integration_id": "postgres",
-    "n8n_node_type": "n8n-nodes-base.postgres",
     "display_name": "Postgres",
     "category": "Development",
     "trigger_or_action": "action",
@@ -11617,7 +11194,6 @@
   },
   {
     "integration_id": "postgres_trigger",
-    "n8n_node_type": "n8n-nodes-base.postgresTrigger",
     "display_name": "Postgres Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -11650,7 +11226,6 @@
   },
   {
     "integration_id": "postmark_trigger",
-    "n8n_node_type": "n8n-nodes-base.postmarkTrigger",
     "display_name": "Postmark Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -11684,7 +11259,6 @@
   },
   {
     "integration_id": "profit_well",
-    "n8n_node_type": "n8n-nodes-base.profitWell",
     "display_name": "ProfitWell",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -11713,7 +11287,6 @@
   },
   {
     "integration_id": "pushbullet",
-    "n8n_node_type": "n8n-nodes-base.pushbullet",
     "display_name": "Pushbullet",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -11756,7 +11329,6 @@
   },
   {
     "integration_id": "pushcut",
-    "n8n_node_type": "n8n-nodes-base.pushcut",
     "display_name": "Pushcut",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -11785,7 +11357,6 @@
   },
   {
     "integration_id": "pushcut_trigger",
-    "n8n_node_type": "n8n-nodes-base.pushcutTrigger",
     "display_name": "Pushcut Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -11814,7 +11385,6 @@
   },
   {
     "integration_id": "pushover",
-    "n8n_node_type": "n8n-nodes-base.pushover",
     "display_name": "Pushover",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -11845,7 +11415,6 @@
   },
   {
     "integration_id": "quest_db",
-    "n8n_node_type": "n8n-nodes-base.questDb",
     "display_name": "QuestDB",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -11877,7 +11446,6 @@
   },
   {
     "integration_id": "quick_base",
-    "n8n_node_type": "n8n-nodes-base.quickbase",
     "display_name": "Quick Base",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -11909,7 +11477,6 @@
   },
   {
     "integration_id": "quick_books",
-    "n8n_node_type": "n8n-nodes-base.quickbooks",
     "display_name": "QuickBooks Online",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -11938,7 +11505,6 @@
   },
   {
     "integration_id": "quick_chart",
-    "n8n_node_type": "n8n-nodes-base.quickChart",
     "display_name": "QuickChart",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -11969,7 +11535,6 @@
   },
   {
     "integration_id": "quickbooks",
-    "n8n_node_type": "flowsmith-connector.quickbooks",
     "display_name": "QuickBooks",
     "category": "finance",
     "trigger_or_action": "action",
@@ -12004,7 +11569,6 @@
   },
   {
     "integration_id": "rabbit_m_q",
-    "n8n_node_type": "n8n-nodes-base.rabbitmq",
     "display_name": "RabbitMQ",
     "category": "Development",
     "trigger_or_action": "action",
@@ -12034,7 +11598,6 @@
   },
   {
     "integration_id": "rabbit_m_q_trigger",
-    "n8n_node_type": "n8n-nodes-base.rabbitmqTrigger",
     "display_name": "RabbitMQ Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -12066,7 +11629,6 @@
   },
   {
     "integration_id": "rabbitmq",
-    "n8n_node_type": "flowsmith-connector.rabbitmq",
     "display_name": "RabbitMQ",
     "category": "api",
     "trigger_or_action": "action",
@@ -12098,7 +11660,6 @@
   },
   {
     "integration_id": "rag_pipeline",
-    "n8n_node_type": "flowsmith-node.rag_pipeline",
     "display_name": "RAG Pipeline",
     "category": "AI",
     "trigger_or_action": "action",
@@ -12122,7 +11683,6 @@
   },
   {
     "integration_id": "raindrop",
-    "n8n_node_type": "n8n-nodes-base.raindrop",
     "display_name": "Raindrop",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -12151,7 +11711,6 @@
   },
   {
     "integration_id": "read_binary_file",
-    "n8n_node_type": "n8n-nodes-base.readBinaryFile",
     "display_name": "Read Binary File",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12181,7 +11740,6 @@
   },
   {
     "integration_id": "read_binary_files",
-    "n8n_node_type": "n8n-nodes-base.readBinaryFiles",
     "display_name": "Read Binary Files",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12211,7 +11769,6 @@
   },
   {
     "integration_id": "read_p_d_f",
-    "n8n_node_type": "n8n-nodes-base.readPDF",
     "display_name": "Read PDF",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12241,7 +11798,6 @@
   },
   {
     "integration_id": "read_write_file",
-    "n8n_node_type": "n8n-nodes-base.readWriteFile",
     "display_name": "Read/Write Files from Disk",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12272,7 +11828,6 @@
   },
   {
     "integration_id": "reddit",
-    "n8n_node_type": "n8n-nodes-base.reddit",
     "display_name": "Reddit",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -12301,7 +11856,6 @@
   },
   {
     "integration_id": "redis",
-    "n8n_node_type": "n8n-nodes-base.redis",
     "display_name": "Redis",
     "category": "Development",
     "trigger_or_action": "action",
@@ -12334,7 +11888,6 @@
   },
   {
     "integration_id": "redis_trigger",
-    "n8n_node_type": "n8n-nodes-base.redisTrigger",
     "display_name": "Redis Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -12368,7 +11921,6 @@
   },
   {
     "integration_id": "remove_duplicates",
-    "n8n_node_type": "n8n-nodes-base.removeDuplicates",
     "display_name": "Remove Duplicates",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12398,7 +11950,6 @@
   },
   {
     "integration_id": "rename_keys",
-    "n8n_node_type": "n8n-nodes-base.renameKeys",
     "display_name": "Rename Keys",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12430,7 +11981,6 @@
   },
   {
     "integration_id": "reranker",
-    "n8n_node_type": "flowsmith-node.reranker",
     "display_name": "AI Reranker",
     "category": "AI",
     "trigger_or_action": "action",
@@ -12452,7 +12002,6 @@
   },
   {
     "integration_id": "resend",
-    "n8n_node_type": "flowsmith-connector.resend",
     "display_name": "Resend",
     "category": "communication",
     "trigger_or_action": "action",
@@ -12484,7 +12033,6 @@
   },
   {
     "integration_id": "respond_to_webhook",
-    "n8n_node_type": "n8n-nodes-base.respondToWebhook",
     "display_name": "Respond With",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12524,7 +12072,6 @@
   },
   {
     "integration_id": "rocketchat",
-    "n8n_node_type": "n8n-nodes-base.rocketchat",
     "display_name": "RocketChat",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -12558,7 +12105,6 @@
   },
   {
     "integration_id": "router",
-    "n8n_node_type": "flowsmith-node.router",
     "display_name": "Router",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -12580,7 +12126,6 @@
   },
   {
     "integration_id": "rss_feed",
-    "n8n_node_type": "flowsmith-node.rss_feed",
     "display_name": "RSS Feed",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -12602,7 +12147,6 @@
   },
   {
     "integration_id": "rss_feed_read",
-    "n8n_node_type": "n8n-nodes-base.rssFeedRead",
     "display_name": "RSS Read",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -12631,7 +12175,6 @@
   },
   {
     "integration_id": "rss_feed_read_trigger",
-    "n8n_node_type": "n8n-nodes-base.rssFeedReadTrigger",
     "display_name": "RSS Feed Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -12660,7 +12203,6 @@
   },
   {
     "integration_id": "rundeck",
-    "n8n_node_type": "n8n-nodes-base.rundeck",
     "display_name": "Rundeck",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -12690,7 +12232,6 @@
   },
   {
     "integration_id": "s3",
-    "n8n_node_type": "n8n-nodes-base.s3",
     "display_name": "S3",
     "category": "Development",
     "trigger_or_action": "action",
@@ -12722,7 +12263,6 @@
   },
   {
     "integration_id": "salesforce",
-    "n8n_node_type": "n8n-nodes-base.salesforce",
     "display_name": "Salesforce",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -12763,7 +12303,6 @@
   },
   {
     "integration_id": "salesforce_trigger",
-    "n8n_node_type": "n8n-nodes-base.salesforceTrigger",
     "display_name": "Salesforce Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -12804,7 +12343,6 @@
   },
   {
     "integration_id": "salesmate",
-    "n8n_node_type": "n8n-nodes-base.salesmate",
     "display_name": "Salesmate",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -12833,7 +12371,6 @@
   },
   {
     "integration_id": "sap",
-    "n8n_node_type": "flowsmith-connector.sap",
     "display_name": "SAP S/4HANA",
     "category": "finance",
     "trigger_or_action": "action",
@@ -12868,7 +12405,6 @@
   },
   {
     "integration_id": "schedule",
-    "n8n_node_type": "flowsmith-connector.schedule",
     "display_name": "Schedule Connector",
     "category": "schedule",
     "trigger_or_action": "trigger",
@@ -12898,7 +12434,6 @@
   },
   {
     "integration_id": "schedule",
-    "n8n_node_type": "flowsmith-node.schedule",
     "display_name": "Schedule Trigger",
     "category": "Triggers",
     "trigger_or_action": "action",
@@ -12920,7 +12455,6 @@
   },
   {
     "integration_id": "schedule_trigger",
-    "n8n_node_type": "n8n-nodes-base.scheduleTrigger",
     "display_name": "Schedule Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -12950,7 +12484,6 @@
   },
   {
     "integration_id": "sea_table",
-    "n8n_node_type": "n8n-nodes-base.seaTable",
     "display_name": "SeaTable",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -12983,7 +12516,6 @@
   },
   {
     "integration_id": "sea_table_trigger",
-    "n8n_node_type": "n8n-nodes-base.seaTableTrigger",
     "display_name": "SeaTable Trigger",
     "category": "Data & Storage",
     "trigger_or_action": "trigger",
@@ -13016,7 +12548,6 @@
   },
   {
     "integration_id": "security_scorecard",
-    "n8n_node_type": "n8n-nodes-base.securityScorecard",
     "display_name": "SecurityScorecard",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -13046,7 +12577,6 @@
   },
   {
     "integration_id": "segment",
-    "n8n_node_type": "n8n-nodes-base.segment",
     "display_name": "Segment",
     "category": "Analytics",
     "trigger_or_action": "action",
@@ -13077,7 +12607,6 @@
   },
   {
     "integration_id": "send_email",
-    "n8n_node_type": "flowsmith-node.send_email",
     "display_name": "Send Email",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -13101,7 +12630,6 @@
   },
   {
     "integration_id": "send_grid",
-    "n8n_node_type": "n8n-nodes-base.sendGrid",
     "display_name": "SendGrid",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -13130,7 +12658,6 @@
   },
   {
     "integration_id": "sendgrid",
-    "n8n_node_type": "flowsmith-connector.sendgrid",
     "display_name": "Twilio SendGrid",
     "category": "marketing",
     "trigger_or_action": "action",
@@ -13163,7 +12690,6 @@
   },
   {
     "integration_id": "sendy",
-    "n8n_node_type": "n8n-nodes-base.sendy",
     "display_name": "Sendy",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -13192,7 +12718,6 @@
   },
   {
     "integration_id": "sentry",
-    "n8n_node_type": "flowsmith-connector.sentry",
     "display_name": "Sentry",
     "category": "developer",
     "trigger_or_action": "action",
@@ -13224,7 +12749,6 @@
   },
   {
     "integration_id": "sentry_io",
-    "n8n_node_type": "n8n-nodes-base.sentryIo",
     "display_name": "Sentry.io",
     "category": "Development",
     "trigger_or_action": "action",
@@ -13257,7 +12781,6 @@
   },
   {
     "integration_id": "service_now",
-    "n8n_node_type": "n8n-nodes-base.serviceNow",
     "display_name": "ServiceNow",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -13288,7 +12811,6 @@
   },
   {
     "integration_id": "servicenow",
-    "n8n_node_type": "flowsmith-connector.servicenow",
     "display_name": "ServiceNow",
     "category": "productivity",
     "trigger_or_action": "action",
@@ -13322,7 +12844,6 @@
   },
   {
     "integration_id": "set",
-    "n8n_node_type": "n8n-nodes-base.set",
     "display_name": "Set",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -13352,7 +12873,6 @@
   },
   {
     "integration_id": "set_data",
-    "n8n_node_type": "flowsmith-node.set_data",
     "display_name": "Set / Edit Data",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -13374,7 +12894,6 @@
   },
   {
     "integration_id": "set_variable",
-    "n8n_node_type": "flowsmith-node.set_variable",
     "display_name": "Set Variable",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -13396,7 +12915,6 @@
   },
   {
     "integration_id": "sftp_trigger",
-    "n8n_node_type": "flowsmith-node.sftp_trigger",
     "display_name": "SFTP Trigger",
     "category": "Triggers",
     "trigger_or_action": "trigger",
@@ -13420,7 +12938,6 @@
   },
   {
     "integration_id": "shopify",
-    "n8n_node_type": "n8n-nodes-base.shopify",
     "display_name": "Shopify",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -13454,7 +12971,6 @@
   },
   {
     "integration_id": "shopify_trigger",
-    "n8n_node_type": "n8n-nodes-base.shopifyTrigger",
     "display_name": "Shopify Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -13488,7 +13004,6 @@
   },
   {
     "integration_id": "signl4",
-    "n8n_node_type": "n8n-nodes-base.signl4",
     "display_name": "SIGNL4",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -13522,7 +13037,6 @@
   },
   {
     "integration_id": "simulate",
-    "n8n_node_type": "n8n-nodes-base.simulate",
     "display_name": "Simulate",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -13552,7 +13066,6 @@
   },
   {
     "integration_id": "simulate_trigger",
-    "n8n_node_type": "n8n-nodes-base.simulateTrigger",
     "display_name": "Simulate Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -13582,7 +13095,6 @@
   },
   {
     "integration_id": "slack",
-    "n8n_node_type": "n8n-nodes-base.slack",
     "display_name": "Slack",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -13613,7 +13125,6 @@
   },
   {
     "integration_id": "slack_trigger",
-    "n8n_node_type": "n8n-nodes-base.slackTrigger",
     "display_name": "Slack Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -13644,7 +13155,6 @@
   },
   {
     "integration_id": "sms77",
-    "n8n_node_type": "n8n-nodes-base.sms77",
     "display_name": "seven",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -13675,7 +13185,6 @@
   },
   {
     "integration_id": "snowflake",
-    "n8n_node_type": "n8n-nodes-base.snowflake",
     "display_name": "Snowflake",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -13709,7 +13218,6 @@
   },
   {
     "integration_id": "soap_request",
-    "n8n_node_type": "flowsmith-node.soap_request",
     "display_name": "SOAP Request",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -13733,7 +13241,6 @@
   },
   {
     "integration_id": "sort",
-    "n8n_node_type": "n8n-nodes-base.sort",
     "display_name": "Sort",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -13762,7 +13269,6 @@
   },
   {
     "integration_id": "split",
-    "n8n_node_type": "flowsmith-node.split",
     "display_name": "Split Out",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -13784,7 +13290,6 @@
   },
   {
     "integration_id": "split_in_batches",
-    "n8n_node_type": "n8n-nodes-base.splitInBatches",
     "display_name": "Split In Batches",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -13814,7 +13319,6 @@
   },
   {
     "integration_id": "split_out",
-    "n8n_node_type": "n8n-nodes-base.splitOut",
     "display_name": "Split Out",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -13843,7 +13347,6 @@
   },
   {
     "integration_id": "splunk",
-    "n8n_node_type": "n8n-nodes-base.splunk",
     "display_name": "Splunk",
     "category": "Development",
     "trigger_or_action": "action",
@@ -13873,7 +13376,6 @@
   },
   {
     "integration_id": "spotify",
-    "n8n_node_type": "n8n-nodes-base.spotify",
     "display_name": "Spotify",
     "category": "Miscellaneous",
     "trigger_or_action": "action",
@@ -13924,7 +13426,6 @@
   },
   {
     "integration_id": "spreadsheet_file",
-    "n8n_node_type": "n8n-nodes-base.spreadsheetFile",
     "display_name": "Spreadsheet File",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -13957,7 +13458,6 @@
   },
   {
     "integration_id": "sqlite",
-    "n8n_node_type": "flowsmith-connector.sqlite",
     "display_name": "SQLite",
     "category": "database",
     "trigger_or_action": "action",
@@ -13991,7 +13491,6 @@
   },
   {
     "integration_id": "sse_trigger",
-    "n8n_node_type": "n8n-nodes-base.sseTrigger",
     "display_name": "SSE Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -14020,7 +13519,6 @@
   },
   {
     "integration_id": "ssh",
-    "n8n_node_type": "n8n-nodes-base.ssh",
     "display_name": "SSH",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14054,7 +13552,6 @@
   },
   {
     "integration_id": "stackby",
-    "n8n_node_type": "n8n-nodes-base.stackby",
     "display_name": "Stackby",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -14088,7 +13585,6 @@
   },
   {
     "integration_id": "sticky_note",
-    "n8n_node_type": "n8n-nodes-base.stickyNote",
     "display_name": "Sticky Note",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14119,7 +13615,6 @@
   },
   {
     "integration_id": "stop_and_error",
-    "n8n_node_type": "n8n-nodes-base.stopAndError",
     "display_name": "Stop and Error",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14148,7 +13643,6 @@
   },
   {
     "integration_id": "storyblok",
-    "n8n_node_type": "n8n-nodes-base.storyblok",
     "display_name": "Storyblok",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -14182,7 +13676,6 @@
   },
   {
     "integration_id": "strapi",
-    "n8n_node_type": "n8n-nodes-base.strapi",
     "display_name": "Strapi",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -14216,7 +13709,6 @@
   },
   {
     "integration_id": "strava",
-    "n8n_node_type": "n8n-nodes-base.strava",
     "display_name": "Strava",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -14245,7 +13737,6 @@
   },
   {
     "integration_id": "strava_trigger",
-    "n8n_node_type": "n8n-nodes-base.stravaTrigger",
     "display_name": "Strava Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -14274,7 +13765,6 @@
   },
   {
     "integration_id": "string_tools",
-    "n8n_node_type": "flowsmith-node.string_tools",
     "display_name": "String Tools",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -14296,7 +13786,6 @@
   },
   {
     "integration_id": "stripe",
-    "n8n_node_type": "n8n-nodes-base.stripe",
     "display_name": "Stripe",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -14328,7 +13817,6 @@
   },
   {
     "integration_id": "stripe_trigger",
-    "n8n_node_type": "n8n-nodes-base.stripeTrigger",
     "display_name": "Stripe Trigger",
     "category": "Finance & Accounting",
     "trigger_or_action": "trigger",
@@ -14361,7 +13849,6 @@
   },
   {
     "integration_id": "sub_workflow",
-    "n8n_node_type": "flowsmith-node.sub_workflow",
     "display_name": "Execute Sub-workflow",
     "category": "Flow",
     "trigger_or_action": "action",
@@ -14383,7 +13870,6 @@
   },
   {
     "integration_id": "summarize",
-    "n8n_node_type": "n8n-nodes-base.summarize",
     "display_name": "Summarize",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14413,7 +13899,6 @@
   },
   {
     "integration_id": "supabase",
-    "n8n_node_type": "n8n-nodes-base.supabase",
     "display_name": "Supabase",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -14447,7 +13932,6 @@
   },
   {
     "integration_id": "survey_monkey_trigger",
-    "n8n_node_type": "n8n-nodes-base.surveyMonkeyTrigger",
     "display_name": "SurveyMonkey Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -14489,7 +13973,6 @@
   },
   {
     "integration_id": "switch",
-    "n8n_node_type": "n8n-nodes-base.switch",
     "display_name": "Switch",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14519,7 +14002,6 @@
   },
   {
     "integration_id": "syncro_msp",
-    "n8n_node_type": "n8n-nodes-base.syncroMsp",
     "display_name": "SyncroMSP",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -14549,7 +14031,6 @@
   },
   {
     "integration_id": "taiga",
-    "n8n_node_type": "n8n-nodes-base.taiga",
     "display_name": "Taiga",
     "category": "Development",
     "trigger_or_action": "action",
@@ -14578,7 +14059,6 @@
   },
   {
     "integration_id": "taiga_trigger",
-    "n8n_node_type": "n8n-nodes-base.taigaTrigger",
     "display_name": "Taiga Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -14609,7 +14089,6 @@
   },
   {
     "integration_id": "tapfiliate",
-    "n8n_node_type": "n8n-nodes-base.tapfiliate",
     "display_name": "Tapfiliate",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -14638,7 +14117,6 @@
   },
   {
     "integration_id": "telegram",
-    "n8n_node_type": "n8n-nodes-base.telegram",
     "display_name": "Telegram",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -14680,7 +14158,6 @@
   },
   {
     "integration_id": "telegram_trigger",
-    "n8n_node_type": "n8n-nodes-base.telegramTrigger",
     "display_name": "Telegram Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -14709,7 +14186,6 @@
   },
   {
     "integration_id": "text_splitter",
-    "n8n_node_type": "flowsmith-node.text_splitter",
     "display_name": "Text Splitter",
     "category": "AI",
     "trigger_or_action": "action",
@@ -14731,7 +14207,6 @@
   },
   {
     "integration_id": "the_hive",
-    "n8n_node_type": "n8n-nodes-base.theHive",
     "display_name": "TheHive",
     "category": "Development",
     "trigger_or_action": "action",
@@ -14772,7 +14247,6 @@
   },
   {
     "integration_id": "the_hive_project",
-    "n8n_node_type": "n8n-nodes-base.theHiveProject",
     "display_name": "TheHiveProject",
     "category": "Development",
     "trigger_or_action": "action",
@@ -14802,7 +14276,6 @@
   },
   {
     "integration_id": "the_hive_project_trigger",
-    "n8n_node_type": "n8n-nodes-base.theHiveProjectTrigger",
     "display_name": "TheHive 5 Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -14845,7 +14318,6 @@
   },
   {
     "integration_id": "the_hive_trigger",
-    "n8n_node_type": "n8n-nodes-base.theHiveTrigger",
     "display_name": "TheHive Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -14875,7 +14347,6 @@
   },
   {
     "integration_id": "time_saved",
-    "n8n_node_type": "n8n-nodes-base.timeSaved",
     "display_name": "Track Time Saved",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -14906,7 +14377,6 @@
   },
   {
     "integration_id": "timescale_db",
-    "n8n_node_type": "n8n-nodes-base.timescaleDb",
     "display_name": "TimescaleDB",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -14940,7 +14410,6 @@
   },
   {
     "integration_id": "todoist",
-    "n8n_node_type": "n8n-nodes-base.todoist",
     "display_name": "Todoist",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -14975,7 +14444,6 @@
   },
   {
     "integration_id": "toggl_trigger",
-    "n8n_node_type": "n8n-nodes-base.togglTrigger",
     "display_name": "Toggl Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -15004,7 +14472,6 @@
   },
   {
     "integration_id": "token_fetch",
-    "n8n_node_type": "flowsmith-node.token_fetch",
     "display_name": "Token Fetch",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -15026,7 +14493,6 @@
   },
   {
     "integration_id": "token_manager",
-    "n8n_node_type": "flowsmith-node.token_manager",
     "display_name": "Token Manager",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -15048,7 +14514,6 @@
   },
   {
     "integration_id": "token_store",
-    "n8n_node_type": "flowsmith-node.token_store",
     "display_name": "Token Store",
     "category": "Actions",
     "trigger_or_action": "action",
@@ -15070,7 +14535,6 @@
   },
   {
     "integration_id": "totp",
-    "n8n_node_type": "n8n-nodes-base.totp",
     "display_name": "TOTP",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -15099,7 +14563,6 @@
   },
   {
     "integration_id": "travis_ci",
-    "n8n_node_type": "n8n-nodes-base.travisCi",
     "display_name": "TravisCI",
     "category": "Development",
     "trigger_or_action": "action",
@@ -15128,7 +14591,6 @@
   },
   {
     "integration_id": "trello",
-    "n8n_node_type": "n8n-nodes-base.trello",
     "display_name": "Trello",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -15161,7 +14623,6 @@
   },
   {
     "integration_id": "trello_trigger",
-    "n8n_node_type": "n8n-nodes-base.trelloTrigger",
     "display_name": "Trello Trigger",
     "category": "Productivity",
     "trigger_or_action": "trigger",
@@ -15195,7 +14656,6 @@
   },
   {
     "integration_id": "twake",
-    "n8n_node_type": "n8n-nodes-base.twake",
     "display_name": "Twake",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -15227,7 +14687,6 @@
   },
   {
     "integration_id": "twilio",
-    "n8n_node_type": "n8n-nodes-base.twilio",
     "display_name": "Twilio",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15261,7 +14720,6 @@
   },
   {
     "integration_id": "twilio_trigger",
-    "n8n_node_type": "n8n-nodes-base.twilioTrigger",
     "display_name": "Twilio Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -15292,7 +14750,6 @@
   },
   {
     "integration_id": "twist",
-    "n8n_node_type": "n8n-nodes-base.twist",
     "display_name": "Twist",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15321,7 +14778,6 @@
   },
   {
     "integration_id": "twitter",
-    "n8n_node_type": "n8n-nodes-base.twitter",
     "display_name": "X (Formerly Twitter)",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -15351,7 +14807,6 @@
   },
   {
     "integration_id": "typeform",
-    "n8n_node_type": "flowsmith-connector.typeform",
     "display_name": "Typeform",
     "category": "marketing",
     "trigger_or_action": "action",
@@ -15385,7 +14840,6 @@
   },
   {
     "integration_id": "typeform_trigger",
-    "n8n_node_type": "n8n-nodes-base.typeformTrigger",
     "display_name": "Typeform Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -15419,7 +14873,6 @@
   },
   {
     "integration_id": "u_proc",
-    "n8n_node_type": "n8n-nodes-base.uproc",
     "display_name": "uProc",
     "category": "Data & Storage",
     "trigger_or_action": "action",
@@ -15451,7 +14904,6 @@
   },
   {
     "integration_id": "unleashed_software",
-    "n8n_node_type": "n8n-nodes-base.unleashedSoftware",
     "display_name": "Unleashed Software",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -15480,7 +14932,6 @@
   },
   {
     "integration_id": "uplead",
-    "n8n_node_type": "n8n-nodes-base.uplead",
     "display_name": "Uplead",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -15510,7 +14961,6 @@
   },
   {
     "integration_id": "uptime_robot",
-    "n8n_node_type": "n8n-nodes-base.uptimeRobot",
     "display_name": "UptimeRobot",
     "category": "Development",
     "trigger_or_action": "action",
@@ -15539,7 +14989,6 @@
   },
   {
     "integration_id": "url_scan_io",
-    "n8n_node_type": "n8n-nodes-base.urlScanIo",
     "display_name": "urlscan.io",
     "category": "Development",
     "trigger_or_action": "action",
@@ -15568,7 +15017,6 @@
   },
   {
     "integration_id": "venafi_tls_protect_cloud",
-    "n8n_node_type": "n8n-nodes-base.venafiTlsProtectCloud",
     "display_name": "Venafi TLS Protect Cloud",
     "category": "Development",
     "trigger_or_action": "action",
@@ -15597,7 +15045,6 @@
   },
   {
     "integration_id": "venafi_tls_protect_cloud_trigger",
-    "n8n_node_type": "n8n-nodes-base.venafiTlsProtectCloudTrigger",
     "display_name": "Venafi TLS Protect Cloud Trigger",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -15626,7 +15073,6 @@
   },
   {
     "integration_id": "venafi_tls_protect_datacenter",
-    "n8n_node_type": "n8n-nodes-base.venafiTlsProtectDatacenter",
     "display_name": "Venafi TLS Protect Datacenter",
     "category": "Development",
     "trigger_or_action": "action",
@@ -15655,7 +15101,6 @@
   },
   {
     "integration_id": "vero",
-    "n8n_node_type": "n8n-nodes-base.vero",
     "display_name": "Vero",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15685,7 +15130,6 @@
   },
   {
     "integration_id": "vonage",
-    "n8n_node_type": "n8n-nodes-base.vonage",
     "display_name": "Vonage",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15714,7 +15158,6 @@
   },
   {
     "integration_id": "wait",
-    "n8n_node_type": "n8n-nodes-base.wait",
     "display_name": "Wait Amount",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -15747,7 +15190,6 @@
   },
   {
     "integration_id": "webflow",
-    "n8n_node_type": "n8n-nodes-base.webflow",
     "display_name": "Webflow",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -15777,7 +15219,6 @@
   },
   {
     "integration_id": "webflow_trigger",
-    "n8n_node_type": "n8n-nodes-base.webflowTrigger",
     "display_name": "Webflow Trigger",
     "category": "Marketing",
     "trigger_or_action": "trigger",
@@ -15807,7 +15248,6 @@
   },
   {
     "integration_id": "webhook",
-    "n8n_node_type": "n8n-nodes-base.webhook",
     "display_name": "Webhook",
     "category": "Development",
     "trigger_or_action": "trigger",
@@ -15837,7 +15277,6 @@
   },
   {
     "integration_id": "websocket",
-    "n8n_node_type": "flowsmith-node.websocket",
     "display_name": "WebSocket",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15859,7 +15298,6 @@
   },
   {
     "integration_id": "wekan",
-    "n8n_node_type": "n8n-nodes-base.wekan",
     "display_name": "Wekan",
     "category": "Productivity",
     "trigger_or_action": "action",
@@ -15888,7 +15326,6 @@
   },
   {
     "integration_id": "whats_app",
-    "n8n_node_type": "n8n-nodes-base.whatsApp",
     "display_name": "WhatsApp Business Cloud",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -15918,7 +15355,6 @@
   },
   {
     "integration_id": "whats_app_trigger",
-    "n8n_node_type": "n8n-nodes-base.whatsAppTrigger",
     "display_name": "WhatsApp Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -15948,7 +15384,6 @@
   },
   {
     "integration_id": "whatsapp",
-    "n8n_node_type": "flowsmith-connector.whatsapp",
     "display_name": "WhatsApp",
     "category": "communication",
     "trigger_or_action": "action",
@@ -15980,7 +15415,6 @@
   },
   {
     "integration_id": "wise",
-    "n8n_node_type": "n8n-nodes-base.wise",
     "display_name": "Wise",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -16009,7 +15443,6 @@
   },
   {
     "integration_id": "wise_trigger",
-    "n8n_node_type": "n8n-nodes-base.wiseTrigger",
     "display_name": "Wise Trigger",
     "category": "Finance & Accounting",
     "trigger_or_action": "trigger",
@@ -16043,7 +15476,6 @@
   },
   {
     "integration_id": "woo_commerce",
-    "n8n_node_type": "n8n-nodes-base.wooCommerce",
     "display_name": "WooCommerce",
     "category": "Sales",
     "trigger_or_action": "action",
@@ -16072,7 +15504,6 @@
   },
   {
     "integration_id": "woo_commerce_trigger",
-    "n8n_node_type": "n8n-nodes-base.wooCommerceTrigger",
     "display_name": "WooCommerce Trigger",
     "category": "Sales",
     "trigger_or_action": "trigger",
@@ -16102,7 +15533,6 @@
   },
   {
     "integration_id": "wordpress",
-    "n8n_node_type": "n8n-nodes-base.wordpress",
     "display_name": "Wordpress",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -16133,7 +15563,6 @@
   },
   {
     "integration_id": "workable_trigger",
-    "n8n_node_type": "n8n-nodes-base.workableTrigger",
     "display_name": "Workable Trigger",
     "category": "Miscellaneous",
     "trigger_or_action": "trigger",
@@ -16162,7 +15591,6 @@
   },
   {
     "integration_id": "workday",
-    "n8n_node_type": "flowsmith-connector.workday",
     "display_name": "Workday",
     "category": "crm",
     "trigger_or_action": "action",
@@ -16197,7 +15625,6 @@
   },
   {
     "integration_id": "workflow_trigger",
-    "n8n_node_type": "n8n-nodes-base.WorkflowTrigger",
     "display_name": "Workflow Trigger",
     "category": "Core Nodes",
     "trigger_or_action": "trigger",
@@ -16227,7 +15654,6 @@
   },
   {
     "integration_id": "write_binary_file",
-    "n8n_node_type": "n8n-nodes-base.writeBinaryFile",
     "display_name": "Write Binary File",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -16257,7 +15683,6 @@
   },
   {
     "integration_id": "wufoo_trigger",
-    "n8n_node_type": "n8n-nodes-base.wufooTrigger",
     "display_name": "Wufoo Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -16287,7 +15712,6 @@
   },
   {
     "integration_id": "xero",
-    "n8n_node_type": "n8n-nodes-base.xero",
     "display_name": "Xero",
     "category": "Finance & Accounting",
     "trigger_or_action": "action",
@@ -16320,7 +15744,6 @@
   },
   {
     "integration_id": "xml",
-    "n8n_node_type": "n8n-nodes-base.xml",
     "display_name": "XML",
     "category": "Core Nodes",
     "trigger_or_action": "action",
@@ -16351,7 +15774,6 @@
   },
   {
     "integration_id": "xml_ops",
-    "n8n_node_type": "flowsmith-node.xml_ops",
     "display_name": "XML",
     "category": "Transform",
     "trigger_or_action": "action",
@@ -16373,7 +15795,6 @@
   },
   {
     "integration_id": "you_tube",
-    "n8n_node_type": "n8n-nodes-base.youTube",
     "display_name": "YouTube",
     "category": "Marketing",
     "trigger_or_action": "action",
@@ -16402,7 +15823,6 @@
   },
   {
     "integration_id": "yourls",
-    "n8n_node_type": "n8n-nodes-base.yourls",
     "display_name": "Yourls",
     "category": "Utility",
     "trigger_or_action": "action",
@@ -16431,7 +15851,6 @@
   },
   {
     "integration_id": "zammad",
-    "n8n_node_type": "n8n-nodes-base.zammad",
     "display_name": "Zammad",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -16462,7 +15881,6 @@
   },
   {
     "integration_id": "zendesk",
-    "n8n_node_type": "n8n-nodes-base.zendesk",
     "display_name": "Zendesk",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -16496,7 +15914,6 @@
   },
   {
     "integration_id": "zendesk_trigger",
-    "n8n_node_type": "n8n-nodes-base.zendeskTrigger",
     "display_name": "Zendesk Trigger",
     "category": "Communication",
     "trigger_or_action": "trigger",
@@ -16531,7 +15948,6 @@
   },
   {
     "integration_id": "zoho_crm",
-    "n8n_node_type": "n8n-nodes-base.zohoCrm",
     "display_name": "Zoho CRM",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -16564,7 +15980,6 @@
   },
   {
     "integration_id": "zoom",
-    "n8n_node_type": "n8n-nodes-base.zoom",
     "display_name": "Zoom",
     "category": "Communication",
     "trigger_or_action": "action",
@@ -16597,7 +16012,6 @@
   },
   {
     "integration_id": "zulip",
-    "n8n_node_type": "n8n-nodes-base.zulip",
     "display_name": "Zulip",
     "category": "Communication",
     "trigger_or_action": "action",
