@@ -558,7 +558,7 @@ export default function DynamicNodeConfigPanel({
 
         {mainFields.length === 0 && (
           <div style={{ padding: '16px 0', textAlign: 'center', color: 'var(--muted, #64748b)', fontSize: '12px' }}>
-            No additional parameters required for this operation.
+            No required parameters for this operation. Optional request settings are under Advanced Options.
           </div>
         )}
       </div>
