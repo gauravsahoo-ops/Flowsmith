@@ -64,7 +64,9 @@ def list_connectors(
     hidden = _hidden_connector_keys(db, user)
     definitions = [
         d for d in registry.list_definitions()
-        if not is_hidden_in_catalog(d.connector_key) and d.connector_key not in hidden
+        if not is_hidden_in_catalog(d.connector_key)
+        and d.connector_key not in hidden
+        and d.metadata.get("implementation") not in ("native_alias", "native_trigger")
     ]
     return ok(
         [

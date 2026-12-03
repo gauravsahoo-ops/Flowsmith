@@ -1,4 +1,4 @@
-"""Tests for per-user branding and white-labeling."""
+"""Tests for tenant branding and white-labeling."""
 
 from tests.test_api.conftest import auth_headers, move_user_to_org, register
 
@@ -11,7 +11,7 @@ def test_get_branding_public_default(client):
     assert "primary_color" in data
 
 
-def test_update_branding_is_user_scoped(client):
+def test_update_branding_is_tenant_scoped(client):
     user_data = register(client)
     headers = auth_headers(user_data["token"])
 
@@ -83,7 +83,7 @@ def test_new_user_does_not_see_another_users_branding(client):
     assert other.json()["data"]["primary_color"] == "#10b981"
 
 
-def test_branding_is_private_even_inside_the_same_organization(client):
+def test_branding_is_shared_across_the_tenant_and_members_cannot_change_it(client):
     first = register(client, "brand-org-owner@example.com", "Password123!")
     second = register(client, "brand-org-member@example.com", "Password123!")
     move_user_to_org(
@@ -97,8 +97,17 @@ def test_branding_is_private_even_inside_the_same_organization(client):
     )
     assert resp.status_code == 200, resp.text
 
+    # Branding belongs to the tenant: every member sees the tenant brand.
     first_brand = client.get("/api/branding/me", headers=auth_headers(first["token"]))
     second_brand = client.get("/api/branding/me", headers=auth_headers(second["token"]))
     assert first_brand.json()["data"]["app_name"] == "First Account Brand"
-    assert second_brand.json()["data"]["app_name"] == "Flowsmith"
-    assert second_brand.json()["data"]["primary_color"] == "#10b981"
+    assert second_brand.json()["data"]["app_name"] == "First Account Brand"
+    assert second_brand.json()["data"]["primary_color"] == "#f59e0b"
+
+    # Only a tenant admin may change the tenant brand.
+    forbidden = client.put(
+        "/api/branding",
+        json={"app_name": "Member Override"},
+        headers=auth_headers(second["token"]),
+    )
+    assert forbidden.status_code == 403

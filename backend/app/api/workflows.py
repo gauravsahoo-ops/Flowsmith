@@ -597,7 +597,14 @@ def update_workflow(
     rec.name = workflow.name
     rec.description = workflow.settings.get("description", "")
     rec.version = new_version
-    rec.data = workflow.model_dump(mode="json")
+    latest_data = workflow.model_dump(mode="json")
+    # Runtime static data belongs to the workflow record, not the editor
+    # document. A normal save replaces the document; preserve the node-owned
+    # static store so execution_data survives editor saves.
+    existing_static = (rec.data or {}).get("static_data")
+    if isinstance(existing_static, dict) and existing_static:
+        latest_data["static_data"] = existing_static
+    rec.data = latest_data
     db.commit()
     db.refresh(rec)
     log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
@@ -1265,6 +1272,9 @@ def rollback_workflow(
     rec.name = ver.data.get("name", "")
     rec.description = rolled_back_data.get("settings", {}).get("description", "")
     rec.version = new_version
+    existing_static = (rec.data or {}).get("static_data")
+    if isinstance(existing_static, dict) and existing_static:
+        rolled_back_data["static_data"] = existing_static
     rec.data = rolled_back_data
     db.commit()
     db.refresh(rec)

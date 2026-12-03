@@ -8,7 +8,7 @@
 # - Managed Redis 7 (TLS/auth, AOF, noeviction)
 # - RWX storage class for /app/backend/data (EFS / Filestore / Azure Files)
 # - External Secret containing DATABASE_URL, REDIS_URL, JWT_SECRET,
-#   CREDENTIALS_ENCRYPTION_KEY, REGISTRATION_BOOTSTRAP_TOKEN
+#   CREDENTIALS_ENCRYPTION_KEY, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD
 # - TLS certificate / cert-manager or cloud load-balancer certificate
 #
 # This file intentionally keeps OBJECT_STORE_BACKEND=local. The application's

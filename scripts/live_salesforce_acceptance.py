@@ -102,6 +102,11 @@ def load_sf_credentials() -> dict[str, str]:
             "(refresh-token grant), or SF_ACCEPTANCE_ACCESS_TOKEN with "
             "SF_ACCEPTANCE_ACCESS_TOKEN_EXPIRES_AT."
         )
+    raw_expires = (values.get("SF_ACCEPTANCE_ACCESS_TOKEN_EXPIRES_AT", "") or "").strip()
+    try:
+        expires_at = float(raw_expires) if raw_expires else 0.0
+    except ValueError:
+        expires_at = 0.0
     return {
         "instance_url": values.get("SF_ACCEPTANCE_INSTANCE_URL", "https://login.salesforce.com"),
         "login_url": values.get("SF_ACCEPTANCE_LOGIN_URL", ""),
@@ -111,7 +116,7 @@ def load_sf_credentials() -> dict[str, str]:
         "password": values.get("SF_ACCEPTANCE_PASSWORD", ""),
         "refresh_token": values.get("SF_ACCEPTANCE_REFRESH_TOKEN", ""),
         "access_token": values.get("SF_ACCEPTANCE_ACCESS_TOKEN", ""),
-        "expires_at": values.get("SF_ACCEPTANCE_ACCESS_TOKEN_EXPIRES_AT", ""),
+        "expires_at": expires_at,
         "api_version": values.get("SF_ACCEPTANCE_API_VERSION", API_VERSION),
     }
 
@@ -223,7 +228,16 @@ def _server_env(tmpdir: Path) -> tuple[dict[str, str], str]:
         "HOST": "127.0.0.1",
         "PORT": str(PORT),
         "SERVE_FRONTEND": "false",
+        # Keep the harness fully isolated from the running app: the shared
+        # Redis queue would let the app worker consume harness jobs and update
+        # the wrong database, leaving the harness execution stuck until its
+        # 180s timeout. The DB queue + embedded consumer stay in this process.
+        "QUEUE_BACKEND": "db",
+        "REDIS_URL": "",
+        "REDIS_PASSWORD": "",
         "QUEUE_EMBEDDED_CONSUMER": "true",
+        "APP_ENV": "development",
+        "RUN_MIGRATIONS_ON_STARTUP": "false",
         "LOG_LEVEL": "warning",
     })
     # SSRF escape hatch settings from the parent process are already inherited
@@ -913,7 +927,10 @@ def print_results(results: Results) -> None:
 
 
 async def main() -> int:
+    global PASSWORD
     sys.path.insert(0, str(BACKEND))  # runner-side `app.*` imports (org verification)
+    if not PASSWORD:
+        PASSWORD = load_env_file(CREDS_FILE).get("SF_ACCEPTANCE_APP_PASSWORD", "")
     creds = load_sf_credentials()
     if port_in_use(PORT):
         print(

@@ -111,7 +111,9 @@ function AuthenticatedRoutes({ onLogout, user }) {
   const role = user?.role === 'member' ? 'staff' : (user?.role || 'staff')
   const isStaff = role === 'staff'
   const isSuperadmin = role === 'superadmin'
-  const isTenantAdmin = role === 'admin'
+  // A legacy personal-organization admin is not a tenant admin. Keep the
+  // Staff page hidden unless the account actually belongs to a tenant.
+  const isTenantAdmin = role === 'admin' && Boolean(user?.tenant)
 
   return (
     <>

@@ -15,6 +15,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import (
     Organization,
     OrganizationMember,
@@ -112,10 +113,33 @@ def is_organization_admin(db: Session, user: User) -> bool:
     if not org_id:
         return False
     org = db.get(Organization, org_id)
-    # Personal organizations are bookkeeping, never an admin boundary.
-    if org is None or org.is_personal:
+    if org is None:
+        return False
+    # Personal organizations are not tenants and never grant tenant access.
+    # In self-service installations they keep the legacy single-account admin
+    # boundary so existing standalone accounts remain usable; production
+    # disables self-service registration and blocks tenantless logins.
+    if org.is_personal and not get_settings().allow_self_service_registration:
         return False
     return bool(organization_roles(db, user) & ORG_ADMIN_ROLES)
+
+
+def _tenant_admin_org_id(db: Session, user: User) -> str | None:
+    """Return the user's real tenant id when they are its administrator.
+
+    Personal organizations are intentionally excluded: in self-service
+    installations every account owns one, and it must not behave like a
+    tenant-wide grant for shared workflows or workspaces.
+    """
+    if is_superadmin(user):
+        return None
+    org_id = user_organization_id(db, user)
+    if not org_id or not is_organization_admin(db, user):
+        return None
+    org = db.get(Organization, org_id)
+    if org is None or org.is_personal:
+        return None
+    return org_id
 
 
 def require_organization_admin(db: Session, user: User) -> str:
@@ -206,9 +230,8 @@ def workspace_can_view(db: Session, ws_id: str, user_id: int) -> bool:
     actor = db.get(User, user_id)
     if actor is not None and is_superadmin(actor):
         return True
-    if actor is not None and is_organization_admin(db, actor):
-        if user_organization_id(db, actor) == ws.organization_id:
-            return True
+    if actor is not None and _tenant_admin_org_id(db, actor) == ws.organization_id:
+        return True
     if ws.creator_id == user_id:
         return True
     member = db.scalar(
@@ -243,9 +266,8 @@ def workspace_can_edit(db: Session, ws_id: str, user_id: int) -> bool:
     actor = db.get(User, user_id)
     if actor is not None and is_superadmin(actor):
         return True
-    if actor is not None and is_organization_admin(db, actor):
-        if user_organization_id(db, actor) == ws.organization_id:
-            return True
+    if actor is not None and _tenant_admin_org_id(db, actor) == ws.organization_id:
+        return True
     if ws.creator_id == user_id:
         return True
     member = db.scalar(
@@ -299,8 +321,8 @@ def get_permission(db: Session, workflow_id: str, user: User) -> str | None:
         return None
     if is_superadmin(user):
         return "owner"
-    org_id = user_organization_id(db, user)
-    if org_id and is_organization_admin(db, user) and _workflow_in_tenant(db, rec, org_id):
+    org_id = _tenant_admin_org_id(db, user)
+    if org_id and _workflow_in_tenant(db, rec, org_id):
         return "owner"
     if rec.user_id == user.id:
         return "owner"
@@ -359,8 +381,8 @@ def owned_ids(db: Session, user: User) -> set[str]:
                 select(WorkflowRecord.id).where(WorkflowRecord.deleted_at.is_(None))
             ).all()
         )
-    org_id = user_organization_id(db, user)
-    if org_id and is_organization_admin(db, user):
+    org_id = _tenant_admin_org_id(db, user)
+    if org_id:
         return _tenant_workflow_ids(db, org_id)
     return set(
         db.scalars(
@@ -376,8 +398,7 @@ def accessible_ids(db: Session, user: User) -> set[str]:
     """Ids of all workflows the user owns or can view (deleted excluded)."""
     if is_superadmin(user):
         return owned_ids(db, user)
-    org_id = user_organization_id(db, user)
-    if org_id and is_organization_admin(db, user):
+    if _tenant_admin_org_id(db, user):
         return owned_ids(db, user)
     owned = set(
         db.scalars(
@@ -405,8 +426,7 @@ def editable_ids(db: Session, user: User) -> set[str]:
     """Ids the user may edit (owner or edit share, deleted excluded)."""
     if is_superadmin(user):
         return accessible_ids(db, user)
-    org_id = user_organization_id(db, user)
-    if org_id and is_organization_admin(db, user):
+    if _tenant_admin_org_id(db, user):
         return accessible_ids(db, user)
     owned = set(
         db.scalars(
@@ -438,9 +458,9 @@ def batch_permissions(db: Session, workflow_ids: set[str], user: User) -> dict[s
         return {}
     if is_superadmin(user):
         return {workflow_id: "owner" for workflow_id in workflow_ids}
-    org_id = user_organization_id(db, user)
+    org_id = _tenant_admin_org_id(db, user)
     tenant_ids: set[str] = set()
-    if org_id and is_organization_admin(db, user):
+    if org_id:
         tenant_ids = _tenant_workflow_ids(db, org_id) & workflow_ids
     # Owned workflows
     owned = set(

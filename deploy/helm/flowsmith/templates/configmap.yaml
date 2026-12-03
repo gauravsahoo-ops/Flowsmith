@@ -14,6 +14,7 @@ data:
   QUEUE_EMBEDDED_CONSUMER: "false"
   OUTBOX_RELAY_ENABLED: {{ .Values.config.outboxRelayEnabled | quote }}
   RUN_MIGRATIONS_ON_STARTUP: "false"
+  ALLOW_SELF_SERVICE_REGISTRATION: "false"
   SERVE_FRONTEND: {{ .Values.config.serveFrontend | quote }}
   HOST: "0.0.0.0"
   PORT: "8000"

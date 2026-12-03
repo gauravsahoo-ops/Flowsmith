@@ -97,6 +97,67 @@ def _connectors_registered():
     yield
 
 
+@pytest.mark.asyncio
+async def test_salesforce_test_connection_reuses_access_token(monkeypatch):
+    """Test Connection must not force-refresh/rotate a valid access token."""
+    from app.connectors.salesforce_connector import SalesforceConnector
+
+    class _Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc_info):
+            return False
+
+        async def request(self, method, url, **kwargs):
+            return _json_response(200, {})
+
+    connector = SalesforceConnector()
+    authenticate = AsyncMock(return_value="existing-access-token")
+    monkeypatch.setattr(connector._provider, "authenticate", authenticate)
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client",
+        lambda: _Client(),
+    )
+
+    result = await connector.test_connection({
+        "access_token": "existing-access-token",
+        "expires_at": time.time() + 3600,
+        "instance_url": "https://example.my.salesforce.com",
+    })
+
+    assert result["ok"] is True
+    authenticate.assert_awaited_once()
+    assert authenticate.await_args.kwargs.get("force") is False
+
+
+@pytest.mark.asyncio
+async def test_salesforce_access_token_only_operation_is_allowed(monkeypatch):
+    """A cached access token is a complete auth method until it expires."""
+    from app.connectors.salesforce_connector import SalesforceConnector
+
+    connector = SalesforceConnector()
+    query = AsyncMock(return_value={"records": [], "totalSize": 0, "done": True})
+    monkeypatch.setattr(connector._provider, "query", query)
+
+    out = await connector.op_execute(
+        "query",
+        {"operation": "query", "soql": "SELECT Id FROM Lead LIMIT 1"},
+        {
+            "credentials": {
+                "salesforce": {
+                    "access_token": "existing-access-token",
+                    "expires_at": time.time() + 3600,
+                    "instance_url": "https://example.my.salesforce.com",
+                }
+            }
+        },
+    )
+
+    assert out["output"]["records"] == []
+    query.assert_awaited_once()
+
+
 def _setup(client):
     return auth_headers(register(client)["token"])
 

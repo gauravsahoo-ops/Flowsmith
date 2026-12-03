@@ -239,14 +239,14 @@ class ConnectorRegistry:
                 del self._by_category[definition.category]
         for op in definition.operations.values():
             for nt in getattr(op, "node_types", []) or []:
-                self._by_node_type[nt].discard(cid)
-                if not self._by_node_type[nt]:
-                    del self._by_node_type[nt]
+                self._by_node_type.get(nt, set()).discard(cid)
+                if not self._by_node_type.get(nt):
+                    self._by_node_type.pop(nt, None)
         for trig in definition.triggers.values():
             for nt in getattr(trig, "node_types", []) or []:
-                self._by_node_type[nt].discard(cid)
-                if not self._by_node_type[nt]:
-                    del self._by_node_type[nt]
+                self._by_node_type.get(nt, set()).discard(cid)
+                if not self._by_node_type.get(nt):
+                    self._by_node_type.pop(nt, None)
 
     # ------------------------------------------------------------------
     # Definition management
@@ -368,9 +368,9 @@ class ConnectorRegistry:
             # Unindex the outgoing instance's node types before replacing it.
             old_instance = self._connectors[cid]
             for nt in old_instance.node_types:
-                self._by_node_type[nt].discard(cid)
-                if not self._by_node_type[nt]:
-                    del self._by_node_type[nt]
+                self._by_node_type.get(nt, set()).discard(cid)
+                if not self._by_node_type.get(nt):
+                    self._by_node_type.pop(nt, None)
 
         # Definition first (validates + raises before any mutation of the
         # connector map), then the instance.
@@ -398,9 +398,9 @@ class ConnectorRegistry:
         # Remove from node type index
         for nt in connector.node_types:
             if nt in self._by_node_type:
-                self._by_node_type[nt].discard(connector_id)
-                if not self._by_node_type[nt]:
-                    del self._by_node_type[nt]
+                self._by_node_type.get(nt, set()).discard(connector_id)
+                if not self._by_node_type.get(nt):
+                    self._by_node_type.pop(nt, None)
 
         # Remove from category index
         definition = self._definitions.get(connector_id)
