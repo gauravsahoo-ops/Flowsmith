@@ -566,3 +566,56 @@ class TestConnectorCatalogParameters:
         assert fields["body"].advanced is True
         assert fields["space_id"].advanced is False
         assert fields["space_id"].required is True
+
+    def test_all_connector_parameter_contracts_are_valid(self):
+        from app.api.nodes import _connector_parameters_schema, _operations_meta_from_definitions
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        allowed = {"string", "number", "boolean", "select", "json", "list", "key_value", "expression"}
+        problems = []
+        for definition in get_registry().list_definitions():
+            operations = definition.operations or {}
+            if not operations:
+                # Schedule/webhook connectors expose triggers instead of
+                # operations; their configuration is audited separately.
+                if definition.triggers:
+                    continue
+                problems.append(f"{definition.connector_key}: no operations or triggers")
+                continue
+            schema = _connector_parameters_schema(definition.connector_key)
+            props = (schema or {}).get("properties") or {}
+            meta = _operations_meta_from_definitions(operations)
+            fields = {
+                f.name: f
+                for f in BUILDER.extract_from_json_schema(schema, meta)
+            }
+            for op_key, op in operations.items():
+                required = set((op.input_schema or {}).get("required") or [])
+                declared = set(((op.input_schema or {}).get("properties") or {}).keys())
+                for name in required:
+                    if name not in props or name not in fields:
+                        problems.append(f"{definition.connector_key}.{op_key}: missing rendered field {name}")
+                for name in declared:
+                    if name != "operation" and name not in fields:
+                        problems.append(f"{definition.connector_key}.{op_key}: declared property not rendered {name}")
+            for field in fields.values():
+                where = f"{definition.connector_key}.{field.name}"
+                if field.type not in allowed:
+                    problems.append(f"{where}: bad type {field.type}")
+                if not field.title:
+                    problems.append(f"{where}: missing title")
+                if field.type == "select" and not (field.options or field.enum):
+                    problems.append(f"{where}: select without options")
+                if field.required and not field.description:
+                    problems.append(f"{where}: required without description")
+                if field.default is not None:
+                    if field.type == "number" and not isinstance(field.default, (int, float)):
+                        problems.append(f"{where}: bad number default")
+                    elif field.type == "boolean" and not isinstance(field.default, bool):
+                        problems.append(f"{where}: bad boolean default")
+                    elif field.type == "list" and not isinstance(field.default, list):
+                        problems.append(f"{where}: bad list default")
+                    elif field.type == "json" and not isinstance(field.default, (dict, list)):
+                        problems.append(f"{where}: bad json default")
+        assert not problems, f"Connector parameter contract problems: {problems[:30]}"
