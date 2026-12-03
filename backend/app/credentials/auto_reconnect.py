@@ -78,6 +78,7 @@ async def reconnect_credential_data(
     cred_type: str,
     cred_data: dict[str, Any],
     credential_id: str | None = None,
+    db: Session | None = None,
 ) -> dict[str, Any]:
     """Execute background token refresh/re-authentication on raw credential data.
 
@@ -127,18 +128,32 @@ async def reconnect_credential_data(
         raise ValueError(f"No token refresh endpoint known for provider '{cred_type}'.")
 
     settings = get_settings()
-    # Server-side OAuth app credentials stay server-side: prefer the bundle's
-    # stored client_id/secret, else the deployment's settings for this
-    # canonical provider. Not every provider has a server-side app
-    # (e.g. microsoft/github have no *_client_id in Settings); in that case
-    # the bundle must carry them, otherwise refresh fails fast below.
-    # NOTE: cred_type aliases (google_calendar -> google, msteams ->
-    # microsoft, ...) are already canonicalized, so the settings key uses
-    # the canonical name on purpose.
+    # Server-side OAuth app credentials stay server-side. Prefer the
+    # tenant-scoped encrypted OAuth config (the same config used to connect),
+    # then the credential bundle, then deployment settings. This matters after
+    # a client-secret rotation: an older credential bundle can still contain
+    # the previous secret and would otherwise fail with BAD_CLIENT_SECRET.
     server_client_id = getattr(settings, f"{canon}_client_id", "") or ""
     server_client_secret = getattr(settings, f"{canon}_client_secret", "") or ""
-    client_id = updated.get("client_id") or server_client_id
-    client_secret = updated.get("client_secret") or server_client_secret
+    client_id = (updated.get("client_id") or "").strip() or server_client_id
+    client_secret = (updated.get("client_secret") or "").strip() or server_client_secret
+
+    owner_id: int | None = None
+    if db is not None and credential_id:
+        owner = db.get(Credential, credential_id)
+        owner_id = owner.user_id if owner is not None else None
+    if db is not None and owner_id:
+        try:
+            from app.oauth_providers import get_provider
+
+            spec = get_provider(canon)
+            db_config = spec.database_config(db, owner_id) if spec is not None else None
+            if db_config:
+                db_client_id, db_client_secret, _ = db_config
+                client_id = client_id or db_client_id
+                client_secret = client_secret or db_client_secret
+        except Exception:
+            logger.debug("Could not resolve tenant OAuth config for %s", canon, exc_info=True)
 
     refresh_token = updated.get("refresh_token")
     if not refresh_token:
@@ -199,7 +214,7 @@ async def reconnect_credential(db: Session, user_id: int, credential_id: str) ->
         }
 
     try:
-        updated = await reconnect_credential_data(rec.type, data, credential_id=rec.id)
+        updated = await reconnect_credential_data(rec.type, data, credential_id=rec.id, db=db)
         clean_to_save = {k: v for k, v in updated.items() if not k.startswith("_")}
         rec.data = encrypt_text(json.dumps(clean_to_save))
         await asyncio.to_thread(db.commit)
@@ -364,7 +379,7 @@ async def auto_refresh_all_expiring_credentials(
                 if not isinstance(loaded, dict):
                     continue
                 fresh = loaded
-                updated = await reconnect_credential_data(rec.type, fresh, credential_id=rec.id)
+                updated = await reconnect_credential_data(rec.type, fresh, credential_id=rec.id, db=db)
                 clean_to_save = {k: v for k, v in updated.items() if not k.startswith("_")}
                 rec.data = encrypt_text(json.dumps(clean_to_save))
                 await asyncio.to_thread(db.commit)

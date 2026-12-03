@@ -59,6 +59,7 @@ async def lifespan(_app: FastAPI):
     from app.services.ldap_sync import ldap_sync
     from app.services.polling_triggers import polling_daemon
     from app.services.provider_webhook_reaper import provider_webhook_reaper
+    from app.services.stream_triggers import stream_trigger_daemon
     from app.triggers.registry import sync_webhooks
 
     lifecycle = get_lifecycle()
@@ -143,6 +144,7 @@ async def lifespan(_app: FastAPI):
         runner.submit(connection_health_monitor.ensure_started)
         runner.submit(ldap_sync.ensure_started)
         runner.submit(polling_daemon.ensure_started)
+        runner.submit(stream_trigger_daemon.ensure_started)
         runner.submit(pack_reconciler.ensure_started)
         runner.submit(provider_webhook_reaper.ensure_started)
         ensure_embedded_consumer()
@@ -208,6 +210,10 @@ async def lifespan(_app: FastAPI):
         await polling_daemon.stop()
     except Exception:
         logger.exception("polling trigger stop failed")
+    try:
+        await stream_trigger_daemon.stop()
+    except Exception:
+        logger.exception("stream trigger stop failed")
     try:
         await pack_reconciler.stop()
     except Exception:

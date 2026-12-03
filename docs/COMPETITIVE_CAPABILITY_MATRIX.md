@@ -100,9 +100,8 @@ Rather than chasing competitor vanity metrics—such as **Zapier's 9,000+ apps**
 | **Embedded RAG (Retrieval-Augmented Generation)** | Yes | No | Node library | No | Native workspace vector collections with document ingestion and pgvector indexing. |
 | **Model Context Protocol (MCP) Server** | Yes | No | No | No | Exposes Flowsmith tools, workflows, connectors, and RAG to Claude Desktop and IDEs. |
 | **Natural Language to Workflow Generation** | Yes | Copilot | AI Assistant | No | Flowsmith AI Copilot generates valid multi-node DAG workflows from text prompts. |
-| **Multi-Provider LLM Support** | Yes | Limited | Yes | No | OpenAI, Anthropic, Azure OpenAI, Google Gemini, DeepSeek, Groq, Ollama, and Builtin Local. |
+| **Multi-Provider LLM Support** | Yes | Limited | Yes | No | OpenAI, Anthropic, Azure OpenAI, Google Gemini, DeepSeek, Groq, Ollama, and compatible local/self-hosted endpoints. |
 | **Complete Multi-Tier Cognitive Memory** | Yes | No | Partial | No | Complete 6-tier cognitive architecture (Working, Summary w/ extractive fallback, Episodic Vector/BM25 Lexical, Entity Graph, Scratchpad, Full Buffer) with disk and Redis persistence. |
-| **Autonomous Zero-LLM Local Engine** | Yes | No | No | No | 100% offline sovereign reasoning engine (`BuiltinProvider`) executing ReAct loops, schema-enforced tool dispatches, and memory updates without external LLM keys or network calls. |
 
 ---
 
@@ -110,7 +109,7 @@ Rather than chasing competitor vanity metrics—such as **Zapier's 9,000+ apps**
 
 | Capability | Flowsmith | Zapier | n8n | Cyclr | Notes |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Out-of-the-Box Connectors** | 76 native + 17 generated + 435 catalog-only | 6,000+ | 1,500+ | 500+ | Flowsmith’s native/generated total is 93; catalog-only entries are generic HTTP adapters, not vendor-specific integrations. See [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md). |
+| **Out-of-the-Box Connectors** | 309 native + 212 native aliases + 0 generated + 1 catalog-only | 6,000+ | 1,500+ | 500+ | Flowsmith's native/generated total is 309; native aliases resolve to first-class nodes/connectors. Catalog-only entries are generic HTTP adapters, not vendor-specific integrations. See [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md). |
 | **OpenAPI / Swagger 3.0 Import** | Yes | No | Community | Yes | One-click import that generates fully typed connector definitions and node editors. |
 | **Connector Packs** | Yes (admin, signed) | No | Community nodes | Custom builder | Manifest-based OpenAPI connector + starter-template packs with Ed25519 manifest/registry-index verification, revoked-key checks, pack dependencies, signed spec digests, upgrade/uninstall, rollback, and cross-process reconciliation. No Flowsmith-hosted registry, moderation service, or 50-pack external catalog yet. See [`CONNECTOR_PACKS.md`](CONNECTOR_PACKS.md). |
 | **Standardized Connector SDK** | Yes | CLI | TypeScript | Builder UI | Clean Python `ConnectorSDK` with discover, validate, authenticate, execute, and normalize stages. |

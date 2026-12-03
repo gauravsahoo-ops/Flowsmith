@@ -1,13 +1,21 @@
 # Built-in Workflow Templates
 
 Flowsmith ships **330 built-in templates** in the public template gallery:
-130 curated scenarios plus 200 schema-derived starter workflows covering the
-long tail of native connector operations. Curated templates live in
+**322 connector-backed templates** (92 connector starter templates, 30 curated
+multi-step business scenarios, and 200 schema-derived starter workflows) plus
+**8 generic platform templates** that use built-in trigger, HTTP, AI, data-table,
+approval, and set-data nodes. Curated templates live in
 [`backend/app/templates/library.py`](../backend/app/templates/library.py);
 generated starters live in
 [`backend/app/templates/generated.py`](../backend/app/templates/generated.py)
 and are produced by `backend/scripts/generate_template_catalog.py`. The gallery
 is seeded idempotently by `ensure_default_templates()` when opened.
+
+The 92 connector starters are the base entries in `library.py`; the 30 curated
+business scenarios are appended from `CURATED_BUSINESS_TEMPLATES`; the 200
+schema-derived starters come from `GENERATED_TEMPLATES`. The 8 generic templates
+are combined into `DEFAULT_TEMPLATES` in `backend/app/api/environments.py`. The
+total is verified by importing both collections and counting the result.
 
 Generated templates are explicitly marked as starters in their descriptions.
 They derive required operation parameters from connector JSON schemas and use
@@ -42,7 +50,8 @@ set-data nodes.
 
 `backend/tests/test_template_catalog.py` checks:
 
-- at least 330 unique templates exist;
+- at least 330 unique templates exist, including at least 322 connector-backed
+  templates;
 - generated starters include every required operation parameter;
 - every connector template references a registered connector node type and
   operation;

@@ -1,0 +1,542 @@
+﻿Connector Key,Connector Name,Category,Description,Development Status,Testing Status,Availability,Live Verified,Notes
+action_network,Action Network,crm,"Action Network people, events, and advocacy actions.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+active_campaign,ActiveCampaign,marketing,"ActiveCampaign contacts, deals, lists, and tags.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+activecampaign,ActiveCampaign,marketing,"Create contacts, track email campaigns, and automate marketing workflows with ActiveCampaign.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+active_campaign_trigger,ActiveCampaign Trigger,Triggers,ActiveCampaign Trigger starts a workflow when Campaign events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of active_campaign_trigger.
+acuity_scheduling_trigger,Acuity Scheduling Trigger,Triggers,Acuity Scheduling Trigger starts a workflow when Scheduling events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of acuity_scheduling_trigger.
+adalo,Adalo,database,Manage collections and rows in Adalo apps.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+affinity,Affinity,crm,Manage Affinity CRM people and organizations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+affinity_trigger,Affinity Trigger,Triggers,Affinity Trigger starts a workflow when Affinity events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of affinity_trigger.
+aggregate,Aggregate,Transform,Compatibility alias for native node 'aggregate'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of aggregate.
+agile_crm,Agile CRM,crm,"Manage Agile CRM contacts, deals, and activities.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+ai,AI,AI,Compatibility alias for native node 'ai'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ai.
+ai_agent,AI Agent,AI,Compatibility alias for native node 'ai_agent'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ai_agent.
+reranker,AI Reranker,AI,Compatibility alias for native node 'reranker'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of reranker.
+ai_transform,AI Transform,AI,Compatibility alias for native node 'ai_transform'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ai_transform.
+airtable,Airtable,productivity,Read and write records in Airtable bases.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+airtable_trigger,Airtable Trigger,Triggers,Airtable Trigger starts a workflow when Airtable events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of airtable_trigger.
+airtop,Airtop,developer,Manage Airtop browser automation sessions.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+amqp_trigger,AMQP Trigger,Triggers,AMQP Trigger starts a workflow when AMQP events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of amqp_trigger.
+anthropic,Anthropic Claude,ai,"Interact with Anthropic Claude LLMs for reasoning, transformation, and text generation.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+kafka,Apache Kafka,developer,"Publish, consume, and manage messages with Apache Kafka clusters.",Stable native,Live API validated,PASSED,2026-11-20,Live local Apache Kafka 3.9 produce/consume/list PASS.
+api_template_io,APITemplate.io,marketing,APITemplate.io PDF and image generation from templates.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+asana,Asana,productivity,"Work with Asana projects, tasks, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+asana_trigger,Asana Trigger,Triggers,Asana Trigger starts a workflow when Asana events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of asana_trigger.
+auth_fetch,Auth Fetch,Actions,Compatibility alias for native node 'auth_fetch'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of auth_fetch.
+auth_store,Auth Store,Actions,Compatibility alias for native node 'auth_store'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of auth_store.
+autopilot,Autopilot,marketing,"Autopilot contacts, lists, and journeys.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+autopilot_trigger,Autopilot Trigger,Triggers,Autopilot Trigger starts a workflow when Autopilot events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of autopilot_trigger.
+aws_certificate_manager,AWS Certificate Manager,developer,AWS ACM certificates and certificate requests.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_cognito,AWS Cognito,developer,AWS Cognito user pools and users.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_comprehend,AWS Comprehend,analytics,"AWS Comprehend text sentiment, entities, and language detection.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_dynamo_d_b,AWS DynamoDB,database,"AWS DynamoDB table item reads, writes, and scans.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_elb,AWS ELB,developer,"AWS Elastic Load Balancing load balancers, listeners, and target groups.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_iam,AWS IAM,developer,AWS IAM users and roles.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_lambda,AWS Lambda,developer,AWS Lambda functions and synchronous or asynchronous invocation.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_rekognition,AWS Rekognition,analytics,"AWS Rekognition image labels, faces, and celebrities.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_s3,AWS S3,storage,Compatibility alias for native connector 's3'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Legacy AWS S3 entry; live evidence is recorded on AWS S3 / Object Storage (s3).
+s3,AWS S3 / Object Storage,storage,"Upload, download, inspect, list, and delete files in AWS S3, Cloudflare R2, MinIO, or Wasabi.",Stable native,Live API validated,PASSED,2026-11-19,Live MinIO/S3 evidence.
+aws_ses,AWS SES,communication,AWS Simple Email Service sending and account status.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_sns,AWS SNS,communication,"AWS Simple Notification Service topics, subscriptions, and publishing.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_sns_trigger,AWS SNS Trigger,Triggers,AWS SNS Trigger starts a workflow when SNS events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of aws_sns_trigger.
+aws_sqs,AWS SQS,developer,AWS Simple Queue Service queues and messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_textract,AWS Textract,analytics,"AWS Textract document text, tables, forms, and expense analysis.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+aws_transcribe,AWS Transcribe,developer,AWS Transcribe transcription jobs.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+azure_cosmos_db,Azure Cosmos DB,database,"Native Azure Cosmos DB SQL API document operations (create, read, update, delete, query) signed with the account master key against https://{account}.documents.azure.com.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+azure_storage,Azure Storage,storage,Native Azure Blob Storage container and block-blob operations signed with Shared Key HMAC-SHA256 against https://{account}.blob.{endpoint_suffix}.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+bamboo_hr,BambooHR,productivity,BambooHR employee directory and records.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+bannerbear,Bannerbear,communication,Generate images and manage templates in Bannerbear.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+baserow,Baserow,database,Read and write rows in Baserow database tables.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+beeminder,Beeminder,productivity,"Beeminder goals, datapoints, and user records.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+bitbucket,Bitbucket,developer,"Work with Bitbucket workspaces, repos, and pull requests.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+bitbucket_trigger,Bitbucket Trigger,Triggers,Bitbucket Trigger starts a workflow when Bitbucket events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of bitbucket_trigger.
+bitly,Bitly,communication,Create short links and inspect click analytics in Bitly.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+bitwarden,Bitwarden,security,"Bitwarden organization members, groups, and collections.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+box,Box,storage,"Manage cloud content, enterprise documents, folders, and full-text search via Box API v2.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+box_trigger,Box Trigger,Triggers,Box Trigger starts a workflow when Box file events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of box_trigger.
+brandfetch,Brandfetch,marketing,"Look up brand logos, colors, and identity data.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+brevo,Brevo,marketing,Send Brevo transactional email and manage contacts.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+brevo_trigger,Brevo Trigger,Triggers,Brevo Trigger starts a workflow when Brevo email events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of brevo_trigger.
+bubble,Bubble,database,Read and write objects through the Bubble Data API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+cal_trigger,Cal.com Trigger,Triggers,Cal.com Trigger starts a workflow when Cal.com bookings occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of cal_trigger.
+calendly,Calendly,productivity,Work with Calendly event types and scheduled events.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+calendly_trigger,Calendly Trigger,Triggers,Calendly Trigger starts a workflow when Calendly events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of calendly_trigger.
+chargebee,Chargebee,finance,Chargebee customers and subscription billing records.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+chargebee_trigger,Chargebee Trigger,Triggers,Chargebee Trigger starts a workflow when Billing events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of chargebee_trigger.
+chat_trigger,Chat Trigger,Triggers,Chat Trigger starts a workflow when a chat message arrives.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of chat_trigger.
+circle_ci,CircleCI,developer,"CircleCI users, projects, pipelines, and workflows.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+clearbit,Clearbit,crm,"Clearbit company enrichment. Clearbit serves company and person lookups from different fixed hosts, so only the company-stream host is implemented.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+click_up,ClickUp,productivity,"ClickUp teams, spaces, lists, and tasks.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+clickup,ClickUp,productivity,"Work with ClickUp lists, tasks, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+click_up_trigger,ClickUp Trigger,Triggers,ClickUp Trigger starts a workflow when ClickUp events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of click_up_trigger.
+clockify,Clockify,productivity,"Clockify workspaces, projects, clients, tasks, and time entries.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+clockify_trigger,Clockify Trigger,Triggers,Clockify Trigger starts a workflow when Clockify events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of clockify_trigger.
+cloudflare,Cloudflare,developer,Cloudflare zones and zone-level authenticated origin pull certificates.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+cockpit,Cockpit,marketing,"Cockpit collections, singletons, and forms on a self-hosted instance.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+coda,Coda,productivity,"Read and write data in Coda documents, tables, and rows.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+code,Code,Transform,Compatibility alias for native node 'code'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of code.
+function,Code,Transform,Compatibility alias for native node 'code'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of code.
+function_item,Code,Transform,Compatibility alias for native node 'code'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of code.
+coin_gecko,CoinGecko,finance,Crypto market data connector generated from CoinGecko Demo API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+compare_datasets,Compare Datasets,Flow,Compatibility alias for native node 'compare_datasets'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of compare_datasets.
+compression,Compression,Transform,Compatibility alias for native node 'compression'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of compression.
+confluence,Confluence,productivity,"Read and manage Confluence pages, spaces, and content.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+contentful,Contentful,productivity,Contentful Management API entries and content types.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+convert_to_file,Convert to File,Transform,Compatibility alias for native node 'convert_to_file'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of convert_to_file.
+convert_kit,ConvertKit,marketing,"ConvertKit forms, tags, custom fields, and sequences.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+convert_kit_trigger,ConvertKit Trigger,Triggers,ConvertKit Trigger starts a workflow when Subscriber events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of convert_kit_trigger.
+copper,Copper CRM,crm,"Copper people, companies, and opportunities.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+copper_trigger,Copper Trigger,Triggers,Copper Trigger starts a workflow when Copper events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of copper_trigger.
+cortex,Cortex,development,Cortex catalog and scorecards.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+crate_db,CrateDB,database,Run parameterised SQL against CrateDB over the PostgreSQL wire protocol (psycopg 3).,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+cron,Cron,schedule,Native cron alias backed by the Flowsmith schedule trigger node and the cron scheduler.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native compatibility alias.
+crypto,Crypto,Transform,Compatibility alias for native node 'crypto_tools'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of crypto_tools.
+crypto_tools,Crypto,Transform,Compatibility alias for native node 'crypto_tools'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of crypto_tools.
+csv_json_transform,CSV / JSON Transform,Transform,Compatibility alias for native node 'csv_json_transform'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of csv_json_transform.
+csv,CSV Parser,transform,"Download, import, and parse CSV, TSV, and delimited files into clean records.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,Contract validated with local CSV/TSV fixtures.
+customer_io,Customer.io,communication,Customer.io customers and messaging profiles.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+customer_io_trigger,Customer.io Trigger,Triggers,Customer.io Trigger starts a workflow when Customer events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of customer_io_trigger.
+data_table,Data Table,Database,Data Table stores and queries rows inside a workflow.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of data_table.
+database_query,Database Query,Database,Compatibility alias for native node 'database_query'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of database_query.
+databricks,Databricks,database,Databricks clusters and workspace resources.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+databricks_trigger,Databricks Trigger,Triggers,Databricks Trigger starts a workflow when Databricks job events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of databricks_trigger.
+date_time,Date & Time,Transform,Compatibility alias for native node 'date_time'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of date_time.
+debug_helper,Debug Helper,Development,Compatibility alias for native node 'debug_helper'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of debug_helper.
+deep_l,DeepL,utility,DeepL translation and usage.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+demio,Demio,communication,Demio events and registrations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+dhl,DHL,communication,Track DHL shipments and delivery status.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+discord,Discord,communication,Send and inspect Discord messages via bot API or incoming webhooks.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+discourse,Discourse,communication,"Discourse categories, topics, and posts.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+disqus,Disqus,communication,"Disqus forums, threads, and posts.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+docusign,DocuSign,productivity,"Create, send, and monitor eSignature envelopes and templates with DocuSign.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+drift,Drift,communication,Manage Drift conversations and contact records.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+dropbox,Dropbox,storage,"Browse, manage, and upload Dropbox files.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+dropcontact,Dropcontact,marketing,Enrich and verify contact emails with Dropcontact.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+dummy_json,DummyJSON,developer,Sample JSON data connector generated from DummyJSON.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+egoi,E-goi,marketing,Manage E-goi contact lists and subscribers.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+e2e_test,E2E Test,api,Flowsmith catalog connector for E2E Test. Requires an explicit endpoint_url for execution.,Catalog only,Mock validated,LIVE_TEST_UNAVAILABLE,,
+e2e_test_polling_trigger,E2E Test Polling Trigger,api,E2E Test Polling Trigger starts a workflow during polling tests.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native compatibility alias.
+edit_image,Edit Image,Transform,Compatibility alias for native node 'edit_image'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of edit_image.
+elastic_security,Elastic Security,monitoring,Elasticsearch/Elastic Security cluster and authentication APIs.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+elasticsearch,Elasticsearch,Database,Compatibility alias for native node 'elasticsearch'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of elasticsearch.
+email_read_imap,Email Trigger (IMAP),Triggers,Email Trigger (IMAP) starts a workflow when matching emails arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of email_read_imap.
+embeddings,Embeddings,AI,Compatibility alias for native node 'embeddings'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of embeddings.
+emelia,Emelia,marketing,Manage Emelia email campaigns and contacts.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+emelia_trigger,Emelia Trigger,Triggers,Emelia Trigger starts a workflow when Emelia events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of emelia_trigger.
+e_r_p_next,ERPNext,erp,ERPNext contacts and sales orders.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+error_trigger,Error Trigger,Triggers,Error Trigger starts a workflow when an error occurs.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of error_trigger.
+eventbrite_trigger,Eventbrite Trigger,Triggers,Eventbrite Trigger starts a workflow when Eventbrite events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of eventbrite_trigger.
+execute_command,Execute Command,developer,Flowsmith catalog connector for Execute Command. Requires an explicit endpoint_url for execution.,Deprecated,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sub_workflow,Execute Sub-workflow,Flow,Compatibility alias for native node 'sub_workflow'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sub_workflow.
+execute_workflow,Execute Workflow,Flow,Compatibility alias for native node 'sub_workflow'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sub_workflow.
+execution_data,Execution Data,Data,Compatibility alias for native node 'execution_data'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of execution_data.
+extract_from_file,Extract from File,Transform,Compatibility alias for native node 'extract_from_file'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of extract_from_file.
+facebook_graph_api,Facebook Graph API,social,Facebook Graph API user and Page operations using a long-lived user access token exchanged from a short-lived token.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+facebook_lead_ads_trigger,Facebook Lead Ads Trigger,Triggers,Facebook Lead Ads Trigger starts a workflow when Lead ad events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of facebook_lead_ads_trigger.
+facebook_trigger,Facebook Trigger,Triggers,Facebook Trigger starts a workflow when Facebook events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of facebook_trigger.
+figma,Figma,developer,Inspect Figma files and manage comments.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+figma_trigger,Figma Trigger,Triggers,Figma Trigger (Beta) starts a workflow when Figma files change.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of figma_trigger.
+file_io,File I/O,Actions,Compatibility alias for native node 'file_io'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of file_io.
+read_binary_file,File I/O,Actions,Compatibility alias for native node 'file_io'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of file_io.
+read_binary_files,File I/O,Actions,Compatibility alias for native node 'file_io'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of file_io.
+read_write_file,File I/O,Actions,Compatibility alias for native node 'file_io'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of file_io.
+write_binary_file,File I/O,Actions,Compatibility alias for native node 'file_io'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of file_io.
+file_maker,FileMaker,developer,"FileMaker Data API v1 records on a hosted database. The connector logs in with HTTP Basic credentials at POST /fmi/data/v1/databases/{database}/sessions, then uses the returned bearer session token for record calls and logs out.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+filter,Filter,Flow,Compatibility alias for native node 'filter'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of filter.
+flow,Flow,productivity,Flowsmith catalog connector for Flow. Requires an explicit endpoint_url for execution.,Deprecated,Mock validated,LIVE_TEST_UNAVAILABLE,,
+flow_trigger,Flow Trigger,productivity,Flow Trigger starts a workflow when a Flow event occurs.,Deprecated,Mock validated,LIVE_TEST_UNAVAILABLE,,
+form,Form,api,Flowsmith catalog connector for Form. Requires an explicit endpoint_url for execution.,Deprecated,Mock validated,LIVE_TEST_UNAVAILABLE,,
+form_trigger,Form Trigger,Triggers,Form Trigger starts a workflow when a form is submitted.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of form_trigger.
+form_io_trigger,Form.io Trigger,Triggers,Form.io Trigger starts a workflow when Form.io events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of form_io_trigger.
+formstack_trigger,Formstack Trigger,Triggers,Formstack Trigger starts a workflow when Formstack events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of formstack_trigger.
+frankfurter,Frankfurter FX,finance,Currency rates connector generated from Frankfurter API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+freshdesk,Freshdesk,support,Manage Freshdesk support tickets and notes.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+freshsales,Freshsales,crm,"Manage sales pipelines, deals, and customer contacts with Freshsales.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+freshservice,Freshservice,productivity,Freshservice service-desk tickets and requests.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+freshworks_crm,Freshworks CRM,crm,"Freshworks CRM contacts, accounts, and deals.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+ftp,FTP,Flow,Compatibility alias for native node 'ftp'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ftp.
+get_response,GetResponse,marketing,GetResponse campaigns and contacts through the v3 REST API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+get_response_trigger,GetResponse Trigger,Triggers,GetResponse Trigger starts a workflow when Email events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of get_response_trigger.
+ghost,Ghost,marketing,Ghost Admin API posts and site metadata using per-request HS256 JWTs signed from the admin API key.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+git,Git,Flow,Compatibility alias for native node 'git'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of git.
+github,GitHub,developer,Inspect repositories and manage issues on GitHub.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+github_trigger,GitHub Trigger,Triggers,GitHub Trigger starts a workflow when GitHub events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of github_trigger.
+gitlab,GitLab,developer,"Work with GitLab projects, issues, notes, and merge requests.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+gitlab_trigger,GitLab Trigger,Triggers,GitLab Trigger starts a workflow when GitLab events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of gitlab_trigger.
+gmail,Gmail,communication,"Send, search, and read Gmail messages and labels.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+gmail_trigger,Gmail Trigger,Triggers,Gmail Trigger starts a workflow when Gmail events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of gmail_trigger.
+gong,Gong,crm,Gong calls and users.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_ads,Google Ads,marketing,Google Ads accessible customers and GAQL queries.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_analytics,Google Analytics,analytics,Google Analytics 4 Data API reports and metadata.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+bigquery,Google BigQuery,database,"Query massive datasets, list schemas, and introspect tables on Google Cloud BigQuery.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_big_query,Google BigQuery,database,Compatibility alias for native connector 'bigquery'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of bigquery.
+google_books,Google Books,productivity,Google Books public volume search and lookup. Public volumes only. User-library 'mylibrary' bookshelf operations require Google OAuth2 user consent and are intentionally not included.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_business_profile,Google Business Profile,marketing,Google Business Profile locations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_business_profile_trigger,Google Business Profile Trigger,Triggers,Google Business Profile Trigger starts a workflow when Profile events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of google_business_profile_trigger.
+google_calendar,Google Calendar,productivity,List and manage events on a Google Calendar.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_calendar_trigger,Google Calendar Trigger,Triggers,Google Calendar Trigger starts a workflow when Calendar events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of google_calendar_trigger.
+google_chat,Google Chat,communication,Google Chat spaces and messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_firebase_cloud_firestore,Google Cloud Firestore,database,"Google Cloud Firestore document reads and writes through the Firestore REST API, authenticated with a Google service account.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_cloud_natural_language,Google Cloud Natural Language,analytics,Google Cloud Natural Language v1 text analysis with API-key auth.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_firebase_realtime_database,Google Cloud Realtime Database,database,"Google Cloud Realtime Database reads and writes through the Firebase REST API, authenticated with a Google service account.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_cloud_storage,Google Cloud Storage,storage,Google Cloud Storage buckets and object metadata.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_contacts,Google Contacts,crm,Google People API contacts and profiles.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_docs,Google Docs,productivity,"Read, create, and edit Google Docs documents.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_drive,Google Drive,storage,"List, inspect and create files in Google Drive.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_drive_trigger,Google Drive Trigger,Triggers,Google Drive Trigger starts a workflow when Drive file events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of google_drive_trigger.
+gemini,Google Gemini,ai,"Generate multimodal text, reasoning, and embeddings using Google Gemini AI models.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_perspective,Google Perspective,analytics,Google Perspective comment toxicity analysis.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_sheets,Google Sheets,productivity,"Read, append, update, clear and inspect Google Sheets spreadsheets.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+google_sheets_trigger,Google Sheets Trigger,Triggers,Google Sheets Trigger starts a workflow when Sheet row events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of google_sheets_trigger.
+google_slides,Google Slides,productivity,Google Slides presentations and batch updates.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_tasks,Google Tasks,productivity,Google Tasks task lists and tasks.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+google_translate,Google Translate,productivity,Google Cloud Translation v2 text translation and detection.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+g_suite_admin,Google Workspace Admin,productivity,Google Workspace Directory users and groups.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+gotify,Gotify,communication,Gotify applications and messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+go_to_webinar,GoTo Webinar,communication,"GoTo Webinar sessions, registrants, and organizer details.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+grafana,Grafana,monitoring,"Grafana health, search, and dashboards.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+graph_q_l,GraphQL,Actions,GraphQL sends authenticated queries to a GraphQL API.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of graphql.
+graphql,GraphQL,Actions,GraphQL sends raw queries and mutations to an API.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of graphql.
+grist,Grist,database,"Grist documents, tables, and records.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+gumroad_trigger,Gumroad Trigger,Triggers,Gumroad Trigger starts a workflow when Gumroad sales occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of gumroad_trigger.
+hacker_news,Hacker News,communication,"Hacker News search, articles, and user profiles through the public Algolia HN API. No credentials are required.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+halo_p_s_a,HaloPSA,support,"HaloPSA tickets, clients, and assets.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+harvest,Harvest,productivity,Track time and manage clients and projects in Harvest.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+help_scout,Help Scout,communication,"Help Scout conversations, customers, and mailbox users.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+help_scout_trigger,Help Scout Trigger,Triggers,Help Scout Trigger starts a workflow when Help Scout events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of help_scout_trigger.
+high_level,HighLevel,crm,"HighLevel contacts, locations, and calendars.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+home_assistant,Home Assistant,productivity,"Home Assistant configuration, services, states, events, logs, and templates on a self-hosted instance. The host value must be the HTTPS hostname, including a port when it is not 443.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+html,HTML,Transform,Compatibility alias for native node 'html'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of html.
+html_extract,HTML Extract,Transform,Compatibility alias for native node 'html_extract'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of html_extract.
+http_request,HTTP Request,developer,Compatibility alias for native node 'http_request'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of http_request.
+httpbin,httpbin,developer,HTTP test endpoints connector generated from httpbin.org.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+hubspot,HubSpot,crm,Search and manage standard and custom objects in HubSpot CRM.,Stable native,Live API validated,PASSED,2026-11-19,"Live API CRUD, search, and associations PASS."
+hubspot_trigger,HubSpot Trigger,Triggers,HubSpot Trigger starts a workflow when HubSpot events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Trigger remains mock-only; HubSpot action connector is live.
+human_approval,Human Approval,Logic,Human Approval pauses a workflow until a user approves it.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of human_approval.
+humantic_ai,Humantic AI,analytics,"Humantic AI personality profiles from LinkedIn URLs, email addresses, or supplied text. The API key is sent as the 'apikey' query parameter.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+hunter,Hunter,crm,"Hunter domain search, email finder, and email verifier. The API key is sent as the 'api_key' query parameter.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+i_calendar,iCalendar,Transform,Compatibility alias for native node 'i_calendar'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of i_calendar.
+if,If,Flow,Compatibility alias for native node 'if_condition'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of if_condition.
+if_condition,If,Flow,Compatibility alias for native node 'if_condition'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of if_condition.
+intercom,Intercom,customer_support,"Manage customer communications, reply to tickets, and search user profiles with Intercom.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+interval,Interval,schedule,Native interval alias backed by the Flowsmith schedule trigger node and the cron scheduler.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native compatibility alias.
+invoice_ninja,Invoice Ninja,finance,"Invoice Ninja v5 clients, invoices, tasks, payments, expenses, quotes, and bank transactions. Uses the hosted v5 API; the API token is supplied in the api_key credential field.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+invoice_ninja_trigger,Invoice Ninja Trigger,Triggers,Invoice Ninja Trigger starts a workflow when Invoice events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of invoice_ninja_trigger.
+item_lists,Item Lists,Transform,Compatibility alias for native node 'item_lists'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of item_lists.
+iterable,Iterable,marketing,"Iterable events, user profiles, and user lists on the US data center.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+jenkins,Jenkins,developer,"Jenkins jobs, builds, and instance controls on a self-hosted server. Supply the host without a scheme in the host parameter; credentials use the Jenkins username and API token. XML job creation and form-encoded parameterized builds are not supported by this JSON-only connector.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+jina_ai,Jina AI,ai,Jina AI Reader converts a URL into LLM-friendly content. The search and deep-research operations use separate fixed hosts (s.jina.ai and deepsearch.jina.ai) and are not exposed by this single-host connector.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+jira,Jira,productivity,"Search, create and update issues in Jira Cloud.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+jira_trigger,Jira Trigger,Triggers,Jira Trigger starts a workflow when Jira events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of jira_trigger.
+jot_form_trigger,Jotform Trigger,Triggers,Jotform Trigger starts a workflow when Jotform events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of jot_form_trigger.
+json_placeholder,JSONPlaceholder,developer,Sample JSON posts connector generated from JSONPlaceholder.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+jwt,JWT,Development,Compatibility alias for native node 'jwt'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of jwt.
+kafka_trigger,Kafka Trigger,Triggers,Kafka Trigger starts a workflow when Kafka messages arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of kafka_trigger.
+keap,Keap,crm,"Keap CRM contacts, tags, and opportunities.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+keap_trigger,Keap Trigger,Triggers,Keap Trigger starts a workflow when Keap events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of keap_trigger.
+ko_bo_toolbox,KoBoToolbox,productivity,"KoBoToolbox forms, submissions, hooks, and files on a self-hosted or kf.kobotoolbox.org server. Supply the host without a scheme in the host parameter; the API token is supplied in the api_key credential field.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+ko_bo_toolbox_trigger,KoBoToolbox Trigger,Triggers,KoBoToolbox Trigger starts a workflow when form submissions arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ko_bo_toolbox_trigger.
+ldap,LDAP,developer,"Native LDAP directory operations (ldap3): search/get, compare, create, delete, rename, and update over LDAP, LDAPS, or StartTLS.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+lemlist,Lemlist,marketing,"Manage Lemlist campaigns, leads, and outreach.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+lemlist_trigger,Lemlist Trigger,Triggers,Lemlist Trigger starts a workflow when Lemlist events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of lemlist_trigger.
+limit,Limit,Transform,Compatibility alias for native node 'limit'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of limit.
+line,LINE,communication,LINE Messaging API profile and push messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+linear,Linear,productivity,"Work with Linear teams, issues, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+linear_trigger,Linear Trigger,Triggers,Linear Trigger starts a workflow when Linear events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of linear_trigger.
+lingva_nex,LingvaNex,ai,LingvaNex language detection and translation.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+linked_in,LinkedIn,marketing,"Read-only LinkedIn OIDC userinfo using a user-supplied access token. Partner-gated profile, organization, and post APIs are not exposed.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+local_file_trigger,Local File Trigger,Triggers,Local File Trigger starts a workflow when watched files change.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of local_file_trigger.
+lone_scale,LoneScale,crm,"LoneScale contact enrichment, sourcing, company search, and lists.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+lone_scale_trigger,LoneScale Trigger,Triggers,LoneScale Trigger starts a workflow when LoneScale events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of lone_scale_trigger.
+loop,Loop / ForEach,Flow,Compatibility alias for native node 'loop'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of loop.
+loop_over_items,Loop Over Items,Flow,Loop Over Items processes items one at a time in a loop.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of loop_over_items.
+loop_while,Loop While,Logic,Compatibility alias for native node 'loop_while'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of loop_while.
+magento2,Magento 2,ecommerce,"Magento 2 customers, orders, invoices, and products on a self-hosted store. Provide the store hostname without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mailcheck,Mailcheck,marketing,Verify email addresses with the Mailcheck API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mailchimp,Mailchimp,marketing,Manage Mailchimp audiences and contacts.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+mailchimp_trigger,Mailchimp Trigger,Triggers,Mailchimp Trigger starts a workflow when Mailchimp events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mailchimp_trigger.
+mailer_lite,MailerLite,marketing,Manage MailerLite groups and email subscribers.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mailer_lite_trigger,MailerLite Trigger,Triggers,MailerLite Trigger starts a workflow when Subscriber events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mailer_lite_trigger.
+mailgun,Mailgun,communication,Manage Mailgun domains and inspect email messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mailjet,Mailjet,communication,"Manage Mailjet contacts, lists, and email delivery.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mailjet_trigger,Mailjet Trigger,Triggers,Mailjet Trigger starts a workflow when Mailjet events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mailjet_trigger.
+mandrill,Mandrill,communication,Mandrill account info and transactional email.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+manual_trigger,Manual Trigger,Triggers,Manual Trigger starts a workflow when it is run manually.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of manual_trigger.
+markdown,Markdown,Transform,Compatibility alias for native node 'markdown_text'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of markdown_text.
+markdown_text,Markdown,Transform,Compatibility alias for native node 'markdown_text'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of markdown_text.
+marketstack,Marketstack,finance,Retrieve end-of-day stock market data from Marketstack.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+matrix,Matrix,communication,"Matrix rooms, messages, events, and membership on a self-hosted homeserver. Provide the homeserver hostname without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mattermost,Mattermost,communication,"Manage Mattermost users, teams, and messages.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mautic,Mautic,marketing,"Manage Mautic contacts, segments, and marketing data.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mautic_trigger,Mautic Trigger,Triggers,Mautic Trigger starts a workflow when Mautic events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mautic_trigger.
+medium,Medium,communication,Medium posts and publications using a pre-issued access token.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+memory,Memory,AI,Compatibility alias for native node 'memory'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of memory.
+merge,Merge,Flow,Compatibility alias for native node 'merge'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of merge.
+message_an_agent,Message an Agent,AI,Compatibility alias for native node 'message_an_agent'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of message_an_agent.
+message_bird,MessageBird,communication,Manage MessageBird contacts and send SMS messages.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+metabase,Metabase,analytics,"Metabase databases, cards, and dashboards.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_dataverse,Microsoft Dataverse,database,"Microsoft Dataverse table rows through the Web API. Provide the environment host (for example, yourorg.crm.dynamics.com) without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+dynamics_crm,Microsoft Dynamics 365,crm,"Query, search, create, update, and manage records in Microsoft Dynamics 365 CRM.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_dynamics_crm,Microsoft Dynamics CRM,crm,"Microsoft Dynamics CRM accounts through the Web API. Provide the tenant subdomain and region (for example, crm.dynamics.com).",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_entra,Microsoft Entra ID,developer,Microsoft Entra ID users and groups through Microsoft Graph.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_excel,Microsoft Excel,productivity,Microsoft Excel workbooks in the signed-in user's OneDrive through Microsoft Graph.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_excel_share_point,Microsoft Excel (SharePoint),productivity,Microsoft Excel workbooks stored in a SharePoint document library through Microsoft Graph.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_graph_security,Microsoft Graph Security,developer,Microsoft Graph Security secure scores and secure score control profiles.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_one_drive,Microsoft OneDrive,productivity,Microsoft OneDrive files and folders through Microsoft Graph.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_one_drive_trigger,Microsoft OneDrive Trigger,Triggers,Microsoft OneDrive Trigger starts a workflow when OneDrive events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of microsoft_one_drive_trigger.
+microsoft_outlook,Microsoft Outlook,communication,"Microsoft Outlook mail, calendars, contacts, and folders through Microsoft Graph.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+outlook,Microsoft Outlook,communication,Send and read Outlook mail via Microsoft Graph.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_outlook_trigger,Microsoft Outlook Trigger,Triggers,Microsoft Outlook Trigger starts a workflow when Outlook events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of microsoft_outlook_trigger.
+microsoft_sharepoint,Microsoft SharePoint,productivity,"Microsoft SharePoint lists, list items, and document-library files through Microsoft Graph.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_share_point_trigger,Microsoft SharePoint Trigger,Triggers,Microsoft SharePoint Trigger starts a workflow when SharePoint events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of microsoft_share_point_trigger.
+microsoft_sql,Microsoft SQL Server,database,Compatibility alias for native connector 'mssql'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mssql.
+mssql,Microsoft SQL Server,database,"Query, insert, update, and manage records in Microsoft SQL Server / Azure SQL.",Stable native,Live API validated,PASSED,2026-11-20,Live local SQL Server 2022 CRUD/describe PASS.
+microsoft_teams,Microsoft Teams,communication,Compatibility alias for native connector 'msteams'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of msteams.
+msteams,Microsoft Teams,communication,Send messages and browse teams/channels in Microsoft Teams.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+microsoft_teams_trigger,Microsoft Teams Trigger,Triggers,Microsoft Teams Trigger starts a workflow when Teams events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of microsoft_teams_trigger.
+microsoft_to_do,Microsoft To Do,productivity,Microsoft To Do task lists and tasks through Microsoft Graph.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mindee,Mindee,ai,"Mindee document parsing for invoices and expense receipts. Documents are uploaded as multipart/form-data to Mindee's fixed v1 API host; send file_base64, file_name, and optionally mime_type.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+misp,MISP,developer,"MISP threat-intelligence attributes, events, feeds, galaxies, organisations, tags, users, noticelists, and warninglists. Provide the MISP instance hostname without a URL scheme; the API key is sent raw in the Authorization header, as MISP expects.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mistral_ai,Mistral AI,ai,Mistral AI document OCR and text extraction.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mocean,Mocean,communication,Mocean SMS messaging with API key/secret form authentication.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+monday,Monday.com,productivity,"Work with Monday.com boards, items, and updates.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+monday_com,Monday.com,productivity,Monday.com boards and items through explicit GraphQL v2 queries and mutations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+mongo_db,MongoDB,database,Compatibility alias for native connector 'mongodb'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mongodb.
+mongodb,MongoDB,database,Find and modify documents in MongoDB collections.,Stable native,Live API validated,PASSED,2026-11-20,Live local MongoDB 7 CRUD/aggregate/count PASS.
+monica_crm,Monica CRM,crm,"Manage Monica CRM contacts, activities, and notes.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+move_binary_data,Move Binary Data,Transform,Compatibility alias for native node 'move_binary_data'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of move_binary_data.
+mqtt,MQTT,developer,Publish and receive messages over MQTT IoT brokers.,Stable native,Live API validated,PASSED,2026-11-19,Live local Mosquitto publish/consume PASS.
+mqtt_trigger,MQTT Trigger,Triggers,MQTT Trigger starts a workflow when MQTT messages arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Trigger remains mock-only; MQTT action connector is live.
+msg91,MSG91,communication,Send transactional SMS messages through MSG91.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+my_sql,MySQL,database,Compatibility alias for native connector 'mysql'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of mysql.
+mysql,MySQL,database,Run parameterised SQL against MySQL / MariaDB databases.,Stable native,Live API validated,PASSED,2026-11-20,Live local MySQL 8.4 CRUD/describe/list PASS.
+nasa,NASA,analytics,"Access NASA space, astronomy, and science data.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+netlify,Netlify,developer,Manage Netlify sites and deployment operations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+netlify_trigger,Netlify Trigger,Triggers,Netlify Trigger starts a workflow when Netlify events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of netlify_trigger.
+netscaler_adc,Netscaler ADC,developer,"Netscaler ADC NITRO system files and certificates on a self-hosted appliance. Provide the appliance hostname, including a port when it is not 443.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+next_cloud,Nextcloud,database,"Nextcloud files and folders over WebDAV, plus OCS share and user operations. Authenticate with the Nextcloud username and password or app password; WebDAV uses PROPFIND, MKCOL, MOVE, COPY, and DELETE, while OCS calls send OCS-APIRequest and form-encoded bodies.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+noco_d_b,NocoDB,database,"Manage NocoDB bases, tables, and records.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+no_op,NoOp,Flow,Compatibility alias for native node 'noop'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of noop.
+noop,NoOp,Flow,Compatibility alias for native node 'noop'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of noop.
+notion,Notion,productivity,Query databases and create/update pages in Notion.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+notion_trigger,Notion Trigger,Triggers,Notion Trigger starts a workflow when Notion events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of notion_trigger.
+npm,npm,developer,"Look up npm packages, versions, and metadata.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+odoo,Odoo,erp,"Odoo 19+ External JSON-2 API model methods. Authenticate with a bearer API key, send X-Odoo-Database, and address the technical model and method in the fixed /json/2 path.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+okta,Okta,developer,"Manage Okta users, groups, and directory records.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+one_simple_api,One Simple API,productivity,"One Simple API utilities for websites, social profiles, exchange rates, and common data transformations.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+onfleet,Onfleet,communication,"Manage Onfleet workers, tasks, and delivery operations.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+onfleet_trigger,Onfleet Trigger,Triggers,Onfleet Trigger starts a workflow when Onfleet events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of onfleet_trigger.
+open_notify,Open Notify,developer,ISS & space data connector generated from Open Notify.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo,Open-Meteo,developer,Weather forecast connector generated from Open-Meteo Weather Forecast API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_air,Open-Meteo Air Quality,developer,Air quality data connector generated from Open-Meteo Air Quality API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_climate,Open-Meteo Climate,developer,Climate projections connector generated from Open-Meteo Climate Change API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_elevation,Open-Meteo Elevation,developer,Terrain elevation connector generated from Open-Meteo Elevation API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_ensemble,Open-Meteo Ensemble,developer,Ensemble forecasts connector generated from Open-Meteo Ensemble Weather Forecast API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_flood,Open-Meteo Flood,developer,Flood forecasts connector generated from Open-Meteo Flood Forecast API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_historical_weather,Open-Meteo Historical Weather,developer,Historical weather connector generated from Open-Meteo Historical Weather API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_marine,Open-Meteo Marine,developer,Marine weather connector generated from Open-Meteo Marine Weather Forecast API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_meteo_seasonal,Open-Meteo Seasonal,developer,Seasonal forecasts connector generated from Open-Meteo Seasonal Weather Forecast API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+openai,OpenAI,ai,"OpenAI models, embeddings, and chat completions.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+open_ai,OpenAI API,ai,Use OpenAI models for chat completions and responses.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_router,OpenRouter,ai,AI model routing connector generated from OpenRouter.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_thesaurus,OpenThesaurus,productivity,OpenThesaurus German-language synonym search. No credentials are required.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+open_weather_map,OpenWeatherMap,analytics,OpenWeatherMap current weather and five-day forecasts.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+oracle,Oracle Database,database,"Query, insert, update, and manage records in Oracle Database instances.",Stable native,Live API validated,PASSED,2026-11-20,Live local Oracle Database Free 23ai CRUD/table_list PASS.
+netsuite,Oracle NetSuite ERP,finance,"Manage financial records, customers, and transactions via SuiteTalk REST Web Services.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,Contract validated; no public free sandbox.
+orbit,Orbit,analytics,"Orbit community analytics members, activities, notes, and posts. The upstream Orbit service was shut down, so this connector is kept for compatibility with existing workflows.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+oura,Oura,productivity,"Oura personal profile and daily activity, readiness, and sleep summaries using a personal access token.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+output_parser,Output Parser,AI,Compatibility alias for native node 'output_parser'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of output_parser.
+paddle,Paddle,finance,"Manage Paddle products, customers, and billing.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pager_duty,PagerDuty,productivity,"PagerDuty incidents, incident notes, log entries, and users using a general-access API token. Read operations only: PagerDuty writes in the upstream node require the acting user's email in a From header, which VendorRESTConnector cannot set.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pagerduty,PagerDuty,devops,"Manage PagerDuty incidents, notes, and on-call data.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+pagination,Pagination,Logic,Compatibility alias for native node 'pagination'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of pagination.
+pay_pal,PayPal,finance,PayPal orders and billing subscriptions.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pay_pal_trigger,PayPal Trigger,Triggers,PayPal Trigger starts a workflow when PayPal events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of pay_pal_trigger.
+peekalink,Peekalink,analytics,Peekalink link previews and link-preview availability checks. The link URL is sent in the JSON request body.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+perplexity,Perplexity,ai,"Perplexity Agent responses, text and contextualized embeddings, and ranked web search. The deprecated Sonar chat resource from older upstream versions is not exposed.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+phantombuster,PhantomBuster,marketing,"PhantomBuster agents: list, inspect, read output, launch, and delete. The streaming launch-sync operation is not exposed because VendorRESTConnector cannot consume NDJSON streams.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+philips_hue,Philips Hue,api,Read-only Philips Hue local bridge resources. Supply the bridge's LAN IPv4 address and an application key created by pressing the bridge link button and posting to its local API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pinecone,Pinecone,database,"Upsert embeddings, query nearest neighbors, and manage vector indexes in Pinecone.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+pipedrive,Pipedrive,productivity,"Manage Pipedrive deals, people, and notes.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+pipedrive_trigger,Pipedrive Trigger,Triggers,Pipedrive Trigger starts a workflow when Pipedrive events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of pipedrive_trigger.
+plivo,Plivo,communication,"Plivo SMS, MMS, and voice calls using Basic auth. The Plivo auth ID is both the Basic-auth username and the account path segment.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+poke_api,PokéAPI,developer,Pokemon data connector generated from PokeAPI.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+post_bin,PostBin,developer,PostBin throwaway request bins for testing webhooks and HTTP clients. No credentials are required; bins expire after 30 minutes.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+postgres,PostgreSQL,database,Run parameterised SQL against PostgreSQL databases.,Stable native,Live API validated,PASSED,2026-11-19,Live local PostgreSQL evidence.
+timescale_db,PostgreSQL,database,Compatibility alias for native connector 'postgres'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of postgres.
+postgres_trigger,PostgreSQL Trigger,Triggers,Postgres Trigger starts a workflow when database changes occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Trigger remains mock-only; PostgreSQL action connector is live.
+post_hog,PostHog,analytics,PostHog projects and events.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+postmark_trigger,Postmark Trigger,Triggers,Postmark Trigger starts a workflow when Email events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of postmark_trigger.
+profit_well,ProfitWell,finance,"ProfitWell company settings and recurring-revenue metrics. The API token is sent as the raw Authorization header value, matching the ProfitWell API.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pushbullet,Pushbullet,communication,Send pushes and inspect Pushbullet devices.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pushcut,Pushcut,communication,Pushcut notifications for iOS shortcuts and automations.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+pushcut_trigger,Pushcut Trigger,Triggers,Pushcut Trigger starts a workflow when Pushcut events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of pushcut_trigger.
+pushover,Pushover,communication,Pushover push notifications.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+quest_db,QuestDB,database,Run parameterised SQL against QuestDB over the PostgreSQL wire protocol (psycopg 3).,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+quick_base,Quickbase,database,"Quickbase tables, fields, and records.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+quickbooks,QuickBooks,finance,"QuickBooks Online company, customers, invoices, and queries.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+quick_books,QuickBooks Online,finance,"QuickBooks Online company info, queries, customers, and invoices.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+quick_chart,QuickChart,analytics,QuickChart chart images rendered from Chart.js configuration. No credentials are required; the chart definition is passed as the chart query parameter. Image responses are returned in the data.text field when they are not JSON.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+amqp,RabbitMQ,api,Compatibility alias for native connector 'rabbitmq'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rabbitmq.
+rabbit_m_q,RabbitMQ,api,Compatibility alias for native connector 'rabbitmq'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Hidden alias of rabbitmq; live evidence is recorded on rabbitmq.
+rabbitmq,RabbitMQ,api,Publish and consume messages from RabbitMQ / AMQP.,Stable native,Live API validated,PASSED,2026-11-19,Live local RabbitMQ declare/publish/consume PASS.
+rabbit_m_q_trigger,RabbitMQ Trigger,Triggers,RabbitMQ Trigger starts a workflow when RabbitMQ messages arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Trigger remains mock-only; RabbitMQ action connector is live.
+rag_pipeline,RAG Pipeline,AI,Compatibility alias for native node 'rag_pipeline'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rag_pipeline.
+raindrop,Raindrop.io,productivity,"Raindrop.io collections, bookmarks, and account profile.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+email_read,Read Email,Communication,Compatibility alias for native node 'email_read'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of email_read.
+read_p_d_f,Read PDF,Transform,Compatibility alias for native node 'read_p_d_f'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of read_p_d_f.
+reddit,Reddit,communication,"Reddit posts, subreddit metadata, and the authenticated user.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+redis,Redis,database,Read/write keys and publish messages in Redis.,Stable native,Live API validated,PASSED,2026-11-19,Live local Redis evidence.
+redis_trigger,Redis Trigger,Triggers,Redis Trigger starts a workflow when Redis events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Trigger remains mock-only; Redis action connector is live.
+remove_duplicates,Remove Duplicates,Transform,Compatibility alias for native node 'remove_duplicates'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of remove_duplicates.
+rename_keys,Rename Keys,Transform,Compatibility alias for native node 'rename_keys'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rename_keys.
+resend,Resend,communication,"Send transactional emails, batch campaigns, and manage email domains via Resend.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+respond_to_webhook,Respond to Webhook,Flow,Compatibility alias for native node 'respond_to_webhook'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of respond_to_webhook.
+rocketchat,Rocket.Chat,communication,"Rocket.Chat channels, groups, users, and messages.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+router,Router,Flow,Compatibility alias for native node 'router'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of router.
+rss_feed,RSS Feed,Actions,Compatibility alias for native node 'rss_feed'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rss_feed.
+rss_feed_read,RSS Feed,Actions,Compatibility alias for native node 'rss_feed'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rss_feed.
+rss_feed_read_trigger,RSS Feed Trigger,Triggers,RSS Feed Trigger starts a workflow when RSS item events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of rss_feed_read_trigger.
+rundeck,Rundeck,developer,"Rundeck job execution and metadata on a self-hosted instance. Provide the instance hostname, including a port when it is not 443.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+salesforce,Salesforce,crm,Query and manage records in a Salesforce org.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,2026-11-19 (reads only),Live auth and reads PASS on 2026-11-19; writes blocked by org storage 0/5 MB (STORAGE_LIMIT_EXCEEDED); remains Contract validated.
+salesforce_trigger,Salesforce Event Trigger,Triggers,Salesforce Trigger starts a workflow when Salesforce events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of salesforce_trigger.
+salesmate,Salesmate,crm,Salesmate contacts and deals.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sap,SAP S/4HANA,finance,"Manage business entities, sales orders, and partners via SAP S/4HANA OData services.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+schedule,Schedule Connector,schedule,Start workflows on a configured schedule.,Stable native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+schedule_trigger,Schedule Trigger,schedule,Schedule Trigger starts workflows at configured times and intervals.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native compatibility alias.
+sea_table,SeaTable,database,"SeaTable bases, tables, and rows.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sea_table_trigger,SeaTable Trigger,Triggers,SeaTable Trigger starts a workflow when SeaTable events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sea_table_trigger.
+security_scorecard,SecurityScorecard,security,"SecurityScorecard company scores, factor history, industry scores, portfolios, invitations, and reports.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+segment,Segment,analytics,"Segment HTTP Tracking API identify, group, track, and page calls, authenticated with the source write key.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+email_send,Send Email,Communication,Compatibility alias for native node 'send_email'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of send_email.
+send_email,Send Email,Communication,Compatibility alias for native node 'send_email'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of send_email.
+send_grid,SendGrid,communication,"SendGrid marketing contacts and lists, plus transactional mail.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sendy,Sendy,marketing,Sendy newsletter subscriptions.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sentry,Sentry,developer,"List, inspect, and manage errors and unresolved issues in Sentry.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+sentry_io,Sentry.io,developer,"Sentry.io organizations, projects, events, issues, releases, and teams using a Sentry access token.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+service_now,ServiceNow,productivity,ServiceNow incidents and arbitrary table records on a self-hosted instance. Provide the instance subdomain.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+servicenow,ServiceNow,productivity,Manage ServiceNow ITSM records via the Table API.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+set,Set / Edit Data,Transform,Compatibility alias for native node 'set_data'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of set_data.
+set_data,Set / Edit Data,Transform,Compatibility alias for native node 'set_data'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of set_data.
+set_variable,Set Variable,Actions,Compatibility alias for native node 'set_variable'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of set_variable.
+sms77,seven,communication,Send SMS messages through the seven API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sftp_trigger,SFTP Trigger,Triggers,SFTP Trigger starts a workflow when SFTP file events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sftp_trigger.
+shopify,Shopify,finance,Manage products and orders in a Shopify store.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+shopify_trigger,Shopify Trigger,Triggers,Shopify Trigger starts a workflow when Shopify events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of shopify_trigger.
+signl4,SIGNL4,communication,"SIGNL4 webhook alerts, acknowledgements, and resolutions.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+simulate,Simulate,Flow,Compatibility alias for native node 'simulate'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of simulate.
+simulate_trigger,Simulate Trigger,Triggers,Simulate Trigger starts a workflow when Simulated events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of simulate_trigger.
+slack,Slack API,communication,"Send messages, reactions, look up users and manage Slack channels.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+slack_trigger,Slack Trigger,Triggers,Slack Trigger starts a workflow when Slack events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of slack_trigger.
+snowflake,Snowflake Data Cloud,database,Query and manage Snowflake data warehouses and schemas via the SQL REST API v2.,Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+soap_request,SOAP Request,Actions,Compatibility alias for native node 'soap_request'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of soap_request.
+sort,Sort,Transform,Compatibility alias for native node 'sort'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sort.
+split_in_batches,Split In Batches,Flow,Compatibility alias for native node 'split_in_batches'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of split_in_batches.
+split,Split Out,Flow,Compatibility alias for native node 'split_out'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of split_out.
+split_out,Split Out,Flow,Compatibility alias for native node 'split_out'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of split_out.
+splunk,Splunk,monitoring,Splunk server information and indexes.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+spotify,Spotify,media,"Spotify catalog search, tracks, artists, albums, and new releases using the client-credentials grant.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+spreadsheet_file,Spreadsheet File,Transform,Compatibility alias for native node 'spreadsheet_file'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of spreadsheet_file.
+sqlite,SQLite,database,"Query, insert, update, and manage SQLite databases.",Stable native,Live API validated,PASSED,2026-11-19,Live local SQLite evidence.
+sse_trigger,SSE Trigger,Triggers,SSE Trigger starts a workflow when server-sent events arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sse_trigger.
+ssh,SSH,Flow,Compatibility alias for native node 'ssh'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of ssh.
+stackby,Stackby,database,Stackby table rows and records in a stack.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+sticky_note,Sticky Note,Flow,Compatibility alias for native node 'sticky_note'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of sticky_note.
+stop_and_error,Stop and Error,Flow,Compatibility alias for native node 'stop_and_error'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of stop_and_error.
+storyblok,Storyblok,database,"Storyblok Management API stories for a space, authenticated with a Storyblok personal access token.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+strapi,Strapi,database,Strapi v4 content entries on a self-hosted instance. Provide the instance hostname without a URL scheme.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+strava,Strava,productivity,"Strava athlete profile, activities, and clubs.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+strava_trigger,Strava Trigger,Triggers,Strava Trigger starts a workflow when Strava events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of strava_trigger.
+string_tools,String Tools,Transform,Compatibility alias for native node 'string_tools'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of string_tools.
+stripe,Stripe,finance,"Manage Stripe customers, payment intents, and refunds.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+stripe_trigger,Stripe Trigger,Triggers,Stripe Trigger starts a workflow when Stripe events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of stripe_trigger.
+summarize,Summarize,Transform,Compatibility alias for native node 'summarize'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of summarize.
+supabase,Supabase,database,"Query tables, insert/update/delete records, and call RPC functions in Supabase.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+survey_monkey_trigger,SurveyMonkey Trigger,Triggers,SurveyMonkey Trigger starts a workflow when survey responses arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of survey_monkey_trigger.
+switch,Switch,Flow,Compatibility alias for native node 'switch'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of switch.
+syncro_msp,SyncroMSP,productivity,"SyncroMSP contacts, customers, tickets, and RMM alerts. The API key is sent in the api_key query parameter, matching the SyncroMSP API.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+taiga,Taiga,productivity,"Manage Taiga projects, issues, and user stories.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+taiga_trigger,Taiga Trigger,Triggers,Taiga Trigger starts a workflow when Taiga events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of taiga_trigger.
+tapfiliate,Tapfiliate,marketing,"Tapfiliate affiliates, metadata, and program affiliations.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+telegram,Telegram,Communication,Compatibility alias for native node 'telegram'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of telegram.
+telegram_trigger,Telegram Trigger,Triggers,Telegram Trigger starts a workflow when Telegram updates arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of telegram_trigger.
+text_splitter,Text Splitter,AI,Compatibility alias for native node 'text_splitter'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of text_splitter.
+the_hive,TheHive,developer,"TheHive alerts, cases, tasks, observables, and task logs. Search operations use TheHive 4 query endpoints. Provide the instance hostname, including a port when it is not 443.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+the_hive_project,TheHive 5,developer,"TheHive 5 alerts, cases, tasks, pages, and query API. Provide the instance hostname, including a port when it is not 443.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+the_hive_project_trigger,TheHive 5 Trigger,Triggers,TheHive 5 Trigger starts a workflow when TheHive 5 events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of the_hive_project_trigger.
+the_hive_trigger,TheHive Trigger,Triggers,TheHive Trigger starts a workflow when TheHive events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of the_hive_trigger.
+todoist,Todoist,productivity,"Manage Todoist tasks, projects, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+toggl_trigger,Toggl Trigger,Triggers,Toggl Trigger starts a workflow when Toggl events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of toggl_trigger.
+token_fetch,Token Fetch,Actions,Compatibility alias for native node 'token_fetch'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of token_fetch.
+token_manager,Token Manager,Actions,Compatibility alias for native node 'token_manager'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of token_manager.
+token_store,Token Store,Actions,Compatibility alias for native node 'token_store'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of token_store.
+totp,TOTP,Development,Compatibility alias for native node 'totp'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of totp.
+time_saved,Track Time Saved,Transform,Compatibility alias for native node 'time_saved'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of time_saved.
+travis_ci,Travis CI,developer,Inspect Travis CI builds and repository status.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+trello,Trello,productivity,"Work with Trello boards, cards, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+trello_trigger,Trello Trigger,Triggers,Trello Trigger starts a workflow when Trello events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of trello_trigger.
+twake,Twake,communication,Twake Cloud messages through the Twake plugin endpoint. The workspace key is sent as a bearer token.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+twilio,Twilio,communication,Send and inspect Twilio SMS messages and calls.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+sendgrid,Twilio SendGrid,marketing,"Send emails, manage marketing contacts, and track delivery analytics via Twilio SendGrid API v3.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+twilio_trigger,Twilio Trigger,Triggers,Twilio Trigger starts a workflow when Twilio events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of twilio_trigger.
+twist,Twist,communication,"Read-only Twist workspaces, channels, threads, comments, inbox, and search using a user-supplied OAuth access token. Token refresh is outside this connector; supply a currently valid token.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+typeform,Typeform,marketing,"Create automated workflows for form responses, submission retrieval, and surveys via Typeform API v2.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+typeform_trigger,Typeform Trigger,Triggers,Typeform Trigger starts a workflow when Typeform responses arrive.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of typeform_trigger.
+http,Universal HTTP Connector,api,"Universal API adapter for REST, GraphQL, SOAP, and arbitrary external HTTP services.",Stable native,Live API validated,PASSED,2026-09-29,Live HTTP evidence.
+unleashed_software,Unleashed Software,crm,"Unleashed Software customers, products, and sales orders. Every request is signed with HMAC-SHA256 over the query string using the API key and sends api-auth-id and api-auth-signature headers.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+uplead,Uplead,crm,Enrich company and contact data with Uplead.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+u_proc,uProc,analytics,UProc data enrichment and processing tools.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+uptime_robot,UptimeRobot,monitoring,UptimeRobot monitors and alert contacts.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+url_scan_io,urlscan.io,developer,Urlscan.io website scans and scan search.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+venafi_tls_protect_cloud,Venafi TLS Protect Cloud,developer,Venafi TLS Protect Cloud certificate requests and certificates. The region value must be 'cloud' for the US service or 'eu' for the European service.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+venafi_tls_protect_cloud_trigger,Venafi TLS Protect Cloud Trigger,Triggers,Venafi TLS Protect Cloud Trigger starts a workflow when TLS cert events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of venafi_tls_protect_cloud_trigger.
+venafi_tls_protect_datacenter,Venafi TLS Protect Datacenter,security,Venafi Trust Protection Platform certificates.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+vero,Vero,marketing,Vero users and events.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+vonage,Vonage,communication,Vonage SMS messaging.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+wait,Wait,Flow,Compatibility alias for native node 'wait'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of wait.
+cisco_webex,Webex by Cisco,communication,"Webex meetings, rooms, and people.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+cisco_webex_trigger,Webex Trigger,Triggers,Webex by Cisco Trigger starts a workflow when Webex events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of cisco_webex_trigger.
+webflow,Webflow,productivity,Manage Webflow sites and CMS collections.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+webflow_trigger,Webflow Trigger,Triggers,Webflow Trigger starts a workflow when Webflow events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of webflow_trigger.
+webhook,Webhook Connector,webhook,Receive and process incoming webhook requests.,Stable native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+websocket,WebSocket,Communication,Compatibility alias for native node 'websocket'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of websocket.
+wekan,Wekan,productivity,"Wekan boards, lists, and cards.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+whatsapp,WhatsApp,communication,Send WhatsApp Business Cloud API text and template messages.,Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+whats_app,WhatsApp Business Cloud,communication,WhatsApp Business Cloud messages and media through the Meta Graph API.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+whats_app_trigger,WhatsApp Trigger,Triggers,WhatsApp Trigger starts a workflow when WhatsApp events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of whats_app_trigger.
+execute_workflow_trigger,When executed by Another Workflow,Flow,Execute Workflow Trigger starts a workflow when another workflow calls it.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of execute_workflow_trigger.
+wise,Wise,finance,Manage Wise profiles and international transfers.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+wise_trigger,Wise Trigger,Triggers,Wise Trigger starts a workflow when Wise transfer events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of wise_trigger.
+woo_commerce,WooCommerce,ecommerce,"WooCommerce customers, products, and orders on a self-hosted store. Provide the store hostname without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+woo_commerce_trigger,WooCommerce Trigger,Triggers,WooCommerce Trigger starts a workflow when WooCommerce events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of woo_commerce_trigger.
+wordpress,WordPress,productivity,"WordPress posts, pages, and users through the REST API on a self-hosted site. Provide the site hostname without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+workable_trigger,Workable Trigger,Triggers,Workable Trigger starts a workflow when Workable events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of workable_trigger.
+workday,Workday,crm,"Manage HCM workers, organizations, and financial objects in Workday via WQL and REST.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+workflow_trigger,Workflow Trigger,api,Workflow Trigger starts a workflow when Workflow events occur.,Deprecated,Mock validated,LIVE_TEST_UNAVAILABLE,,
+wufoo_trigger,Wufoo Trigger,Triggers,Wufoo Trigger starts a workflow when Wufoo form events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of wufoo_trigger.
+twitter,X (Twitter),social,"Read-only X API v2 access for recent Tweet search, Tweet lookup, user lookup by username, and user timelines using an app-only bearer token.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+xero,Xero,finance,"Create and track invoices, contacts, and accounting records with Xero.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+xml,XML,Transform,Compatibility alias for native node 'xml_ops'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of xml_ops.
+xml_ops,XML,Transform,Compatibility alias for native node 'xml_ops'. Operations must run through the native implementation.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of xml_ops.
+yourls,YOURLS,communication,YOURLS link shortening and statistics on a self-hosted instance. Provide the instance hostname without a URL scheme.,Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+you_tube,YouTube,social,"YouTube Data API v3 search, videos, playlists, playlist items, and channel videos.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+zammad,Zammad,productivity,"Manage Zammad tickets, users, and support data.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+zendesk,Zendesk,support,"Manage Zendesk support tickets, users, and comments.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+zendesk_trigger,Zendesk Trigger,Triggers,Zendesk Trigger starts a workflow when Zendesk events occur.,Native alias,Mock validated,LIVE_TEST_UNAVAILABLE,,Native alias of zendesk_trigger.
+zoho_crm,Zoho CRM,crm,"Read, insert, update, and search leads and deals in Zoho CRM.",Stable native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+zoom,Zoom,communication,"Manage Zoom users, meetings, and recordings.",Beta native,Contract validated,LIVE_TEST_UNAVAILABLE,,
+zulip,Zulip,communication,"Zulip users, channels, subscriptions, and messages on a self-hosted organization. Provide the Zulip hostname without a URL scheme.",Beta native,Mock validated,LIVE_TEST_UNAVAILABLE,,
+,,,,,,,,
+,SUMMARY,,,,,,,
+,Development Status,Count,,,,,,
+,Stable native,54,,,,,,
+,Beta native,255,,,,,,
+,Native alias,212,,,,,,
+,Generated beta,0,,,,,,
+,Catalog only,1,,,,,,
+,Deprecated,5,,,,,,
+,Testing Status,Count,,,,,,
+,Mock validated,453,,,,,,
+,Contract validated,61,,,,,,
+,Live API validated,13,,,,,,
+,Total connectors,527,,,,,,

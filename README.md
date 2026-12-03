@@ -1,15 +1,22 @@
 # Flowsmith
 
-Source-available iPaaS (Integration Platform as a Service) — design, run, and monitor automation workflows on a visual canvas, with 76 native connectors, 17 OpenAPI-generated connectors, a catalog of 435 reference integrations, an embedded AI agent runtime, and a hardened execution engine.
+Source-available iPaaS (Integration Platform as a Service) - design, run, and monitor automation workflows on a visual canvas, with 309 native connectors, 212 native aliases, 0 OpenAPI-generated connectors, 1 internal catalog-only fixture, 5 deprecated compatibility entries (527 registered names and 1,847 declared operations), an embedded AI agent runtime, and a hardened execution engine.
 
 **Stack**: FastAPI · PostgreSQL (pgvector) · Redis · React (Vite) · Docker
+
+> **Release status:** application version **1.6.0**, with post-1.6.0
+> orchestration, MCP sandbox, durable approval, and HubSpot discovery work in
+> the current tree. This is not yet a production certification. See the
+> [current project status](docs/PROJECT_STATUS_2026-11-17.md) and
+> [launch checklist](docs/LAUNCH_READINESS_CHECKLIST.md) before making release
+> claims.
 
 ## Features
 
 - **Visual workflow canvas** — drag-and-drop nodes, branching, sub-workflows, versioned history.
-- **Connectors** - 76 native, 17 OpenAPI-generated, and 435 catalog-only reference entries. Catalog-only entries require an explicit `endpoint_url`; see [Connector Status](docs/CONNECTOR_STATUS.md). Admins can install [connector packs](docs/CONNECTOR_PACKS.md) that bundle an OpenAPI connector with starter templates; remote manifests and registry indexes support Ed25519 signatures, pack dependencies are enforced, changes propagate across API/worker processes, and packs can be upgraded or uninstalled.
+- **Connectors** - 309 native, 212 native aliases, 0 OpenAPI-generated, 1 internal catalog-only fixture, and 5 deprecated compatibility entries. No product connector requires an explicit `endpoint_url`; see [Connector Status](docs/CONNECTOR_STATUS.md). Admins can install [connector packs](docs/CONNECTOR_PACKS.md) that bundle an OpenAPI connector with starter templates; remote manifests and registry indexes support Ed25519 signatures, pack dependencies are enforced, changes propagate across API/worker processes, and packs can be upgraded or uninstalled.
 - **Triggers** - webhooks, GitHub/Stripe/Shopify/Slack/Typeform signed inbound presets, automatic provider registration for GitHub/GitLab/Stripe/Shopify/Typeform, generic HTTP polling, schedules (cron), forms, chat, Salesforce, SFTP, error workflows, manual runs, environment promotion (dev → staging → production).
-- **Templates** - 330 built-in, importable workflows across CRM, support, DevOps, data, storage, AI, and communication.
+- **Templates** - 330 built-in, importable workflows: 322 connector-backed templates (92 starter + 30 curated multi-step scenarios + 200 schema-derived starters) plus 8 generic platform templates, across CRM, support, DevOps, data, storage, AI, and communication.
 - **AI agent runtime** — multi-provider LLM gateway (OpenAI, Anthropic, Gemini, Ollama, …), ReAct tool-loop, MCP support, multi-tier memory, RAG over pgvector.
 - **Execution engine** — step traces, retries, streaming over WebSocket, durable event log, secret redaction in traces.
 - **Platform** — SAML 2.0, OIDC and LDAP authentication, TOTP MFA with recovery codes, WebAuthn/passkeys, and organization MFA policy, SCIM 2.0 user and group provisioning, RBAC + shares, environments, encrypted credentials, audit log, rate limiting, backup/restore.
@@ -85,6 +92,10 @@ npm run dev                 # Vite dev server on :5173 (proxies /api to :8000)
 CI (`.github/workflows/ci.yml`) runs all of the above. It requires these repository
 secrets: `CI_JWT_SECRET` and `CI_CREDENTIALS_ENCRYPTION_KEY`.
 
+> Run backend tests against a dedicated test database. The suite truncates
+> tables during setup; pointing it at the development database will terminate
+> live app/worker connections and produce false test errors.
+
 ## Project structure
 
 ```
@@ -102,9 +113,14 @@ Jenkinsfile         staging rsync deploy
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md) · [API guide](docs/API_GUIDE.md) · [Execution engine](docs/EXECUTION_ENGINE.md)
+Start at the [Documentation Hub](docs/README.md). It identifies the current,
+generated, and historical documents and gives role-based reading paths.
+
+- [Project status](docs/PROJECT_STATUS_2026-11-17.md) · [Documentation verification](docs/DOCUMENTATION_VERIFICATION_2026-11-18.md) · [Launch checklist](docs/LAUNCH_READINESS_CHECKLIST.md) · [Demo plan](docs/DEMO_PLAN_2026-11-17.md)
+- [User manual](USER_MANUAL.md) · [Administrator guide](docs/ADMINISTRATOR_GUIDE.md) · [Changelog](CHANGELOG.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Orchestration runtime](docs/ORCHESTRATION_RUNTIME.md) · [API guide](docs/API_GUIDE.md) · [Generated API reference](docs/API_REFERENCE.md) · [Execution engine](docs/EXECUTION_ENGINE.md)
 - [Deployment](docs/DEPLOYMENT.md) · [Database](docs/DATABASE_GUIDE.md) · [Security model](docs/SECURITY_MODEL.md) · [SAML](docs/SAML.md) · [SCIM](docs/SCIM.md), [MFA](docs/MFA.md), [WebAuthn](docs/WEBAUTHN.md), [LDAP](docs/LDAP.md), [Triggers](docs/TRIGGERS.md) · [Templates](docs/TEMPLATES.md) · [Connector Packs](docs/CONNECTOR_PACKS.md) · [Benchmark](docs/BENCHMARK.md)
-- [User manual](USER_MANUAL.md) · [Changelog](CHANGELOG.md) · [Audit findings](PRODUCT_AUDIT.md)
+- [Product audit (historical)](docs/archive/PRODUCT_AUDIT.md) · [Historical audits](docs/audit/)
 
 ## License
 

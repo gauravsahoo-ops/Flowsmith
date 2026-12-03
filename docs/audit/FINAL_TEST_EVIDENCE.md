@@ -1,5 +1,10 @@
 # Flowsmith Final Production Test Evidence & Verification Log
 
+> **HISTORICAL (2026-10-18).** This document is superseded by the
+> [2026-11-17 project status](../PROJECT_STATUS_2026-11-17.md). It records a
+> snapshot from a prior commit and must not be read as a green run on the
+> current tree.
+
 **Evaluation Date:** October 18, 2026  
 **Auditor:** Principal SRE & QA Director  
 **Target Release:** Flowsmith v1.6.0 Enterprise  

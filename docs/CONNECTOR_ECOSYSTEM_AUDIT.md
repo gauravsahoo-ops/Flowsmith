@@ -142,7 +142,7 @@ Connectors reach vendor APIs through `BaseProviderClient.authorized_request` (`p
 | 3 | **`s3` is a pure stub** | 🔴 High | `s3_connector.py:80-111` — zero AWS SDK/network. Returns `{"status":"success"}`, fabricated download URL, `"objects": []`, `"deleted": True`. Nothing is uploaded, listed or deleted. |
 | 4 | **Config panel fake preview** | 🔴 High | `DynamicNodeConfigPanel.jsx:125-133` — when `onExecuteStep` is absent, "Test Step" returns a fabricated `status: "success", simulated: true` payload. This is exactly the fake-success pattern the spec forbids. |
 | 5 | `schedule` / `webhook` echo | 🟢 Acceptable | `schedule_connector.py:75-85`, `webhook_connector.py:74-88` — trigger metadata pass-through; inbound handling lives in `app/api/webhooks.py`. Should be labelled as such rather than `"success": True`. |
-| 6 | `BuiltinProvider` canned AI | 🟡 Documented | `app/ai/providers/builtin_provider.py` keyword-rule engine, aliased from `"mock"`/`"offline"`. Labelled "Zero-LLM Mode" — legitimate feature, but a workflow configured with provider `mock` silently gets pattern-matched text. |
+| 6 | `BuiltinProvider` canned AI | Resolved | Removed. `builtin`/`offline`/`mock` providers are rejected, and legacy credentials pointing at them are ignored. |
 
 ### Explicitly verified as *legitimate* (not fake)
 

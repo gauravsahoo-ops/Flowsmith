@@ -2,13 +2,13 @@
   "version": "2.1.0",
   "phase": "43",
   "summary": {
-    "total_connectors": 529,
+    "total_connectors": 527,
     "production_certified": 0,
     "live_api_validated": 13,
     "contract_validated": 61,
-    "mock_validated": 455,
+    "mock_validated": 453,
     "static_validated": 0,
-    "live_test_unavailable": 516,
+    "live_test_unavailable": 514,
     "blocked": 0,
     "stale_certifications": 0,
     "expired_certifications": 0
@@ -115,7 +115,7 @@
       "application": "ActiveCampaign Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:248cd69a01f0660b",
+      "schema_hash": "sha256:3ccf082a30ed794e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -127,7 +127,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -595,7 +595,7 @@
       "application": "AI Transform",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:d9413055739fe7c6",
+      "schema_hash": "sha256:d2048c43ca17c454",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -607,7 +607,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -691,7 +691,7 @@
       "application": "Airtable Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c44267e6a2b79052",
+      "schema_hash": "sha256:8c96f58378d9d4d0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -703,7 +703,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -784,10 +784,10 @@
     },
     {
       "connector": "amqp",
-      "application": "AMQP Sender",
+      "application": "RabbitMQ",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:25d99572ba828a0a",
+      "schema_hash": "sha256:ece1ed081d3c1ea9",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -799,7 +799,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1027,7 +1027,7 @@
       "application": "Asana Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:17d1a8e8767d072e",
+      "schema_hash": "sha256:922b5aa4505e20b8",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1039,7 +1039,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1267,7 +1267,7 @@
       "application": "AWS Certificate Manager",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:9eb98f870c7324ce",
+      "schema_hash": "sha256:b5864167035c73dd",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1279,7 +1279,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1315,7 +1315,7 @@
       "application": "AWS Cognito",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:a37d6f668afcf35e",
+      "schema_hash": "sha256:f6558bb3613142d0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1327,7 +1327,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1363,7 +1363,7 @@
       "application": "AWS Comprehend",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b93b33a6672c6455",
+      "schema_hash": "sha256:8f2f1aad3225292b",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1411,7 +1411,151 @@
       "application": "AWS DynamoDB",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b4ac909004804e22",
+      "schema_hash": "sha256:ae535029893f2892",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 5,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "aws_elb",
+      "application": "AWS ELB",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:fd348ae74aa695b4",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 3,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "aws_iam",
+      "application": "AWS IAM",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:8be53ff48f7d97b1",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 5,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "aws_lambda",
+      "application": "AWS Lambda",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:fee525d29467f39b",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1455,107 +1599,11 @@
       }
     },
     {
-      "connector": "aws_elb",
-      "application": "AWS ELB",
+      "connector": "aws_rekognition",
+      "application": "AWS Rekognition",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:9b3e4e089ac2c917",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "aws_iam",
-      "application": "AWS IAM",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:4264ed92992156d7",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "aws_lambda",
-      "application": "AWS Lambda",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:be2b72af0ecd480d",
+      "schema_hash": "sha256:00a9511ed66571a5",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1568,54 +1616,6 @@
       },
       "operations": {
         "implemented": 3,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": true,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "aws_rekognition",
-      "application": "AWS Rekognition",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:a30592d464be22a6",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1651,7 +1651,7 @@
       "application": "AWS S3",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:32b22d518bbba277",
+      "schema_hash": "sha256:fb7850e7eb9bec5e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1663,7 +1663,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1699,7 +1699,7 @@
       "application": "AWS SES",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:ead9d7ef00532516",
+      "schema_hash": "sha256:72e1a000d7799183",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1711,7 +1711,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1747,7 +1747,7 @@
       "application": "AWS SNS",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:42d7a6f90710d1e8",
+      "schema_hash": "sha256:edefbb62d46745e0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1759,7 +1759,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -1843,7 +1843,55 @@
       "application": "AWS SQS",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:5ffab82d4304919c",
+      "schema_hash": "sha256:1ba3c776e4a41581",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 5,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "aws_textract",
+      "application": "AWS Textract",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:0d37316712357831",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1887,59 +1935,11 @@
       }
     },
     {
-      "connector": "aws_textract",
-      "application": "AWS Textract",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:5a51f79150471f59",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
       "connector": "aws_transcribe",
       "application": "AWS Transcribe",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:dfb9124166e5c206",
+      "schema_hash": "sha256:2136e988b6c764c9",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1987,7 +1987,7 @@
       "application": "Azure Cosmos DB",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:43c7ac6c6b94c411",
+      "schema_hash": "sha256:3f60378f5be20b03",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -1999,12 +1999,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -2035,7 +2035,7 @@
       "application": "Azure Storage",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2f822864425ddfeb",
+      "schema_hash": "sha256:0fb94ef300c6cc23",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2047,7 +2047,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -2371,7 +2371,7 @@
       "application": "Bitbucket Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e207622dc95dc12d",
+      "schema_hash": "sha256:a5d911597fac8d04",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2383,7 +2383,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -2467,7 +2467,7 @@
       "application": "Bitwarden",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e450ccb05d8ddd05",
+      "schema_hash": "sha256:b8caca23b9de69f3",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2563,7 +2563,7 @@
       "application": "Box Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4defc77bdec52662",
+      "schema_hash": "sha256:c15ed4f4bb2b7e8a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2575,12 +2575,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -2707,7 +2707,7 @@
       "application": "Brevo Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2291922d006f5c18",
+      "schema_hash": "sha256:75333a955597f89a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2719,7 +2719,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -2899,7 +2899,7 @@
       "application": "Calendly Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8244221c19e35cb4",
+      "schema_hash": "sha256:a1c3310fcfda63ae",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -2911,7 +2911,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -2924,7 +2924,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "pagination": {
@@ -2995,7 +2995,7 @@
       "application": "Chargebee Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:0d50be357e72c68a",
+      "schema_hash": "sha256:f519fccbd65f8859",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3007,7 +3007,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -3139,7 +3139,7 @@
       "application": "Webex by Cisco",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:1b5dcc6afe9b2ccd",
+      "schema_hash": "sha256:3e541a931664a5c7",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3151,7 +3151,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -3184,7 +3184,7 @@
     },
     {
       "connector": "cisco_webex_trigger",
-      "application": "Webex by Cisco Trigger",
+      "application": "Webex Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:18bd4d857cd18aab",
@@ -3667,7 +3667,7 @@
       "application": "Code",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:5d7c22b2bd39bc56",
+      "schema_hash": "sha256:5de62b63883fe0ac",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3679,7 +3679,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -3713,9 +3713,9 @@
     {
       "connector": "coin_gecko",
       "application": "CoinGecko",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:462f759f6f35de21",
+      "schema_hash": "sha256:38bea8195c530410",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3727,7 +3727,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 50,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -3763,7 +3763,7 @@
       "application": "Compare Datasets",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:3bfef6380313976e",
+      "schema_hash": "sha256:307e520a53b0dd30",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3775,7 +3775,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -3811,7 +3811,7 @@
       "application": "Compression",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c7dd95c1bf1719f8",
+      "schema_hash": "sha256:9e66b215fdef5417",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -3823,7 +3823,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4051,7 +4051,7 @@
       "application": "Convert to File",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:68c83e7c35b374cd",
+      "schema_hash": "sha256:a7a8b05648e49410",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4063,7 +4063,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 10,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4096,10 +4096,10 @@
     },
     {
       "connector": "copper",
-      "application": "Copper",
+      "application": "Copper CRM",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:18a5491fef4af096",
+      "schema_hash": "sha256:413b023b0abfb54e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4111,7 +4111,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4147,7 +4147,7 @@
       "application": "Copper Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:cf8bc272553dcc01",
+      "schema_hash": "sha256:082044df07d21d35",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4159,7 +4159,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4195,7 +4195,7 @@
       "application": "Cortex",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:412fb4f7b11bee26",
+      "schema_hash": "sha256:7079464f2ae80ded",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4207,7 +4207,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4243,7 +4243,7 @@
       "application": "CrateDB",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e7dabf73e1741ce7",
+      "schema_hash": "sha256:1394fa6f51e8f47a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4255,7 +4255,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4290,8 +4290,8 @@
       "connector": "cron",
       "application": "Cron",
       "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:b93b2957716fbefd",
+      "version": "1.0.1",
+      "schema_hash": "sha256:7f962dc661a316c7",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4303,7 +4303,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 0,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4339,7 +4339,7 @@
       "application": "Crypto",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:157fd9e6d1d93512",
+      "schema_hash": "sha256:4a564ad6495b4366",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4351,7 +4351,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 10,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4771,7 +4771,7 @@
       "application": "Databricks Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:020540894a48ad18",
+      "schema_hash": "sha256:705a6e8d8af7c846",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4783,7 +4783,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 8,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4867,7 +4867,7 @@
       "application": "Debug Helper",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4b18e981bcd53750",
+      "schema_hash": "sha256:36c5dd67a08e59c4",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4879,7 +4879,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4915,7 +4915,7 @@
       "application": "DeepL",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:0d09f7454faa9c27",
+      "schema_hash": "sha256:ed38d4a220662235",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4927,7 +4927,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4963,7 +4963,7 @@
       "application": "Demio",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:d4bee8611a06442a",
+      "schema_hash": "sha256:31142fc1488794cf",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -4975,7 +4975,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -4988,7 +4988,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "pagination": {
@@ -5107,7 +5107,7 @@
       "application": "Discourse",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8bb66a21e6bd1c19",
+      "schema_hash": "sha256:a8fbbcd9ad18ee2f",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5119,7 +5119,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5155,7 +5155,7 @@
       "application": "Disqus",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:ef6049886a2712da",
+      "schema_hash": "sha256:94557402574a113d",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5167,7 +5167,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5393,9 +5393,9 @@
     {
       "connector": "dummy_json",
       "application": "DummyJSON",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:0ba03d178b3d1271",
+      "schema_hash": "sha256:6fdfe3204dcad77a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5407,7 +5407,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 10,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5538,8 +5538,8 @@
       "connector": "e2e_test_polling_trigger",
       "application": "E2E Test Polling Trigger",
       "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:05bd381c3c481bf4",
+      "version": "1.0.1",
+      "schema_hash": "sha256:f19b115ff1d72230",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5551,7 +5551,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 0,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5587,7 +5587,7 @@
       "application": "ERPNext",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:85a431a3a95f604c",
+      "schema_hash": "sha256:b69bef9a20d731af",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5599,7 +5599,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5635,7 +5635,7 @@
       "application": "Edit Image",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:96fd95585dd53929",
+      "schema_hash": "sha256:273064ea04aebd26",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5647,7 +5647,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -5731,7 +5731,7 @@
       "application": "Elastic Security",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e0c290ddf6dbe826",
+      "schema_hash": "sha256:6184f822f73aa954",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -5743,7 +5743,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6259,7 +6259,7 @@
       "application": "Execute Workflow",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:098ba3ad32bd24d4",
+      "schema_hash": "sha256:99ba3b6a70e0a8f4",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6271,7 +6271,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6304,10 +6304,58 @@
     },
     {
       "connector": "execute_workflow_trigger",
-      "application": "Execute Workflow Trigger",
+      "application": "When executed by Another Workflow",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e66a5a0a29b3fcaa",
+      "schema_hash": "sha256:46346ba09c69e816",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 1,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "execution_data",
+      "application": "Execution Data",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:734cf107a20a8540",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6351,11 +6399,11 @@
       }
     },
     {
-      "connector": "execution_data",
-      "application": "Execution Data",
+      "connector": "extract_from_file",
+      "application": "Extract from File",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:09630194cb703696",
+      "schema_hash": "sha256:1e9bee2743392840",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6368,54 +6416,6 @@
       },
       "operations": {
         "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "extract_from_file",
-      "application": "Extract from File",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:254d4217a9e6a921",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 12,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6451,7 +6451,7 @@
       "application": "Facebook Graph API",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:33b354d83b5fa31d",
+      "schema_hash": "sha256:d54f32aabaeede32",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6463,7 +6463,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6547,7 +6547,7 @@
       "application": "Facebook Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:418b0776bd90625f",
+      "schema_hash": "sha256:6c804d9acef8c785",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6559,7 +6559,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 11,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6640,10 +6640,10 @@
     },
     {
       "connector": "figma_trigger",
-      "application": "Figma Trigger (Beta)",
+      "application": "Figma Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b3a79f3d0bb5ed96",
+      "schema_hash": "sha256:3fdb124940473927",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6655,7 +6655,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -6739,7 +6739,7 @@
       "application": "FileMaker",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:df163fec3e963514",
+      "schema_hash": "sha256:0340cb472426a544",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -6751,7 +6751,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -7024,7 +7024,7 @@
     },
     {
       "connector": "form_trigger",
-      "application": "n8n Form Trigger",
+      "application": "Form Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:84dc58239a566947",
@@ -7121,7 +7121,7 @@
     {
       "connector": "frankfurter",
       "application": "Frankfurter FX",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:72b2843cac2bca30",
       "certification": "MOCK_VALIDATED",
@@ -7315,55 +7315,7 @@
       "application": "Freshworks CRM",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8dce58fa00cf6c8a",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "ftp",
-      "application": "FTP",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:d0719103b4ba69be",
+      "schema_hash": "sha256:7dc62f9c4a6ca312",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7407,8 +7359,56 @@
       }
     },
     {
+      "connector": "ftp",
+      "application": "FTP",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:5a5b32b27dae37cf",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 1,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
       "connector": "function",
-      "application": "Function",
+      "application": "Code",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:cb1a029d0b134955",
@@ -7456,7 +7456,7 @@
     },
     {
       "connector": "function_item",
-      "application": "Function Item",
+      "application": "Code",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:acbbcf221aef2b63",
@@ -7507,7 +7507,7 @@
       "application": "Google Workspace Admin",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:7cddb559f4439eeb",
+      "schema_hash": "sha256:43dee7cf37149403",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7519,7 +7519,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -7603,7 +7603,7 @@
       "application": "GetResponse",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:f18c8eb9cfcf9eb7",
+      "schema_hash": "sha256:41a08d10df32ac2e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7615,7 +7615,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -7651,55 +7651,7 @@
       "application": "GetResponse Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:ec24807ebabc9e21",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 5,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "ghost",
-      "application": "Ghost",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:4ac1ed9c97c48a26",
+      "schema_hash": "sha256:e53606cd517bc1da",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7743,11 +7695,11 @@
       }
     },
     {
-      "connector": "git",
-      "application": "Git",
+      "connector": "ghost",
+      "application": "Ghost",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:1b696eb7446e5722",
+      "schema_hash": "sha256:b50a0fd7cad1010b",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7759,7 +7711,55 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 4,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "git",
+      "application": "Git",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:7d1922a0a1662a83",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -7843,7 +7843,7 @@
       "application": "GitHub Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e76b83c4f064cd74",
+      "schema_hash": "sha256:a87a38ba29428988",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7855,7 +7855,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -7939,7 +7939,7 @@
       "application": "GitLab Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:a653f0a068f2d270",
+      "schema_hash": "sha256:32a2a8d4d9c05384",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -7951,7 +7951,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8035,7 +8035,7 @@
       "application": "Gmail Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:61ce4fa11794d50a",
+      "schema_hash": "sha256:7f2f7e5898621134",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8080,202 +8080,10 @@
     },
     {
       "connector": "go_to_webinar",
-      "application": "GoToWebinar",
+      "application": "GoTo Webinar",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2d8d8ebdf7ec36b6",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "gong",
-      "application": "Gong",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:52b262fb17cb82fa",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "google_ads",
-      "application": "Google Ads",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:b543babc7c8e88b8",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "google_analytics",
-      "application": "Google Analytics",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:a2a74f767415eabf",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 1,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "google_big_query",
-      "application": "Google BigQuery",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:e748a5edf884bf50",
+      "schema_hash": "sha256:8dab9be17bece214",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8319,11 +8127,11 @@
       }
     },
     {
-      "connector": "google_books",
-      "application": "Google Books",
+      "connector": "gong",
+      "application": "Gong",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:54512c26b9ce2330",
+      "schema_hash": "sha256:3dd03173fb624c87",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8335,7 +8143,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8367,11 +8175,11 @@
       }
     },
     {
-      "connector": "google_business_profile",
-      "application": "Google Business Profile",
+      "connector": "google_ads",
+      "application": "Google Ads",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:aeb753b6f0974714",
+      "schema_hash": "sha256:d9719b3dfaa681df",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8383,7 +8191,199 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": true,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "google_analytics",
+      "application": "Google Analytics",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:84bb05e1b072788b",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 3,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "google_big_query",
+      "application": "Google BigQuery",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:f37f8bda44f5d72f",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 7,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": true,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "google_books",
+      "application": "Google Books",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:ce59f39f84edbdfd",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 2,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": true,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "google_business_profile",
+      "application": "Google Business Profile",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:9a4cee8b5e971a4f",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8515,7 +8515,7 @@
       "application": "Google Calendar Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6cb035d4d7e3bff6",
+      "schema_hash": "sha256:179cf933532e42bb",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8527,7 +8527,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8540,7 +8540,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "pagination": {
@@ -8563,7 +8563,7 @@
       "application": "Google Chat",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:f011313d30e9b7ab",
+      "schema_hash": "sha256:8d0ea76e96806379",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8575,7 +8575,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8611,7 +8611,7 @@
       "application": "Google Cloud Natural Language",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:f1e4c6a86412ee20",
+      "schema_hash": "sha256:e91a997a6afc4ee2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8623,7 +8623,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8659,7 +8659,7 @@
       "application": "Google Cloud Storage",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:44dcb96239083294",
+      "schema_hash": "sha256:e6da6b599f01e9a9",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8671,7 +8671,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8707,7 +8707,7 @@
       "application": "Google Contacts",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:44a6bfcc24aab040",
+      "schema_hash": "sha256:58920fc478704ee9",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8719,12 +8719,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -8851,7 +8851,7 @@
       "application": "Google Drive Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e9f5f093bfe43e18",
+      "schema_hash": "sha256:e8e60954cc77b222",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8863,7 +8863,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8899,7 +8899,7 @@
       "application": "Google Cloud Firestore",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c2f367c9f4043cc5",
+      "schema_hash": "sha256:8f15c233ffe5c432",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8911,7 +8911,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -8947,7 +8947,7 @@
       "application": "Google Cloud Realtime Database",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:fc26ac63941f9988",
+      "schema_hash": "sha256:b0801898a4bc481a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -8995,7 +8995,7 @@
       "application": "Google Perspective",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:68f562298eeed997",
+      "schema_hash": "sha256:522c456b6fa091e0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9007,7 +9007,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9091,7 +9091,55 @@
       "application": "Google Sheets Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6141c6193b14d8e3",
+      "schema_hash": "sha256:865b57c71ae520d3",
+      "certification": "MOCK_VALIDATED",
+      "availability": "LIVE_TEST_UNAVAILABLE",
+      "evidence_timestamp": null,
+      "expires_at": null,
+      "is_stale": false,
+      "is_expired": false,
+      "authentication": {
+        "schema": "AUTH_SCHEMA_PRESENT",
+        "live": "AUTH_LIVE_UNAVAILABLE"
+      },
+      "operations": {
+        "implemented": 1,
+        "contract_validated": 0,
+        "live_validated": 0
+      },
+      "search": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "triggers": {
+        "registered": 0,
+        "live_tested": false
+      },
+      "webhooks": {
+        "implemented": false,
+        "live_tested": false
+      },
+      "pagination": {
+        "mechanism": "OFFSET",
+        "implemented": true,
+        "live_tested": false
+      },
+      "dynamic_schema": {
+        "type": "STATIC_SCHEMA",
+        "live_tested": false
+      },
+      "security": {
+        "ssrf_enforced": true,
+        "secret_redaction": true,
+        "tenant_isolated": true
+      }
+    },
+    {
+      "connector": "google_slides",
+      "application": "Google Slides",
+      "implementation_type": "NATIVE",
+      "version": "1.0.0",
+      "schema_hash": "sha256:1c6d540dc8e44dde",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9135,59 +9183,11 @@
       }
     },
     {
-      "connector": "google_slides",
-      "application": "Google Slides",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:5e3122be0203e7ae",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 5,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
       "connector": "google_tasks",
       "application": "Google Tasks",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:1eeffe3593cf365f",
+      "schema_hash": "sha256:f406644e160d44a2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9199,7 +9199,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9235,7 +9235,7 @@
       "application": "Google Translate",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8ab4385ef5cfd70c",
+      "schema_hash": "sha256:b80085fac250b53a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9247,7 +9247,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9283,7 +9283,7 @@
       "application": "Gotify",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:3662a25185145a3f",
+      "schema_hash": "sha256:c5dc5713693abb36",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9331,7 +9331,7 @@
       "application": "Grafana",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8559172afa7f35d6",
+      "schema_hash": "sha256:d77633512787d5f6",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9343,12 +9343,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -9379,7 +9379,7 @@
       "application": "GraphQL",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:eae8d3bb4a9cdb56",
+      "schema_hash": "sha256:cc5a3cd5608a5f16",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9391,7 +9391,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9475,7 +9475,7 @@
       "application": "Grist",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:dec623d073258fb1",
+      "schema_hash": "sha256:db3666c3d6e8fb19",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9523,7 +9523,7 @@
       "application": "Gumroad Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c0617d8e8e5bc813",
+      "schema_hash": "sha256:fc6939e4bc4c240d",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9535,7 +9535,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9619,7 +9619,7 @@
       "application": "HaloPSA",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:263eed79f5890d89",
+      "schema_hash": "sha256:0d4fab56a7eff9e8",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9631,7 +9631,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9715,7 +9715,7 @@
       "application": "Help Scout",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:bc52c357270141ab",
+      "schema_hash": "sha256:622ab5f1f8ce1032",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9727,7 +9727,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9811,7 +9811,7 @@
       "application": "HighLevel",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e136629b6c4b230c",
+      "schema_hash": "sha256:b709518722be3ddf",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9823,7 +9823,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -9907,7 +9907,7 @@
       "application": "HTML",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c41bdd569156db89",
+      "schema_hash": "sha256:3a6781efca45eb76",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9955,7 +9955,7 @@
       "application": "HTML Extract",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:31ee0b34301e993d",
+      "schema_hash": "sha256:6108c386bf3affee",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -9967,7 +9967,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -10097,9 +10097,9 @@
     {
       "connector": "httpbin",
       "application": "httpbin",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:0c65b4c67d0f3148",
+      "schema_hash": "sha256:95fca3c21b7ac22c",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -10111,7 +10111,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 50,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -10195,7 +10195,7 @@
       "application": "HubSpot Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:777c725920e20b22",
+      "schema_hash": "sha256:d0dd6a558ec7eade",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -10207,12 +10207,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -10578,8 +10578,8 @@
       "connector": "interval",
       "application": "Interval",
       "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:529718e237f3cd4a",
+      "version": "1.0.1",
+      "schema_hash": "sha256:7878c244bd38a21c",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -10591,7 +10591,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 0,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -10963,7 +10963,7 @@
       "application": "Jira Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6a087861f55b9c36",
+      "schema_hash": "sha256:d37e004d79b625f2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -10975,12 +10975,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -11057,9 +11057,9 @@
     {
       "connector": "json_placeholder",
       "application": "JSONPlaceholder",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8e9ee5b2356b795e",
+      "schema_hash": "sha256:5326825c38edcdee",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11071,7 +11071,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 9,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -11251,7 +11251,7 @@
       "application": "Keap",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:5fb3c41a76b88037",
+      "schema_hash": "sha256:2b03bd63eb9c1334",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11263,7 +11263,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -11440,10 +11440,10 @@
     },
     {
       "connector": "ldap",
-      "application": "Ldap",
+      "application": "LDAP",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:cdef4a0da6a57b32",
+      "schema_hash": "sha256:1d4c2832caf56465",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11455,7 +11455,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 7,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -11632,10 +11632,10 @@
     },
     {
       "connector": "line",
-      "application": "Line",
+      "application": "LINE",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b575cd1816fcc873",
+      "schema_hash": "sha256:3cf3a394acaa72e8",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11647,7 +11647,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -11731,7 +11731,7 @@
       "application": "Linear Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6b2d4a7fba332d8d",
+      "schema_hash": "sha256:74b05fb2dd47fbad",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11743,7 +11743,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -11827,7 +11827,7 @@
       "application": "LinkedIn",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:78da3fadc3450d3b",
+      "schema_hash": "sha256:b4b61d1c628d9e1a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11875,7 +11875,7 @@
       "application": "Local File Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:7e3dda3a55f37861",
+      "schema_hash": "sha256:8e620fdc7b303443",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -11887,7 +11887,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 7,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -12307,7 +12307,7 @@
       "application": "Mailchimp Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:03377aad24e87d07",
+      "schema_hash": "sha256:c1721eaac2815f7a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -12319,7 +12319,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -12595,7 +12595,7 @@
       "application": "Mandrill",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:01298ba2c9ebc49c",
+      "schema_hash": "sha256:fe1f5e62bc38a419",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -12607,7 +12607,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -12691,7 +12691,7 @@
       "application": "Markdown",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:7d0116aa221cef97",
+      "schema_hash": "sha256:71dbfddafb41df9c",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -12703,7 +12703,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -13171,7 +13171,7 @@
       "application": "Message an Agent",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:da7a4591d930b99b",
+      "schema_hash": "sha256:30085c1708b680f2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13267,7 +13267,7 @@
       "application": "Metabase",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:36d4836042d89902",
+      "schema_hash": "sha256:dbeacc4c71751221",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13279,12 +13279,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -13651,7 +13651,7 @@
       "application": "Microsoft OneDrive Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:259b2df4ba9f3301",
+      "schema_hash": "sha256:ffffc30793c25d41",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13663,7 +13663,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -13747,7 +13747,7 @@
       "application": "Microsoft Outlook Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b7181c975b617535",
+      "schema_hash": "sha256:1174671bccfcc42c",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13795,7 +13795,7 @@
       "application": "Microsoft SharePoint Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:46e422f92536d3b7",
+      "schema_hash": "sha256:5f7098dee8e20b94",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13807,7 +13807,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -13888,10 +13888,10 @@
     },
     {
       "connector": "microsoft_sql",
-      "application": "Microsoft SQL",
+      "application": "Microsoft SQL Server",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:49190b3f324a2fac",
+      "schema_hash": "sha256:00f65b86c4681417",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13903,7 +13903,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -13939,7 +13939,7 @@
       "application": "Microsoft Teams",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:617df3120dca5735",
+      "schema_hash": "sha256:69bbf19663470b88",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13951,7 +13951,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 7,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -13987,7 +13987,7 @@
       "application": "Microsoft Teams Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:f7c7bb32fbbb0acd",
+      "schema_hash": "sha256:a1cd2a92b2309328",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -13999,7 +13999,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14035,7 +14035,7 @@
       "application": "Microsoft To Do",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:158d332bdbb0448a",
+      "schema_hash": "sha256:a39372d61975f2c6",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14047,7 +14047,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14083,7 +14083,7 @@
       "application": "Mindee",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6aae99393cd0d269",
+      "schema_hash": "sha256:83252f8aeb3336c3",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14095,7 +14095,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14227,7 +14227,7 @@
       "application": "Mocean",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:9428a04c102547f2",
+      "schema_hash": "sha256:aa75f3d772f5d7a9",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14323,7 +14323,7 @@
       "application": "Monday.com",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:7b50194ccad82a4d",
+      "schema_hash": "sha256:2079e3f7dc81f5a0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14335,7 +14335,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14371,7 +14371,7 @@
       "application": "MongoDB",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:bfcef2d1983c3930",
+      "schema_hash": "sha256:f0b206b5b49a58c8",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14383,7 +14383,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 8,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14515,7 +14515,7 @@
       "application": "Move Binary Data",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2d08d88de02d7b73",
+      "schema_hash": "sha256:9909bb4d96efe95e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14527,7 +14527,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -14803,7 +14803,7 @@
       "application": "MySQL",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:cbac5d798586f907",
+      "schema_hash": "sha256:c1548fc8488e3a8d",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -14815,12 +14815,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -14883,102 +14883,6 @@
         "mechanism": "OFFSET",
         "implemented": true,
         "live_tested": true
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "n8n",
-      "application": "n8n",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:2b489548375e27b2",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 16,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
-      },
-      "dynamic_schema": {
-        "type": "STATIC_SCHEMA",
-        "live_tested": false
-      },
-      "security": {
-        "ssrf_enforced": true,
-        "secret_redaction": true,
-        "tenant_isolated": true
-      }
-    },
-    {
-      "connector": "n8n_trigger",
-      "application": "n8n Trigger",
-      "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:ebce414ac1b306e1",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
-      "is_stale": false,
-      "is_expired": false,
-      "authentication": {
-        "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
-      },
-      "operations": {
-        "implemented": 3,
-        "contract_validated": 0,
-        "live_validated": 0
-      },
-      "search": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "triggers": {
-        "registered": 0,
-        "live_tested": false
-      },
-      "webhooks": {
-        "implemented": false,
-        "live_tested": false
-      },
-      "pagination": {
-        "mechanism": "OFFSET",
-        "implemented": true,
-        "live_tested": false
       },
       "dynamic_schema": {
         "type": "STATIC_SCHEMA",
@@ -15235,7 +15139,7 @@
       "application": "Nextcloud",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6a7cda6ca709a1e9",
+      "schema_hash": "sha256:da2ef8f07ddfa910",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -15247,7 +15151,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 13,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -15280,7 +15184,7 @@
     },
     {
       "connector": "no_op",
-      "application": "No Operation, do nothing",
+      "application": "NoOp",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:eb9a875920897944",
@@ -15475,7 +15379,7 @@
       "application": "Notion Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:d6beaa13a98032cf",
+      "schema_hash": "sha256:9ebd41c8d92e0769",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -15487,12 +15391,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -15571,7 +15475,7 @@
       "application": "Odoo",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:bc4f01a0be35e9e2",
+      "schema_hash": "sha256:56f557c1875ad3f4",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -15583,12 +15487,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -15857,7 +15761,7 @@
     {
       "connector": "open_meteo",
       "application": "Open-Meteo",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:d760f6f64207fc0d",
       "certification": "MOCK_VALIDATED",
@@ -15905,7 +15809,7 @@
     {
       "connector": "open_meteo_air",
       "application": "Open-Meteo Air Quality",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:e5182e3e071ec266",
       "certification": "MOCK_VALIDATED",
@@ -15953,7 +15857,7 @@
     {
       "connector": "open_meteo_climate",
       "application": "Open-Meteo Climate",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:dae372cd5efa1766",
       "certification": "MOCK_VALIDATED",
@@ -16001,7 +15905,7 @@
     {
       "connector": "open_meteo_elevation",
       "application": "Open-Meteo Elevation",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:e13cf0a3eb137444",
       "certification": "MOCK_VALIDATED",
@@ -16049,7 +15953,7 @@
     {
       "connector": "open_meteo_ensemble",
       "application": "Open-Meteo Ensemble",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:b0fad55a934fca0b",
       "certification": "MOCK_VALIDATED",
@@ -16097,7 +16001,7 @@
     {
       "connector": "open_meteo_flood",
       "application": "Open-Meteo Flood",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:2b9abc939aff4739",
       "certification": "MOCK_VALIDATED",
@@ -16145,7 +16049,7 @@
     {
       "connector": "open_meteo_historical_weather",
       "application": "Open-Meteo Historical Weather",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:6f7d1a0ce7933455",
       "certification": "MOCK_VALIDATED",
@@ -16193,7 +16097,7 @@
     {
       "connector": "open_meteo_marine",
       "application": "Open-Meteo Marine",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:414aaebbf5bd4fca",
       "certification": "MOCK_VALIDATED",
@@ -16241,7 +16145,7 @@
     {
       "connector": "open_meteo_seasonal",
       "application": "Open-Meteo Seasonal",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:6a40c60419ee65a4",
       "certification": "MOCK_VALIDATED",
@@ -16289,7 +16193,7 @@
     {
       "connector": "open_notify",
       "application": "Open Notify",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:103244ea4cced4b1",
       "certification": "MOCK_VALIDATED",
@@ -16337,7 +16241,7 @@
     {
       "connector": "open_router",
       "application": "OpenRouter",
-      "implementation_type": "OPENAPI_GENERATED",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:9d0c81098277dfd0",
       "certification": "MOCK_VALIDATED",
@@ -16963,7 +16867,7 @@
       "application": "PayPal",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:5bb268c61dc0f953",
+      "schema_hash": "sha256:9e8daff9c6c96350",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -16975,7 +16879,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17203,7 +17107,7 @@
       "application": "Philips Hue",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:64b6da9f5ecf5743",
+      "schema_hash": "sha256:f1dfce73c6605106",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17215,7 +17119,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 11,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17347,7 +17251,7 @@
       "application": "Pipedrive Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:30c94fee018220eb",
+      "schema_hash": "sha256:f45458bea3ce3199",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17359,7 +17263,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17440,10 +17344,10 @@
     },
     {
       "connector": "poke_api",
-      "application": "PokeAPI",
-      "implementation_type": "OPENAPI_GENERATED",
+      "application": "Pok\u00e9API",
+      "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:76aee91c05fbd809",
+      "schema_hash": "sha256:1e761bbbe7d47ecc",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17455,7 +17359,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 13,
+        "implemented": 6,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17539,7 +17443,7 @@
       "application": "PostHog",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2abb7691960c3ca6",
+      "schema_hash": "sha256:ca59b30a91756c32",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17551,7 +17455,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17564,7 +17468,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "pagination": {
@@ -17632,10 +17536,10 @@
     },
     {
       "connector": "postgres_trigger",
-      "application": "Postgres Trigger",
+      "application": "PostgreSQL Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:fda7828c721b8abf",
+      "schema_hash": "sha256:0625d4a51d70b0b5",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17647,12 +17551,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -17683,7 +17587,7 @@
       "application": "Postmark Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:3cbded2ba35d710f",
+      "schema_hash": "sha256:8d6b3682fd88be4f",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17695,7 +17599,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -17923,7 +17827,7 @@
       "application": "Pushover",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e04e6909baed0999",
+      "schema_hash": "sha256:976fa5cf85175951",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -17971,7 +17875,7 @@
       "application": "QuestDB",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:091608c7b3cf9771",
+      "schema_hash": "sha256:0f74a5ee9bdc2c61",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18016,10 +17920,10 @@
     },
     {
       "connector": "quick_base",
-      "application": "Quick Base",
+      "application": "Quickbase",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:a722c8bbd193f122",
+      "schema_hash": "sha256:eaed78ef3c6b1297",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18031,12 +17935,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -18067,7 +17971,7 @@
       "application": "QuickBooks Online",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:9d26ad8b25ee456d",
+      "schema_hash": "sha256:fbc79741a2eac68f",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18079,12 +17983,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -18211,7 +18115,7 @@
       "application": "RabbitMQ",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:97d432e86a27f4a0",
+      "schema_hash": "sha256:418319a048940ab2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18223,7 +18127,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -18259,7 +18163,7 @@
       "application": "RabbitMQ Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:0d6829c250f130f0",
+      "schema_hash": "sha256:20ee55866be76aa2",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18271,7 +18175,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -18400,10 +18304,10 @@
     },
     {
       "connector": "raindrop",
-      "application": "Raindrop",
+      "application": "Raindrop.io",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:49ecf7faba8fe91f",
+      "schema_hash": "sha256:f0ac3e6d4c233366",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18415,7 +18319,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -18448,7 +18352,7 @@
     },
     {
       "connector": "read_binary_file",
-      "application": "Read Binary File",
+      "application": "File I/O",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:5521121cecb60de5",
@@ -18496,7 +18400,7 @@
     },
     {
       "connector": "read_binary_files",
-      "application": "Read Binary Files",
+      "application": "File I/O",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:21039d220407d329",
@@ -18592,10 +18496,10 @@
     },
     {
       "connector": "read_write_file",
-      "application": "Read/Write Files from Disk",
+      "application": "File I/O",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:52aef7619b742ca5",
+      "schema_hash": "sha256:6a53d000e78eaf88",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18607,7 +18511,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -18643,7 +18547,7 @@
       "application": "Reddit",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:7f38d96fed0b5b27",
+      "schema_hash": "sha256:18ed4cc61763f665",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18655,12 +18559,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -18739,7 +18643,7 @@
       "application": "Redis Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:225a815cd8f4f3df",
+      "schema_hash": "sha256:3dc20f6989c4872c",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18751,7 +18655,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -18979,7 +18883,7 @@
       "application": "Respond to Webhook",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4bc08664c3291a31",
+      "schema_hash": "sha256:c756648ae8b6e998",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -18991,7 +18895,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 10,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -19024,10 +18928,10 @@
     },
     {
       "connector": "rocketchat",
-      "application": "RocketChat",
+      "application": "Rocket.Chat",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:f9340d68139b77a5",
+      "schema_hash": "sha256:db19854308a60fd0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19168,7 +19072,7 @@
     },
     {
       "connector": "rss_feed_read",
-      "application": "RSS Read",
+      "application": "RSS Feed",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:262a9198e04f80f4",
@@ -19408,10 +19312,10 @@
     },
     {
       "connector": "salesforce_trigger",
-      "application": "Salesforce Trigger",
+      "application": "Salesforce Event Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:657e128e88937b98",
+      "schema_hash": "sha256:2f282be346cbc61e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19423,12 +19327,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 12,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "triggers": {
@@ -19459,7 +19363,7 @@
       "application": "Salesmate",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:fc0bf764b320a19d",
+      "schema_hash": "sha256:c1bcd60c1ffb4556",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19471,7 +19375,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -19602,8 +19506,8 @@
       "connector": "schedule_trigger",
       "application": "Schedule Trigger",
       "implementation_type": "NATIVE",
-      "version": "1.0.0",
-      "schema_hash": "sha256:e02913e4d933558b",
+      "version": "1.0.1",
+      "schema_hash": "sha256:ffe93859366a5195",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19615,7 +19519,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 0,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -19651,7 +19555,7 @@
       "application": "SeaTable",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:17fcbc178270b69c",
+      "schema_hash": "sha256:677fc2f6651578f5",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19663,7 +19567,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -19699,7 +19603,7 @@
       "application": "SeaTable Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:001e2976edb06882",
+      "schema_hash": "sha256:b39ba5574541fe93",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19711,7 +19615,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -19987,7 +19891,7 @@
       "application": "Sendy",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4a190415be1d8336",
+      "schema_hash": "sha256:385180af7918a62d",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -19999,7 +19903,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -20224,7 +20128,7 @@
     },
     {
       "connector": "set",
-      "application": "Set",
+      "application": "Set / Edit Data",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:ae3b73d1a08cc7e0",
@@ -20467,7 +20371,7 @@
       "application": "Shopify Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:a03654806c1205ac",
+      "schema_hash": "sha256:da382257a1af5ca7",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -20479,7 +20383,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -20707,7 +20611,7 @@
       "application": "Slack Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4ff0ae7ed5a6d971",
+      "schema_hash": "sha256:c8c0752c879230d0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -20719,7 +20623,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21091,7 +20995,7 @@
       "application": "Splunk",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:093fb2f14bc0e9f5",
+      "schema_hash": "sha256:628211016e113c26",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21103,7 +21007,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 2,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21139,7 +21043,7 @@
       "application": "Spotify",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4c7d71d22c6b181b",
+      "schema_hash": "sha256:44ab99393a13d9f4",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21151,7 +21055,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21187,7 +21091,7 @@
       "application": "Spreadsheet File",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:47d955eac2cc6f30",
+      "schema_hash": "sha256:f21c6b32c6e2edeb",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21199,7 +21103,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21331,7 +21235,7 @@
       "application": "SSH",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:d6410aeca8d3bbd7",
+      "schema_hash": "sha256:374375dcfff7b68b",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21343,7 +21247,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21619,7 +21523,7 @@
       "application": "Strava",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:3aade6687af16e47",
+      "schema_hash": "sha256:2e99e73f0714969a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21631,7 +21535,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -21811,7 +21715,7 @@
       "application": "Stripe Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:11008be08035f523",
+      "schema_hash": "sha256:9c349505bc2c67c0",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -21823,7 +21727,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22003,7 +21907,7 @@
       "application": "SurveyMonkey Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c59598214de9635a",
+      "schema_hash": "sha256:0f09b09258e1467b",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22015,7 +21919,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 12,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22291,7 +22195,7 @@
       "application": "Telegram",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:132f91270e4fd8d1",
+      "schema_hash": "sha256:25f23e7c7ec3f8cb",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22303,7 +22207,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 10,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22339,7 +22243,7 @@
       "application": "Telegram Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:e39af99cecb97649",
+      "schema_hash": "sha256:f66d6182306fceca",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22531,7 +22435,7 @@
       "application": "TheHive 5 Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:d52d2c6bab067f22",
+      "schema_hash": "sha256:761b7f66e8e0635a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22543,7 +22447,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 15,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22627,7 +22531,7 @@
       "application": "Track Time Saved",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:3d1b39f1189a4dcd",
+      "schema_hash": "sha256:f944c9b46cfc61ed",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22639,7 +22543,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22672,10 +22576,10 @@
     },
     {
       "connector": "timescale_db",
-      "application": "TimescaleDB",
+      "application": "PostgreSQL",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:fd2032c84c42a48c",
+      "schema_hash": "sha256:440006ad552c2bf3",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22687,7 +22591,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 6,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -22963,7 +22867,7 @@
       "application": "TOTP",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4f3242aa31877540",
+      "schema_hash": "sha256:66d44dc156f52872",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -22975,7 +22879,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23107,7 +23011,7 @@
       "application": "Trello Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:29b3aef48a18ec81",
+      "schema_hash": "sha256:9f6702b2f916c3ea",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23119,7 +23023,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23251,7 +23155,7 @@
       "application": "Twilio Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:5f97c3a808c80c6e",
+      "schema_hash": "sha256:b938dca1f5f13966",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23263,7 +23167,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 3,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23299,7 +23203,7 @@
       "application": "Twist",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:2c86cb6de59cb3ef",
+      "schema_hash": "sha256:4999ce9adfa4f108",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23311,12 +23215,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 12,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -23344,10 +23248,10 @@
     },
     {
       "connector": "twitter",
-      "application": "X (Formerly Twitter)",
+      "application": "X (Twitter)",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:4c9b7d828e055cb7",
+      "schema_hash": "sha256:fe2d7f618b77411f",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23359,12 +23263,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -23443,7 +23347,7 @@
       "application": "Typeform Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:b79a5aa6ae2a4a95",
+      "schema_hash": "sha256:526c14aea39ce699",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23455,7 +23359,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23468,7 +23372,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "pagination": {
@@ -23539,7 +23443,7 @@
       "application": "Unleashed Software",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:ef7501f533a9f899",
+      "schema_hash": "sha256:b5860e277850cdd4",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23551,7 +23455,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23635,7 +23539,7 @@
       "application": "UptimeRobot",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:688e46a90fa29185",
+      "schema_hash": "sha256:1865439d2321c778",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23647,7 +23551,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23827,7 +23731,7 @@
       "application": "Venafi TLS Protect Datacenter",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:caa2258777dc0eea",
+      "schema_hash": "sha256:90736aefe356d077",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23839,7 +23743,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 3,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23875,7 +23779,7 @@
       "application": "Vero",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:8a7ddf8ba563ff22",
+      "schema_hash": "sha256:8c2fe413fbc7e309",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23923,7 +23827,7 @@
       "application": "Vonage",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:ff23fddb76d2b99b",
+      "schema_hash": "sha256:2f46ca8ee996b076",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23968,10 +23872,10 @@
     },
     {
       "connector": "wait",
-      "application": "Wait Amount",
+      "application": "Wait",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:57f0dd1772057666",
+      "schema_hash": "sha256:ed30f48c6774a008",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -23983,7 +23887,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -23996,7 +23900,7 @@
         "live_tested": false
       },
       "webhooks": {
-        "implemented": true,
+        "implemented": false,
         "live_tested": false
       },
       "pagination": {
@@ -24211,7 +24115,7 @@
       "application": "Wekan",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:681089f1c4765bde",
+      "schema_hash": "sha256:2bb69bc1705180b5",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -24223,7 +24127,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 4,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -24451,7 +24355,7 @@
       "application": "Wise Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:af86c5f529874038",
+      "schema_hash": "sha256:14c0ff069871852e",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -24463,7 +24367,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 4,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -24784,7 +24688,7 @@
     },
     {
       "connector": "write_binary_file",
-      "application": "Write Binary File",
+      "application": "File I/O",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:824042c62f1c06a1",
@@ -24931,7 +24835,7 @@
       "application": "XML",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:9e7f169fdd955f46",
+      "schema_hash": "sha256:8aab63d0ec708395",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -24943,7 +24847,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 2,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },
@@ -25027,7 +24931,7 @@
       "application": "YouTube",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:a4258531978a5dba",
+      "schema_hash": "sha256:5c45fea63344cd0a",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -25039,12 +24943,12 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 1,
+        "implemented": 5,
         "contract_validated": 0,
         "live_validated": 0
       },
       "search": {
-        "implemented": false,
+        "implemented": true,
         "live_tested": false
       },
       "triggers": {
@@ -25219,7 +25123,7 @@
       "application": "Zendesk Trigger",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:c04b6a7f53aa67be",
+      "schema_hash": "sha256:faccbaa6668ff84d",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -25231,7 +25135,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 5,
+        "implemented": 1,
         "contract_validated": 0,
         "live_validated": 0
       },

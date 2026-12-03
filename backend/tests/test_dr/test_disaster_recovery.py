@@ -17,6 +17,9 @@ import pytest
 
 from app.utils.backup import list_backups, prune_backups
 
+# These drills stop/restore PostgreSQL and must not run beside other tests.
+pytestmark = pytest.mark.docker
+
 
 def _postgres_reachable() -> bool:
     from sqlalchemy.engine import make_url

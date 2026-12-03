@@ -1,5 +1,7 @@
 # Flowsmith — REST & WebSocket API Specification
 
+> **Complete route inventory:** [`API_REFERENCE.md`](API_REFERENCE.md) is generated from the FastAPI schema and covers every current path and operation (245 paths / 302 operations / 96 schemas). This guide remains the authoritative source for authentication, response envelopes, pagination, websocket behavior, and error conventions.
+>
 > **Base URL**: `/api`  
 > **Versioning**: Not versioned in the URL (all routes live under `/api`); breaking changes are announced in `CHANGELOG.md`  
 > **Protocol**: HTTPS / WSS  
@@ -256,13 +258,14 @@ Streams bulk CSV or JSON data directly into the table.
 ### 3.7 AI, Cognitive Memory & Autonomous Agents (`/api/ai`)
 
 #### `POST /api/ai/chat`
-Live interactive chat with Flowsmith's autonomous AI Agent runtime. Supports cloud LLMs (OpenAI, Anthropic, Gemini, Groq, DeepSeek), local Ollama, and the zero-dependency sovereign **Builtin Local Intelligence Engine**:
+Live interactive chat with Flowsmith's autonomous AI Agent runtime. Requires a
+configured `llm` credential (OpenAI, Anthropic, or a compatible local endpoint).
+Requests without one return `422`; there is no built-in/offline fallback.
 ```json
 {
   "message": "Calculate (450 * 12) + 80 and record result as fiscal_q1 in entity memory",
   "session_id": "cust_sess_9821",
   "memory_type": "complete",
-  "allow_builtin": true,
   "tools": ["calculator", "current_time"]
 }
 ```
@@ -398,12 +401,13 @@ the local record even if the provider API is unavailable.
 ### 3.12 Connector Packs (`/api/connector-packs`)
 
 #### `GET /api/connector-packs`
-Lists installed connector packs. Authenticated users may read the list;
-`source_url` is returned only to administrators.
+Lists the caller's installed connector packs, including each pack's
+`source_url` with embedded credentials removed. Another account's packs are
+not returned.
 
 #### `POST /api/connector-packs/install`
-Admin-only. Installs a manifest containing an OpenAPI/Swagger spec and optional
-workflow templates. Provide either `manifest` (JSON object) or `manifest_url`
+Available to any signed-in user. Installs a manifest containing an OpenAPI/Swagger spec and optional
+workflow templates into the caller's private connector namespace. Provide either `manifest` (JSON object) or `manifest_url`
 (SSRF-safe HTTP fetch):
 
 ```json

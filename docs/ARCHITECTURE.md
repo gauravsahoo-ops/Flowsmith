@@ -266,9 +266,9 @@ Simulates execution without performing external state mutations:
 
 ---
 
-## 9. Cognitive Memory & Autonomous Local Intelligence Subsystem
+## 9. Cognitive Memory & LLM Orchestration Subsystem
 
-Flowsmith embeds a complete, sovereign cognitive memory and local intelligence system (`backend/app/ai/memory.py` and `backend/app/ai/providers/builtin_provider.py`) operating at zero external cost and zero external LLM dependency:
+Flowsmith embeds a complete cognitive memory system (`backend/app/ai/memory.py`) plus multi-provider LLM orchestration. AI Studio, Smith, AI generation/chat, and the AI Agent node require a configured `llm` credential:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -278,7 +278,7 @@ Flowsmith embeds a complete, sovereign cognitive memory and local intelligence s
 │                      │ Invocations, and intermediate Observations.          │
 ├──────────────────────┼──────────────────────────────────────────────────────┤
 │ 2. Summary Buffer    │ Rolling dialogue window with token condensation and  │
-│                      │ deterministic extractive fallback for zero-LLM runs. │
+│                      │ extractive compression fallback when an LLM summary is unavailable. │
 ├──────────────────────┼──────────────────────────────────────────────────────┤
 │ 3. Episodic Memory   │ Dual-mode long-term recall: pgvector HNSW cosine sim │
 │                      │ or zero-embedding BM25/TF-IDF token & n-gram search. │
@@ -297,10 +297,10 @@ Flowsmith embeds a complete, sovereign cognitive memory and local intelligence s
 └──────────────────────┴──────────────────────────────────────────────────────┘
 ```
 
-### 9.1 Autonomous Zero-LLM Local Engine (`BuiltinProvider`)
-* **Sovereignty**: Provides autonomous reasoning, intent parsing, ReAct looping, and tool invocation 100% locally.
-* **Failover Resilience**: Automatically assumes execution when cloud LLM APIs are unconfigured, rate-limited (HTTP 429), or air-gapped.
-* **Dual-Tier Memory Nodes**: The workflow canvas `MemoryNode` supports both Redis-backed distributed memory (`redis`) and zero-dependency local disk-backed memory (`local`), with an `auto` mode that gracefully selects the best available engine.
+### 9.1 LLM Credential Requirement
+AI generation, chat, AI Studio, Smith, and the AI Agent node require a configured `llm` credential. The former built-in/offline zero-LLM provider has been removed and is no longer used as a fallback.
+
+* **Dual-Tier Memory Nodes**: The workflow canvas `MemoryNode` supports both Redis-backed distributed memory (`redis`) and local disk-backed memory (`local`), with an `auto` mode that gracefully selects the best available engine.
 
 ---
 

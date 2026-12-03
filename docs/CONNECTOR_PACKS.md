@@ -1,6 +1,6 @@
 # Connector Packs
 
-Flowsmith includes an **admin-only connector-pack installer and signed
+Flowsmith includes a **connector-pack installer and signed
 distribution foundation**. A pack combines an OpenAPI/Swagger spec with metadata
 and optional workflow templates. Installation generates a first-class connector
 through the same importer used by the Integrations page, validates the generated
@@ -237,7 +237,9 @@ not repeatedly query PostgreSQL.
 
 ## Limits and security boundaries
 
-- Admin-only installation, upgrade, and uninstall.
+- Every authenticated account can install, upgrade, list, and uninstall its
+  own packs. Packs are private to the installing user; a second account
+  installing the same manifest receives a separate `u<id>_` connector key.
 - Remote manifests must be signed. Inline manifests can be made signature-only
   with `CONNECTOR_PACK_REQUIRE_SIGNATURE=true`.
 - Manifest size cap: 1 MB. OpenAPI spec fetch cap: 5 MB.

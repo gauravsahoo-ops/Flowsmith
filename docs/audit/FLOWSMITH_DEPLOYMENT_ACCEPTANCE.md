@@ -136,8 +136,8 @@ The application exposes standardized health endpoints tested and verified in `te
    - Returns HTTP 200 with `status: "ready"` when dependencies are online.
    - Returns HTTP 503 with `status: "not_ready"` and detailed diagnostics if either dependency fails.
 3. **Worker Heartbeat Monitor:**
-   - Dedicated background task writes timestamp to `/app/backend/tmp/worker_alive` every 10 seconds.
-   - Docker container healthcheck checks file freshness (`test: ["CMD-SHELL", "python -c \"import os; exit(0 if os.path.exists('/app/backend/tmp/worker_alive') else 1)\""]`).
+   - The standalone worker writes `/app/backend/tmp/worker_alive` at startup and refreshes it from the idle loop and from the in-job heartbeat task.
+   - Docker and Kubernetes probes require the marker to be fresher than 90 seconds, so a hung worker is detected instead of trusting a stale file.
    - Stale worker sweeper (`worker_stale_sweep_s = 30.0`) detects orphaned job claims if a worker process terminates abruptly.
 
 ---

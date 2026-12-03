@@ -1,5 +1,10 @@
 # Flowsmith Source-Code Feature Inventory
 
+> **Historical snapshot (October 18, 2026).** Current connector counts are in
+> [`CONNECTOR_STATUS.md`](../CONNECTOR_STATUS.md). The n8n connector,
+> `n8n_trigger` alias, and n8n credential type have since been removed; n8n
+> rows below are retained only as audit history.
+
 **Audit Date**: October 18, 2026  
 **Derivation Method**: Automated Source Code AST & Runtime Inspection  
 **Canonical Baseline**: Single Source of Truth  

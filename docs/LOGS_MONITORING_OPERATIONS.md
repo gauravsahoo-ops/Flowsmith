@@ -22,42 +22,23 @@ Flowsmith exports operational metrics via `GET /metrics` and OpenTelemetry colle
 | `flowsmith_retries_total` | Counter | `retry_trigger`, `status` | Cumulative retry attempts |
 | `flowsmith_records_processed_total` | Counter | `connector`, `object_type` | Total records ingested/synced |
 
-### 2.2 Recommended Prometheus Alerting Rules
+### 2.2 Prometheus Alerting Rules
 
-```yaml
-groups:
-  - name: flowsmith_monitoring_alerts
-    rules:
-      # Alert when workflow failure rate exceeds 10% over 5 minutes
-      - alert: HighExecutionFailureRate
-        expr: (sum(rate(flowsmith_executions_total{status="failed"}[5m])) / sum(rate(flowsmith_executions_total[5m]))) > 0.10
-        for: 5m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Flowsmith integration failure rate elevated (> 10%)"
-          description: "Workflow failures have exceeded 10% for workspace {{ $labels.workspace_id }}."
+The shipped rules live in `deploy/alerts.yml` and use the metrics the
+application actually emits:
 
-      # Alert when upstream connector rate limiting surges
-      - alert: UpstreamRateLimitSurge
-        expr: sum(rate(flowsmith_api_requests_total{status_code="429"}[5m])) > 5
-        for: 2m
-        labels:
-          severity: warning
-        annotations:
-          summary: "Connector rate limits being hit: {{ $labels.connector }}"
-          description: "Connector {{ $labels.connector }} is returning HTTP 429 rate limit responses."
+| Alert | Signal | Severity |
+|---|---|---|
+| `FlowsmithMetricsDown` | `up{job="flowsmith"} == 0` for 5m | critical |
+| `FlowsmithExecutionFailureRateHigh` | failed / completed executions > 10% over 10m | warning |
+| `FlowsmithQueueBacklogHigh` | `queue_jobs_queued > 100` for 10m | warning |
+| `FlowsmithQueueWorkersStalled` | queued jobs with zero completed executions over 10m | critical |
+| `FlowsmithWebhookDeliveryFailures` | non-queued / total webhook deliveries > 10% over 10m | warning |
 
-      # Alert when executions are stuck running
-      - alert: StuckExecutionWarning
-        expr: flowsmith_executions_running > 50
-        for: 15m
-        labels:
-          severity: critical
-        annotations:
-          summary: "High volume of long-running executions"
-          description: "Over 50 executions have been running for > 15 minutes."
-```
+Adjust the queue threshold for the deployment's normal throughput. Do not use
+the older `flowsmith_*` names in this document: the current registry emits
+`executions_*`, `http_requests_total`, `webhook_deliveries_total`, and the
+`queue_jobs_*` scrape-time gauges.
 
 ---
 

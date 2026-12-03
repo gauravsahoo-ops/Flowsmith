@@ -80,7 +80,10 @@ flowsmith.yourcompany.com {
 ```
 
 #### B. Production NGINX Configuration (`/etc/nginx/sites-available/flowsmith.conf`)
-For enterprise environments with managed SSL certificates:
+The maintained reference config is [`deploy/nginx/flowsmith.conf`](../deploy/nginx/flowsmith.conf).
+It adds upstream keepalive, short connect timeouts, and `proxy_next_upstream`
+so app restarts do not immediately surface as 502s. For enterprise environments
+with managed SSL certificates:
 
 ```nginx
 map $http_upgrade $connection_upgrade {
@@ -332,18 +335,25 @@ docker compose ps
 Flowsmith supports multi-key keyring rotation without taking the application offline:
 
 ```bash
-# 1. Simulate key rotation (DRY-RUN mode)
+# 1. Generate a candidate key (does not touch data)
+python scripts/rotate_encryption_key.py --prepare
+
+# 2. Prepend it to the keyring and restart, so old data stays readable:
+#    CREDENTIALS_ENCRYPTION_KEY=NEW_PRIMARY_KEY,OLD_SECONDARY_KEY
+docker compose restart app worker
+
+# 3. Dry-run: report every encrypted store that will be rotated
 python scripts/rotate_encryption_key.py
 
-# 2. Apply key rotation (re-encrypts all credentials and secrets in PostgreSQL)
+# 4. Apply: credentials, environment values, MFA secrets, workflow auth
+#    state, provider webhook secrets, agent checkpoints, and account exports
 python scripts/rotate_encryption_key.py --apply
 
-# 3. Prepend the newly generated key to CREDENTIALS_ENCRYPTION_KEY in .env.production:
-# CREDENTIALS_ENCRYPTION_KEY=NEW_PRIMARY_KEY,OLD_SECONDARY_KEY
-
-# 4. Perform rolling restart
-docker compose restart app worker
+# 5. Verify the app, then remove OLD_SECONDARY_KEY after the rollback window
 ```
+
+Do not remove the old key until `--apply` has completed and the app/worker
+can decrypt credentials. The `--apply` mode refuses to run with a single key.
 
 ---
 

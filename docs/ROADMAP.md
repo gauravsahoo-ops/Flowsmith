@@ -1,14 +1,14 @@
 # Flowsmith Enterprise Roadmap & Future Horizons
 
-**Platform Version:** 1.0.0 Enterprise  
-**Target Horizon:** 2026 – 2027  
-**Guiding Vision:** Unrivaled Enterprise Self-Hosted Automation, Absolute Data Sovereignty, Next-Gen Autonomous AI Orchestration
+- **Platform Version:** 1.6.0 Enterprise
+- **Target Horizon:** 2026 - 2027
+- **Guiding Vision:** Unrivaled Enterprise Self-Hosted Automation, Absolute Data Sovereignty, Next-Gen Autonomous AI Orchestration
 
 ---
 
 ## 1. Roadmap Horizon Overview
 
-Following the completion of Phases 0-45 (including the Complete Multi-Tier Cognitive Memory System, Autonomous Zero-LLM Local Engine, Enterprise AI Builder, and 76 native + 17 generated connectors), this roadmap outlines key engineering initiatives scheduled for upcoming releases. Catalog-only reference entries are tracked separately in [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md).
+Following the completion of Phases 0-45 (including the Complete Multi-Tier Cognitive Memory System, credential-based AI execution, Enterprise AI Builder, and 293 native + 17 generated connectors), this roadmap outlines key engineering initiatives scheduled for upcoming releases. Catalog-only reference entries are tracked separately in [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md).
 
 ```
 ┌────────────────────────────────────────────────────────┐

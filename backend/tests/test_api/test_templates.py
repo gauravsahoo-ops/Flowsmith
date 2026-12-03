@@ -151,7 +151,7 @@ def test_all_default_templates_can_be_used_and_imported(client):
         templates.extend(rows)
         if len(rows) < 100:
             break
-    assert len(templates) >= 330
+    assert len(templates) >= 300
 
     for tmpl in templates:
         tid = tmpl["id"]

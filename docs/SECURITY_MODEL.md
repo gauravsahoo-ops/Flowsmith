@@ -110,6 +110,7 @@ All outgoing HTTP requests initiated by nodes (`http_request`, connectors, webho
 - **DNS Rebinding Mitigation**:
   - DNS resolution occurs immediately prior to socket connection.
   - Outbound connections are bound to the verified resolved IP address rather than the raw hostname.
+  - The HTTP transport resolves once, rejects any restricted address, and connects to the validated IP, so a second DNS answer cannot redirect the socket.
 
 ---
 
@@ -130,17 +131,58 @@ User-defined custom code steps (`python_code`, `javascript_code`) execute within
 
 ## 6. Access Control, Workspaces & Multi-Tenancy
 
+> **Per-user tenancy:** every authenticated account is its own tenant.
+> Branding, audit history, templates, generated connectors and packs, and
+> account exports are private to the signed-in user. Organizations and
+> workspaces remain explicit collaboration containers for workflows; they do
+> not merge account settings. No global admin role is required for any product
+> feature. The operator role is limited to platform safety (listing accounts
+> and changing global account activation) and cannot read another user's
+> account data through the product APIs.
+
+### Settings and account-surface scope
+
+| Surface | Read scope | Change scope |
+|---|---|---|
+| Branding / white-labeling | Own account; platform default before login | Own account |
+| Audit trail | Own account | Append-only |
+| User list / account role | Self (operator: all accounts for support) | Role/activation are platform-level; users cannot change their own |
+| Manual retention prune | Workflows owned by the caller | Same |
+| Monitoring, metrics, DLQ | Workflows the caller can access | Retry follows workflow edit permission |
+| Connector packs, OpenAPI import | Own generated connectors only | Own account |
+| Workflow templates | Own templates plus the built-in library | Own templates; "public" is account-local |
+| MCP account exports | Own exports only | Own account |
+| Workflow connector use | Only connectors owned by the caller | Save/run rejects another account's connector key |
+
+Account exports are encrypted at rest with the credential keyring, carry no
+credential secrets, and are bounded by per-account retention/quota settings.
+Per-account connector, generated-connector, template, and export quotas prevent
+one account from exhausting shared capacity. In production, operator account
+changes require MFA and are audited in both the operator and affected-account
+trails. See [`SECURITY_HARDENING_2026-11-26.md`](SECURITY_HARDENING_2026-11-26.md).
+
 ### Role-Based Access Control (RBAC)
 
 Every workspace resource (Workflows, Credentials, Data Tables, Vector Collections) is governed by strict tenant boundaries:
 
 - **Workspace Roles**:
-  - `owner`: Complete administrative control, billing/license, workspace deletion.
+  - `owner`: Complete administrative control, workspace deletion.
   - `admin`: Member invitation, environment promotion, global credentials.
   - `editor`: Create, modify, test, and activate workflows.
   - `viewer`: Read-only access to canvas, execution history, and audit logs.
 - **Workflow Sharing**:
   - Explicit per-workflow permission grants (`view`, `edit`, `execute`) across individual users or teams.
+
+---
+
+### SSO/SAML exchange and SSH host keys
+
+- SSO and SAML callbacks issue a short-lived, single-use exchange code bound to
+  an HttpOnly cookie; the session JWT is never placed in the URL. Replayed or
+  unbound codes are rejected.
+- SSH host keys are verified strictly by default. Unknown keys are rejected;
+  use `known_hosts` or a pinned SHA-256 fingerprint. The legacy
+  `allow_unknown_host_keys` opt-in is ignored.
 
 ---
 
@@ -172,7 +214,9 @@ Every workspace resource (Workflows, Credentials, Data Tables, Vector Collection
 
 ## 9. Connector Pack Supply Chain
 
-Connector packs are installed only by admins. The installer:
+Every account can install, upgrade, or remove its own connector packs. Packs
+and generated connectors are private to the installing user; another account
+cannot list, use, or overwrite them. The installer:
 
 - fetches manifests and OpenAPI specs through the SSRF-safe HTTP client with
   timeouts and response-size caps;
@@ -195,7 +239,7 @@ Connector packs are installed only by admins. The installer:
   failed upgrades; and
 - blocks uninstall while an active workflow uses the connector, returning only
   the active-workflow count rather than cross-tenant names; and
-- exposes install source URLs only to administrators.
+- exposes install source URLs to signed-in users with embedded credentials removed.
 
 **Current boundary:** signed manifests establish publisher-key integrity, and
 signed-key/registry-entry revocation is enforced. There is still no
@@ -203,3 +247,33 @@ Flowsmith-hosted registry, moderation service, automatic revocation feed,
 cryptographic provenance attestation beyond the signature/digest metadata,
 Python dependency resolver, or public 50-pack catalog. Signing private keys must
 be protected offline. See [`CONNECTOR_PACKS.md`](CONNECTOR_PACKS.md).
+
+---
+
+## 10. Source-Code Isolation
+
+Application users do not get filesystem or repository access to the Flowsmith codebase.
+
+- The UI server serves only `frontend/dist`. Static path resolution is contained
+  to that directory; attempts to escape it are rejected.
+- Source/repository probes (`/backend/...`, `/frontend/...`, `/.git/...`,
+  `/Dockerfile`, `/docker-compose*`, `/package.json`, `/.env`, `/openapi.json`,
+  `/docs`, `/redoc`, `*.py`, `*.map`) return `404` instead of the SPA shell.
+- Frontend builds set `sourcemap: false`; the Docker build also deletes any stray
+  `*.map` files before packaging.
+- The File I/O node is restricted to `backend/data/files` and the system temp
+  directory. Configured roots that overlap the application/repository tree are
+  rejected with `UNSAFE_FILE_ROOT`; path traversal and symlink escapes are
+  resolved and rejected with `PATH_BLOCKED`.
+- The Git node uses the same data-root/temp allowlist and cannot inspect the
+  application repository.
+- Code nodes block imports, `open`, file/process APIs, and dunder traversal;
+  source reads are rejected before execution.
+- API documentation and OpenAPI schema routes are disabled by default
+  (`API_DOCS_ENABLED=false`).
+- The runtime image excludes `.git`, `.env`, tests, caches, logs, and local
+  databases, and runs as the non-root `appuser`.
+
+**Boundary:** this prevents application users from reading source through the
+product. A host or container operator with shell/Docker access can still read
+the deployed files; host access must be restricted separately.

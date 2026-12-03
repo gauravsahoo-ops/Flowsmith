@@ -163,42 +163,46 @@ async def test_batch14_connectors_require_credentials(key):
 
 @pytest.mark.asyncio
 async def test_batch14_get_forwards_query_parameters():
-    connector = _connector_for("n8n")
+    connector = _connector_for("orbit")
     client = AsyncMock()
     client.request.return_value = FakeResponse()
 
     with patch("app.security.safe_http_client.get_safe_http_client", return_value=client):
         await connector.op_execute(
-            "list_executions",
-            {"params": {"host": "n8n.example.com", "status": "success", "limit": 10}},
-            {"credentials": {"n8n": {"api_key": "test-token"}}},
+            "list_activities",
+            {"params": {"workspace_id": "workspace1", "limit": 10, "sort": "created_at"}},
+            {"credentials": {"orbit": {"access_token": "test-token"}}},
         )
 
     request_kwargs = client.request.await_args.kwargs
-    assert request_kwargs["params"]["status"] == "success"
     assert request_kwargs["params"]["limit"] == 10
-    assert request_kwargs["params"]["host"] == "n8n.example.com"
+    assert request_kwargs["params"]["sort"] == "created_at"
+    assert request_kwargs["params"]["workspace_id"] == "workspace1"
     assert request_kwargs["json"] is None
 
 
 @pytest.mark.asyncio
 async def test_batch14_post_sends_only_the_body():
-    connector = _connector_for("n8n")
+    connector = _connector_for("orbit")
     client = AsyncMock()
     client.request.return_value = FakeResponse()
 
     with patch("app.security.safe_http_client.get_safe_http_client", return_value=client):
         await connector.op_execute(
-            "create_workflow",
+            "create_activity",
             {
-                "params": {"host": "n8n.example.com", "name": "ignored-in-body"},
-                "body": {"name": "Workflow", "nodes": [], "connections": {}},
+                "params": {
+                    "workspace_id": "workspace1",
+                    "member_id": "member1",
+                    "title": "ignored-in-body",
+                },
+                "body": {"title": "Activity", "description": "Body only"},
             },
-            {"credentials": {"n8n": {"api_key": "test-token"}}},
+            {"credentials": {"orbit": {"access_token": "test-token"}}},
         )
 
     request_kwargs = client.request.await_args.kwargs
-    assert request_kwargs["json"] == {"name": "Workflow", "nodes": [], "connections": {}}
+    assert request_kwargs["json"] == {"title": "Activity", "description": "Body only"}
     assert request_kwargs["params"] is None
 
 

@@ -1,5 +1,10 @@
 # Flowsmith Final Production Remaining Blockers & Remediation Register
 
+> **HISTORICAL (2026-10-18).** This register predates the current orchestration,
+> approvals, outbox, MCP, and HubSpot work. See the
+> [2026-11-17 project status](../PROJECT_STATUS_2026-11-17.md) for the current
+> risk register and open gates.
+
 **Evaluation Date:** October 18, 2026  
 **Auditor:** Principal SRE & Independent Release Authority  
 **Target Release:** Flowsmith v1.6.0 Enterprise  

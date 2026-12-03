@@ -52,7 +52,7 @@
   /* Borders & Dividers */
   --border: rgba(255, 255, 255, 0.08);        /* Subtle Divider */
   --border-hover: rgba(255, 255, 255, 0.16);  /* Hovered Edge */
-  --border-focus: rgba(99, 102, 241, 0.5);    /* Keyboard Focus / Active Edge */
+  --border-focus: rgba(16, 185, 129, 0.5);    /* Keyboard Focus / Active Edge */
 }
 ```
 
@@ -60,10 +60,10 @@
 ```css
 :root {
   /* Primary Brand Accents */
-  --primary: #4f8cff;         /* Flowsmith Electric Blue */
-  --primary-glow: rgba(79, 140, 255, 0.25);
-  --accent: #6366f1;          /* Indigo Fusion */
-  --accent-glow: rgba(99, 102, 241, 0.25);
+  --primary: #10b981;         /* Flowsmith Emerald */
+  --primary-glow: rgba(16, 185, 129, 0.25);
+  --accent: #10b981;          /* Emerald Fusion */
+  --accent-glow: rgba(16, 185, 129, 0.25);
 
   /* Semantic Feedback Tokens */
   --success: #10b981;         /* Emerald 500 (Success, Active, Passed) */

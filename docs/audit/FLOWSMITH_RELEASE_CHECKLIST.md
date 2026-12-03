@@ -1,5 +1,8 @@
 # Flowsmith Enterprise Production Release Checklist
 
+> **HISTORICAL (October 2026).** This checklist targets a prior commit and is
+> superseded by the [2026-11-17 launch readiness checklist](../LAUNCH_READINESS_CHECKLIST.md).
+
 **Release Target:** Flowsmith v1.6.0 Enterprise  
 **Release Commit:** `dc45ad4191cf58552b7e99af9b5863f510967cd8`  
 **Date:** October 2026  

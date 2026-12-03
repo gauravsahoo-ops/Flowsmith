@@ -84,6 +84,7 @@ The execution worker and API processes must be allowed outbound TCP access on:
 - **SSRF Hardening & Private Network Protection:**
   - By default, Flowsmith enforces Server-Side Request Forgery (SSRF) guards blocking requests targeting loopback (`127.0.0.1`, `localhost`) and link-local cloud metadata addresses (`169.254.169.254`).
   - Internal subnet access can be explicitly whitelisted using `SAFE_HTTP_ALLOWED_HOSTS` and `SAFE_HTTP_ALLOWED_PORTS`.
+  - For a local Ollama instance on the Docker host, use `http://host.docker.internal:11434` as the credential base URL and add `host.docker.internal` to `SAFE_HTTP_ALLOWED_HOSTS`. This exact-host bypass is for development/local installations; production requires the documented SSRF bypass setting and a security review.
 
 ---
 

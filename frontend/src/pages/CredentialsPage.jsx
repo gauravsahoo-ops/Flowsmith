@@ -16,7 +16,9 @@ import HubSpotOAuthModal from '../components/HubSpotOAuthModal'
 import GoogleOAuthModal from '../components/GoogleOAuthModal'
 import DynamicsCrmOAuthModal from '../components/DynamicsCrmOAuthModal'
 import LLMCredentialModal from '../components/LLMCredentialModal'
+import CredentialSetupGuide from '../components/CredentialSetupGuide'
 import ConnectionAuthSettingsModal from '../components/ConnectionAuthSettingsModal'
+import { isGoogleManagedOAuth } from '../utils/googleCredentialTypes'
 
 function renderConnectionStatusPill(c) {
   const state = (c.expired ? 'REAUTHORIZATION_REQUIRED' : (c.state || 'CONNECTED')).toUpperCase()
@@ -139,11 +141,18 @@ export default function CredentialsPage() {
   const [sfModalData, setSfModalData] = useState(null)
   const [hsModalOpen, setHsModalOpen] = useState(false)
   const [hsModalData, setHsModalData] = useState(null)
+  const [hsModalTab, setHsModalTab] = useState('connection')
   const [dynModalOpen, setDynModalOpen] = useState(false)
   const [dynModalData, setDynModalData] = useState(null)
   const [googleModalOpen, setGoogleModalOpen] = useState(false)
   const [googleModalData, setGoogleModalData] = useState(null)
   const [googleModalService, setGoogleModalService] = useState('google_calendar')
+
+  const openHubSpotModal = (data = null, tab = 'connection') => {
+    setHsModalData(data)
+    setHsModalTab(tab)
+    setHsModalOpen(true)
+  }
 
   useEffect(() => {
     const requestedType = searchParams.get('type')
@@ -338,7 +347,8 @@ export default function CredentialsPage() {
 
   const schema = types.find(t => t.type === form.type)?.parameters_schema
   const secretFields = new Set(types.find(t => t.type === form.type)?.secret_fields || [])
-  const isOAuthType = ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(form.type)
+  const selectedTypeMeta = types.find(t => t.type === form.type)
+  const isOAuthType = ['salesforce','hubspot','dynamics_crm'].includes(form.type) || isGoogleManagedOAuth(form.type)
 
   async function handleReconnect(c) {
     setReconnectingId(c.id)
@@ -409,8 +419,7 @@ export default function CredentialsPage() {
         }
         setError(res.message || 'OAuth app credentials are not configured. Open Provider Settings.')
         if (c.type === 'hubspot') {
-          setHsModalData(c)
-          setHsModalOpen(true)
+          openHubSpotModal(c)
         } else if (c.type === 'salesforce') {
           setSfModalData(c)
           setSfModalOpen(true)
@@ -722,7 +731,7 @@ export default function CredentialsPage() {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {!testResult.ok && credentials.some(x => x.id === testResult.id && ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(x.type)) && (
+            {!testResult.ok && credentials.some(x => x.id === testResult.id && (['salesforce','hubspot','dynamics_crm'].includes(x.type) || isGoogleManagedOAuth(x.type))) && (
               <button
                 type="button"
                 className="primary small"
@@ -904,7 +913,7 @@ export default function CredentialsPage() {
                   </td>
                   <td style={{ textAlign: 'right', paddingRight: '20px', whiteSpace: 'nowrap' }}>
                     <div className="cred-actions-cell">
-                      {c.expired && ['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
+                      {c.expired && (['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
                         <button
                           type="button"
                           className="primary small cred-action-btn cred-btn-expired"
@@ -1008,7 +1017,7 @@ export default function CredentialsPage() {
                               <span>Recovery &amp; Alerts</span>
                             </button>
 
-                            {(!['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs', 'llm'].includes(c.type) || c.credential_mode === 'private_token') && !c.type.startsWith('google_') && (
+                            {(!['salesforce','hubspot','dynamics_crm', 'llm'].includes(c.type) || c.credential_mode === 'private_token') && !isGoogleManagedOAuth(c.type) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1055,7 +1064,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) && (
+                            {(['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
                               <button
                                 type="button"
                                 className={`${c.expired ? 'primary small cred-menu-item-alert' : 'ghost small'} cred-menu-item`}
@@ -1073,7 +1082,7 @@ export default function CredentialsPage() {
                                 }}
                                 disabled={reconnectingId === c.id}
                                 title={c.credential_mode === 'private_token'
-                                  ? 'Update the private app token'
+                                  ? 'Update the service key'
                                   : (c.expired ? 'Session expired — click Reconnect to re-authenticate or refresh token' : 'Auto-reconnect or renew token')}
                               >
                                 <span className="cred-menu-item-icon" style={{ color: c.expired ? '#f59e0b' : '#34d399' }}>
@@ -1114,10 +1123,9 @@ export default function CredentialsPage() {
                                 role="menuitem"
                                 onClick={() => {
                                   setOpenMenuId(null)
-                                  setHsModalData(c)
-                                  setHsModalOpen(true)
+                                  openHubSpotModal(c)
                                 }}
-                                title="Open HubSpot OAuth / App settings (Client ID, Secret, Private Token)"
+                                title="Open HubSpot OAuth / Service Key settings (Client ID, Secret, Service Key)"
                               >
                                 <span className="cred-menu-item-icon" style={{ color: '#fb923c' }}>
                                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1126,6 +1134,28 @@ export default function CredentialsPage() {
                                   </svg>
                                 </span>
                                 <span>Provider Settings</span>
+                              </button>
+                            )}
+
+                            {c.type === 'hubspot' && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  openHubSpotModal(null, 'guide')
+                                }}
+                                title="Open the HubSpot OAuth and service-key setup guide"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#ff7a59' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+                                    <path d="M6 6h10" />
+                                    <path d="M6 10h10" />
+                                  </svg>
+                                </span>
+                                <span>Setup Guide</span>
                               </button>
                             )}
 
@@ -1151,7 +1181,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {(c.type.startsWith('google_') || c.type === 'gmail') && (
+                            {(c.type === 'gmail' || isGoogleManagedOAuth(c.type)) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1176,7 +1206,7 @@ export default function CredentialsPage() {
 
                             <div className="cred-menu-divider" />
 
-                            {['salesforce','hubspot','dynamics_crm','google_calendar','google_sheets','gmail','google_drive','google_docs'].includes(c.type) ? (
+                            {['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type) ? (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item cred-menu-item-danger"
@@ -1230,7 +1260,7 @@ export default function CredentialsPage() {
         <button className="ghost" onClick={() => setReportOpen(v => !v)} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="cfg-caret">{reportOpen ? '▾' : '▸'}</span>
           <span style={{ fontWeight: 600 }}>Provider Capability Report</span>
-          <span className="hint" style={{ marginLeft: 'auto', fontSize: 11 }}>{providers.length} generic · {predefined.length} predefined</span>
+          <span className="hint" style={{ marginLeft: 'auto', fontSize: 11 }}>{providers.length} generic · {predefined.length} generic presets</span>
         </button>
         {reportOpen && (
           <div style={{ marginTop: 12 }}>
@@ -1249,7 +1279,7 @@ export default function CredentialsPage() {
                 </tbody>
               </table>
             </div>
-            <h3 style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--muted)', margin: '16px 0 6px' }}>Predefined Credentials</h3>
+            <h3 style={{ fontSize: 12, textTransform: 'uppercase', color: 'var(--muted)', margin: '16px 0 6px' }}>Generic Credential Presets</h3>
             <div className="table-wrap">
               <table className="data-table">
                 <thead><tr><th>ID</th><th>Display Name</th><th>Provider</th><th>Status</th></tr></thead>
@@ -1436,7 +1466,7 @@ export default function CredentialsPage() {
                     HubSpot CRM
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                    OAuth 2.0 Web Server Flow &amp; Private App Tokens
+                    OAuth 2.0 Web Server Flow &amp; Service Keys
                   </div>
                 </div>
               </div>
@@ -1446,7 +1476,7 @@ export default function CredentialsPage() {
             </div>
 
             <p className="hint" style={{ margin: '0 0 16px', fontSize: 13, lineHeight: 1.5 }}>
-              Authenticate securely with HubSpot. Connect via standard OAuth 2.0 using a custom HubSpot Developer App, or connect directly using a Private App Access Token.
+              Authenticate securely with HubSpot. Connect via standard OAuth 2.0 using a custom HubSpot Developer App, or use a service key (private app token) for a single portal.
             </p>
 
             {credentials.filter(c => c.type === 'hubspot').length > 0 && (
@@ -1477,8 +1507,7 @@ export default function CredentialsPage() {
                         className="ghost small"
                         style={{ padding: '2px 6px', fontSize: 11, color: '#ff7a59', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                         onClick={() => {
-                          setHsModalData(acc)
-                          setHsModalOpen(true)
+                          openHubSpotModal(acc)
                         }}
                         title="Configure HubSpot App / Token settings"
                       >
@@ -1513,8 +1542,7 @@ export default function CredentialsPage() {
                 type="button"
                 className="primary"
                 onClick={() => {
-                  setHsModalData(null)
-                  setHsModalOpen(true)
+                  openHubSpotModal(null)
                 }}
                 style={{ padding: '9px 20px', fontSize: 13, fontWeight: 600, background: '#ff7a59', borderColor: '#ff7a59', display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
@@ -1524,13 +1552,21 @@ export default function CredentialsPage() {
                 </svg>
                 Configure HubSpot App / Connect
               </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => openHubSpotModal(null, 'guide')}
+                style={{ padding: '9px 16px', fontSize: 13 }}
+                title="Open the researched HubSpot OAuth and service-key setup guide"
+              >
+                Setup guide
+              </button>
               {credentials.some(c => c.type === 'hubspot') && (
                 <button
                   type="button"
                   className="ghost"
                   onClick={() => {
-                    setHsModalData(null)
-                    setHsModalOpen(true)
+                    openHubSpotModal(null)
                   }}
                   style={{ padding: '9px 16px', fontSize: 13 }}
                 >
@@ -1539,7 +1575,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : (form.type.startsWith('google_') || form.type === 'gmail') ? (
+        ) : isGoogleManagedOAuth(form.type) ? (
           <div className="card" style={{ padding: '20px', background: 'var(--panel-2)', borderRadius: 12, border: '1px solid var(--border-strong)', marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1865,6 +1901,7 @@ export default function CredentialsPage() {
                 </span>
               )}
             </label>
+            <CredentialSetupGuide credentialType={selectedTypeMeta} />
             {schema && Object.entries(schema.properties || {}).map(([key, prop]) => {
               const isConnStr = ['dsn','uri','connection_string','connectionString'].includes(key) || (prop.description && prop.description.toLowerCase().includes('connection string'))
               return (
@@ -1999,8 +2036,10 @@ export default function CredentialsPage() {
         onClose={() => {
           setHsModalOpen(false)
           setHsModalData(null)
+          setHsModalTab('connection')
         }}
         initialData={hsModalData}
+        initialTab={hsModalTab}
         onConnected={async () => {
           await load()
           setTimeout(() => { if (mountedRef.current) load() }, 400)
@@ -2021,7 +2060,7 @@ export default function CredentialsPage() {
                   type: 'hubspot',
                   data: { private_token: saved.data.private_token },
                 })
-                setNotice('HubSpot Private App credential created.')
+                setNotice('HubSpot service key credential created.')
               }
             } else if (hsModalData?.id) {
               await api.updateCredentialConfig(hsModalData.id, {

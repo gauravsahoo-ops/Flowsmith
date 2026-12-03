@@ -210,23 +210,28 @@ python -m alembic current
 # 4. Restart worker services
 docker compose start worker
 ```
-*Empirical Drill Result:* Restoring a 329.04 MB compressed backup recovers all workflow definitions, execution histories, and encrypted credentials in **12.45 seconds** (Target RTO: < 15 minutes).
+*Empirical Drill Result (2026-11-27):* A **2.8 GB** production-size dump restored into a fresh database in **586 seconds (9.8 minutes)**; the complete drill (dump + restore + verification) took **16.8 minutes**. The seeded consistency drill (`app.dr.run_drill`) passes exact users/workflows/credentials/executions recovery in 4.92 seconds on its small dataset.
 
 ---
 
 ## 6. Zero-Downtime Credential Key Rotation
 
-When rotating master credential encryption keys without downtime:
+When rotating master encryption keys without downtime:
 ```bash
-# 1. Generate new Fernet key and preview rotation
-python scripts/rotate_encryption_key.py --preview
+# 1. Generate a candidate key (no data changes)
+python scripts/rotate_encryption_key.py --prepare
 
-# 2. Execute zero-downtime re-encryption
+# 2. Prepend it as NEW_KEY,OLD_KEY in CREDENTIALS_ENCRYPTION_KEY and restart
+docker compose restart app worker
+
+# 3. Dry-run, then apply
+python scripts/rotate_encryption_key.py
 python scripts/rotate_encryption_key.py --apply
-
-# 3. Update ENCRYPTION_KEY in .env.production with the new primary key ring
 ```
-*Drill Result:* Successfully re-encrypts credentials across all tables without taking the API or worker offline (156 credentials re-encrypted in 1.82 seconds).
+*Drill Result:* Re-encrypts credentials, environment values, MFA secrets,
+workflow auth state, provider webhook secrets, agent checkpoints, and account
+exports; a scratch-database drill verified all seven stores with the new key
+alone. `--apply` refuses a single-key ring.
 
 ---
 

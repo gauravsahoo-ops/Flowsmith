@@ -48,8 +48,7 @@ There are **zero unresolved critical defects** in core platform architecture, da
   - Reject whitespace-only or wildcard (`*`) `CORS_ORIGINS`.
   - Require `REDIS_URL` whenever `QUEUE_BACKEND=redis`.
   - Reject weak or default passwords (`changeme`, `password`, `redis`, `admin`, `123456`, `root`) in `REDIS_PASSWORD` or within `REDIS_URL`.
-  - Require Stripe API keys when `BILLING_ENFORCEMENT=True`.
-- **Validation:** 6 unit tests in `TestProductionSettingsValidation` verify that invalid production configurations raise `RuntimeError` during startup.
+- **Validation:** Unit tests in `TestProductionSettingsValidation` verify that invalid production configurations raise `RuntimeError` during startup.
 
 ### 3.3 AI Workflow & Import/Export Safety (GAP-011)
 - **Problem Statement:** Imported or duplicated workflows could potentially trigger automatic execution or leak credentials and runtime states.

@@ -41,7 +41,6 @@ Flowsmith provides a unified abstraction over commercial and self-hosted model p
 
 | Provider | Supported Models | Primary Use Case | Authentication |
 | :--- | :--- | :--- | :--- |
-| **Builtin (Zero-LLM)** | Deterministic ReAct, Rule Engine | 100% Offline, sovereign zero-dependency reasoning, instant fallback, air-gapped test harnesses | None (Built-in) |
 | **OpenAI** | GPT-4o, GPT-4o-mini, o1, o3-mini | High-complexity reasoning & broad tool calling | API Key (`OPENAI_API_KEY`) |
 | **Anthropic** | Claude 3.5 Sonnet, Claude 3.5 Haiku | Deep analytical tasks, long documents, coding | API Key (`ANTHROPIC_API_KEY`) |
 | **Google Gemini** | Gemini 1.5 Pro, Gemini 1.5 Flash | Massive context window (up to 2M tokens) & multimodal | API Key (`GEMINI_API_KEY`) |
@@ -53,7 +52,7 @@ Flowsmith provides a unified abstraction over commercial and self-hosted model p
 
 ## 3. Complete Multi-Tier Cognitive Memory Architecture
 
-To balance execution speed, token budget constraints, deterministic zero-LLM operation, and long-term historical awareness, Flowsmith implements a **Complete Multi-Tier Cognitive Memory** model (`backend/app/ai/memory.py`):
+To balance execution speed, token budget constraints, deterministic memory summarization, and long-term historical awareness, Flowsmith implements a **Complete Multi-Tier Cognitive Memory** model (`backend/app/ai/memory.py`):
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
@@ -192,44 +191,24 @@ Flowsmith natively implements Anthropic’s open **Model Context Protocol (MCP)*
 ## 7. Configuration & Canvas User Experience
 
 Inside the visual workflow editor, the **AI Agent Node Editor** provides dedicated controls:
-* **Provider & Model Selector**: Searchable dropdown displaying cloud models (GPT-4o, Claude 3.5, Gemini 1.5), local models (Ollama), or the native **Builtin Zero-LLM** provider.
+* **Provider & Model Selector**: Searchable dropdown displaying configured cloud or local LLM credentials. AI Studio and Smith require a credential; there is no built-in model.
 * **System Prompt Template**: Multi-line Monaco editor with auto-completion for workflow variables (`{{ $node["id"].json.field }}`).
 * **Tools Checklist**: Interactive toggles for enabling/disabling specific tools from the local registry or connected MCP servers.
 * **Memory Type Selector**: Select from `complete` (all 6 cognitive tiers active), `window` (short-term rolling messages), `summary` (compressed buffer), `episodic` (vector/lexical lookup), `entity` (facts graph), `scratchpad` (notes & checkpoints), or `none` (stateless execution).
-* **Allow Builtin Fallback (`allow_builtin_fallback`)**: Resilient boolean switch that automatically cascades execution to the local zero-LLM reasoning engine if cloud credentials are absent, rate-limited, or network unreachable.
+* **LLM credential required**: AI generation, chat, and the AI Agent node do not run without a configured `llm` credential. Built-in/offline fallback has been removed.
 * **Session ID (`session_id`)**: Dynamic identifier binding interactions to long-term memory sessions persisted under `.runtime/ai_memory/`.
 * **Memory Depth Slider**: Configurable sliding window size for conversation history.
 * **Temperature & Top-P Controls**: Fine-grained sliders for tuning output creativity vs. deterministic precision.
 
 ---
 
-## 8. Autonomous Zero-LLM Local Intelligence Engine (`BuiltinProvider`)
+## 8. LLM Credential Requirement
 
-Flowsmith includes an enterprise-grade, fully sovereign **Autonomous Zero-LLM Local Intelligence Engine** (`backend/app/ai/providers/builtin_provider.py`). This engine allows AI agent workflows to execute completely without internet access, third-party API keys, or heavy GPU/LLM infrastructure.
+AI Studio, Smith, AI generation/chat, and the AI Agent node require a configured
+`llm` credential. OpenAI, Anthropic, and compatible local/self-hosted endpoints
+are supported through Credentials.
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                 AUTONOMOUS ZERO-LLM LOCAL INTELLIGENCE ENGINE               │
-├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. Intent & Goal Parser    │ Extracts objectives, mathematical expressions, │
-│                            │ entities, and context from structured input.   │
-├────────────────────────────┼────────────────────────────────────────────────┤
-│ 2. Deterministic ReAct     │ Synthesizes structured Thought, Action, and    │
-│    Reasoning Loop          │ Action Input blocks according to agent tools.  │
-├────────────────────────────┼────────────────────────────────────────────────┤
-│ 3. Tool Dispatch Engine    │ Invokes registered tools (calculator, time,    │
-│                            │ search, custom connectors) with schema guards. │
-├────────────────────────────┼────────────────────────────────────────────────┤
-│ 4. Observation Feedback    │ Feeds tool results into cognitive memory tiers │
-│    & Context Synthesis     │ and updates scratchpad and entity stores.      │
-├────────────────────────────┼────────────────────────────────────────────────┤
-│ 5. Structured Final Answer │ Formats `<final_answer>` or JSON payload with  │
-│    Generation              │ strict typing and deterministic consistency.   │
-└────────────────────────────┴────────────────────────────────────────────────┘
-```
-
-### 8.1 Key Capabilities
-* **100% Offline & Air-Gapped**: Runs inside high-security banking, healthcare, and defence environments where external network calls are prohibited.
-* **Instant Fallback**: Can be configured as a failover backend for commercial LLMs when external providers experience outages or 429 rate limits.
-* **Strict Tool Dispatching**: Understands tool signatures, parses arguments safely, runs execution pipelines, and summarizes observations without hallucinatory loops.
-* **Zero Cost & Zero Cold Start**: Zero per-token operational cost, instant response time (< 5ms), and zero local memory footprint compared to multi-gigabyte neural models.
+The former built-in/offline zero-LLM provider has been removed and is not used
+as a fallback. Legacy credentials pointing at it are ignored. Requests without
+a credential return `422` with a clear message. The hash-based memory summarizer remains internal to memory
+compression and is not a substitute for an LLM.

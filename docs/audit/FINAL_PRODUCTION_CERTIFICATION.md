@@ -1,5 +1,12 @@
 # Flowsmith Final Production Release Certification
 
+> **HISTORICAL (2026-10-18).** This document is superseded by the
+> [2026-11-17 project status](../PROJECT_STATUS_2026-11-17.md) and the
+> [launch readiness checklist](../LAUNCH_READINESS_CHECKLIST.md). It is retained
+> for audit traceability and must not be presented as current certification.
+> The live Salesforce and HubSpot acceptance gates were not closed on the
+> current tree.
+
 **Evaluation Date:** October 18, 2026  
 **Auditor Authority:** Independent Principal Software Architect, Application Security Auditor, QA Director, SRE & Release Authority  
 **Application:** Flowsmith Enterprise Workflow Automation Platform  
@@ -62,7 +69,6 @@ This document represents the definitive, independent release verification for Fl
   - Requires `REDIS_URL` when `QUEUE_BACKEND=redis`.
   - Enforces Redis authentication when `REQUIRE_REDIS_AUTH=True` or in production.
   - Unconditionally rejects known default Redis passwords (`changeme`, `password`, `redis`, `admin`, `123456`, `root`).
-  - Requires Stripe secret and webhook keys when `BILLING_ENFORCEMENT=True`.
 
 ### 2.3 SSRF Defense & dukpy Custom Code Sandboxing
 - **Network Boundaries:** `SSRFValidator` in [`backend/app/core/ssrf.py`](file:///c:/Flowsmith/backend/app/core/ssrf.py) inspects all outbound HTTP/webhook targets, actively blocking loopback (`127.0.0.0/8`, `::1`), RFC1918 subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), and AWS/GCP instance metadata (`169.254.169.254`).

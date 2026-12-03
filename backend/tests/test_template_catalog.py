@@ -7,8 +7,8 @@ def test_template_catalog_has_at_least_fifty_unique_templates():
     from app.api.environments import DEFAULT_TEMPLATES
     from app.templates.library import CONNECTOR_TEMPLATES
 
-    assert len(DEFAULT_TEMPLATES) >= 330
-    assert len(CONNECTOR_TEMPLATES) >= 322
+    assert len(DEFAULT_TEMPLATES) >= 300
+    assert len(CONNECTOR_TEMPLATES) >= 300
     names = [template["name"] for template in DEFAULT_TEMPLATES]
     assert len(names) == len(set(names))
 

@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0 Enterprise  
 **Framework:** Connector Framework v2 SDK (`app.connectors`)  
-**Catalog Coverage:** 86 Registered Enterprise Connectors (69 Native + 17 OpenAPI) + Dynamic OpenAPI 3.0 Importer
+**Catalog Coverage:** 309 native connectors plus 212 native aliases + Dynamic OpenAPI 3.0 Importer
 
 ---
 

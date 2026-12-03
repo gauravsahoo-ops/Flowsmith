@@ -174,6 +174,42 @@ def _load_builtin_nodes() -> None:
         reranker,
         sftp_trigger,
     )
+    from app.nodes.native_polling_triggers import register_native_polling_nodes
+    from app.nodes.native_stream_triggers import register_native_stream_trigger_nodes
+    from app.nodes.parity_ai import register_parity_ai_nodes
+    from app.nodes.parity_file_db import register_parity_file_db_nodes
+    from app.nodes.parity_local import register_parity_local_nodes
+    from app.nodes.parity_web_crypto import register_parity_web_crypto_nodes
+    from app.triggers.native_pollers_extra import (
+        UNSUPPORTED_EXTRA_NATIVE_POLLERS,
+        register_extra_native_pollers,
+    )
+    from app.triggers.native_business_profile_poller import (
+        register_google_business_profile_poller,
+    )
+    from app.triggers.native_teams_poller import (
+        TEAMS_POLLER_KEY,
+        register_teams_native_pollers,
+    )
+
+    register_native_polling_nodes()
+    # Phase 46 W27: add the extra provider pollers and their nodes after the
+    # first-wave registration so both share one polling daemon contract.
+    register_extra_native_pollers()
+    # Phase 51 W34: Microsoft Teams is now a native multi-target poller, so
+    # drop its former unsupported reason from the extra registry and opt the
+    # poller/node into the shared polling runtime.
+    UNSUPPORTED_EXTRA_NATIVE_POLLERS.pop(TEAMS_POLLER_KEY, None)
+    register_teams_native_pollers()
+    # Phase 50 W33: Google Business Profile reviews poller.  Registers the
+    # poller, its node class and the polling/trigger type sets so
+    # ``sync_webhooks`` creates the native polling row.
+    register_google_business_profile_poller()
+    register_native_stream_trigger_nodes()
+    register_parity_local_nodes()
+    register_parity_web_crypto_nodes()
+    register_parity_file_db_nodes()
+    register_parity_ai_nodes()
 
 
 _load_builtin_nodes()

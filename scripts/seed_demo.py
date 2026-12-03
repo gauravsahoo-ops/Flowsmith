@@ -327,25 +327,6 @@ def seed_knowledge(client: httpx.Client, token: str, workspace_id: str) -> None:
         print(f"knowledge_ingest=skipped ({ingest.status_code}) {ingest.text[:160]}")
 
 
-def seed_credential(client: httpx.Client, token: str) -> None:
-    credentials = client.get("/api/credentials", headers=auth(token))
-    if credentials.status_code == 200:
-        for credential in credentials.json().get("data") or []:
-            if credential.get("name") == "Demo CRM (metadata only)":
-                print("credential=exists")
-                return
-    created = client.post(
-        "/api/credentials",
-        headers=auth(token),
-        json={
-            "name": "Demo CRM (metadata only)",
-            "type": "bearer_auth",
-            "data": {"token": "demo-metadata-only-token"},
-        },
-    )
-    print(f"credential={'created' if created.status_code in (200, 201) else 'skipped'}")
-
-
 def main() -> int:
     with httpx.Client(base_url=BASE, timeout=60.0) as client:
         health = client.get("/api/health")
@@ -360,7 +341,6 @@ def main() -> int:
         run_execution(client, token, approve=False)
         seed_data_table(client, token, workspace_id)
         seed_knowledge(client, token, workspace_id)
-        seed_credential(client, token)
         approvals = client.get("/api/approvals", headers=auth(token))
         if approvals.status_code == 200:
             pending = [

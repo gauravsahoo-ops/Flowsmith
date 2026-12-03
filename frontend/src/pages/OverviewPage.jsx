@@ -228,7 +228,7 @@ export default function OverviewPage() {
   const [templates, setTemplates] = useState([])
   const [dataTables, setDataTables] = useState([])
   const [health, setHealth] = useState(null)
-  const [connectorStats, setConnectorStats] = useState({ total: 0, native: 0, generated: 0, catalogOnly: 0 })
+  const [connectorStats, setConnectorStats] = useState({ total: 0, native: 0, nativeAliases: 0, generated: 0, catalogOnly: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -344,7 +344,7 @@ export default function OverviewPage() {
           icon="connectors"
           label="Connectors"
           value={loading ? '—' : connectorCount}
-          meta={loading ? 'Loading catalog' : `${connectorStats.total || connectorCount} registered entries`}
+          meta={loading ? 'Loading catalog' : `${connectorStats.total || connectorCount} visible connectors`}
         />
       </div>
 

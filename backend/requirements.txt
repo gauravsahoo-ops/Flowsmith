@@ -51,6 +51,7 @@ oracledb>=2.0
 
 # Safe XML parsing for Salesforce Outbound Message SOAP triggers (Phase 10)
 defusedxml>=0.7
+pypdf>=5.0,<8
 
 # LDAP authentication and group-to-role mapping (pure Python).
 ldap3>=2.9,<3

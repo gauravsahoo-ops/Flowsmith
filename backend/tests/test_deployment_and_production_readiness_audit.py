@@ -391,6 +391,7 @@ def test_07_tls_secure_cookies_cors_and_network_configuration(client):
 # 8. Backup restoration and disaster recovery drills
 # ===========================================================================
 
+@pytest.mark.docker
 def test_08_backup_restoration_and_disaster_recovery_drills():
     """Verify real disaster recovery drill: backup, corruption, restore, repair, and RTO/RPO report."""
     from app.dr import run_drill

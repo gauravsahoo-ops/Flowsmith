@@ -1,9 +1,9 @@
-> **STATUS NOTE — 2026-10-23:** Connector counts and “100%” claims in this
-> historical document are superseded by
-> [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md). The registry contains 76 native,
-> 17 generated, and 435 catalog-only reference entries; catalog-only entries are
-> not native vendor integrations. See also
-> [`../AUDIT_REPORT_2026-10-22.md`](../AUDIT_REPORT_2026-10-22.md).
+> **STATUS NOTE - 2026-11-17:** This is a historical assessment. Connector counts
+> and "100%" claims are superseded by
+> [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md). The current runtime registry
+> contains 309 native connectors, 212 native aliases, 0 generated connectors, 1 internal catalog-only fixture, and 5 deprecated compatibility entries;
+> catalog-only entries are not native vendor integrations. For current release
+> status, see [`PROJECT_STATUS_2026-11-17.md`](PROJECT_STATUS_2026-11-17.md).
 
 # Flowsmith Production Readiness Assessment
 
@@ -63,9 +63,9 @@ Status definitions:
 | :--- | :---: | :--- |
 | **Connector Framework v2 SDK** | `IMPLEMENTED` | Object-oriented `ConnectorSDK` base class, `ConnectorDefinitionV1`, standardized operations (`search`, `get`, `create`, `update`, `delete`, `execute`). |
 | **Connector Registry** | `IMPLEMENTED` | Single source of truth in `app.connectors.registry` managing versioning, lifecycle status, and dynamic operation/trigger discovery. |
-| **Catalog Coverage (332 Connectors)** | `IMPLEMENTED` | 332 registered connectors (69 native, 17 OpenAPI-import, 246 catalog-import) across 8 categories governed by 5-tier certification state machine (`STATIC` $\rightarrow$ `MOCK` $\rightarrow$ `CONTRACT` $\rightarrow$ `LIVE` $\rightarrow$ `PROD`) with live sandbox verification suites. |
+| **Catalog Coverage (527 Connectors)** | `IMPLEMENTED` | 527 registered connectors (309 native, 212 native aliases, 0 OpenAPI-import, 1 internal catalog-only fixture, 5 deprecated compatibility entries) across 8 categories governed by 5-tier certification state machine (`STATIC` $\rightarrow$ `MOCK` $\rightarrow$ `CONTRACT` $\rightarrow$ `LIVE` $\rightarrow$ `PROD`) with live sandbox verification suites. |
 | **OpenAPI 3.0 / Swagger Importer** | `IMPLEMENTED` | `OpenApiImportModal.jsx` and `app.connectors.openapi_importer` parse API specs, generate connector definitions, and register operations automatically. |
-| **Connector Packs** | `IMPLEMENTED` | Admin-only pack installer (`/api/connector-packs`) with Ed25519-signed remote manifests, signed spec digests, trusted/revoked keys, signed registry-index discovery, pack-level dependencies, upgrade/uninstall, PostgreSQL-backed materialization, and a 10-second cross-process reconciler. No Flowsmith-hosted registry, moderation service, or 50-pack external catalog yet. See [`CONNECTOR_PACKS.md`](CONNECTOR_PACKS.md). |
+| **Connector Packs** | `IMPLEMENTED` | Pack installer available to signed-in users (`/api/connector-packs`) with Ed25519-signed remote manifests, signed spec digests, trusted/revoked keys, signed registry-index discovery, pack-level dependencies, upgrade/uninstall, PostgreSQL-backed materialization, and a 10-second cross-process reconciler. No Flowsmith-hosted registry, moderation service, or 50-pack external catalog yet. See [`CONNECTOR_PACKS.md`](CONNECTOR_PACKS.md). |
 | **OAuth 2.0 PKCE & Zero-Config Reconnect** | `IMPLEMENTED` | Automated token refresh flows, PKCE support, and pre-opened authorization popups preventing modern browser popup blocking. |
 | **Dynamic Schema Discovery** | `IMPLEMENTED` | Live schema introspection for Salesforce custom objects, HubSpot properties, and PostgreSQL relational tables. |
 | **Connector Health Checks** | `IMPLEMENTED` | `POST /api/connectors/{key}/health-check` verifies external API reachability and credential validity before execution. |
@@ -109,7 +109,7 @@ Status definitions:
 | **Docker Compose Topologies** | `IMPLEMENTED` | Production-hardened configurations (`docker-compose.yml`, `docker-compose.staging.yml`) with loopback bindings (`127.0.0.1`), unprivileged user `appuser`, `cap_drop: [ALL]`, and memory limits (`1G` app, `1G` db, `512M` redis). |
 | **Database Migrations** | `IMPLEMENTED` | Alembic migration chain verified at revision `c1d2e3f4a5b6` (head); `check_schema_parity.py` reports 53 tables matching model metadata. |
 | **Multi-Worker Queue Scaling** | `IMPLEMENTED` | Redis-backed durable queue with atomic `LMOVE`, AOF persistence, `noeviction` policy, and automated stale worker heartbeat recovery. Tested across 40 automated queue/recovery tests. |
-| **Health, Readiness & Liveness Probes** | `IMPLEMENTED` | Liveness probe (`/api/health`), deep dependency readiness probe (`/readyz` / `/api/readyz` testing live PostgreSQL `SELECT 1` and Redis `ping()`), and worker heartbeat file monitor (`/tmp/worker_alive`). |
+| **Health, Readiness & Liveness Probes** | `IMPLEMENTED` | Liveness probe (`/api/health`), deep dependency readiness probe (`/readyz` / `/api/readyz` testing live PostgreSQL `SELECT 1` and Redis `ping()`), and a worker liveness marker (`/app/backend/tmp/worker_alive`) that must be fresher than 90s; the job heartbeat refreshes it, so a hung worker is detected without false alarms on long jobs. |
 | **Disaster Recovery & Streaming Backup** | `IMPLEMENTED` | Streaming `pg_dump` and `psql` restore utility (`scripts/backup_db.py`, `app.utils.backup`) verified with 329MB live database backup and automated disaster recovery drills (`test_disaster_recovery.py`). |
 | **Zero-Downtime Key Rotation** | `IMPLEMENTED` | Multi-key Fernet/AES-256 keyring rotation (`scripts/rotate_encryption_key.py`) verified against live database credential and environment records. |
 | **Production Secret Hardening** | `IMPLEMENTED` | Startup validator (`validate_production_settings()`) rejects weak JWT secrets, short encryption keys, default DB passwords (`:automate@`), and wildcard CORS. Automated secret generator in `scripts/generate_production_secrets.py`. |

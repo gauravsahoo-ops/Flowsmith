@@ -741,6 +741,107 @@ def test_database_oauth_config_save_and_connect(client, monkeypatch):
     assert data["authorize_url"].startswith("https://test.salesforce.com/services/oauth2/authorize?")
 
 
+def test_hubspot_config_rotation_updates_existing_credentials(client):
+    """Saving a new tenant app secret must invalidate stale encrypted values.
+
+    A credential created before a secret rotation otherwise keeps the old
+    client_secret and every background refresh fails with BAD_CLIENT_SECRET.
+    """
+    from app.providers.hubspot import HubSpotProviderClient
+
+    headers = _setup(client)
+    created = client.post(
+        "/api/credentials",
+        json={
+            "name": "HubSpot rotation regression",
+            "type": "hubspot",
+            "data": {"refresh_token": "refresh-old", "oauth": True},
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    credential_id = created.json()["data"]["id"]
+
+    saved = client.post(
+        "/api/credentials/oauth-config/hubspot",
+        json={
+            "client_id": "HS_ROTATED_CLIENT",
+            "client_secret": "HS_ROTATED_SECRET",
+        },
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    with get_session() as db:
+        rec = db.get(Credential, credential_id)
+        assert rec is not None
+        data = json.loads(decrypt_text(rec.data))
+        assert data["client_id"] == "HS_ROTATED_CLIENT"
+        assert data["client_secret"] == "HS_ROTATED_SECRET"
+
+        resolved = HubSpotProviderClient()._apply_server_oauth_config({
+            "_credential_id": credential_id,
+            "oauth": True,
+        })
+        assert resolved["client_id"] == "HS_ROTATED_CLIENT"
+        assert resolved["client_secret"] == "HS_ROTATED_SECRET"
+
+
+@pytest.mark.asyncio
+async def test_reconnect_uses_tenant_oauth_config_after_rotation(client, monkeypatch):
+    """Background refresh must use the tenant config, not a stale bundle secret."""
+    from app.credentials.auto_reconnect import reconnect_credential_data
+
+    headers = _setup(client)
+    saved = client.post(
+        "/api/credentials/oauth-config/hubspot",
+        json={"client_id": "HS_TENANT_CLIENT", "client_secret": "HS_TENANT_SECRET"},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    created = client.post(
+        "/api/credentials",
+        json={
+            "name": "HubSpot stale bundle regression",
+            "type": "hubspot",
+            "data": {
+                "refresh_token": "refresh-tenant",
+                "oauth": True,
+            },
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    credential_id = created.json()["data"]["id"]
+
+    captured: dict[str, Any] = {}
+
+    async def fake_refresh(self, payload):
+        captured.update(payload)
+        return {
+            **payload,
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_at": 4_000_000_000,
+        }
+
+    monkeypatch.setattr(
+        "app.credentials.auto_reconnect.OAuthManager.refresh", fake_refresh
+    )
+
+    with get_session() as db:
+        rec = db.get(Credential, credential_id)
+        data = json.loads(decrypt_text(rec.data))
+        updated = await reconnect_credential_data(
+            "hubspot", data, credential_id=rec.id, db=db
+        )
+
+    assert captured["client_id"] == "HS_TENANT_CLIENT"
+    assert captured["client_secret"] == "HS_TENANT_SECRET"
+    assert updated["refresh_token"] == "new-refresh"
+
+
 def test_connect_does_not_use_another_users_oauth_config(client, monkeypatch):
     """A user without a Connected App must not inherit another tenant's app."""
     from app.api import oauth as oauth_mod

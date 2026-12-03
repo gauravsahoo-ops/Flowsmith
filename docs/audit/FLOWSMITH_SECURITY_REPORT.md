@@ -1,5 +1,11 @@
 # FLOWSMITH SECURITY AUDIT & HARDENING REPORT (PHASE 2)
 
+> **HISTORICAL (2026-10-18).** This report is a point-in-time audit, not the
+> current security posture. SSO exchange, DNS pinning, SSH host keys, and
+> dependency versions have since changed. See
+> [SECURITY_MODEL.md](../SECURITY_MODEL.md) and the
+> [2026-11-23 project status](../PROJECT_STATUS_2026-11-23.md).
+
 **Report Version:** 2.0.0  
 **Audit Date:** 2026-10-18  
 **Audit Lead:** Principal Application Security Engineer  

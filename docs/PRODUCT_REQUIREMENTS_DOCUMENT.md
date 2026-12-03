@@ -1,5 +1,10 @@
 # Flowsmith — Product Requirements Document (PRD) & Production Readiness Audit
 
+> **HISTORICAL SNAPSHOT.** This PRD/readiness verdict predates the current tree
+> and the 2026-11-17 live-vendor/staging evidence. The current release decision is
+> in [`PROJECT_STATUS_2026-11-17.md`](PROJECT_STATUS_2026-11-17.md); do not cite
+> the "READY FOR PRODUCTION" verdict below as current certification.
+
 > **Document Version**: 2.5.0  
 > **Prepared For**: Executive Leadership / Director of Engineering  
 > **Author & Lead Architect**: [Gaurav](https://github.com/gauravsahoo-ops) & Core Engineering Team  
@@ -16,7 +21,7 @@
 1. **Complete Data Sovereignty**: All workflow payloads, business records, customer PII, and credentials never leave the customer's private perimeter (on-premise or sovereign VPC).
 2. **Zero Per-Execution Fees**: Unbounded execution volume without task counters, arbitrary rate limits, or pay-per-run monetization models.
 3. **Deep Enterprise Integrations**: Native, first-class connectors for enterprise CRMs (Salesforce with zero-config OAuth2 reconnection, Microsoft Dynamics 365 Dataverse with OData/FetchXML), relational databases, cloud storage, messaging fabrics, and custom OpenAPI endpoints across 86 certified production connectors.
-4. **Autonomous AI, Cognitive Memory & RAG Orchestration**: Native ReAct agent loops with multi-provider LLM routing (OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Groq, Ollama), Complete 6-Tier Cognitive Memory (Working, Summary Buffer with deterministic extractive fallback, Episodic Vector/Lexical with BM25, Structured Entity Graph, Tagged Scratchpad, Full Lossless Buffer, and `.runtime/ai_memory` disk persistence), Autonomous Zero-LLM Local Engine (`BuiltinProvider`), embedded pgvector RAG, and Model Context Protocol (MCP) connectivity.
+4. **Autonomous AI, Cognitive Memory & RAG Orchestration**: Native ReAct agent loops with multi-provider LLM routing (OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Groq, Ollama), Complete 6-Tier Cognitive Memory (Working, Summary Buffer with deterministic extractive fallback, Episodic Vector/Lexical with BM25, Structured Entity Graph, Tagged Scratchpad, Full Lossless Buffer, and `.runtime/ai_memory` disk persistence), credential-based LLM orchestration (no built-in/offline engine), embedded pgvector RAG, and Model Context Protocol (MCP) connectivity.
 5. **Audited Reliability & Security**: 2,083 passing backend tests (100% contract compliance), 374 passing frontend Vitest tests, zero critical route vulnerabilities, and a proven Disaster Recovery Time Objective (RTO) of 9.6 seconds.
 
 ---
@@ -79,7 +84,7 @@ graph TD
 * **FR-3.4 Proactive Renewal Sweeper**: Scheduled background daemon testing token expiration thresholds and refreshing expiring OAuth tokens automatically prior to workflow execution.
 
 ### 3.4 Autonomous AI, Cognitive Memory & RAG Subsystem
-* **FR-4.1 Multi-Provider LLM Gateway**: Unified abstraction layer routing requests to OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Groq, local Ollama instances, or the built-in sovereign **BuiltinProvider** with streaming support.
+* **FR-4.1 Multi-Provider LLM Gateway**: Unified abstraction layer routing requests to OpenAI, Anthropic Claude, Google Gemini, DeepSeek, Groq, OpenRouter, or local Ollama/self-hosted instances via a configured `llm` credential, with streaming support.
 * **FR-4.2 Complete Multi-Tier Cognitive Memory**:
   * *Working Memory*: Scratchpad buffer for the current execution cycle.
   * *Summary Buffer Memory*: Sliding context window summarizing earlier steps in long-running tasks, equipped with deterministic extractive summarization fallback when offline.
@@ -88,7 +93,7 @@ graph TD
   * *Scratchpad Memory*: Tagged multi-step working workspace for hypotheses and checkpoints.
   * *Full Buffer Memory*: Lossless chronological dialogue archive.
   * *Disk Persistence*: Atomic session serialization into `.runtime/ai_memory/{session}.json`.
-* **FR-4.3 Autonomous Zero-LLM Local Intelligence Engine**: Built-in sovereign engine providing deterministic ReAct reasoning, rule-based tool dispatching, schema enforcement, and zero-cost offline execution.
+* **FR-4.3 Credential-Only AI Execution**: AI Studio, Smith, generation/chat, and AI Agent nodes require a configured `llm` credential. The former built-in/offline engine has been removed; requests without a usable credential return `422`.
 * **FR-4.4 Autonomous ReAct Agent Loop**: `AIAgentNode` enabling Thought-Action-Observation loops with fallback capabilities (`allow_builtin_fallback`) and fine-grained memory type selection.
 * **FR-4.5 Model Context Protocol (MCP)**: Embedded client communicating with local (`stdio`) or remote (`SSE`) MCP tool servers to dynamically discover and invoke external capabilities.
 

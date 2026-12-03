@@ -1,5 +1,10 @@
 # Flowsmith Quality, Performance, and Resilience Test Evidence
 
+> **HISTORICAL (October 2026).** This evidence predates the current release
+> candidate and its test counts are not current. See the
+> [2026-11-23 project status](../PROJECT_STATUS_2026-11-23.md) for current
+> verification results.
+
 **Phase:** Phase 6 — Flowsmith Quality, Performance, and Resilience  
 **Roles:** Performance Engineer, Test-Automation Architect, and Reliability Engineer  
 **Date:** October 2026  

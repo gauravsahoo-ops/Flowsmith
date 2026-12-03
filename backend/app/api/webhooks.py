@@ -23,7 +23,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,38 @@ from app.db import get_db, get_session
 from app.metrics import ratelimit_rejected, webhook_deliveries
 from app.models import User, WebhookDelivery
 from app.security.ratelimit import get_webhook_limiter
+from app.triggers.native_providers import (
+    NativeProviderVerificationError,
+    build_verification_context,
+    get_native_provider,
+    native_provider_delivery_key,
+)
+from app.triggers.native_handshake_triggers import (
+    HandshakeTriggerResult,
+    get_handshake_trigger,
+    handle_handshake_trigger,
+)
+from app.triggers.native_secret_triggers import (
+    SecretTriggerContext,
+    SecretTriggerResult,
+    SecretTriggerVerificationError,
+    get_secret_trigger,
+    handle_secret_trigger,
+)
+from app.triggers.native_secret_url_triggers import (
+    SecretUrlTriggerContext,
+    SecretUrlTriggerResult,
+    SecretUrlVerificationError,
+    get_secret_url_trigger,
+    handle_secret_url_trigger,
+)
+from app.triggers.native_webhook_presets import (
+    WebhookPresetContext,
+    WebhookPresetResult,
+    WebhookPresetVerificationError,
+    get_webhook_preset,
+    handle_webhook_preset,
+)
 from app.triggers.paths import PROVIDER_TRIGGER_TYPES
 from app.triggers.registry import CHAT_TRIGGER_PREFIX, FORM_TRIGGER_PREFIX, get_webhook
 
@@ -193,6 +225,14 @@ def _provider_delivery_key(
         except (TypeError, ValueError):
             pass
 
+    # Native signed-webhook providers extract their own stable event id from
+    # the raw delivery (Meta message id, Telegram update_id, HubSpot eventId,
+    # Twilio SID, Box event id, Calendly URI, Airtable webhook id+timestamp).
+    if not provider_value:
+        provider_value = native_provider_delivery_key(
+            node_type, request.headers, raw, params
+        ) or ""
+
     if not provider_value:
         signature_header = str(params.get("signature_header") or "").strip().lower()
         material = request.headers.get(signature_header, "") if signature_header else ""
@@ -217,6 +257,173 @@ def _provider_delivery_key(
     if len(key) > 128:
         key = f"provider:{node_type}:" + hashlib.sha256(key.encode("utf-8")).hexdigest()
     return key
+
+
+def _handle_preset_delivery(
+    wh: Any, request: Request, raw: bytes
+) -> (
+    WebhookPresetResult
+    | SecretTriggerResult
+    | SecretUrlTriggerResult
+    | HandshakeTriggerResult
+    | None
+):
+    """Verify a Phase 44/45/47/48 preset webhook before any payload parsing.
+
+    Returns ``None`` for node types that are not preset-backed so the caller
+    keeps the existing first-wave/generic behavior.  Any verification failure
+    is converted to a 401 (fail closed); challenge results are returned so the
+    caller can answer the handshake without queuing an execution.  Phase 45
+    shared-secret presets share this path: they have no challenge, but their
+    verifier and stable ``secret:`` delivery key are applied before queueing.
+    Phase 47 handshake presets (Keap POST secret, Strava GET challenge,
+    Clockify RS256 JWT) and Phase 48 secret-URL presets (path bearer secret)
+    are handled through the same raw-byte context.
+    """
+    node = _matching_trigger_node(wh)
+    if node is None:
+        return None
+    node_type = str(node.get("type") or "")
+    preset = get_webhook_preset(node_type)
+    secret_spec = get_secret_trigger(node_type) if preset is None else None
+    secret_url_spec = (
+        get_secret_url_trigger(node_type)
+        if preset is None and secret_spec is None
+        else None
+    )
+    handshake_spec = (
+        get_handshake_trigger(node_type)
+        if preset is None and secret_spec is None and secret_url_spec is None
+        else None
+    )
+    if (
+        preset is None
+        and secret_spec is None
+        and secret_url_spec is None
+        and handshake_spec is None
+    ):
+        return None
+    headers = {
+        str(key).lower(): str(value) for key, value in request.headers.items()
+    }
+    query = {str(key): str(value) for key, value in request.query_params.items()}
+    params = dict(node.get("parameters") or {})
+    now = time.time()
+    if secret_url_spec is not None:
+        # URL secrecy is the only inbound authentication these providers
+        # document.  Verify the exact path segment (or configured query/header
+        # token) against the raw request before JSON parsing or idempotency.
+        # The result carries a ``secret_url:`` delivery key so a legitimate
+        # retry cannot become an unkeyed replay.
+        context = SecretUrlTriggerContext(
+            raw_body=raw,
+            headers=headers,
+            method=request.method,
+            url=str(request.url),
+            query=query,
+            params=params,
+            now=now,
+        )
+        try:
+            return handle_secret_url_trigger(node_type, context)
+        except SecretUrlVerificationError as exc:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+        except Exception as exc:  # pragma: no cover - defensive fail-closed guard
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Webhook verification failed.",
+            ) from exc
+    if secret_spec is not None:
+        context = SecretTriggerContext(
+            raw_body=raw,
+            headers=headers,
+            method=request.method,
+            url=str(request.url),
+            query=query,
+            params=params,
+            now=now,
+        )
+        try:
+            return handle_secret_trigger(node_type, context)
+        except SecretTriggerVerificationError as exc:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+        except Exception as exc:  # pragma: no cover - defensive fail-closed guard
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Webhook verification failed.",
+            ) from exc
+    context = WebhookPresetContext(
+        raw_body=raw,
+        headers=headers,
+        method=request.method,
+        url=str(request.url),
+        query=query,
+        params=params,
+        now=now,
+    )
+    if handshake_spec is not None:
+        try:
+            return handle_handshake_trigger(node_type, context)
+        except WebhookPresetVerificationError as exc:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+        except Exception as exc:  # pragma: no cover - defensive fail-closed guard
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Webhook verification failed.",
+            ) from exc
+    try:
+        return handle_webhook_preset(node_type, context)
+    except WebhookPresetVerificationError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+    except Exception as exc:  # pragma: no cover - defensive fail-closed guard
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Webhook verification failed.",
+        ) from exc
+
+
+def _persist_handshake_secret(db: Session, wh: Any, secret: str) -> None:
+    """Persist a POST-handshake secret into the trigger node parameters.
+
+    Keap sends ``X-Hook-Secret`` only during the subscription handshake.  The
+    receiver echoes it (so the provider marks the subscription verified) and
+    stores it on the matching node so later deliveries can be gated.  Both the
+    webhook snapshot and the owning workflow record are updated so the next
+    ``sync_webhooks`` pass does not wipe the value.
+    """
+    node = _matching_trigger_node(wh)
+    if node is None:
+        return
+    node_id = str(node.get("id") or "")
+
+    def _set_secret(data: Any) -> dict[str, Any] | None:
+        if not isinstance(data, dict):
+            return None
+        updated = dict(data)
+        nodes: list[Any] = []
+        for entry in updated.get("nodes", []) or []:
+            if isinstance(entry, dict):
+                entry = dict(entry)
+                if str(entry.get("id") or "") == node_id:
+                    params = dict(entry.get("parameters") or {})
+                    params["secret"] = secret
+                    entry["parameters"] = params
+            nodes.append(entry)
+        updated["nodes"] = nodes
+        return updated
+
+    snapshot = _set_secret(wh.workflow_data)
+    if snapshot is not None:
+        wh.workflow_data = snapshot
+
+    from app.models import WorkflowRecord
+
+    record = db.get(WorkflowRecord, wh.workflow_id)
+    if record is not None:
+        workflow_data = _set_secret(record.data)
+        if workflow_data is not None:
+            record.data = workflow_data
+    db.commit()
 
 
 def _verify_webhook_signature(wh: Any, request: Request, raw: bytes) -> None:
@@ -271,6 +478,26 @@ def _verify_webhook_signature(wh: Any, request: Request, raw: bytes) -> None:
                 registration_db.close()
         except Exception:
             pass
+    native_spec = get_native_provider(str(matching_node.get("type") or ""))
+    if native_spec is not None:
+        native_params = dict(params)
+        native_params["secret"] = secret
+        context = build_verification_context(
+            raw_body=raw,
+            headers=dict(request.headers),
+            method=request.method,
+            url=str(request.url),
+            query=dict(request.query_params),
+            params=native_params,
+        )
+        try:
+            native_spec.verifier(context)
+        except NativeProviderVerificationError as exc:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED, str(exc)
+            ) from exc
+        return
+
     if not secret:
         if _webhook_auth_required_in_prod():
             raise HTTPException(
@@ -433,10 +660,38 @@ async def webhook_receive(
         if len(raw) > MAX_WEBHOOK_BODY:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Body exceeds 5 MB limit.")
 
-        # Phase 13: Enterprise signature verification & replay protection.
-        # Verify BEFORE consulting the idempotency key so an unauthenticated
-        # caller cannot probe delivery/execution existence by guessing keys.
-        await asyncio.to_thread(_verify_webhook_signature, wh, request, raw)
+        # Phase 44/45/48: preset webhooks carry their own verifier and optional
+        # handshake.  Run them against the raw bytes before JSON parsing or
+        # queueing; challenges are answered without starting an execution.
+        # Secret-URL presets verify a path/query/header bearer secret and
+        # return their own delivery key.
+        # Phase 13: everything else keeps the enterprise signature
+        # verification path.  Verification always happens BEFORE consulting
+        # the idempotency key so an unauthenticated caller cannot probe
+        # delivery/execution existence by guessing keys.
+        preset_result = await asyncio.to_thread(_handle_preset_delivery, wh, request, raw)
+        if preset_result is None:
+            await asyncio.to_thread(_verify_webhook_signature, wh, request, raw)
+        else:
+            challenge = preset_result.challenge
+            if challenge is not None:
+                if challenge.store_secret:
+                    await asyncio.to_thread(
+                        _persist_handshake_secret,
+                        db,
+                        wh,
+                        challenge.store_secret,
+                    )
+                return Response(
+                    content=challenge.body,
+                    status_code=challenge.status_code,
+                    headers=dict(challenge.headers),
+                    media_type=challenge.content_type,
+                )
+            if not idempotency_key:
+                # The preset owns delivery idempotency (provider event id or
+                # a raw-body hash fallback); never generate an unkeyed replay.
+                idempotency_key = preset_result.delivery_key
 
         if not idempotency_key:
             provider_node = _matching_trigger_node(wh)
@@ -975,3 +1230,57 @@ async def chat_message(slug: str, request: Request) -> dict:
     finally:
         if db is not None:
             db.close()
+
+
+# ----------------------------------------------------------------------
+# Provider GET challenge handshakes (Phase 41 W19).
+#
+# Meta (Facebook / WhatsApp) verifies a callback URL by sending
+# GET ?hub.mode=subscribe&hub.verify_token=...&hub.challenge=... before any
+# event is delivered.  The challenge is answered only for a registered
+# native trigger whose configured verify token matches; everything else is
+# rejected, including providers that do not use a challenge handshake.
+# This route is declared last so the specific GET routes above win.
+# ----------------------------------------------------------------------
+
+
+@router.get("/{path}", status_code=status.HTTP_200_OK)
+async def webhook_challenge(path: str, request: Request) -> Any:
+    db = get_session()
+    try:
+        wh = await asyncio.to_thread(get_webhook, db, path)
+        if wh is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown webhook path.")
+        node = _matching_trigger_node(wh)
+        if node is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown webhook path.")
+        spec = get_native_provider(str(node.get("type") or ""))
+        if spec is not None and spec.challenge is not None:
+            try:
+                challenge = spec.challenge(
+                    dict(request.query_params),
+                    dict(node.get("parameters") or {}),
+                )
+            except NativeProviderVerificationError as exc:
+                raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+            return PlainTextResponse(challenge, media_type="text/plain")
+
+        # Handshake presets expose a richer challenge contract than the
+        # first-wave native provider adapter (Strava GET hub.challenge).
+        handshake = get_handshake_trigger(str(node.get("type") or ""))
+        if handshake is None or handshake.get_challenge is None:
+            raise HTTPException(
+                status.HTTP_405_METHOD_NOT_ALLOWED,
+                f"Webhook expects {wh.method}.",
+            )
+        try:
+            challenge = handshake.get_challenge(
+                dict(request.query_params),
+                dict(node.get("parameters") or {}),
+            )
+        except WebhookPresetVerificationError as exc:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+        return PlainTextResponse(challenge, media_type="text/plain")
+    finally:
+        db.close()
+

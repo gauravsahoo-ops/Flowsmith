@@ -1,5 +1,11 @@
 # Flowsmith System Architecture & Baseline Audit
 
+> **HISTORICAL (2026-10-18).** This audit describes the October baseline. SSO
+> exchange, DNS pinning, SSH host-key policy, dependencies, and several gate
+> states have changed since. Use the
+> [2026-11-23 project status](../PROJECT_STATUS_2026-11-23.md) and the
+> [launch checklist](../LAUNCH_READINESS_CHECKLIST.md) for current claims.
+
 **Audit Date**: October 18, 2026  
 **Auditor Persona**: Principal Software Architect, Senior Full-Stack Engineer, QA Lead, Production-Readiness Auditor  
 **Audit Scope**: Complete Flowsmith repository (Frontend, Backend, Engine, AI, Security, Storage, Queues, Database, Schedulers)  

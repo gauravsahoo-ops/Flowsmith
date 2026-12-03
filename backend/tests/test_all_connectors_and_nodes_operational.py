@@ -90,7 +90,7 @@ def test_all_connectors_in_registry_operational():
 # =============================================================================
 
 def test_all_connector_definitions_schema_integrity():
-    """Verify schema integrity, operation schemas, and credential bounds for all 528 definitions."""
+    """Verify schema integrity, operation schemas, and credential bounds for all 527 definitions."""
     registry = get_registry()
     definitions = registry.list_definitions()
     assert len(definitions) >= 500, f"Expected 500+ definitions, found {len(definitions)}"
@@ -111,7 +111,9 @@ def test_all_connector_definitions_schema_integrity():
             assert op.display_name
             assert op.input_schema.get("type") == "object"
             assert "properties" in op.input_schema
-            assert op.output_schema.get("type") == "object"
+            assert op.output_schema.get("type") in ("object", "array")
+            if op.output_schema.get("type") == "array":
+                assert op.output_schema.get("items", {}).get("type") == "object"
 
             # Credential check
             if op.credential_require:
