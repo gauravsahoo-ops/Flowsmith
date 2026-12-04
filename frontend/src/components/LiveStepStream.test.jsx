@@ -40,4 +40,19 @@ describe('LiveStepStream', () => {
     const html = renderToStaticMarkup(<LiveStepStream steps={[]} nodeMap={new Map()} />)
     expect(html).toContain('No steps yet')
   })
+
+  it('windows large runs and offers to load earlier steps', () => {
+    const steps = Array.from({ length: 300 }, (_, index) => ({
+      step_id: `stp_${index}`,
+      node_id: 'set',
+      node_type: 'set_data',
+      status: 'success',
+      duration_ms: index,
+      inputs: { main: [{ index }] },
+      outputs: { main: [{ index }] },
+    }))
+    const html = renderToStaticMarkup(<LiveStepStream steps={steps} nodeMap={new Map()} />)
+    expect((html.match(/class="live-step-card/g) || []).length).toBe(120)
+    expect(html).toContain('Show earlier 180 steps')
+  })
 })

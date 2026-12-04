@@ -4,8 +4,11 @@
 // inputs, outputs, status, duration, retry/item metadata and errors inline.
 // The terminal trace fetch replaces this feed with the authoritative data.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { NodeIcon } from './NodeIcons'
+
+const DEFAULT_STEP_LIMIT = 120
+const STEP_PAGE_SIZE = 120
 
 function fmtTime(iso) {
   if (!iso) return ''
@@ -114,9 +117,17 @@ function StepCard({ step, node, index }) {
   )
 }
 
+const MemoStepCard = memo(StepCard)
+
 export default function LiveStepStream({ steps, nodeMap, search = '', running = false }) {
   const streamRef = useRef(null)
+  const [limit, setLimit] = useState(DEFAULT_STEP_LIMIT)
   const query = search.trim().toLowerCase()
+
+  useEffect(() => {
+    // A fresh run starts from an empty trace; reset the window for it.
+    if (!steps?.length) setLimit(DEFAULT_STEP_LIMIT)
+  }, [steps?.length])
 
   const visible = useMemo(() => {
     const all = (steps || []).map((step, index) => ({ step, index }))
@@ -127,6 +138,11 @@ export default function LiveStepStream({ steps, nodeMap, search = '', running = 
       return `${name} ${step.node_id} ${step.note || ''} ${stepText(step)}`.toLowerCase().includes(query)
     })
   }, [steps, nodeMap, query])
+
+  // Large loop runs can produce hundreds of record steps. Render the newest
+  // window first and let the user load earlier steps on demand.
+  const windowed = useMemo(() => visible.slice(-limit), [visible, limit])
+  const earlierCount = Math.max(0, visible.length - windowed.length)
 
   useEffect(() => {
     const el = streamRef.current
@@ -153,8 +169,22 @@ export default function LiveStepStream({ steps, nodeMap, search = '', running = 
 
   return (
     <div ref={streamRef} className="live-step-stream" data-testid="live-step-stream">
-      {visible.map(({ step, index }) => (
-        <StepCard key={step.step_id || `${step.node_id}_${index}`} step={step} node={nodeMap?.get?.(step.node_id)} index={index} />
+      {earlierCount > 0 && (
+        <button
+          type="button"
+          className="live-step-load-earlier"
+          onClick={() => setLimit((value) => value + STEP_PAGE_SIZE)}
+        >
+          Show earlier {earlierCount} {earlierCount === 1 ? 'step' : 'steps'}
+        </button>
+      )}
+      {windowed.map(({ step, index }) => (
+        <MemoStepCard
+          key={step.step_id || `${step.node_id}_${index}`}
+          step={step}
+          node={nodeMap?.get?.(step.node_id)}
+          index={index}
+        />
       ))}
     </div>
   )

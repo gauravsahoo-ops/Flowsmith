@@ -38,7 +38,7 @@ function fmtDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
-const MAX_VISIBLE_LOG_ROWS = 1500
+const MAX_VISIBLE_LOG_ROWS = 250
 
 function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   const handleOpenConsole = onOpenConsole || onOpenDebugger
@@ -182,20 +182,6 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       logListRef.current.scrollTop = logListRef.current.scrollHeight
     }
   }, [open, activeTab, trace, running])
-
-  // A new run should surface the live step feed immediately: open the dock
-  // and show sequential input/output cards as each node finishes.
-  const wasRunningRef = useRef(false)
-  useEffect(() => {
-    if (running && !wasRunningRef.current) {
-      setOpen(true)
-      setActiveTab('steps')
-      try {
-        localStorage.setItem('workflow_logs_open', 'true')
-      } catch (err) { console.error('[flowsmith] components/LogsPanel.jsx', err) }
-    }
-    wasRunningRef.current = running
-  }, [running])
 
   function handleRowClick(step) {
     if (syncWithCanvas && step.node_id) {
