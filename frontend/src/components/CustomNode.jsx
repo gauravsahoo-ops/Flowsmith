@@ -1,4 +1,4 @@
-import React, { memo, useState, useCallback, useRef, useEffect, useMemo, Fragment } from 'react'
+import React, { memo, useState, useCallback, useRef, useEffect, Fragment } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useExecutionStore } from '../stores/executionStore'
@@ -401,9 +401,7 @@ const FRIENDLY_NODE_LABELS = {
 function CustomNode({ id, data, selected }) {
   const meta = useWorkflowStore((s) => s.catalogIndex.get(data.node.type))
   const edges = useWorkflowStore((s) => s.edges)
-  const nodeStatuses = useExecutionStore((s) => s.nodeStatuses)
-  const executionRunning = useExecutionStore((s) => s.running)
-  const status = nodeStatuses[id]
+  const status = useExecutionStore((s) => s.nodeStatuses[id])
   const preview = useExecutionStore((s) => s.runPreview[id])
   const openNodeEditor = useUiStore((s) => s.openNodeEditor)
   const workflowActive = useWorkflowStore((s) => s.workflow?.active)
@@ -454,16 +452,15 @@ function CustomNode({ id, data, selected }) {
   // A node is "next" when every parent has finished successfully/skipped and
   // this node has not started yet. This gives the canvas an explicit sign of
   // what the scheduler will run next, instead of looking idle.
-  const isNext = useMemo(
-    () => isNextNode({
-      id,
-      status,
-      edges,
-      nodeStatuses,
-      running: executionRunning,
-    }),
-    [executionRunning, status, edges, nodeStatuses, id],
-  )
+  // Subscribe to a derived boolean, not the whole status map: otherwise every
+  // node re-renders on every step event during a run.
+  const isNext = useExecutionStore((s) => isNextNode({
+    id,
+    status: s.nodeStatuses[id],
+    edges,
+    nodeStatuses: s.nodeStatuses,
+    running: s.running,
+  }))
   const showPreview =
     running ||
     Boolean(
