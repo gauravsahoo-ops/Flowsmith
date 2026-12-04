@@ -11,7 +11,8 @@ from sqlalchemy import select, text
 
 from app.audit import USER_ROLE_CHANGE, log_event
 from app.config import get_settings
-from app.db import engine, get_session
+from app import db as app_db
+from app.db import get_session
 from app.models import User
 from app.services.ldap_auth import LdapUnavailable, lookup_ldap_profile, parse_group_role_map, role_for_groups
 from app.services.ldap_org_access import sync_ldap_organization_access
@@ -23,10 +24,11 @@ LDAP_SYNC_LOCK_KEY = 0x4C444150  # "LDAP"
 
 
 def _acquire_lock():
-    if engine.dialect.name != "postgresql":
+    # Resolve the engine at call time: init_db() rebinds app.db.engine.
+    if app_db.engine.dialect.name != "postgresql":
         return None, True
     try:
-        conn = engine.connect()
+        conn = app_db.engine.connect()
         acquired = conn.execute(
             text("SELECT pg_try_advisory_lock(:key)"), {"key": LDAP_SYNC_LOCK_KEY}
         ).scalar()
