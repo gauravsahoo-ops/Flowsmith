@@ -85,6 +85,9 @@ class ExecutionResult:
     node_errors: dict[str, NodeExecutionError] = field(default_factory=dict)
     trace: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
+    # Live step stream sink. Kept off the persisted record; execute_workflow
+    # points it at the context emitter so _add_step can publish node.step.
+    emit_event: Callable[..., Any] | None = field(default=None, repr=False)
     inputs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     error: NodeExecutionError | None = None
     # Durable pause: a node asked the engine to stop before scheduling its
@@ -184,8 +187,19 @@ def _add_step(
         step_data["item_index"] = item_index
     if item_total is not None:
         step_data["item_total"] = item_total
+    # Stable per-run identifier lets the live UI dedupe a step that is later
+    # replaced by the authoritative trace fetch at terminal.
+    step_data["step_id"] = f"stp_{len(result.trace) + 1}_{node_id}"
 
     result.trace.append(step_data)
+    emit_event = getattr(result, "emit_event", None)
+    # Skipped descendants are bookkeeping, not executed steps; publishing
+    # them would also change the persisted node_statuses contract.
+    if emit_event is not None and status != "skipped":
+        try:
+            emit_event("node.step", node_id=node_id, status=status, step=step_data)
+        except Exception:  # live telemetry must never fail the run
+            logger.exception("failed to emit live step event for %s", node_id)
 
 
 def _setting_float(settings: dict[str, Any], key: str) -> float | None:
@@ -278,6 +292,8 @@ async def execute_workflow(
         user_id=user_id,
         approval_owner=approval_owner,
     )
+    # Publish each trace step as it is recorded (inputs/outputs/metadata).
+    result.emit_event = ctx.emit_event
     owns_client = http_client is None
     if storage_seed:
         for key, value in storage_seed.items():

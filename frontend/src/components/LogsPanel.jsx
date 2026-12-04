@@ -9,6 +9,7 @@ import { useExecutionStore } from '../stores/executionStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useUiStore } from '../stores/uiStore'
 import { NodeIcon } from './NodeIcons'
+import LiveStepStream from './LiveStepStream'
 import { TableView, SchemaView } from './DataViewer'
 import JsonTree from './JsonTree'
 import { findPreviewTruncation, stripPreviewMarkers } from '../utils/preview'
@@ -181,6 +182,20 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       logListRef.current.scrollTop = logListRef.current.scrollHeight
     }
   }, [open, activeTab, trace, running])
+
+  // A new run should surface the live step feed immediately: open the dock
+  // and show sequential input/output cards as each node finishes.
+  const wasRunningRef = useRef(false)
+  useEffect(() => {
+    if (running && !wasRunningRef.current) {
+      setOpen(true)
+      setActiveTab('steps')
+      try {
+        localStorage.setItem('workflow_logs_open', 'true')
+      } catch (err) { console.error('[flowsmith] components/LogsPanel.jsx', err) }
+    }
+    wasRunningRef.current = running
+  }, [running])
 
   function handleRowClick(step) {
     if (syncWithCanvas && step.node_id) {
@@ -411,6 +426,20 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
             {hasLogs && <span className="logs-count-chip">{trace.length}</span>}
           </button>
 
+          {/* Live sequential steps with inline input/output */}
+          <button
+            type="button"
+            className={`logs-tab-btn steps ${open && activeTab === 'steps' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              handleTabClick('steps')
+            }}
+            title="Live step-by-step execution with inputs, outputs and metadata"
+          >
+            <span className="logs-title">Steps</span>
+            {hasLogs && <span className="logs-count-chip">{trace.length}</span>}
+          </button>
+
           {/* Input Tab */}
           <button
             type="button"
@@ -577,7 +606,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       </div>
 
       {/* Sub-toolbar row for the log stream: record/node search + counts */}
-      {open && activeTab === 'logs' && (hasLogs || running) && (
+      {open && (activeTab === 'logs' || activeTab === 'steps') && (hasLogs || running) && (
         <div className="logs-sub-toolbar logs-sub-toolbar--logs">
           <div className="logs-sub-left">
             <div className="logs-search-wrap">
@@ -605,10 +634,12 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
               )}
             </div>
             <span className="logs-item-count" data-testid="logs-search-count">
-              {search.trim()
-                ? `${matchingLogCount} of ${logRows.length} steps`
-                : `${logRows.length} ${logRows.length === 1 ? 'step' : 'steps'}`}
-              {recordRowCount > 0 ? ` · ${recordRowCount} ${recordRowCount === 1 ? 'record' : 'records'}` : ''}
+              {activeTab === 'steps'
+                ? `${trace.length} ${trace.length === 1 ? 'step' : 'steps'}`
+                : search.trim()
+                  ? `${matchingLogCount} of ${logRows.length} steps`
+                  : `${logRows.length} ${logRows.length === 1 ? 'step' : 'steps'}`}
+              {activeTab === 'logs' && recordRowCount > 0 ? ` · ${recordRowCount} ${recordRowCount === 1 ? 'record' : 'records'}` : ''}
             </span>
           </div>
         </div>
@@ -706,7 +737,15 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       {/* Expanded Logs Body */}
       {open && (
         <div className="logs-body">
-          {activeTab === 'logs' ? (
+          {activeTab === 'steps' ? (
+            /* Live sequential steps: input/output/metadata inline */
+            <LiveStepStream
+              steps={trace}
+              nodeMap={nodeMap}
+              search={search}
+              running={running}
+            />
+          ) : activeTab === 'logs' ? (
             /* Execution logs list */
             !hasLogs && !running ? (
               <div className="logs-empty-state">
