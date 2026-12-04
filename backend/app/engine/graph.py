@@ -62,24 +62,57 @@ Graph = dict[str, GraphNode]
 def build_graph(workflow: Workflow) -> Graph:
     """Convert nodes + connections into an adjacency structure.
 
-    Cycles are now allowed in the graph topology. The executor runs
-    each node at most once per pass; if a cycle is present, the node
-    is scheduled in topological order (the cycle edges are just extra
-    incoming edges for ordering purposes). Visual-loop back-edge
-    detection is preserved for legacy callers but the set is always
-    empty.
+    Cycles are allowed in the graph topology. Loop nodes use a back-edge
+    (typically ``salesforce -> loop_over_items``) to express iteration in
+    the editor; that edge is visual only and must not make the loop wait
+    for its own body before it can start. We detect loop back-edges and
+    exclude them from execution dependencies while leaving the saved
+    connections (and therefore the canvas) untouched.
     """
     graph: Graph = {}
     for node in workflow.nodes:
         graph[node.id] = GraphNode(node=node)
-    for conn in workflow.connections:
-        # Only materialize edges whose both endpoints exist. Validation
-        # reports dangling edges separately; keeping them out of the
-        # adjacency map also makes topological_sort safe on raw drafts.
-        if conn.source in graph and conn.target in graph:
-            graph[conn.source].output_node_ids.append(conn.target)
-            graph[conn.target].input_node_ids.append(conn.source)
-            graph[conn.target].input_connections.append((conn.source, conn.sourceHandle))
+
+    valid_connections = [
+        conn
+        for conn in workflow.connections
+        if conn.source in graph and conn.target in graph
+    ]
+
+    # Full forward topology, including would-be back-edges, so we can tell
+    # whether a connection closes a loop.
+    forward: dict[str, set[str]] = {node_id: set() for node_id in graph}
+    for conn in valid_connections:
+        forward[conn.source].add(conn.target)
+
+    def can_reach(start: str, goal: str) -> bool:
+        if start == goal:
+            return True
+        stack = [start]
+        seen: set[str] = set()
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            if current == goal:
+                return True
+            seen.add(current)
+            stack.extend(forward.get(current, ()))
+        return False
+
+    loop_types = {"loop", "loop_over_items"}
+    for conn in valid_connections:
+        # A connection back into a loop node from one of its descendants is
+        # iteration metadata, not a graph dependency.
+        if (
+            graph[conn.target].node.type in loop_types
+            and can_reach(conn.target, conn.source)
+        ):
+            graph[conn.source].back_edges.append(conn.target)
+            continue
+        graph[conn.source].output_node_ids.append(conn.target)
+        graph[conn.target].input_node_ids.append(conn.source)
+        graph[conn.target].input_connections.append((conn.source, conn.sourceHandle))
 
     return graph
 

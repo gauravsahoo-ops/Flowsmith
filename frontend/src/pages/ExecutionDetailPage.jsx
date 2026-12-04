@@ -4,6 +4,7 @@ import { api } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import ExecutionTimeline from '../components/ExecutionTimeline'
+import ExecutionTransaction from '../components/ExecutionTransaction'
 import StepDetail from '../components/StepDetail'
 import JsonTree from '../components/JsonTree'
 import { NodeIcon } from '../components/NodeIcons'
@@ -36,7 +37,7 @@ export default function ExecutionDetailPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
-  const initialTab = searchParams.get('tab') || 'timeline'
+  const initialTab = searchParams.get('tab') || 'transaction'
   const targetNodeId = searchParams.get('node')
   const targetRequestId = searchParams.get('request_id')
   const searchHighlight = searchParams.get('search')
@@ -660,6 +661,7 @@ export default function ExecutionDetailPage() {
       {/* Tabs Bar */}
       <div className="debug-tabs" style={{ marginBottom: 14 }}>
         {[
+          { id: 'transaction', label: 'Transaction' },
           { id: 'timeline', label: 'Timeline & Spans' },
           { id: 'steps', label: `Steps (${steps.length})` },
           { id: 'requests', label: 'API Inspector' },
@@ -679,6 +681,11 @@ export default function ExecutionDetailPage() {
 
       {/* Tab Body Contents */}
       <div className="debug-body">
+        {/* Tab: Cyclr-style execution transaction */}
+        {tab === 'transaction' && (
+          <ExecutionTransaction executionId={id} search={searchHighlight} />
+        )}
+
         {/* Tab 1: Timeline */}
         {tab === 'timeline' && (
           <div>

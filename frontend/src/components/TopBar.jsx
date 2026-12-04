@@ -48,7 +48,6 @@ export default function TopBar({
   const setName = useWorkflowStore((s) => s.setName)
   const setWorkflowSettings = useWorkflowStore((s) => s.setWorkflowSettings)
   const toggleActive = useWorkflowStore((s) => s.toggleActive)
-  const setActive = useWorkflowStore((s) => s.setActive)
   const togglePinned = useWorkflowStore((s) => s.togglePinned)
   const isPinned = Boolean(workflow?.pinned || workflow?.settings?.pinned)
   const historyDrawerOpen = useUiStore((s) => s.historyDrawerOpen)
@@ -61,9 +60,6 @@ export default function TopBar({
   const [ioError, setIoError] = useState(null)
   const [downloading, setDownloading] = useState(false)
   const [docModalOpen, setDocModalOpen] = useState(false)
-  const [activating, setActivating] = useState(false)
-  const isActivatingRef = useRef(false)
-  const wasRunningRef = useRef(false)
   const fileRef = useRef(null)
 
   // Branding store for default/custom logo
@@ -223,55 +219,10 @@ export default function TopBar({
 
   const handleToggleActive = async () => {
     const workflowId = workflow?.id
-    await toggleActive()
-    if (!workflowId || useWorkflowStore.getState().workflow?.id !== workflowId) return
-    try {
-      const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
-      if (useWorkflowStore.getState().workflow?.id !== workflowId) return
-      if (Array.isArray(data) && data[0]?.id) {
-        useExecutionStore.getState().load(data[0].id).catch(() => {})
-      }
-    } catch {}
-  }
-
-  // Auto-activate workflow when an activation run completes successfully
-  useEffect(() => {
-    if (running) {
-      wasRunningRef.current = true
-      return
-    }
-
-    if (wasRunningRef.current && !running) {
-      wasRunningRef.current = false
-      if (isActivatingRef.current) {
-        isActivatingRef.current = false
-        setActivating(false)
-
-        if (runStatus === 'success' && workflow?.id) {
-          // Execution succeeded! Automatically turn the workflow on (Inactive -> Active)
-          setActive(true).then(() => {
-            // Reload execution to keep the canvas live
-            api.listExecutions({ workflowId: workflow.id, pageSize: 2 }).then(({ data }) => {
-              if (Array.isArray(data) && data[0]?.id) {
-                useExecutionStore.getState().load(data[0].id).catch(() => {})
-              }
-            }).catch(() => {})
-          }).catch((err) => {
-            console.error('Failed to auto-activate workflow:', err)
-          })
-        } else if (runStatus === 'failed') {
-          // Execution failed; open console so user can inspect error
-          if (setDebuggerOpen) {
-            setDebuggerOpen(true)
-          }
-        }
-      }
-    }
-  }, [running, runStatus, workflow?.id, setActive, setDebuggerOpen])
-
-  const handleActivate = async () => {
-    if (!workflow?.id) return
-    if (useWorkflowStore.getState()._dirty) {
+    if (!workflowId) return
+    // Activation arms the configured triggers; it must never perform a run
+    // itself. Save pending edits first so the armed snapshot is current.
+    if (!workflow?.active && useWorkflowStore.getState()._dirty) {
       try {
         await save()
       } catch (err) {
@@ -279,13 +230,19 @@ export default function TopBar({
         const readable = msg.includes('413')
           ? 'Workflow payload too large (HTTP 413). Check node file uploads or server proxy body size limit.'
           : msg
-        alert(`Cannot activate: Workflow save failed (${readable}). Please fix the error before running.`)
+        alert(`Cannot activate: Workflow save failed (${readable}). Please fix the error before activating.`)
         return
       }
     }
-    isActivatingRef.current = true
-    setActivating(true)
-    run(workflow.id)
+    await toggleActive()
+    if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+    try {
+      const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
+      if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+      if (Array.isArray(data) && data[0]?.id) {
+        useExecutionStore.getState().load(data[0].id).catch(() => {})
+      }
+    } catch {}
   }
 
   const handleRun = async () => {
@@ -396,7 +353,7 @@ export default function TopBar({
         {running ? (
           <span className="run-status status-running">
             <span className="status-dot status-dot-running" />
-            {activating ? 'activating…' : 'running…'}
+            running…
           </span>
         ) : runStatus ? (
           <span className={`run-status status-${runStatus}`}>
@@ -517,25 +474,21 @@ export default function TopBar({
             aria-label={runStatus === 'cancelling' ? 'Force cancel' : 'Cancel'}
             title={runStatus === 'cancelling' ? 'Click to force cancel immediately' : 'Cancel'}
           >
-            {runStatus === 'cancelling' ? 'Force Cancel' : activating ? 'Cancel Activation' : 'Cancel'}
+            {runStatus === 'cancelling' ? 'Force Cancel' : 'Cancel'}
           </button>
         ) : (
           <button
             className={`primary primary--run ${workflow?.active ? 'is-active' : ''}`}
             disabled={!workflow?.id}
-            onClick={workflow?.active ? handleRun : handleActivate}
-            aria-label={workflow?.active ? 'Run workflow' : 'Activate workflow'}
-            title={
-              workflow?.active
-                ? 'Workflow is active — click to run manually'
-                : 'Activate workflow — runs once to verify and automatically turns active on success'
-            }
+            onClick={handleRun}
+            aria-label="Run workflow"
+            title="Run workflow manually once"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
               <polygon points="5 3 19 12 5 21 5 3" />
             </svg>
-            <span>{workflow?.active ? 'Run' : 'Activate'}</span>
+            <span>Run</span>
           </button>
         )}
 
@@ -619,8 +572,8 @@ export default function TopBar({
                   <input
                     type="number" min={1} max={32}
                     className="topbar-menu-input"
-                    value={workflow?.settings?.max_parallelism ?? 8}
-                    onChange={(e) => setWorkflowSettings({ max_parallelism: Math.min(32, Math.max(1, Number(e.target.value) || 8)) })}
+                    value={workflow?.settings?.max_parallelism ?? 1}
+                    onChange={(e) => setWorkflowSettings({ max_parallelism: Math.min(32, Math.max(1, Number(e.target.value) || 1)) })}
                   />
                 </label>
                 <label className="topbar-menu-check">

@@ -239,6 +239,11 @@ export const api = {
     }),
   runToNode: (workflowId, nodeId) =>
     request('POST', `/workflows/${workflowId}/run-to-node`, { node_id: nodeId }),
+  getWorkflowStepData: (workflowId, nodeId = null, limit = 10) => {
+    const q = new URLSearchParams({ limit: String(limit) })
+    if (nodeId) q.set('node_id', nodeId)
+    return request('GET', `/workflows/${workflowId}/step-data?${q.toString()}`)
+  },
   // Phase 14: first-class workflow tests (mock runs, PASS/FAIL/DIFF).
   listWorkflowTests: (workflowId) => request('GET', `/workflows/${workflowId}/tests`),
   getWorkflowTest: (workflowId, testId) => request('GET', `/workflows/${workflowId}/tests/${testId}`),
@@ -265,6 +270,7 @@ export const api = {
   getExecutionNodeOutput: (id, nodeId) =>
     request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output`),
   getExecutionSteps: (id) => request('GET', `/executions/${id}/steps`),
+  getExecutionTransaction: (id) => request('GET', `/executions/${id}/transaction`),
   getExecutionTimeline: (id) => request('GET', `/executions/${id}/timeline`),
   getExecutionRequests: (id, params = {}, opts) => {
     const q = new URLSearchParams()
@@ -273,6 +279,15 @@ export const api = {
     if (params.requestId) q.set('request_id', params.requestId)
     const suffix = q.size ? `?${q.toString()}` : ''
     return requestEnvelope('GET', `/executions/${id}/requests${suffix}`, undefined, opts)
+  },
+  getExecutionTransactions: (id, params = {}, opts) => {
+    const q = new URLSearchParams()
+    if (params.page) q.set('page', String(params.page))
+    if (params.pageSize) q.set('pageSize', String(params.pageSize))
+    if (params.search) q.set('search', params.search)
+    if (params.nodeId) q.set('node_id', params.nodeId)
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return requestEnvelope('GET', `/executions/${id}/transactions${suffix}`, undefined, opts)
   },
   getExecutionRequestDetail: (id, reqId) => request('GET', `/executions/${id}/requests/${reqId}`),
   getExecutionRetries: (id) => request('GET', `/executions/${id}/retries`),

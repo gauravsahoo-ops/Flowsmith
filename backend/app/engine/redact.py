@@ -17,6 +17,7 @@ Pure functions; unit-tested directly.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 MASK = "••••••••"
@@ -76,6 +77,78 @@ def preview_sanitize(
     if isinstance(val, str) and len(val) > max_str_len:
         return val[:max_str_len] + f"... [truncated {len(val):,} chars]"
     return val
+
+
+def preview_head_tail(
+    value: Any,
+    *,
+    head: int = 5,
+    tail: int = 3,
+    max_str_len: int = 1000,
+    depth: int = 0,
+) -> Any:
+    """Preview a large list as first N + marker + last N items.
+
+    Unlike :func:`preview_sanitize`, the marker sits between the head and
+    tail so the UI can show the beginning and end of a large result set
+    without pretending the omitted middle does not exist.
+    """
+    if depth > 12:
+        return value
+    if isinstance(value, list):
+        if len(value) > head + tail:
+            out = [
+                preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
+                for item in value[:head]
+            ]
+            omitted = len(value) - head - tail
+            out.append({
+                "_truncated": True,
+                "_total_count": len(value),
+                "_omitted": omitted,
+                "_note": f"... {omitted:,} more items ({len(value):,} total).",
+            })
+            out.extend(
+                preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
+                for item in value[-tail:]
+            )
+            return out
+        return [
+            preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
+            for item in value
+        ]
+    if isinstance(value, dict):
+        return {
+            key: preview_head_tail(child, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
+            for key, child in value.items()
+        }
+    if isinstance(value, str) and len(value) > max_str_len:
+        return value[:max_str_len] + f"... [truncated {len(value):,} chars]"
+    return value
+
+
+def preview_with_budget(
+    value: Any,
+    *,
+    max_bytes: int = 400_000,
+    max_items: int = 5000,
+    max_str_len: int = 1000,
+) -> Any:
+    """Redact and preview a payload while keeping common results complete.
+
+    A 972-record Salesforce query is only a few hundred KB; returning the
+    whole list lets the JSON tree paginate it client-side. Once the redacted
+    payload exceeds the budget (large loop item payloads, huge request
+    bodies), fall back to a first-5/last-3 preview with an explicit marker.
+    """
+    redacted = redact_sensitive(value)
+    try:
+        encoded = json.dumps(redacted, default=str)
+    except Exception:
+        encoded = "x" * (max_bytes + 1)
+    if len(encoded) <= max_bytes:
+        return preview_sanitize(redacted, max_items=max_items, max_str_len=max_str_len)
+    return preview_head_tail(redacted, max_str_len=max_str_len)
 
 
 def _is_sensitive_key(key: str) -> bool:

@@ -243,6 +243,7 @@ def _to_dict(rec: WorkflowRecord, permission: str) -> dict[str, Any]:
     if permission not in ("owner", "edit"):
         data = redact_sensitive(data)
     pinned = bool(data.get("settings", {}).get("pinned", False))
+    nodes = data.get("nodes")
     return {
         **data,
         "id": rec.id,
@@ -251,6 +252,7 @@ def _to_dict(rec: WorkflowRecord, permission: str) -> dict[str, Any]:
         "active": rec.active,
         "pinned": pinned,
         "permission": permission,
+        "node_count": len(nodes) if isinstance(nodes, list) else 0,
         "created_at": rec.created_at,
         "updated_at": rec.updated_at,
     }

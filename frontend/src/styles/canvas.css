@@ -71,6 +71,87 @@
   background: transparent !important;
 }
 
+/* Canvas node hover actions (Step Data / Run this step). */
+.rf-node-actions {
+  position: absolute;
+  top: -28px;
+  left: 112px;
+  right: auto;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 3px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.rf-node-wrapper:hover .rf-node-actions,
+.rf-node-wrapper.selected .rf-node-actions,
+.rf-node-wrapper:focus-within .rf-node-actions,
+.rf-node-wrapper.is-draft .rf-node-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.rf-node-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 7px;
+  border: 1px solid #2a303b;
+  border-radius: 6px;
+  background: rgba(13, 16, 21, 0.97);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rf-node-action:hover {
+  border-color: #4a5568;
+  color: #ffffff;
+}
+
+.rf-node-action--data {
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #7dd3fc;
+}
+
+.rf-node-action--run {
+  width: 23px;
+  padding: 0;
+  border-color: rgba(16, 185, 129, 0.38);
+  background: rgba(16, 185, 129, 0.13);
+  color: #6ee7b7;
+}
+
+.rf-node-action--run:hover {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.rf-node-action--run:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+.rf-node-action-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(110, 231, 183, 0.3);
+  border-top-color: #6ee7b7;
+  border-radius: 50%;
+  animation: spinSlow 0.75s linear infinite;
+}
+
 .rf-node-card {
   position: relative;
   width: 76px;
@@ -1373,6 +1454,24 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.jt-truncated-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0;
+  padding: 3px 8px;
+  border-left: 2px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.06);
+  color: #94a3b8;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  font-style: italic;
+}
+.jt-truncated-dots {
+  color: #7dd3fc;
+  font-style: normal;
+  font-weight: 700;
 }
 .jt-chunk-btn {
   background: var(--panel-2, #1e293b);

@@ -80,6 +80,8 @@ def test_list_workflows_paginated(client):
     body = resp.json()
     assert len(body["data"]) == 2
     assert body["meta"] == {"page": 1, "pageSize": 2, "total": 3}
+    assert body["data"][0]["node_count"] == 2
+    assert len(body["data"][0]["nodes"]) == 2
 
 
 def test_update_bumps_version(client):

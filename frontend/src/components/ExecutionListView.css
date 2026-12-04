@@ -1,0 +1,168 @@
+.exec-txn-list-wrap {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  background: rgba(19, 23, 34, 0.7);
+}
+
+.exec-txn-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.exec-txn-list th {
+  padding: 13px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #7d8797;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.exec-txn-list td {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  color: #cbd5e1;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.exec-txn-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.exec-txn-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.exec-txn-row:hover,
+.exec-txn-row:focus-visible {
+  outline: 0;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.exec-txn-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.exec-txn-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.exec-txn-name div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.exec-txn-name strong {
+  overflow: hidden;
+  color: #f1f5f9;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exec-txn-name code {
+  overflow: hidden;
+  color: #64748b;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exec-txn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid #334155;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.exec-txn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.exec-txn-status.status-success { border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.09); color: #6ee7b7; }
+.exec-txn-status.status-failed { border-color: rgba(244, 63, 94, 0.35); background: rgba(244, 63, 94, 0.09); color: #fda4af; }
+.exec-txn-status.status-running { border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.09); color: #7dd3fc; }
+.exec-txn-status.status-queued { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.09); color: #fcd34d; }
+.exec-txn-status.status-cancelled { border-color: #334155; color: #94a3b8; }
+
+.exec-txn-time {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.exec-txn-runtime {
+  color: #cbd5e1;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.exec-txn-actions-head {
+  text-align: right !important;
+}
+
+.exec-txn-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.exec-txn-actions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.exec-txn-actions button:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #6ee7b7;
+}
+
+@media (max-width: 900px) {
+  .exec-txn-list-wrap {
+    overflow-x: auto;
+  }
+
+  .exec-txn-list {
+    min-width: 840px;
+  }
+}

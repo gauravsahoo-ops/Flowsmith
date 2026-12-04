@@ -36,6 +36,7 @@ def main() -> None:
         REGISTRATION_BOOTSTRAP_TOKEN="",
         JWT_SECRET=secrets.token_urlsafe(48),
         CREDENTIALS_ENCRYPTION_KEY=Fernet.generate_key().decode(),
+        API_CALL_MIN_INTERVAL_SECONDS="0",
     )
     uvicorn.run("app.main:app", host="127.0.0.1", port=18000)
 
