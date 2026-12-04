@@ -4971,6 +4971,20 @@ input.search-input {
   border-color: rgba(56, 189, 248, 0.5);
   color: #e2e8f0;
 }
+.live-step-expand {
+  margin-top: 8px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(148, 163, 184, 0.06);
+  color: #94a3b8;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.live-step-expand:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #e2e8f0;
+}
 .live-step-card {
   border: 1px solid rgba(148, 163, 184, 0.16);
   content-visibility: auto;

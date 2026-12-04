@@ -71,7 +71,8 @@ function PayloadBlock({ label, value }) {
   )
 }
 
-function StepCard({ step, node, index }) {
+function StepCard({ step, node, index, showPayloads = true }) {
+  const [payloadsOpen, setPayloadsOpen] = useState(showPayloads)
   const name = node?.name || node?.display_name || step.node_id
   const status = step.status || 'running'
   const failed = status === 'failed' || status === 'error'
@@ -109,8 +110,20 @@ function StepCard({ step, node, index }) {
         </div>
       )}
 
-      <PayloadBlock label="Input" value={step.full_inputs ?? step.inputs} />
-      <PayloadBlock label="Output" value={step.full_outputs ?? step.outputs} />
+      {payloadsOpen ? (
+        <>
+          <PayloadBlock label="Input" value={step.full_inputs ?? step.inputs} />
+          <PayloadBlock label="Output" value={step.full_outputs ?? step.outputs} />
+        </>
+      ) : (
+        <button
+          type="button"
+          className="live-step-expand"
+          onClick={() => setPayloadsOpen(true)}
+        >
+          Show input / output
+        </button>
+      )}
 
       {step.note && <p className="live-step-note">{step.note}</p>}
     </article>
@@ -143,6 +156,9 @@ export default function LiveStepStream({ steps, nodeMap, search = '', running = 
   // window first and let the user load earlier steps on demand.
   const windowed = useMemo(() => visible.slice(-limit), [visible, limit])
   const earlierCount = Math.max(0, visible.length - windowed.length)
+  // Keep the newest cards fully inline; older cards render a compact header
+  // and load their payloads on demand.
+  const payloadStart = Math.max(0, windowed.length - 25)
 
   useEffect(() => {
     const el = streamRef.current
@@ -178,12 +194,13 @@ export default function LiveStepStream({ steps, nodeMap, search = '', running = 
           Show earlier {earlierCount} {earlierCount === 1 ? 'step' : 'steps'}
         </button>
       )}
-      {windowed.map(({ step, index }) => (
+      {windowed.map(({ step, index }, position) => (
         <MemoStepCard
           key={step.step_id || `${step.node_id}_${index}`}
           step={step}
           node={nodeMap?.get?.(step.node_id)}
           index={index}
+          showPayloads={position >= payloadStart}
         />
       ))}
     </div>
