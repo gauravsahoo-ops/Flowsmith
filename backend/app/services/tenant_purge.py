@@ -114,15 +114,80 @@ def _count(db: Session, model, *conditions) -> int:
     )
 
 
-def purge_tenant(db: Session, tenant: Organization) -> dict[str, Any]:
+def _external_membership_user_ids(
+    db: Session, org_id: str, user_ids: list[int]
+) -> set[int]:
+    """Users who also belong to another organization/workspace.
+
+    A purge must not silently delete an account that is still needed in
+    another tenant. The caller refuses the purge when this set is non-empty;
+    an operator must remove those cross-tenant memberships first.
+    """
+    if not user_ids:
+        return set()
+    retained: set[int] = set(
+        db.scalars(
+            select(OrganizationMember.user_id).where(
+                OrganizationMember.user_id.in_(user_ids),
+                OrganizationMember.organization_id != org_id,
+            )
+        ).all()
+    )
+    retained.update(
+        db.scalars(
+            select(WorkspaceMember.user_id)
+            .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
+            .where(
+                WorkspaceMember.user_id.in_(user_ids),
+                Workspace.organization_id != org_id,
+            )
+        ).all()
+    )
+    retained.update(
+        db.scalars(
+            select(User.id).where(
+                User.id.in_(user_ids),
+                User.organization_id.is_not(None),
+                User.organization_id != org_id,
+            )
+        ).all()
+    )
+    retained.update(
+        db.scalars(
+            select(User.id)
+            .join(Workspace, Workspace.id == User.workspace_id)
+            .where(
+                User.id.in_(user_ids),
+                Workspace.organization_id != org_id,
+            )
+        ).all()
+    )
+    return retained
+
+
+def purge_tenant(
+    db: Session,
+    tenant: Organization,
+    *,
+    audit_user_id: int | None = None,
+) -> dict[str, Any]:
     """Delete ``tenant`` and all rows/files/vectors owned by it.
 
     The caller must have already checked platform-superadmin access and tenant
     confirmation. The function commits once; on any failure the caller can
-    rely on SQLAlchemy's transaction rollback semantics.
+    rely on SQLAlchemy's transaction rollback semantics. When ``audit_user_id``
+    is supplied, the ``tenant.purged`` audit event is inserted in the same
+    transaction as the deletion (so a successful purge always has an audit
+    record, and a failed audit insert rolls the purge back).
     """
     org_id = tenant.id
     user_ids = sorted(tenant_user_ids(db, org_id))
+    external_user_ids = _external_membership_user_ids(db, org_id, user_ids)
+    if external_user_ids:
+        raise TenantPurgeError(
+            "This tenant has user accounts that also belong to another tenant "
+            "or workspace. Remove those memberships before purging."
+        )
     protected_superadmins = _count(
         db, User, _in(User.id, user_ids), User.role == "superadmin"
     )
@@ -222,10 +287,16 @@ def purge_tenant(db: Session, tenant: Organization) -> dict[str, Any]:
         ).all()
     )
     pack_keys = list(
-        db.scalars(select(ConnectorPack.connector_key).where(_in(ConnectorPack.installed_by, user_ids))).all()
+        db.scalars(
+            select(ConnectorPack.connector_key).where(
+                _in(ConnectorPack.installed_by, user_ids)
+            )
+        ).all()
     )
     credential_ids = list(
-        db.scalars(select(Credential.id).where(_in(Credential.user_id, user_ids))).all()
+        db.scalars(
+            select(Credential.id).where(_in(Credential.user_id, user_ids))
+        ).all()
     )
 
     counts = {
@@ -436,6 +507,7 @@ def purge_tenant(db: Session, tenant: Organization) -> dict[str, Any]:
     _delete(db, PasswordResetToken, _in(PasswordResetToken.user_id, user_ids))
     _delete(db, UserAPIKey, _in(UserAPIKey.user_id, user_ids))
     _delete(db, WebAuthnCredential, _in(WebAuthnCredential.user_id, user_ids))
+    # Revoke sessions for every tenant user before accounts are removed.
     _delete(db, AuthSession, _in(AuthSession.user_id, user_ids))
     _delete(
         db,
@@ -482,6 +554,17 @@ def purge_tenant(db: Session, tenant: Organization) -> dict[str, Any]:
     _delete(db, User, _in(User.id, user_ids))
     _delete(db, Workspace, _in(Workspace.id, ws_ids))
     _delete(db, Organization, Organization.id == org_id)
+
+    if audit_user_id is not None:
+        db.add(
+            AuditEvent(
+                user_id=audit_user_id,
+                action="tenant.purged",
+                target_type="tenant",
+                target_id=org_id,
+                detail=dict(counts),
+            )
+        )
 
     db.commit()
 

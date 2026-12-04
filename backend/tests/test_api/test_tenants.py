@@ -345,6 +345,7 @@ def test_superadmin_purges_tenant_and_all_tenant_data(client):
 
     from app.db import get_session
     from app.models import (
+        AuditEvent,
         Credential,
         DataTable,
         Execution,
@@ -458,6 +459,12 @@ def test_superadmin_purges_tenant_and_all_tenant_data(client):
         assert db.scalar(
             select(Organization).where(Organization.id == keeper["id"])
         ) is not None
+        assert db.scalar(
+            select(AuditEvent).where(
+                AuditEvent.action == "tenant.purged",
+                AuditEvent.target_id == tenant["id"],
+            )
+        ) is not None
 
     assert client.post(
         "/api/auth/login",
@@ -466,3 +473,163 @@ def test_superadmin_purges_tenant_and_all_tenant_data(client):
     listed = client.get("/api/tenants", headers=owner_headers).json()["data"]
     assert tenant["id"] not in {item["id"] for item in listed}
     assert keeper["id"] in {item["id"] for item in listed}
+
+
+def test_tenant_admin_cannot_purge_tenant(client):
+    owner = _register_superadmin(client, email="purge-guard-owner@example.com")
+    tenant = _create_tenant(
+        client,
+        auth_headers(owner["token"]),
+        name="Guarded Tenant",
+        admin_email="guarded-admin@example.com",
+        short_code="guarded",
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "guarded-admin@example.com", "password": "TenantPass123!"},
+    )
+    assert login.status_code == 200
+    tenant_headers = auth_headers(login.json()["data"]["token"])
+    resp = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "guarded"},
+        headers=tenant_headers,
+    )
+    assert resp.status_code == 403
+
+
+def test_purge_refuses_active_execution(client):
+    from app.db import get_session
+    from app.models import Execution
+
+    owner = _register_superadmin(client, email="purge-active-owner@example.com")
+    owner_headers = auth_headers(owner["token"])
+    tenant = _create_tenant(
+        client,
+        owner_headers,
+        name="Active Tenant",
+        admin_email="active-admin@example.com",
+        short_code="active",
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "active-admin@example.com", "password": "TenantPass123!"},
+    )
+    tenant_headers = auth_headers(login.json()["data"]["token"])
+    workflow = client.post(
+        "/api/workflows",
+        json={
+            "name": "Running Workflow",
+            "nodes": [{"id": "trigger", "type": "manual_trigger", "parameters": {}}],
+            "connections": [],
+        },
+        headers=tenant_headers,
+    )
+    assert workflow.status_code == 201, workflow.text
+    workflow_id = workflow.json()["data"]["id"]
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_active_purge_guard",
+            workflow_id=workflow_id,
+            user_id=tenant["admin_user_id"],
+            workflow_version=1,
+            workflow_data={"id": workflow_id, "nodes": [], "connections": []},
+            trigger="manual",
+            status="running",
+            organization_id=tenant["id"],
+            workspace_id=tenant["workspace_id"],
+        ))
+        db.commit()
+
+    resp = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "active"},
+        headers=owner_headers,
+    )
+    assert resp.status_code == 409
+    assert "running or queued" in resp.text
+
+
+def test_purge_refuses_tenant_with_platform_superadmin(client):
+    owner = _register_superadmin(client, email="purge-super-owner@example.com")
+    owner_headers = auth_headers(owner["token"])
+    tenant = _create_tenant(
+        client,
+        owner_headers,
+        name="Super Tenant",
+        admin_email="super-tenant-admin@example.com",
+        short_code="super-tenant",
+    )
+    _make_superadmin(tenant["admin_user_id"])
+    resp = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "super-tenant"},
+        headers=owner_headers,
+    )
+    assert resp.status_code == 409
+    assert "platform superadmin" in resp.text
+
+
+def test_purge_refuses_user_with_other_tenant_membership(client):
+    from sqlalchemy import select
+
+    from app.db import get_session
+    from app.models import Credential, OrganizationMember, User
+
+    owner = _register_superadmin(client, email="purge-retain-owner@example.com")
+    owner_headers = auth_headers(owner["token"])
+    tenant = _create_tenant(
+        client,
+        owner_headers,
+        name="Retain Tenant",
+        admin_email="retain-admin@example.com",
+        short_code="retain",
+    )
+    keeper = _create_tenant(
+        client,
+        owner_headers,
+        name="Other Tenant",
+        admin_email="other-admin@example.com",
+        short_code="other-tenant",
+    )
+    admin_id = tenant["admin_user_id"]
+    with get_session() as db:
+        db.add(OrganizationMember(
+            organization_id=keeper["id"],
+            user_id=admin_id,
+            role="staff",
+            permission="edit",
+        ))
+        db.add(Credential(
+            id="cred_retained_user",
+            user_id=admin_id,
+            name="Retained Credential",
+            type="http",
+            data=b"{}",
+        ))
+        db.commit()
+
+    refused = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "retain"},
+        headers=owner_headers,
+    )
+    assert refused.status_code == 409, refused.text
+    assert "another tenant" in refused.text
+
+    with get_session() as db:
+        assert db.get(User, admin_id) is not None
+        assert db.get(Credential, "cred_retained_user") is not None
+        # Nothing from either tenant was removed by the refused purge.
+        assert db.scalar(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == tenant["id"],
+                OrganizationMember.user_id == admin_id,
+            )
+        ) is not None
+        assert db.scalar(
+            select(OrganizationMember).where(
+                OrganizationMember.organization_id == keeper["id"],
+                OrganizationMember.user_id == admin_id,
+            )
+        ) is not None
