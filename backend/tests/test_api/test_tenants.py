@@ -288,3 +288,181 @@ def test_ensure_superadmin_refuses_to_promote_unverified_account(client, monkeyp
         assert user.role == "superadmin"
     finally:
         db.close()
+
+
+def test_superadmin_edits_tenant_admin_details(client):
+    owner = _register_superadmin(client, email="edit-owner@example.com")
+    owner_headers = auth_headers(owner["token"])
+    tenant = _create_tenant(
+        client,
+        owner_headers,
+        name="Editable Tenant",
+        admin_email="editable-admin@example.com",
+        short_code="editable",
+    )
+
+    edited = client.patch(
+        f"/api/tenants/{tenant['id']}",
+        json={
+            "name": "Editable Tenant Renamed",
+            "description": "Updated by the platform owner",
+            "admin_email": "renamed-admin@example.com",
+            "admin_password": "RenamedPass123!",
+            "require_mfa": False,
+        },
+        headers=owner_headers,
+    )
+    assert edited.status_code == 200, edited.text
+    body = edited.json()["data"]
+    assert body["name"] == "Editable Tenant Renamed"
+    assert body["admin_email"] == "renamed-admin@example.com"
+    assert body["require_mfa"] is False
+
+    old_login = client.post(
+        "/api/auth/login",
+        json={"email": "editable-admin@example.com", "password": "TenantPass123!"},
+    )
+    assert old_login.status_code == 401
+    new_login = client.post(
+        "/api/auth/login",
+        json={"email": "renamed-admin@example.com", "password": "RenamedPass123!"},
+    )
+    assert new_login.status_code == 200, new_login.text
+
+    admin_headers = auth_headers(new_login.json()["data"]["token"])
+    forbidden = client.patch(
+        f"/api/tenants/{tenant['id']}",
+        json={"admin_email": "not-allowed@example.com"},
+        headers=admin_headers,
+    )
+    assert forbidden.status_code == 403
+
+
+def test_superadmin_purges_tenant_and_all_tenant_data(client):
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from app.db import get_session
+    from app.models import (
+        Credential,
+        DataTable,
+        Execution,
+        ExecutionStep,
+        Organization,
+        User,
+        WorkflowRecord,
+        Workspace,
+    )
+
+    owner = _register_superadmin(client, email="purge-owner@example.com")
+    owner_headers = auth_headers(owner["token"])
+    tenant = _create_tenant(
+        client,
+        owner_headers,
+        name="Disposable Tenant",
+        admin_email="disposable-admin@example.com",
+        short_code="disposable",
+    )
+    keeper = _create_tenant(
+        client,
+        owner_headers,
+        name="Keeper Tenant",
+        admin_email="keeper-admin@example.com",
+        short_code="keeper",
+    )
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "disposable-admin@example.com", "password": "TenantPass123!"},
+    )
+    assert login.status_code == 200, login.text
+    tenant_headers = auth_headers(login.json()["data"]["token"])
+    workflow = client.post(
+        "/api/workflows",
+        json={
+            "name": "Disposable Workflow",
+            "nodes": [{"id": "trigger", "type": "manual_trigger", "parameters": {}}],
+            "connections": [],
+        },
+        headers=tenant_headers,
+    )
+    assert workflow.status_code == 201, workflow.text
+    workflow_id = workflow.json()["data"]["id"]
+
+    execution_id = "exec_purge_disposable"
+    with get_session() as db:
+        db.add(Execution(
+            id=execution_id,
+            workflow_id=workflow_id,
+            user_id=tenant["admin_user_id"],
+            workflow_version=1,
+            workflow_data={"id": workflow_id, "nodes": [], "connections": []},
+            trigger="manual",
+            status="success",
+            organization_id=tenant["id"],
+            workspace_id=tenant["workspace_id"],
+        ))
+        db.flush()
+        db.add(ExecutionStep(
+            id="step_purge_disposable",
+            execution_id=execution_id,
+            node_id="trigger",
+            node_type="manual_trigger",
+            sequence_number=1,
+            status="success",
+            started_at=datetime.now(UTC),
+        ))
+        db.add(Credential(
+            id="cred_purge_disposable",
+            user_id=tenant["admin_user_id"],
+            name="Disposable Credential",
+            type="http",
+            data=b"{}",
+        ))
+        db.add(DataTable(
+            id="dt_purge_disposable",
+            name="Disposable Table",
+            workspace_id=tenant["workspace_id"],
+            user_id=tenant["admin_user_id"],
+        ))
+        db.commit()
+
+    mismatch = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "wrong-code"},
+        headers=owner_headers,
+    )
+    assert mismatch.status_code == 422
+    assert client.get(f"/api/workflows/{workflow_id}", headers=tenant_headers).status_code == 200
+
+    purged = client.post(
+        f"/api/tenants/{tenant['id']}/purge",
+        json={"confirm": "disposable"},
+        headers=owner_headers,
+    )
+    assert purged.status_code == 200, purged.text
+    result = purged.json()["data"]
+    assert result["deleted"] is True
+    assert result["workflows"] >= 1
+    assert result["executions"] >= 1
+
+    with get_session() as db:
+        assert db.get(Organization, tenant["id"]) is None
+        assert db.get(User, tenant["admin_user_id"]) is None
+        assert db.get(Workspace, tenant["workspace_id"]) is None
+        assert db.get(WorkflowRecord, workflow_id) is None
+        assert db.get(Execution, execution_id) is None
+        assert db.get(Credential, "cred_purge_disposable") is None
+        assert db.get(DataTable, "dt_purge_disposable") is None
+        assert db.scalar(
+            select(Organization).where(Organization.id == keeper["id"])
+        ) is not None
+
+    assert client.post(
+        "/api/auth/login",
+        json={"email": "disposable-admin@example.com", "password": "TenantPass123!"},
+    ).status_code == 401
+    listed = client.get("/api/tenants", headers=owner_headers).json()["data"]
+    assert tenant["id"] not in {item["id"] for item in listed}
+    assert keeper["id"] in {item["id"] for item in listed}

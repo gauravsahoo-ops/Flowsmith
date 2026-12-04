@@ -59,6 +59,12 @@ class TenantUpdateRequest(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     require_mfa: bool | None = None
     is_active: bool | None = None
+    admin_email: EmailStr | None = None
+    admin_password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class TenantPurgeRequest(BaseModel):
+    confirm: str = Field(min_length=1, max_length=255)
 
 
 class TenantUserCreateRequest(BaseModel):
@@ -352,6 +358,50 @@ def update_tenant(
                 .where(AuthSession.user_id.in_(member_ids))
                 .values(is_active=False, revoked_at=datetime.now(UTC))
             )
+
+    admin_email = None
+    if body.admin_email is not None or body.admin_password is not None:
+        if not is_superadmin(user):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Only the platform superadmin can edit the tenant admin account.",
+            )
+        admin = db.get(User, tenant.founder_id)
+        if admin is None or admin.id not in tenant_user_ids(db, tenant.id):
+            member = db.scalar(
+                select(OrganizationMember).where(
+                    OrganizationMember.organization_id == tenant.id,
+                    OrganizationMember.role.in_(("admin", "owner", "founder")),
+                ).order_by(OrganizationMember.id)
+            )
+            admin = db.get(User, member.user_id) if member is not None else None
+        if admin is None or admin.id not in tenant_user_ids(db, tenant.id):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The tenant admin account could not be found.",
+            )
+        if body.admin_email is not None:
+            email = str(body.admin_email).strip().lower()
+            duplicate = db.scalar(
+                select(User.id).where(User.email == email, User.id != admin.id)
+            )
+            if duplicate:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "An account with this email already exists.",
+                )
+            admin.email = email
+            admin_email = email
+        if body.admin_password is not None:
+            _validate_password(body.admin_password)
+            admin.password_hash = hash_password(body.admin_password)
+            admin.tokens_valid_from = datetime.now(UTC)
+            db.execute(
+                update(AuthSession)
+                .where(AuthSession.user_id == admin.id)
+                .values(is_active=False, revoked_at=datetime.now(UTC))
+            )
+
     db.commit()
     log_event(
         db,
@@ -359,7 +409,10 @@ def update_tenant(
         target_type="tenant",
         target_id=tenant.id,
         user_id=user.id,
-        detail={"is_active": bool(tenant.is_active)},
+        detail={
+            "is_active": bool(tenant.is_active),
+            **({"admin_email": admin_email} if admin_email else {}),
+        },
     )
     return ok(_tenant_dict(db, tenant))
 
@@ -396,6 +449,45 @@ def deactivate_tenant(
         user_id=user.id,
     )
     return ok({"id": tenant.id, "is_active": False})
+
+
+@router.post("/{tenant_id}/purge")
+def purge_tenant_endpoint(
+    tenant_id: str,
+    body: TenantPurgeRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Permanently delete a tenant and every row/file/vector it owns.
+
+    The caller must echo the tenant short code (or name when no code exists)
+    as an explicit confirmation. The operation is irreversible.
+    """
+    require_superadmin(user)
+    tenant = _tenant_or_404(db, tenant_id)
+    expected = (tenant.short_code or tenant.name or "").strip().lower()
+    if not expected or body.confirm.strip().lower() != expected:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Type “{tenant.short_code or tenant.name}” to confirm permanent deletion.",
+        )
+
+    from app.services.tenant_purge import TenantPurgeError, purge_tenant
+
+    try:
+        result = purge_tenant(db, tenant)
+    except TenantPurgeError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    log_event(
+        db,
+        "tenant.purged",
+        target_type="tenant",
+        target_id=tenant_id,
+        user_id=user.id,
+        detail=result,
+    )
+    return ok({"id": tenant_id, "deleted": True, **result})
 
 
 @router.get("/{tenant_id}/users")
