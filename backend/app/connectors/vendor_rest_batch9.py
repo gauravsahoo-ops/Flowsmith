@@ -257,7 +257,7 @@ def _credential_schema(spec: VendorSpec) -> dict[str, Any]:
 
 
 def _operation_definition(spec: VendorSpec, op: VendorOperation) -> ConnectorOperationV1:
-    required_params = list(dict.fromkeys((*spec.extra_required, *op.requires)))
+    required_params = list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires)))
     param_properties = {name: {"type": "string"} for name in required_params}
     input_schema: dict[str, Any] = {
         "type": "object",

@@ -53,7 +53,7 @@ def build_servicenow_definition() -> ConnectorDefinitionV1:
                     "query": {"type": "string", "title": "Encoded query (e.g. active=true^priority=1)"},
                     "limit": {"type": "integer", "title": "Limit", "default": 25},
                     "offset": {"type": "integer", "title": "Offset", "default": 0},
-                    "fields": {"type": "string", "title": "Comma-separated fields (sysparm_fields)"},
+                    "fields_csv": {"type": "string", "title": "Comma-separated fields (sysparm_fields)"},
                     "orderby": {"type": "string", "title": "Order by (sysparm_orderby)"},
                 },
                 ["table"],

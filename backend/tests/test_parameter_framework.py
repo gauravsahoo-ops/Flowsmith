@@ -619,3 +619,78 @@ class TestConnectorCatalogParameters:
                     elif field.type == "json" and not isinstance(field.default, (dict, list)):
                         problems.append(f"{where}: bad json default")
         assert not problems, f"Connector parameter contract problems: {problems[:30]}"
+
+    def test_engine_passes_selected_operation_to_connectors(self):
+        from app.engine.executor import _connector_operation_key
+
+        assert _connector_operation_key({"operation": "get_person"}) == "get_person"
+        assert _connector_operation_key({}) == "execute"
+        assert _connector_operation_key(None) == "execute"
+
+    def test_generic_connector_executes_selected_operation_with_path_field(self, monkeypatch):
+        import asyncio
+
+        from app.connectors.vendor_rest import VENDOR_SPECS, VendorRESTConnector
+        from app.engine.executor import _connector_operation_key, _normalize_connector_payload
+        import app.security.safe_http_client as safe_http
+
+        class FakeResponse:
+            status_code = 200
+            headers = {"content-type": "application/json"}
+            text = '{"ok": true}'
+
+            def json(self):
+                return {"ok": True}
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            async def request(self, method, url, **kwargs):
+                self.calls.append((method, url, kwargs))
+                return FakeResponse()
+
+        client = FakeClient()
+        monkeypatch.setattr(safe_http, "get_safe_http_client", lambda: client)
+        connector = VendorRESTConnector(VENDOR_SPECS["action_network"])
+        payload = {
+            "operation": "get_person",
+            "person_id": "person-123",
+        }
+        normalized = _normalize_connector_payload(
+            payload,
+            {"person_id"},
+        )
+        result = asyncio.run(
+            connector.op_execute(
+                _connector_operation_key(normalized),
+                normalized,
+                {"credentials": {"action_network": {"api_key": "test-token"}}},
+            )
+        )
+        assert result["success"] is True
+        assert client.calls[0][0] == "GET"
+        assert client.calls[0][1].endswith("/people/person-123")
+        assert client.calls[0][2]["headers"]["OSDI-API-Token"] == "test-token"
+
+    def test_nested_optional_params_are_mirrored_for_generic_connectors(self):
+        from app.connectors import get_registry, register_builtin_connectors
+        from app.engine.executor import _connector_missing_required_fields
+
+        register_builtin_connectors()
+        definition = get_registry().get_definition("twist")
+        assert definition is not None
+        nested = (
+            (definition.operations["list_channels"].input_schema or {})
+            .get("properties", {})
+            .get("params", {})
+            .get("properties", {})
+        )
+        optional = set(nested) - set((definition.operations["list_channels"].input_schema or {}).get("properties", {}))
+        assert optional, "fixture no longer has nested-only params"
+        class _Connector:
+            connector_id = "twist"
+        mirrored = _connector_missing_required_fields(
+            _Connector(), {"operation": "list_channels"}
+        )
+        assert optional <= mirrored
