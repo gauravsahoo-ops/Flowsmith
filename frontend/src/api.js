@@ -115,6 +115,9 @@ export async function downloadStoredFile(fileId, fileName) {
 }
 
 async function requestEnvelope(method, path, body, opts = {}) {
+  // A catalog read that started before a write must not be shared with
+  // callers that expect post-write data (e.g. importing a connector).
+  if (method !== 'GET') inflightReads.clear()
   const { timeout = DEFAULT_TIMEOUT_MS, signal: userSignal } = opts
   const headers = { 'Content-Type': 'application/json' }
   const token = getToken()
