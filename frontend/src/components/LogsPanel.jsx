@@ -230,9 +230,9 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   // input/output payloads. Records inside a connector search/list response
   // are also matched individually and rendered as searchable child rows.
   const logRows = useMemo(() => {
-    // While the dock is closed there is no list to render; avoid scanning
-    // hundreds of trace steps on every streaming update.
-    if (!open) return []
+    // Only the Logs tab needs the row/record model. While the dock is closed
+    // or showing Steps/Input/Output, avoid scanning hundreds of trace steps.
+    if (!open || activeTab !== 'logs') return []
     const q = search.trim()
     return trace.map((step, index) => {
       const node = nodeMap.get(step.node_id) || {}
@@ -252,7 +252,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
         visible: stepMatches || (Boolean(q) && matchingRecords.length > 0),
       }
     })
-  }, [open, trace, nodeMap, search])
+  }, [open, activeTab, trace, nodeMap, search])
 
   const visibleLogRows = useMemo(
     () => logRows.filter((row) => row.visible).slice(0, visibleLogLimit),
