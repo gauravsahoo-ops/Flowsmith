@@ -45,14 +45,16 @@ class ApprovalRepository:
         Newest first. An empty scope yields no rows rather than an unbounded
         query.
         """
-        ids = list(workflow_ids)
-        if not ids:
-            return []
+        source = workflow_ids
+        if not hasattr(source, "subquery"):
+            source = list(source)
+            if not source:
+                return []
 
         stmt = (
             select(ApprovalRequest)
             .join(Execution, ApprovalRequest.run_id == Execution.id)
-            .where(Execution.workflow_id.in_(ids))
+            .where(Execution.workflow_id.in_(source))
             .order_by(ApprovalRequest.created_at.desc())
             .limit(limit)
         )

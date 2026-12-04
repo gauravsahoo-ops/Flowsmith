@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.access import PERMISSION_EDIT, accessible_ids, get_permission
+from app.api.access import PERMISSION_EDIT, accessible_ids_select, get_permission
 from app.api.auth import get_current_user
 from app.api.common import ok
 from app.approvals import service as approvals
@@ -73,9 +73,7 @@ def list_approvals(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """List approval requests for workflows the caller can access."""
-    ids = accessible_ids(db, user)
-    if not ids:
-        return ok([])
+    ids = accessible_ids_select(db, user)
     repo = ApprovalRepository(db)
     rows = repo.list_for_workflows(ids, status=status_filter, limit=limit)
     # Approvers may not have workflow access yet (they are invited to the
