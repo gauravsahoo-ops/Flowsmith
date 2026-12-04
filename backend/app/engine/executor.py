@@ -481,6 +481,13 @@ _CONNECTOR_PAYLOAD_RESERVED = frozenset(
 )
 
 
+def _connector_operation_key(payload: Any) -> str:
+    """Return the selected connector operation, falling back to ``execute``."""
+    if isinstance(payload, dict):
+        return str(payload.get("operation") or "execute")
+    return "execute"
+
+
 def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]:
     """Required operation fields that are not declared as schema properties.
 
@@ -498,9 +505,15 @@ def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]
         if op is None:
             return set()
         schema = op.input_schema or {}
+        schema_properties = schema.get("properties") or {}
         required = set(schema.get("required") or [])
-        properties = set((schema.get("properties") or {}).keys())
-        return required - properties
+        properties = set(schema_properties.keys())
+        nested_params = schema_properties.get("params")
+        nested_fields: set[str] = set()
+        if isinstance(nested_params, dict):
+            nested_fields = set((nested_params.get("properties") or {}).keys())
+            nested_fields.update(nested_params.get("required") or [])
+        return (required - properties) | nested_fields
     except Exception:
         return set()
 
@@ -561,10 +574,11 @@ async def _run_via_connector(
         "input_items": input_items,
     }
 
+    operation_key = _connector_operation_key(connector_payload)
     _current_retries = retries
     while True:
         try:
-            op = connector.op_execute("execute", connector_payload, connector_context)
+            op = connector.op_execute(operation_key, connector_payload, connector_context)
             if timeout:
                 op = asyncio.wait_for(op, timeout=timeout)
             raw_result = await op
@@ -815,9 +829,10 @@ async def _run_one(
                 # Per-item retry loop (mirrors _run_via_connector)
                 _retries = 0
                 item_error: NodeExecutionError | None = None
+                operation_key = _connector_operation_key(connector_payload)
                 while True:
                     try:
-                        op = connector.op_execute("execute", connector_payload, connector_context)
+                        op = connector.op_execute(operation_key, connector_payload, connector_context)
                         if timeout:
                             op = asyncio.wait_for(op, timeout=timeout)
                         raw_result = await op

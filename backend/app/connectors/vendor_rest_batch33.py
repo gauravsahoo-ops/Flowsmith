@@ -219,7 +219,7 @@ def _operation_schema(spec: FirebaseConnectorSpec, op: FirebaseOperation) -> dic
             "params": {
                 "type": "object",
                 "properties": params_properties,
-                "required": list(op.requires),
+                "required": list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires))),
             },
             "body": {
                 "type": "object",
@@ -229,7 +229,7 @@ def _operation_schema(spec: FirebaseConnectorSpec, op: FirebaseOperation) -> dic
                 ),
             },
         },
-        "required": list(op.requires),
+        "required": list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires))),
         "description": op.description,
     }
 

@@ -91,10 +91,25 @@ def _connector_parameters_schema(connector_key: str) -> dict:
     required_names: set[str] = set()
     for op in definition.operations.values():
         input_schema = op.input_schema or {}
-        required_names.update(
-            name for name in (input_schema.get("required") or []) if name
-        )
-        for name, prop in (input_schema.get("properties") or {}).items():
+        input_properties = input_schema.get("properties") or {}
+        required = set(input_schema.get("required") or [])
+        # Some generated definitions require `params` but describe the real
+        # inputs inside params.properties. Promote those names so they become
+        # real controls instead of one opaque required JSON blob.
+        nested_params = input_properties.get("params")
+        nested_properties = {}
+        nested_required: set[str] = set()
+        if isinstance(nested_params, dict):
+            nested_properties = nested_params.get("properties") or {}
+            nested_required = set(nested_params.get("required") or [])
+            if nested_required:
+                required = (required - {"params"}) | nested_required
+        required_names.update(name for name in required if name)
+        for name, prop in input_properties.items():
+            if name == "operation" or name in properties:
+                continue
+            properties[name] = prop
+        for name, prop in nested_properties.items():
             if name == "operation" or name in properties:
                 continue
             properties[name] = prop
@@ -102,7 +117,7 @@ def _connector_parameters_schema(connector_key: str) -> dict:
         # without listing them in `properties`. Without this promotion those
         # fields never reach the configuration panel, so the user cannot fill
         # them even though the operation refuses to run without them.
-        for name in input_schema.get("required") or []:
+        for name in required:
             if not name or name == "operation" or name in properties:
                 continue
             label = name.replace("_", " ").title()
@@ -133,7 +148,17 @@ def _connector_parameters_schema(connector_key: str) -> dict:
     # fields (PostgreSQL bind params, for example) are untouched.
     generic_contract = bool(definition.operations) and all(
         set(((op.input_schema or {}).get("properties") or {}).keys())
-        <= {"params", "body"}
+        <= {
+            "params",
+            "body",
+            "operation",
+            "timeout_seconds",
+            "query",
+            "resource",
+            "mode",
+            "max_results",
+            "limit",
+        }
         for op in definition.operations.values()
     )
     if generic_contract:
@@ -181,8 +206,19 @@ def _operations_meta_from_definitions(
         # declare them at the top level. Read whichever is present rather than
         # requiring one spelling, or half the ecosystem silently loses fields.
         schema_block = fields.get("input_schema") or {}
-        props = list(fields.get("properties") or schema_block.get("properties") or [])
+        schema_properties = schema_block.get("properties") or {}
+        nested_params = schema_properties.get("params")
+        nested_properties = {}
+        nested_required = []
+        if isinstance(nested_params, dict):
+            nested_properties = nested_params.get("properties") or {}
+            nested_required = list(nested_params.get("required") or [])
+        props = list(fields.get("properties") or schema_properties)
         required = list(fields.get("required") or schema_block.get("required") or [])
+        if nested_required:
+            props.extend(name for name in nested_properties if name not in props)
+            required = [name for name in required if name != "params"]
+            required.extend(name for name in nested_required if name not in required)
         # Required identifiers are sometimes declared without a matching
         # property entry. Treat them as operation inputs so the panel shows
         # them only for the operations that actually consume them.
@@ -208,8 +244,7 @@ def _operations_meta_from_definitions(
             "retryable": getattr(op, "retryable", False),
             "display_name": getattr(op, "display_name", ""),
             "description": getattr(op, "description", ""),
-            "properties": list(((getattr(op, "input_schema", None) or {}).get("properties") or {}).keys()),
-            "required": list((getattr(op, "input_schema", None) or {}).get("required", [])),
+            "input_schema": getattr(op, "input_schema", None) or {},
             "output_preview": getattr(op, "output_schema", None),
         })
 
@@ -355,11 +390,12 @@ def _connector_catalog_entries() -> list[dict]:
             else:
                 category = "Connectors"
 
-            credential_types = (
-                list(definition.credential_types.keys())
-                if definition is not None and definition.credential_types
-                else []
-            )
+            credential_types = []
+            if definition is not None and definition.credential_types:
+                for cred_key, cred_type in definition.credential_types.items():
+                    cred_props = (cred_type.validation_schema or {}).get("properties") or {}
+                    if cred_type.secret_fields or cred_props:
+                        credential_types.append(cred_key)
             idempotency = "conditionally_idempotent"
             operations_meta: dict[str, dict] = {}
             if definition is not None and definition.operations:

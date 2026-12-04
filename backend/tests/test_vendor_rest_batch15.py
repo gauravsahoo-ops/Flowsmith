@@ -469,7 +469,11 @@ def test_batch15_connectors_are_native_definitions():
             assert operation.node_types == [spec.key]
             assert operation.retryable == expected.retryable
             assert operation.idempotency == expected.idempotency
-            assert operation.input_schema["required"] == list(expected.requires)
+            # Host/account fields from the vendor spec are part of the operation
+            # contract and must render as required inputs.
+            assert operation.input_schema["required"] == list(
+                dict.fromkeys((*spec.extra_required, *expected.requires))
+            )
 
 
 def test_batch15_operation_paths_are_host_relative():

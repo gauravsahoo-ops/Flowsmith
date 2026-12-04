@@ -231,7 +231,10 @@
 }
 
 /* Validation: an invalid field is outlined and its message is announced. */
-.dncp-field-invalid .dncp-input {
+.dncp-field-invalid .dncp-input,
+.dncp-field-invalid .searchable-select > button,
+.dncp-field-invalid .mapping-field input,
+.dncp-field-invalid .mapping-field textarea {
   border-color: #f43f5e;
 }
 

@@ -16,6 +16,8 @@ export default function SearchableSelect({
   value,
   onChange,
   options = [],
+  id = undefined,
+  ariaInvalid = false,
   placeholder = 'Select…',
   disabled = false,
   clearable = true,
@@ -45,7 +47,9 @@ export default function SearchableSelect({
 
   // Find currently selected option
   const selected = useMemo(() => {
-    return options.find(o => o.value === value) || (value ? { value, label: value } : null)
+    const found = options.find(o => o.value === value)
+    if (found) return found
+    return value !== undefined && value !== null && value !== '' ? { value, label: String(value) } : null
   }, [options, value])
 
   // Filter options based on query and active filter tag
@@ -205,11 +209,13 @@ export default function SearchableSelect({
       {/* Trigger Button */}
       <button
         type="button"
+        id={id}
         disabled={disabled}
         onClick={() => setOpen(o => !o)}
         onKeyDown={handleKey}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-invalid={ariaInvalid ? 'true' : undefined}
         aria-label={selected ? `Selected: ${selected.label}` : placeholder}
         style={{
           width: '100%',
@@ -255,7 +261,7 @@ export default function SearchableSelect({
             />
           )}
 
-          {clearable && value && (
+          {clearable && value !== undefined && value !== null && value !== '' && (
             <span
               role="button"
               tabIndex={0}
@@ -556,7 +562,7 @@ export default function SearchableSelect({
           )}
 
           {/* Custom entry button if user typed something not in list */}
-          {allowCustom && query.trim() && !filtered.some(f => f.value.toLowerCase() === query.trim().toLowerCase()) && (
+          {allowCustom && query.trim() && !filtered.some(f => String(f.value ?? '').toLowerCase() === query.trim().toLowerCase()) && (
             <div
               role="button"
               tabIndex={0}

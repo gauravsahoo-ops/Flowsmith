@@ -7,6 +7,38 @@ import { buildOperationSearchOptions } from '../../utils/operationOptions'
 import { api } from '../../api'
 import './DynamicNodeConfigPanel.css'
 
+export function listToText(value) {
+  if (!Array.isArray(value)) return value ?? ''
+  return value
+    .map((item) => (typeof item === 'object' && item !== null ? JSON.stringify(item) : String(item ?? '')))
+    .join('\n')
+}
+
+export function parseListText(raw) {
+  const text = raw.trim()
+  if (!text) return []
+  try {
+    const parsed = JSON.parse(text)
+    return Array.isArray(parsed) ? parsed : [parsed]
+  } catch {
+    // Fall back to one item per line, preserving object/array lines as JSON.
+    return raw
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        if (line.startsWith('{') || line.startsWith('[')) {
+          try {
+            return JSON.parse(line)
+          } catch {
+            return line
+          }
+        }
+        return line
+      })
+  }
+}
+
 const HUBSPOT_STANDARD_OBJECT_OPTIONS = [
   { value: 'contacts', label: 'Contacts', description: 'Standard object', category: 'Standard' },
   { value: 'companies', label: 'Companies', description: 'Standard object', category: 'Standard' },
@@ -263,12 +295,16 @@ export default function DynamicNodeConfigPanel({
   // ---- validation: computed for visible fields, reported inline ----
   const fieldErrors = useMemo(() => {
     const errors = {}
+    const requiredNow = new Set(currentOpMeta.required || [])
     for (const field of [...mainFields, ...advancedFields]) {
-      const message = validateField(field, params[field.name])
+      const requiredField = requiredNow.has(field.name)
+        ? { ...field, required: true }
+        : field
+      const message = validateField(requiredField, params[field.name])
       if (message) errors[field.name] = message
     }
     return errors
-  }, [mainFields, advancedFields, params])
+  }, [mainFields, advancedFields, params, currentOpMeta])
 
   const errorCount = Object.keys(fieldErrors).length
 
@@ -409,7 +445,8 @@ export default function DynamicNodeConfigPanel({
           const propKey = field.name
           const propDef = field
           const val = params[propKey]
-          const isRequired = Boolean(field.required)
+          const effectiveVal = val === undefined ? field.default : val
+          const isRequired = Boolean(field.required || (currentOpMeta.required || []).includes(propKey))
           const fieldType = field.type || 'string'
           const enumVals = field.enum
           const error = fieldErrors[propKey]
@@ -442,6 +479,8 @@ export default function DynamicNodeConfigPanel({
               {isSelectField ? (
                 <div data-testid={`dncp-select-${propKey}`}>
                   <SearchableSelect
+                    id={`dncp-input-${propKey}`}
+                    ariaInvalid={Boolean(error)}
                     value={val ?? field.default ?? ''}
                     onChange={(next) => handleParamChange(propKey, next)}
                     options={selectOptions}
@@ -492,6 +531,7 @@ export default function DynamicNodeConfigPanel({
                   placeholder={field.placeholder || undefined}
                   min={field.minimum ?? undefined}
                   max={field.maximum ?? undefined}
+                  step="any"
                 />
               ) : fieldType === 'json' || fieldType === 'object' ? (
                 /* OBJECT / JSON */
@@ -499,7 +539,7 @@ export default function DynamicNodeConfigPanel({
                   id={`dncp-input-${propKey}`}
                   className="dncp-input dncp-textarea"
                   aria-invalid={error ? 'true' : undefined}
-                  value={typeof val === 'object' && val !== null ? JSON.stringify(val, null, 2) : val ?? ''}
+                  value={effectiveVal === null ? 'null' : typeof effectiveVal === 'object' && effectiveVal !== null ? JSON.stringify(effectiveVal, null, 2) : effectiveVal ?? ''}
                   onChange={(e) => {
                     try {
                       const parsed = JSON.parse(e.target.value)
@@ -516,31 +556,26 @@ export default function DynamicNodeConfigPanel({
                   id={`dncp-input-${propKey}`}
                   className="dncp-input dncp-textarea"
                   aria-invalid={error ? 'true' : undefined}
-                  value={Array.isArray(val) ? val.join('\n') : val ?? ''}
+                  value={listToText(val ?? field.default)}
                   onChange={(e) => {
                     const raw = e.target.value
-                    if (raw.trim() === '') {
-                      handleParamChange(propKey, [])
-                      return
-                    }
-                    try {
-                      const parsed = JSON.parse(raw)
-                      handleParamChange(propKey, Array.isArray(parsed) ? parsed : [parsed])
-                    } catch {
-                      handleParamChange(propKey, raw.split('\n').filter((line) => line.trim() !== ''))
-                    }
+                    handleParamChange(propKey, raw.trim() === '' ? [] : parseListText(raw))
                   }}
-                  placeholder={field.placeholder || 'One item per line'}
+                  placeholder={field.placeholder || 'One item per line; object items as JSON'}
                 />
               ) : (
                 /* STRING / EXPRESSION */
                 <MappingField
+                  id={`dncp-input-${propKey}`}
+                  ariaInvalid={Boolean(error)}
                   schema={propDef}
                   value={val ?? field.default ?? ''}
                   onChange={(newVal) => handleParamChange(propKey, newVal)}
                   path={propKey}
                   mapping={mapping}
                   onPreview={onPreview}
+                  placeholder={field.placeholder || undefined}
+                  showLabel={false}
                 />
               )}
 
@@ -568,12 +603,15 @@ export default function DynamicNodeConfigPanel({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '6px 0' }}>
           {advancedFields.map((field) => {
             const val = params[field.name]
+            const effectiveVal = val === undefined ? field.default : val
             const error = fieldErrors[field.name]
             return (
               <div key={field.name} className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}>
                 <label className="dncp-field-label" htmlFor={`dncp-input-${field.name}`}>
                   {field.title}
-                  {field.required && <span className="dncp-required-mark">*</span>}
+                  {(field.required || (currentOpMeta.required || []).includes(field.name)) && (
+                    <span className="dncp-required-mark">*</span>
+                  )}
                 </label>
                 {field.type === 'boolean' ? (
                   <label className="dncp-toggle-row">
@@ -590,7 +628,7 @@ export default function DynamicNodeConfigPanel({
                     id={`dncp-input-${field.name}`}
                     className="dncp-input dncp-textarea"
                     aria-invalid={error ? 'true' : undefined}
-                    value={typeof val === 'object' && val !== null ? JSON.stringify(val, null, 2) : val ?? ''}
+                    value={effectiveVal === null ? 'null' : typeof effectiveVal === 'object' && effectiveVal !== null ? JSON.stringify(effectiveVal, null, 2) : effectiveVal ?? ''}
                     onChange={(e) => {
                       try {
                         handleParamChange(field.name, JSON.parse(e.target.value))
@@ -605,21 +643,12 @@ export default function DynamicNodeConfigPanel({
                     id={`dncp-input-${field.name}`}
                     className="dncp-input dncp-textarea"
                     aria-invalid={error ? 'true' : undefined}
-                    value={Array.isArray(val) ? val.join('\n') : val ?? ''}
+                    value={listToText(val ?? field.default)}
                     onChange={(e) => {
                       const raw = e.target.value
-                      if (raw.trim() === '') {
-                        handleParamChange(field.name, [])
-                        return
-                      }
-                      try {
-                        const parsed = JSON.parse(raw)
-                        handleParamChange(field.name, Array.isArray(parsed) ? parsed : [parsed])
-                      } catch {
-                        handleParamChange(field.name, raw.split('\n').filter((line) => line.trim() !== ''))
-                      }
+                      handleParamChange(field.name, raw.trim() === '' ? [] : parseListText(raw))
                     }}
-                    placeholder={field.placeholder || 'One item per line'}
+                    placeholder={field.placeholder || 'One item per line; object items as JSON'}
                   />
                 ) : field.type === 'select' && (field.options || []).length > 0 ? (
                   <select
@@ -644,6 +673,7 @@ export default function DynamicNodeConfigPanel({
                     placeholder={field.placeholder || undefined}
                     min={field.minimum ?? undefined}
                     max={field.maximum ?? undefined}
+                    step={field.type === 'number' ? 'any' : undefined}
                     onChange={(e) =>
                       handleParamChange(
                         field.name,

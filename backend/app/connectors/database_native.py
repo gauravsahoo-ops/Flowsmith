@@ -34,7 +34,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 from sqlalchemy.engine import URL
 
 from app.connectors import (
@@ -167,7 +167,11 @@ class PostgresWireConnectorParams(BaseModel):
     sql: str = Field(default="", description="SQL statement (query/execute).")
     params: dict[str, Any] = Field(default_factory=dict, description="Named bind parameters.")
     table: str = Field(default="", description="Target table (describe_table).")
-    schema_name: str = Field(default="", description="Optional schema (describe_table).")
+    schema_name: str = Field(
+        default="",
+        validation_alias=AliasChoices("schema_name", "schema"),
+        description="Optional schema (describe_table).",
+    )
     max_rows: int = Field(default=1000, ge=1, le=10000, description="Row cap for query.")
 
 
@@ -487,9 +491,10 @@ class PostgresWireSQLConnector(ConnectorSDK):
 
         if op == "describe_table":
             table = _validate_identifier(params.table, "table", self.vendor)
+            schema_value = params.schema_name
             schema = (
-                _validate_identifier(params.schema_name, "schema", self.vendor)
-                if params.schema_name.strip()
+                _validate_identifier(schema_value, "schema", self.vendor)
+                if schema_value.strip()
                 else ""
             )
             return await self._describe_table(provider_creds, table, schema or None)

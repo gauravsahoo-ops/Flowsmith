@@ -10,6 +10,9 @@ export function validateField(field, value) {
   if (!field) return null
 
   const { name, type, required, minimum, maximum, min_length: minLength, max_length: maxLength, pattern, min_items: minItems } = field
+  // The controls display a default when the stored value is absent; validate
+  // what the user actually sees, not the empty backing value.
+  if (value === undefined) value = field.default
   const empty = value === undefined || value === null || value === ''
   const label = field.title || name || 'This field'
 
@@ -30,15 +33,30 @@ export function validateField(field, value) {
     return null
   }
 
+  if (type === 'json' || type === 'object') {
+    if (typeof value === 'string') {
+      const text = value.trim()
+      // Expression mappings are resolved at runtime; do not parse them here.
+      if (text.includes('{{') && text.includes('}}')) return null
+      try {
+        JSON.parse(text)
+      } catch {
+        return `${label} must be valid JSON.`
+      }
+    }
+    return null
+  }
+
   if (type === 'string' || type === 'select') {
     const s = String(value)
-    if (minLength !== undefined && minLength !== null && s.length < minLength) {
+    const isExpression = s.includes('{{') && s.includes('}}')
+    if (!isExpression && minLength !== undefined && minLength !== null && s.length < minLength) {
       return `${label} must be at least ${minLength} character${minLength === 1 ? '' : 's'}.`
     }
-    if (maxLength !== undefined && maxLength !== null && s.length > maxLength) {
+    if (!isExpression && maxLength !== undefined && maxLength !== null && s.length > maxLength) {
       return `${label} must be at most ${maxLength} characters.`
     }
-    if (pattern) {
+    if (!isExpression && pattern) {
       let re
       try {
         re = new RegExp(pattern)
@@ -47,7 +65,7 @@ export function validateField(field, value) {
       }
       if (!re.test(s)) return `${label} does not match the required format.`
     }
-    if (type === 'select' && Array.isArray(field.enum) && field.enum.length > 0) {
+    if (type === 'select' && Array.isArray(field.enum) && field.enum.length > 0 && !isExpression) {
       if (!field.enum.some((option) => String(option) === s)) {
         return `${label} must be one of the available options.`
       }

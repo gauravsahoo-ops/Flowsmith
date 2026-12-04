@@ -555,7 +555,7 @@ class OAuth2RESTConnector(ConnectorSDK):
 
         body: dict[str, Any] | None = None
         if op.method in {"POST", "PUT", "PATCH"}:
-            body = dict(params.body if params.body is not None else params.params)
+            body = dict(params.body or params.params)
 
         token = await self._get_access_token(creds)
         key = self._identity(creds)
