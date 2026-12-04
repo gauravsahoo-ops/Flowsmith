@@ -166,6 +166,13 @@ function ExecutionEdge({
         className={`exec-edge exec-${state}`}
       />
 
+      {/* Next-to-run state: a slower amber packet points at the queued node */}
+      {state === 'next' && (
+        <circle r={3.2} fill="#fbbf24" style={{ filter: 'drop-shadow(0 0 7px #fbbf24)' }} pointerEvents="none">
+          <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
+        </circle>
+      )}
+
       {/* 1. Actively running state: rapid dual flowing glowing particles */}
       {(state === 'active' || state === 'running') && (
         <>
