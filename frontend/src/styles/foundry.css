@@ -2064,6 +2064,8 @@ input.search-input {
   margin-bottom: 3px;
   padding: 8px 9px;
   gap: 9px;
+  content-visibility: auto;
+  contain-intrinsic-size: 52px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;

@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, useRef, useEffect } from 'react'
+import { memo, useDeferredValue, useMemo, useState, useRef, useEffect } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useUiStore } from '../stores/uiStore'
@@ -96,6 +96,8 @@ function Sidebar({ onOpenCredentials }) {
   const closeSidebar = useUiStore((s) => s.closeSidebar)
   const { fitView, screenToFlowPosition } = useReactFlow()
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
+  const [visibleLimit, setVisibleLimit] = useState(80)
   const [salesforceOpen, setSalesforceOpen] = useState(false)
   const [subWorkflowOpen, setSubWorkflowOpen] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState(null)
@@ -181,8 +183,20 @@ function Sidebar({ onOpenCredentials }) {
     return catalog.filter((n) => n.icon === 'ðŸ”Œ' || n.category === 'Connectors' || n.is_connector || n.icon === 'connector' || (n.credential_types && n.credential_types.length > 0))
   }, [catalog])
 
+  // Precompute lowercased search text once per catalog load instead of
+  // rebuilding it for all 500+ entries on every keystroke.
+  const searchIndex = useMemo(() => {
+    const index = new Map()
+    for (const node of catalog) index.set(node.type, nodeSearchText(node).toLowerCase())
+    return index
+  }, [catalog])
+
+  useEffect(() => {
+    setVisibleLimit(80)
+  }, [deferredQuery, selectedCategory])
+
   const groups = useMemo(() => {
-    const q = query.trim()
+    const q = deferredQuery.trim().toLowerCase()
     const matches = catalog.filter((node) => {
       if (node.type === 'loop') return false
       if (!q && selectedCategory === 'Connectors') {
@@ -195,7 +209,7 @@ function Sidebar({ onOpenCredentials }) {
         return false
       }
       if (!q) return true
-      return fuzzyScore(q, nodeSearchText(node)) >= 0
+      return fuzzyScore(q, searchIndex.get(node.type) || '') >= 0
     })
     const out = {}
     const seen = new Set()
@@ -214,7 +228,7 @@ function Sidebar({ onOpenCredentials }) {
       if (k !== 'Flow') reordered[k] = v
     }
     return reordered
-  }, [catalog, query, selectedCategory])
+  }, [catalog, deferredQuery, selectedCategory, searchIndex])
 
   /** Jump to the first canvas instance of a node type. */
   function jumpToType(type) {
@@ -702,6 +716,8 @@ function Sidebar({ onOpenCredentials }) {
             )
           }
 
+          const shownList = list.slice(0, visibleLimit)
+          const hiddenCount = list.length - shownList.length
           return (
             <div key={category} className="node-group">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -725,7 +741,7 @@ function Sidebar({ onOpenCredentials }) {
                   </button>
                 )}
               </div>
-              {list.map((node) => (
+              {shownList.map((node) => (
                 <PaletteRow
                   key={node.type}
                   node={node}
@@ -734,6 +750,16 @@ function Sidebar({ onOpenCredentials }) {
                   onClick={() => handlePaletteClick(node)}
                 />
               ))}
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="ghost small"
+                  style={{ marginTop: 8, width: '100%' }}
+                  onClick={() => setVisibleLimit((value) => value + 80)}
+                >
+                  Show more ({hiddenCount})
+                </button>
+              )}
             </div>
           )
         })}
