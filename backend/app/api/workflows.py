@@ -36,7 +36,7 @@ from app.audit import (
 )
 from app.api.access import (
     PERMISSION_VIEW,
-    accessible_ids,
+    accessible_ids_select,
     batch_permissions,
     get_permission,
     get_workflow,
@@ -297,18 +297,16 @@ def list_workflows(
     summary: bool = False,
 ) -> dict:
     page, size = page_params(page=page, pageSize=pageSize)
-    ids = accessible_ids(db, user)
-    if not ids:
-        return ok([], {"page": page, "pageSize": size, "total": 0})
+    source = accessible_ids_select(db, user)
     repo = WorkflowRepository(db)
     if summary:
-        rows, total = repo.list_summary_page(ids, page=page, page_size=size)
+        rows, total = repo.list_summary_page(source, page=page, page_size=size)
         perms = batch_permissions(db, {r.id for r in rows}, user)
         return ok(
             [_to_summary(r, perms.get(r.id, "view")) for r in rows],
             {"page": page, "pageSize": size, "total": total},
         )
-    recs, total = repo.list_page(ids, page=page, page_size=size)
+    recs, total = repo.list_page(source, page=page, page_size=size)
     perms = batch_permissions(db, {r.id for r in recs}, user)
     return ok(
         [_to_dict(r, perms.get(r.id, "view")) for r in recs],
@@ -322,18 +320,16 @@ def workflow_stats(
     db: Session = Depends(get_db),
 ) -> dict:
     """Accurate totals without loading the workflow list page."""
-    ids = accessible_ids(db, user)
-    if not ids:
-        return ok({"total": 0, "active": 0})
+    source = accessible_ids_select(db, user)
     total = db.scalar(
         select(func.count())
         .select_from(WorkflowRecord)
-        .where(WorkflowRecord.id.in_(ids))
+        .where(WorkflowRecord.id.in_(source))
     ) or 0
     active = db.scalar(
         select(func.count())
         .select_from(WorkflowRecord)
-        .where(WorkflowRecord.id.in_(ids), WorkflowRecord.active.is_(True))
+        .where(WorkflowRecord.id.in_(source), WorkflowRecord.active.is_(True))
     ) or 0
     return ok({"total": int(total), "active": int(active)})
 

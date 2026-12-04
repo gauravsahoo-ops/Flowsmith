@@ -394,32 +394,44 @@ def owned_ids(db: Session, user: User) -> set[str]:
     )
 
 
+def accessible_ids_select(db: Session, user: User) -> Any:
+    """SQL source of workflow ids the user owns or can view.
+
+    List endpoints use this directly in ``IN (subquery)`` so a tenant with
+    tens of thousands of workflows never materializes every id in Python.
+    """
+    owned = select(WorkflowRecord.id).where(
+        WorkflowRecord.user_id == user.id,
+        WorkflowRecord.deleted_at.is_(None),
+    )
+    if is_superadmin(user):
+        return select(WorkflowRecord.id).where(WorkflowRecord.deleted_at.is_(None))
+    org_id = _tenant_admin_org_id(db, user)
+    if org_id:
+        member_ids = tenant_user_ids(db, org_id)
+        workspace_ids = select(Workspace.id).where(
+            Workspace.organization_id == org_id
+        )
+        return select(WorkflowRecord.id).where(
+            WorkflowRecord.deleted_at.is_(None),
+            (WorkflowRecord.workspace_id.in_(workspace_ids))
+            | (WorkflowRecord.user_id.in_(member_ids or {-1})),
+        )
+    # Shared workflows: also check the parent workflow isn't soft-deleted.
+    shared = (
+        select(WorkflowShare.workflow_id)
+        .join(WorkflowRecord, WorkflowShare.workflow_id == WorkflowRecord.id)
+        .where(
+            WorkflowShare.user_id == user.id,
+            WorkflowRecord.deleted_at.is_(None),
+        )
+    )
+    return owned.union(shared)
+
+
 def accessible_ids(db: Session, user: User) -> set[str]:
     """Ids of all workflows the user owns or can view (deleted excluded)."""
-    if is_superadmin(user):
-        return owned_ids(db, user)
-    if _tenant_admin_org_id(db, user):
-        return owned_ids(db, user)
-    owned = set(
-        db.scalars(
-            select(WorkflowRecord.id).where(
-                WorkflowRecord.user_id == user.id,
-                WorkflowRecord.deleted_at.is_(None),
-            )
-        ).all()
-    )
-    # Shared workflows: also check the parent workflow isn't soft-deleted
-    shared = set(
-        db.scalars(
-            select(WorkflowShare.workflow_id)
-            .join(WorkflowRecord, WorkflowShare.workflow_id == WorkflowRecord.id)
-            .where(
-                WorkflowShare.user_id == user.id,
-                WorkflowRecord.deleted_at.is_(None),
-            )
-        ).all()
-    )
-    return owned | shared
+    return set(db.scalars(accessible_ids_select(db, user)).all())
 
 
 def editable_ids(db: Session, user: User) -> set[str]:

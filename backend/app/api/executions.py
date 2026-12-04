@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.api.access import (
     accessible_ids,
+    accessible_ids_select,
     batch_permissions,
     get_permission,
     get_workflow,
@@ -536,8 +537,14 @@ def list_executions(
     db: Session = Depends(get_db),
 ) -> dict:
     page, size = page_params(page=page, pageSize=pageSize)
-    ids = accessible_ids(db, user)
-    if not ids:
+    # Search still needs the id set for its multi-table matching; plain
+    # listing scopes SQL directly to the access subquery.
+    ids = (
+        accessible_ids(db, user)
+        if search and search.strip()
+        else accessible_ids_select(db, user)
+    )
+    if isinstance(ids, set) and not ids:
         return ok([], {"page": page, "pageSize": size, "total": 0})
 
     filters = _execution_filters(
@@ -555,7 +562,7 @@ def list_executions(
         include_children=include_children or trigger == "sub_workflow",
     )
     recs, total = ExecutionRepository(db).list_page(
-        list(ids),
+        ids,
         filters=filters,
         sort_by=sort_by,
         sort_dir=sort_dir,
