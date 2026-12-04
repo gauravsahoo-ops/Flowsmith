@@ -29,3 +29,58 @@ async def test_node_step_events_include_full_payload():
     assert step["outputs"] is not None
     assert step["duration_ms"] >= 0
     assert any(item.get("step_id") == step["step_id"] for item in result.trace)
+
+
+def test_db_event_sink_persists_step_payload():
+    from app.db import get_session
+    from app.models import ExecutionEvent
+    from app.queue.worker import _DbEventSink
+
+    execution_id = "exec_live_sink"
+    sink = _DbEventSink(execution_id)
+    try:
+        sink({
+            "event": "node.step",
+            "node_id": "n1",
+            "status": "success",
+            "step": {
+                "step_id": "stp_1_n1",
+                "node_id": "n1",
+                "inputs": {"main": [{"x": 1}]},
+                "outputs": {"main": [{"y": 2}]},
+            },
+        })
+    finally:
+        sink.close()
+
+    with get_session() as db:
+        row = (
+            db.query(ExecutionEvent)
+            .filter(ExecutionEvent.execution_id == execution_id, ExecutionEvent.event == "node.step")
+            .one()
+        )
+        assert row.payload["step_id"] == "stp_1_n1"
+        assert row.payload["inputs"] == {"main": [{"x": 1}]}
+
+
+def test_ws_db_drain_returns_step_payload():
+    from app.api.ws import _drain_db_events
+    from app.db import get_session
+    from app.models import ExecutionEvent
+
+    execution_id = "exec_ws_live_step"
+    with get_session() as db:
+        db.add(ExecutionEvent(
+            execution_id=execution_id,
+            seq=1,
+            event="node.step",
+            node_id="n1",
+            status="success",
+            payload={"step_id": "stp_1_n1", "outputs": {"main": [{"ok": True}]}},
+        ))
+        db.commit()
+        events, after = _drain_db_events(db, execution_id, 0)
+
+    assert after == 1
+    assert events[0]["step"]["step_id"] == "stp_1_n1"
+    assert events[0]["step"]["outputs"] == {"main": [{"ok": True}]}
