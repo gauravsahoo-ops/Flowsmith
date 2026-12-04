@@ -7,6 +7,7 @@ import ExecutionTimeline from '../components/ExecutionTimeline'
 import ExecutionTransaction from '../components/ExecutionTransaction'
 import StepDetail from '../components/StepDetail'
 import JsonTree from '../components/JsonTree'
+import VirtualList from '../components/shared/VirtualList'
 import { NodeIcon } from '../components/NodeIcons'
 
 const STATUS_LABEL = {
@@ -49,7 +50,6 @@ export default function ExecutionDetailPage() {
   const [tab, setTab] = useState(initialTab)
   const [selected, setSelected] = useState(targetNodeId || null)
   const [copiedId, setCopiedId] = useState(false)
-  const [stepLimit, setStepLimit] = useState(150)
 
   // AI explanation state
   const [explain, setExplain] = useState(null)
@@ -77,7 +77,6 @@ export default function ExecutionDetailPage() {
 
   useEffect(() => {
     setRequestsPage(1)
-    setStepLimit(150)
     targetRequestFocusRef.current = Boolean(targetRequestId)
   }, [id, targetRequestId])
 
@@ -719,19 +718,25 @@ export default function ExecutionDetailPage() {
         {/* Tab 2: Steps Table */}
         {tab === 'steps' && (
           <div className="execution-steps-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr', gap: 16 }}>
-            <div className="steps-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
               {steps.length === 0 && <p className="hint">No steps recorded in this run.</p>}
-              {steps.slice(0, stepLimit).map((s, index) => (
+              {steps.length > 0 && (
+                <VirtualList
+                  items={steps}
+                  rowHeight={64}
+                  height="min(70vh, 640px)"
+                  ariaLabel="Execution steps"
+                  getKey={(s, index) => `${s.node_id}-${s.item_index ?? index}`}
+                  renderRow={(s, index) => (
                 <button
-                  // Loop iterations emit one step per record with the same
-                  // node_id; index keeps React keys unique.
-                  key={`${s.node_id}-${s.item_index ?? index}`}
                   className={`step-row ${selected === s.node_id ? 'selected' : ''}`}
                   onClick={() => setSelected(s.node_id)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    height: 'calc(100% - 6px)',
+                    width: '100%',
                     padding: '8px 12px',
                     borderRadius: 7,
                     border: '1px solid var(--border)',
@@ -769,15 +774,8 @@ export default function ExecutionDetailPage() {
                     </span>
                   </div>
                 </button>
-              ))}
-              {steps.length > stepLimit && (
-                <button
-                  type="button"
-                  className="ghost small"
-                  onClick={() => setStepLimit((value) => value + 150)}
-                >
-                  Show more ({steps.length - stepLimit})
-                </button>
+                  )}
+                />
               )}
             </div>
 
