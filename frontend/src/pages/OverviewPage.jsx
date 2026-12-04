@@ -144,7 +144,7 @@ function KpiCard({ icon, label, value, meta, tone = 'neutral' }) {
 }
 
 function WorkflowRow({ workflow, onOpen }) {
-  const nodeCount = workflow.data?.nodes?.length ?? workflow.node_count ?? 0
+  const nodeCount = workflow.nodes?.length ?? workflow.data?.nodes?.length ?? workflow.node_count ?? 0
   return (
     <button type="button" className="f-workflow-row" onClick={() => onOpen(workflow.id)}>
       <span className="f-workflow-icon"><Icon name="workflows" size={17} /></span>

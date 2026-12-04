@@ -13,6 +13,8 @@ import LogsPanel from '../components/LogsPanel'
 import WorkflowHistoryDrawer from '../components/WorkflowHistoryDrawer'
 import SmithDrawer from '../components/SmithDrawer'
 import WorkflowTestsModal from '../components/WorkflowTestsModal'
+import StepDataModal from '../components/StepDataModal'
+import { useStepDataStore } from '../stores/stepDataStore'
 import { setToken } from '../api'
 
 class CanvasErrorBoundary extends Component {
@@ -67,6 +69,8 @@ export default function WorkflowEditorPage() {
   const loading = useWorkflowStore(s => s.loading)
   const error = useWorkflowStore(s => s.error)
   const executionError = useExecutionStore(s => s.error)
+  const executionStatus = useExecutionStore(s => s.status)
+  const loadStepAvailability = useStepDataStore(s => s.loadAvailability)
   const activeError = error || executionError
   const load = useWorkflowStore(s => s.load)
   const sidebarOpen = useUiStore(s => s.sidebarOpen)
@@ -222,6 +226,19 @@ export default function WorkflowEditorPage() {
       clearInterval(timer)
     }
   }, [id, workflow?.active])
+
+  // Load which nodes have stored Step Data, and refresh after a run.
+  useEffect(() => {
+    if (workflow?.id) loadStepAvailability(workflow.id)
+  }, [workflow?.id, loadStepAvailability])
+
+  useEffect(() => {
+    if (!workflow?.id || !['success', 'failed', 'cancelled'].includes(executionStatus)) return undefined
+    loadStepAvailability(workflow.id)
+    // Telemetry is finalized just after the terminal status commit.
+    const timer = setTimeout(() => loadStepAvailability(workflow.id), 1500)
+    return () => clearTimeout(timer)
+  }, [executionStatus, workflow?.id, loadStepAvailability])
 
   // Leave the page: cleanly clear execution state and close editor overlays
   // so navigating away never leaks sockets, poll timers, or a stale node
@@ -381,6 +398,7 @@ export default function WorkflowEditorPage() {
             workflowId={id}
             workflowName={workflow?.name}
           />
+          <StepDataModal />
         </div>
       </div>
     </div>

@@ -20,6 +20,8 @@ const HelpPage = lazy(() => import('./pages/HelpPage'))
 const MonitoringPage = lazy(() => import('./pages/MonitoringPage'))
 const WorkflowEditorPage = lazy(() => import('./pages/WorkflowEditorPage'))
 const ExecutionDetailPage = lazy(() => import('./pages/ExecutionDetailPage'))
+const ExecutionTransactionsPage = lazy(() => import('./pages/ExecutionTransactionsPage'))
+const ExecutionTransactionDetailPage = lazy(() => import('./pages/ExecutionTransactionDetailPage'))
 const DataTableEditorPage = lazy(() => import('./pages/DataTableEditorPage'))
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'))
 const NodeEditorModal = lazy(() => import('./components/NodeEditorModal'))
@@ -132,6 +134,8 @@ function AuthenticatedRoutes({ onLogout, user }) {
             <>
               <Route path="credentials" element={<CredentialsPage />} />
               <Route path="executions" element={<ExecutionsPage />} />
+              <Route path="executions/:id/transactions" element={<ExecutionTransactionsPage />} />
+              <Route path="executions/:id/transactions/:txnId" element={<ExecutionTransactionDetailPage />} />
               <Route path="executions/:id" element={<ExecutionDetailPage />} />
               <Route path="templates" element={<TemplatesPage />} />
               <Route path="variables" element={<VariablesPage />} />

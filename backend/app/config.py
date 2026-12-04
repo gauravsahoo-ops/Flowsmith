@@ -244,6 +244,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     run_migrations_on_startup: bool = True
 
+    # Minimum spacing between outbound third-party API calls made by one
+    # workflow execution. Keeps loops/connectors from bursting providers.
+    api_call_min_interval_seconds: float = 1.0
+
     # Self-service registration is disabled: accounts are provisioned by the
     # platform superadmin (tenant admins) or a tenant admin (staff). This flag
     # exists only for test harnesses; production validation refuses to enable it.

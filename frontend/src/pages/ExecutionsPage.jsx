@@ -6,6 +6,7 @@ import EmptyState from '../components/shared/EmptyState'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import WorkspaceTabs from '../components/shared/WorkspaceTabs'
 import UniversalExecutionSearch, { HighlightMatch } from '../components/UniversalExecutionSearch'
+import ExecutionListView from '../components/ExecutionListView'
 import { NodeIcon } from '../components/NodeIcons'
 
 const STATUS_LABEL = {
@@ -149,6 +150,7 @@ export default function ExecutionsPage() {
   const [params, setParams] = useSearchParams()
 
   const [execs, setExecs] = useState([])
+  const [layout, setLayout] = useState(params.get('layout') === 'detailed' ? 'detailed' : 'transactions')
   const [meta, setMeta] = useState({ page: 1, pageSize: 25, total: 0 })
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
@@ -439,6 +441,21 @@ export default function ExecutionsPage() {
     }
   }
 
+  async function handleRerun(row) {
+    if (!row?.id) return
+    const ok = window.confirm(
+      `Re-run execution ${row.id}? This creates a new run using the stored workflow snapshot.`,
+    )
+    if (!ok) return
+    try {
+      const result = await api.retry(row.id)
+      if (result?.execution_id) navigate(`/executions/${result.execution_id}`)
+      else load(meta.page)
+    } catch (err) {
+      setError(err.message || 'Could not re-run this execution.')
+    }
+  }
+
   const hasActiveFilters = Boolean(
     status || workflowId || connector || httpStatus || errorType || dateRange || debouncedSearch,
   )
@@ -451,8 +468,8 @@ export default function ExecutionsPage() {
   return (
     <div className="page executions-page">
       <PageHeader
-        title="Execution Logs & Monitoring"
-        description="Centralized integration execution history, step traces, source & destination API calls, and record processing diagnostics."
+        title="Transactions"
+        description="All workflow runs with start time, last activity and runtime. Open a transaction to inspect each step's request and response."
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button
@@ -709,6 +726,24 @@ export default function ExecutionsPage() {
         <div style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>
           <strong>{meta.total}</strong> total runs
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <button
+            type="button"
+            className={`exec-status-chip ${layout === 'transactions' ? 'is-active' : ''}`}
+            onClick={() => setLayout('transactions')}
+            title="Transaction list"
+          >
+            Transactions
+          </button>
+          <button
+            type="button"
+            className={`exec-status-chip ${layout === 'detailed' ? 'is-active' : ''}`}
+            onClick={() => setLayout('detailed')}
+            title="Detailed execution table"
+          >
+            Detailed
+          </button>
+        </div>
       </div>
 
       {error && <div className="banner-inline err">{error}</div>}
@@ -922,6 +957,13 @@ export default function ExecutionsPage() {
         )
       ) : (
         <>
+          {layout === 'transactions' ? (
+            <ExecutionListView
+              rows={execs}
+              onOpen={(row) => navigate(`/executions/${row.id}/transactions`)}
+              onRerun={handleRerun}
+            />
+          ) : (
           <div className="table-wrap exec-table-wrap">
             <table className="data-table">
               <thead>
@@ -1240,6 +1282,7 @@ export default function ExecutionsPage() {
               </tbody>
             </table>
           </div>
+          )}
 
           {/* Pagination Controls */}
           <div className="pagination" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>

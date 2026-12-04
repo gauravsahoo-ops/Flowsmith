@@ -145,6 +145,12 @@ async def request_with_size_cap(
         if max_response_bytes and max_response_bytes > 0
         else DEFAULT_MAX_RESPONSE_BYTES
     )
+
+    # SafeHTTPClient throttles in _request; only pace plain httpx clients here.
+    if not hasattr(client, "_request_with_size_cap"):
+        from app.security.api_throttle import wait_for_api_slot
+
+        await wait_for_api_slot()
     start_t = time.monotonic()
     response: httpx.Response | None = None
     err_msg: str | None = None
