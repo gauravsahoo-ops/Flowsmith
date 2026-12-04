@@ -521,6 +521,28 @@ def get_nodes(
     return ok(nodes)
 
 
+@router.get("/stats")
+def get_node_stats(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Small counts payload for pages that only need the catalog size."""
+    nodes = (
+        _CACHED_ALL_NODES
+        if _is_cache_valid() and _CACHED_ALL_NODES is not None
+        else _build_and_cache_full_catalog()
+    )
+    hidden = _hidden_node_types(db, user)
+    if hidden:
+        nodes = [n for n in nodes if n.get("type") not in hidden]
+    built_in = sum(1 for n in nodes if not n.get("is_connector"))
+    return ok({
+        "total": len(nodes),
+        "built_in": built_in,
+        "connectors": len(nodes) - built_in,
+    })
+
+
 @router.get("/{node_type}/schema")
 def get_node_schema(
     node_type: str,

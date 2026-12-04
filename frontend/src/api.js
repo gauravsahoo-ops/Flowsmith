@@ -415,6 +415,7 @@ export const api = {
     return requestEnvelope('GET', `/executions/universal-search${suffix}`, undefined, opts)
   },
   listNodes: () => dedupeRead('/nodes', () => request('GET', '/nodes')),
+  getNodeStats: () => dedupeRead('/nodes/stats', () => request('GET', '/nodes/stats')),
   listCredentials: () => request('GET', '/credentials'),
   listCredentialTypes: () => request('GET', '/credentials/types'),
   listCredentialProviders: () => request('GET', '/credentials/providers'),

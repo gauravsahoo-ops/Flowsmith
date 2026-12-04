@@ -61,10 +61,9 @@ export default function IntegrationsPage() {
 
   useEffect(() => {
     api
-      .listNodes()
-      .then((res) => {
-        const list = Array.isArray(res) ? res : (res && res.data) || []
-        setNodeCount(list.filter((node) => !node.is_connector).length)
+      .getNodeStats()
+      .then((stats) => {
+        if (stats && typeof stats.built_in === 'number') setNodeCount(stats.built_in)
       })
       .catch(() => {})
   }, [])

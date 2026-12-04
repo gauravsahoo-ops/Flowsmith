@@ -129,6 +129,16 @@ def test_discovery_can_include_compatibility_aliases(client):
     assert all(c["connector_key"] != "e2e_test" for c in with_aliases)
 
 
+def test_node_stats_are_lightweight(client):
+    headers = _setup(client)
+    resp = client.get("/api/nodes/stats", headers=headers)
+    assert resp.status_code == 200
+    stats = resp.json()["data"]
+    assert stats["built_in"] > 0
+    assert stats["total"] >= stats["built_in"]
+    assert stats["total"] == len(client.get("/api/nodes", headers=headers).json()["data"])
+
+
 def test_connector_options_and_stats_are_lightweight(client):
     headers = _setup(client)
     full = client.get("/api/connectors", headers=headers).json()["data"]
