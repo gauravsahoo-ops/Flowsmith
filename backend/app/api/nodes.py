@@ -88,11 +88,75 @@ def _connector_parameters_schema(connector_key: str) -> dict:
     properties: dict = {
         "operation": {"type": "string", "enum": ops, "title": "Operation", "default": ops[0]},
     }
+    required_names: set[str] = set()
     for op in definition.operations.values():
-        for name, prop in ((op.input_schema or {}).get("properties") or {}).items():
+        input_schema = op.input_schema or {}
+        required_names.update(
+            name for name in (input_schema.get("required") or []) if name
+        )
+        for name, prop in (input_schema.get("properties") or {}).items():
             if name == "operation" or name in properties:
                 continue
             properties[name] = prop
+        # Generic REST definitions declare path/body identifiers as required
+        # without listing them in `properties`. Without this promotion those
+        # fields never reach the configuration panel, so the user cannot fill
+        # them even though the operation refuses to run without them.
+        for name in input_schema.get("required") or []:
+            if not name or name == "operation" or name in properties:
+                continue
+            label = name.replace("_", " ").title()
+            properties[name] = {
+                "type": "string",
+                "title": label,
+                "description": (
+                    f"Required input for {op.display_name or op.operation_key}."
+                ),
+            }
+    for name, prop in properties.items():
+        if (
+            name in required_names
+            and name != "operation"
+            and isinstance(prop, dict)
+            and not prop.get("description")
+        ):
+            label = prop.get("title") or name.replace("_", " ").title()
+            properties[name] = {
+                **prop,
+                "description": f"{label} is required for this operation.",
+            }
+
+    # Vendor REST/AWS/Google definitions currently expose only the generic
+    # params/body envelopes. Keep the required identifiers in the main form,
+    # but move the raw optional envelopes into Advanced so the primary form is
+    # not just two empty JSON boxes. Native connectors that declare their own
+    # fields (PostgreSQL bind params, for example) are untouched.
+    generic_contract = bool(definition.operations) and all(
+        set(((op.input_schema or {}).get("properties") or {}).keys())
+        <= {"params", "body"}
+        for op in definition.operations.values()
+    )
+    if generic_contract:
+        if "params" in properties:
+            properties["params"] = {
+                **properties["params"],
+                "title": "Query parameters (optional)",
+                "description": (
+                    "Optional query or path values accepted by this operation. "
+                    "Enter a JSON object of key/value pairs."
+                ),
+                "x-group": "advanced",
+            }
+        if "body" in properties:
+            properties["body"] = {
+                **properties["body"],
+                "title": "Request body (optional)",
+                "description": (
+                    "Optional JSON body used by write operations. "
+                    "Leave empty for read-only calls."
+                ),
+                "x-group": "advanced",
+            }
     return {"type": "object", "properties": properties}
 
 
@@ -119,6 +183,12 @@ def _operations_meta_from_definitions(
         schema_block = fields.get("input_schema") or {}
         props = list(fields.get("properties") or schema_block.get("properties") or [])
         required = list(fields.get("required") or schema_block.get("required") or [])
+        # Required identifiers are sometimes declared without a matching
+        # property entry. Treat them as operation inputs so the panel shows
+        # them only for the operations that actually consume them.
+        for name in required:
+            if name not in props:
+                props.append(name)
         meta[op_key] = {
             "idempotency": fields.get("idempotency", ""),
             "retryable": fields.get("retryable", False),

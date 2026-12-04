@@ -558,7 +558,7 @@ export default function DynamicNodeConfigPanel({
 
         {mainFields.length === 0 && (
           <div style={{ padding: '16px 0', textAlign: 'center', color: 'var(--muted, #64748b)', fontSize: '12px' }}>
-            No additional parameters required for this operation.
+            No required parameters for this operation. Optional request settings are under Advanced Options.
           </div>
         )}
       </div>
@@ -585,6 +585,42 @@ export default function DynamicNodeConfigPanel({
                     />
                     <span style={{ fontSize: '13px' }}>{field.description || 'Enable option'}</span>
                   </label>
+                ) : field.type === 'json' || field.type === 'object' ? (
+                  <textarea
+                    id={`dncp-input-${field.name}`}
+                    className="dncp-input dncp-textarea"
+                    aria-invalid={error ? 'true' : undefined}
+                    value={typeof val === 'object' && val !== null ? JSON.stringify(val, null, 2) : val ?? ''}
+                    onChange={(e) => {
+                      try {
+                        handleParamChange(field.name, JSON.parse(e.target.value))
+                      } catch {
+                        handleParamChange(field.name, e.target.value)
+                      }
+                    }}
+                    placeholder={field.placeholder || '{\n  "key": "value"\n}'}
+                  />
+                ) : field.type === 'list' ? (
+                  <textarea
+                    id={`dncp-input-${field.name}`}
+                    className="dncp-input dncp-textarea"
+                    aria-invalid={error ? 'true' : undefined}
+                    value={Array.isArray(val) ? val.join('\n') : val ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      if (raw.trim() === '') {
+                        handleParamChange(field.name, [])
+                        return
+                      }
+                      try {
+                        const parsed = JSON.parse(raw)
+                        handleParamChange(field.name, Array.isArray(parsed) ? parsed : [parsed])
+                      } catch {
+                        handleParamChange(field.name, raw.split('\n').filter((line) => line.trim() !== ''))
+                      }
+                    }}
+                    placeholder={field.placeholder || 'One item per line'}
+                  />
                 ) : field.type === 'select' && (field.options || []).length > 0 ? (
                   <select
                     id={`dncp-input-${field.name}`}
