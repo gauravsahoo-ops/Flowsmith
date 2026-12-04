@@ -862,7 +862,7 @@ class VendorRESTConnector(ConnectorSDK):
         body = params.body
         request_body: dict[str, Any] | None = None
         if op.method in {"POST", "PUT", "PATCH"}:
-            body = dict(body if body is not None else params.params)
+            body = dict(body or params.params)
             for name, template in self.spec.extra_body.items():
                 body[name] = self._format(template, params.params, creds)
             request_body = body
@@ -955,7 +955,7 @@ def build_vendor_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefini
                         "params": {"type": "object"},
                         "body": {"type": "object"},
                     },
-                    "required": list(op.requires),
+                    "required": list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires))),
                 },
                 output_schema={"type": "object"},
                 credential_require=spec.key,

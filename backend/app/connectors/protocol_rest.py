@@ -770,7 +770,7 @@ class NextcloudConnector(ProtocolConnector):
         form: dict[str, Any] | None = None
         if op.method in {"POST", "PUT", "PATCH"}:
             form_source = parsed.body
-            if form_source is None:
+            if not form_source:
                 form_source = {
                     key: value
                     for key, value in parsed.params.items()
@@ -1090,7 +1090,12 @@ def build_definition(spec: ProtocolSpec) -> ConnectorDefinitionV1:
         "params": {"type": "object"},
         "query": {"type": "object"},
         "body": {"type": "object"},
-        "timeout_seconds": {"type": "number"},
+        "timeout_seconds": {
+            "type": "number",
+            "default": 30,
+            "minimum": 1,
+            "maximum": 300,
+        },
     }
     base_properties.update(spec.input_properties)
 

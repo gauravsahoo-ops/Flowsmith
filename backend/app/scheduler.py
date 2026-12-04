@@ -29,7 +29,8 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from zoneinfo import ZoneInfo
 
-from app.db import engine, get_session
+from app import db as app_db
+from app.db import get_session
 from app.models import ScheduleTrigger, WorkflowRecord
 
 logger = logging.getLogger("scheduler")
@@ -139,10 +140,12 @@ class Scheduler:
         """
         pg = False
         try:
-            pg = engine.dialect.name == "postgresql"
+            # Resolve the engine at call time: init_db() rebinds app.db.engine
+            # (tests point it at an isolated database per worker).
+            pg = app_db.engine.dialect.name == "postgresql"
             if not pg:
                 return None, True
-            conn = engine.connect()
+            conn = app_db.engine.connect()
             acquired = conn.execute(
                 text("SELECT pg_try_advisory_lock(:k)"),
                 {"k": SCHEDULER_LOCK_KEY},

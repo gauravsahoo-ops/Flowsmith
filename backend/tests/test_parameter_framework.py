@@ -500,3 +500,197 @@ class TestEndToEnd:
 
     def test_no_fields_are_invented_for_empty_schema(self):
         assert BUILDER.extract_from_json_schema({"type": "object"}) == []
+
+
+class TestConnectorCatalogParameters:
+    def test_every_required_connector_input_is_renderable(self):
+        """Every operation-required field must reach the configuration panel."""
+        from app.api.nodes import _connector_parameters_schema
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        missing = []
+        for definition in get_registry().list_definitions():
+            schema = _connector_parameters_schema(definition.connector_key)
+            properties = (schema or {}).get("properties") or {}
+            for op_key, operation in definition.operations.items():
+                required = (operation.input_schema or {}).get("required") or []
+                for name in required:
+                    if name not in properties:
+                        missing.append(f"{definition.connector_key}.{op_key}.{name}")
+        assert not missing, f"Unrendered required connector fields: {missing[:20]}"
+
+    def test_generic_required_fields_are_mirrored_into_params(self):
+        from app.engine.executor import _normalize_connector_payload
+
+        normalized = _normalize_connector_payload(
+            {
+                "operation": "get_entry",
+                "space_id": "space-1",
+                "environment_id": "master",
+                "entry_id": "entry-1",
+                "params": {"include": 2},
+            },
+            {"space_id", "environment_id", "entry_id"},
+        )
+        assert normalized["space_id"] == "space-1"
+        assert normalized["params"]["space_id"] == "space-1"
+        assert normalized["params"]["environment_id"] == "master"
+        assert normalized["params"]["entry_id"] == "entry-1"
+        assert normalized["params"]["include"] == 2
+
+        # A declared top-level field such as Postgres `sql` must not be
+        # duplicated into its bind-parameter map.
+        payload = {
+            "operation": "query",
+            "sql": "SELECT id FROM accounts WHERE status = :status",
+            "params": {"status": "active"},
+        }
+        assert _normalize_connector_payload(payload, set()) == payload
+
+    def test_generic_optional_envelopes_are_advanced(self):
+        from app.api.nodes import _connector_parameters_schema, _operations_meta_from_definitions
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        definition = get_registry().get_definition("contentful")
+        schema = _connector_parameters_schema("contentful")
+        fields = {
+            f.name: f
+            for f in BUILDER.extract_from_json_schema(
+                schema,
+                _operations_meta_from_definitions(definition.operations),
+            )
+        }
+        assert fields["params"].advanced is True
+        assert fields["body"].advanced is True
+        assert fields["space_id"].advanced is False
+        assert fields["space_id"].required is True
+
+    def test_all_connector_parameter_contracts_are_valid(self):
+        from app.api.nodes import _connector_parameters_schema, _operations_meta_from_definitions
+        from app.connectors import get_registry, register_builtin_connectors
+
+        register_builtin_connectors()
+        allowed = {"string", "number", "boolean", "select", "json", "list", "key_value", "expression"}
+        problems = []
+        for definition in get_registry().list_definitions():
+            operations = definition.operations or {}
+            if not operations:
+                # Schedule/webhook connectors expose triggers instead of
+                # operations; their configuration is audited separately.
+                if definition.triggers:
+                    continue
+                problems.append(f"{definition.connector_key}: no operations or triggers")
+                continue
+            schema = _connector_parameters_schema(definition.connector_key)
+            props = (schema or {}).get("properties") or {}
+            meta = _operations_meta_from_definitions(operations)
+            fields = {
+                f.name: f
+                for f in BUILDER.extract_from_json_schema(schema, meta)
+            }
+            for op_key, op in operations.items():
+                required = set((op.input_schema or {}).get("required") or [])
+                declared = set(((op.input_schema or {}).get("properties") or {}).keys())
+                for name in required:
+                    if name not in props or name not in fields:
+                        problems.append(f"{definition.connector_key}.{op_key}: missing rendered field {name}")
+                for name in declared:
+                    if name != "operation" and name not in fields:
+                        problems.append(f"{definition.connector_key}.{op_key}: declared property not rendered {name}")
+            for field in fields.values():
+                where = f"{definition.connector_key}.{field.name}"
+                if field.type not in allowed:
+                    problems.append(f"{where}: bad type {field.type}")
+                if not field.title:
+                    problems.append(f"{where}: missing title")
+                if field.type == "select" and not (field.options or field.enum):
+                    problems.append(f"{where}: select without options")
+                if field.required and not field.description:
+                    problems.append(f"{where}: required without description")
+                if field.default is not None:
+                    if field.type == "number" and not isinstance(field.default, (int, float)):
+                        problems.append(f"{where}: bad number default")
+                    elif field.type == "boolean" and not isinstance(field.default, bool):
+                        problems.append(f"{where}: bad boolean default")
+                    elif field.type == "list" and not isinstance(field.default, list):
+                        problems.append(f"{where}: bad list default")
+                    elif field.type == "json" and not isinstance(field.default, (dict, list)):
+                        problems.append(f"{where}: bad json default")
+        assert not problems, f"Connector parameter contract problems: {problems[:30]}"
+
+    def test_engine_passes_selected_operation_to_connectors(self):
+        from app.engine.executor import _connector_operation_key
+
+        assert _connector_operation_key({"operation": "get_person"}) == "get_person"
+        assert _connector_operation_key({}) == "execute"
+        assert _connector_operation_key(None) == "execute"
+
+    def test_generic_connector_executes_selected_operation_with_path_field(self, monkeypatch):
+        import asyncio
+
+        from app.connectors.vendor_rest import VENDOR_SPECS, VendorRESTConnector
+        from app.engine.executor import _connector_operation_key, _normalize_connector_payload
+        import app.security.safe_http_client as safe_http
+
+        class FakeResponse:
+            status_code = 200
+            headers = {"content-type": "application/json"}
+            text = '{"ok": true}'
+
+            def json(self):
+                return {"ok": True}
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            async def request(self, method, url, **kwargs):
+                self.calls.append((method, url, kwargs))
+                return FakeResponse()
+
+        client = FakeClient()
+        monkeypatch.setattr(safe_http, "get_safe_http_client", lambda: client)
+        connector = VendorRESTConnector(VENDOR_SPECS["action_network"])
+        payload = {
+            "operation": "get_person",
+            "person_id": "person-123",
+        }
+        normalized = _normalize_connector_payload(
+            payload,
+            {"person_id"},
+        )
+        result = asyncio.run(
+            connector.op_execute(
+                _connector_operation_key(normalized),
+                normalized,
+                {"credentials": {"action_network": {"api_key": "test-token"}}},
+            )
+        )
+        assert result["success"] is True
+        assert client.calls[0][0] == "GET"
+        assert client.calls[0][1].endswith("/people/person-123")
+        assert client.calls[0][2]["headers"]["OSDI-API-Token"] == "test-token"
+
+    def test_nested_optional_params_are_mirrored_for_generic_connectors(self):
+        from app.connectors import get_registry, register_builtin_connectors
+        from app.engine.executor import _connector_missing_required_fields
+
+        register_builtin_connectors()
+        definition = get_registry().get_definition("twist")
+        assert definition is not None
+        nested = (
+            (definition.operations["list_channels"].input_schema or {})
+            .get("properties", {})
+            .get("params", {})
+            .get("properties", {})
+        )
+        optional = set(nested) - set((definition.operations["list_channels"].input_schema or {}).get("properties", {}))
+        assert optional, "fixture no longer has nested-only params"
+        class _Connector:
+            connector_id = "twist"
+        mirrored = _connector_missing_required_fields(
+            _Connector(), {"operation": "list_channels"}
+        )
+        assert optional <= mirrored

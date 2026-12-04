@@ -7,7 +7,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { insertMapping } from '../utils/mappingUtils'
 
-export default function MappingInput({ schema, value, onChange, path, mapping = [], onPreview }) {
+export default function MappingInput({
+  schema,
+  value,
+  onChange,
+  path,
+  mapping = [],
+  onPreview,
+  id = undefined,
+  ariaInvalid = false,
+  placeholder = undefined,
+  showLabel = true,
+}) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [preview, setPreview] = useState(null)
@@ -97,22 +108,22 @@ export default function MappingInput({ schema, value, onChange, path, mapping = 
   return (
     <div className="mapping-field" style={{ minWidth: 0, width: '100%' }}>
       <label className="text-field" style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}>
-        {schema?.title !== '' && (
+        {showLabel && schema?.title !== '' && (
           <span style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2 }}>{schema?.title || path}</span>
         )}
         <span className="mapping-row" style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', minWidth: 0 }}>
           <Input
+            id={id}
             type={schema?.format === 'password' ? 'password' : 'text'}
-            inputMode={schema?.format === 'textarea' ? undefined : Input}
             {...(Input === 'textarea' ? { rows: 2 } : {})}
-            as={Input}
             value={asText}
             onChange={(e) => onChange(e.target.value || undefined)}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={isDragOver ? 'is-drag-target' : ''}
-            placeholder={schema?.description}
+            aria-invalid={ariaInvalid ? 'true' : undefined}
+            placeholder={placeholder || schema?.placeholder || schema?.description}
             style={{ flex: 1, minWidth: 0, width: '100%' }}
           />
           {mapping.length > 0 && (
