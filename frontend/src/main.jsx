@@ -4,10 +4,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import { initTheme } from './utils/theme'
+import { initVitals } from './utils/vitals'
 import { useWorkflowStore } from './stores/workflowStore'
 
 // Initialize theme before initial render to prevent theme flashing
 initTheme()
+initVitals()
 import { useExecutionStore } from './stores/executionStore'
 import { useUiStore } from './stores/uiStore'
 
