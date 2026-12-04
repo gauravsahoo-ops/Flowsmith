@@ -189,3 +189,24 @@ def test_invalid_workflow_settings_rejected():
     wf = make_workflow([make_node("n1", "set_data")], wf_id="wf_s2")
     wf.settings["timeout_seconds"] = -3
     assert "INVALID_SETTING" in _setting_issues(wf)
+
+
+def test_loop_back_edge_is_visual_only():
+    """A body -> loop edge expresses iteration in the editor; it must not
+    block the loop node while it waits for its own body to finish."""
+    wf = make_workflow(
+        [
+            make_node("load", "set_data"),
+            make_node("split", "loop_over_items", parameters={"field": "records"}),
+            make_node("save", "salesforce"),
+        ],
+        [
+            conn("load", "split"),
+            conn("split", "save", source_handle="loop"),
+            conn("save", "split"),
+        ],
+    )
+    graph = build_graph(wf)
+    assert "save" not in graph["split"].input_node_ids
+    assert "split" not in graph["save"].output_node_ids
+    assert graph["save"].back_edges == ["split"]

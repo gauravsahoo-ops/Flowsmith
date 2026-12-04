@@ -3,6 +3,7 @@
 
 import { memo, useEffect, useState, useCallback, useMemo } from 'react'
 import { requestParameterInsert } from '../utils/parameterInsert'
+import { isTruncationMarker } from '../utils/preview'
 
 function Highlight({ text, search }) {
   if (!search || !text) return <>{text}</>
@@ -135,8 +136,8 @@ function isLargePayload(value) {
   return remaining <= 0
 }
 
-function Node({ label, value, depth, search, path = '', forceOpen = null, defaultExpandDepth = 3 }) {
-  const [chunkLimit, setChunkLimit] = useState(CHUNK_SIZE)
+function Node({ label, value, depth, search, path = '', forceOpen = null, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE }) {
+  const [chunkLimit, setChunkLimit] = useState(initialChunkLimit)
   const [copiedPath, setCopiedPath] = useState(false)
   const [inserted, setInserted] = useState(false)
   const isObj = value && typeof value === 'object'
@@ -265,16 +266,32 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
       {open && (
         <div className="jt-children">
           {visibleEntries.map(([k, v]) => (
-            <Node
-              key={k}
-              label={k}
-              value={v}
-              depth={depth + 1}
-              search={search}
-              path={currentPath}
-              forceOpen={forceOpen}
-              defaultExpandDepth={defaultExpandDepth}
-            />
+            isTruncationMarker(v) ? (
+              <div
+                key={k}
+                className="jt-truncated-row"
+                style={{ paddingLeft: (depth + 1) * 14 }}
+                role="note"
+              >
+                <span className="jt-truncated-dots">…</span>
+                <span>
+                  {Number(v._omitted || 0).toLocaleString()} more items
+                  {v._total_count != null ? ` (${Number(v._total_count).toLocaleString()} total)` : ''}
+                </span>
+              </div>
+            ) : (
+              <Node
+                key={k}
+                label={k}
+                value={v}
+                depth={depth + 1}
+                search={search}
+                path={currentPath}
+                forceOpen={forceOpen}
+                defaultExpandDepth={defaultExpandDepth}
+                initialChunkLimit={initialChunkLimit}
+              />
+            )
           ))}
           {hasMore && (
             <div className="jt-chunk-more" style={{ paddingLeft: (depth + 1) * 14 }}>
@@ -309,7 +326,7 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   )
 }
 
-function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3 }) {
+function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE }) {
   const [expandAll, setExpandAll] = useState(null)
   const [copiedAll, setCopiedAll] = useState(false)
 
@@ -390,6 +407,7 @@ function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3 })
           path="$json"
           forceOpen={expandAll}
           defaultExpandDepth={effectiveDepth}
+          initialChunkLimit={initialChunkLimit}
         />
       </div>
     </div>

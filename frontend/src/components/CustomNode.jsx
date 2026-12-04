@@ -3,6 +3,7 @@ import { Handle, Position } from '@xyflow/react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useExecutionStore } from '../stores/executionStore'
 import { useUiStore } from '../stores/uiStore'
+import { useStepDataStore } from '../stores/stepDataStore'
 import { NodeIcon } from './NodeIcons'
 
 const CATEGORY_COLORS = {
@@ -401,6 +402,12 @@ function CustomNode({ id, data, selected }) {
   const status = useExecutionStore((s) => s.nodeStatuses[id])
   const preview = useExecutionStore((s) => s.runPreview[id])
   const openNodeEditor = useUiStore((s) => s.openNodeEditor)
+  const workflowActive = useWorkflowStore((s) => s.workflow?.active)
+  const canEditWorkflow = useWorkflowStore((s) => s.workflow?.permission !== 'view')
+  const stepDataCount = useStepDataStore((s) => s.counts[id] || 0)
+  const openStepData = useStepDataStore((s) => s.open)
+  const runStep = useStepDataStore((s) => s.runNode)
+  const runningStep = useStepDataStore((s) => s.runningNodeId === id)
 
   const [ctx, setCtx] = useState(null)
   const nodeRef = useRef(null)
@@ -447,6 +454,7 @@ function CustomNode({ id, data, selected }) {
       (status === 'success' || status === 'failed' || status === 'skipped' || status === 'error') &&
       (preview.outputCount != null || preview.error || preview.durationMs != null || status === 'skipped')
     )
+  const hasStepData = stepDataCount > 0
 
   // Derive dynamic subtitle (matching node configuration)
   let subtitle = ''
@@ -631,7 +639,7 @@ function CustomNode({ id, data, selected }) {
   return (
     <div
       ref={nodeRef}
-      className={`rf-node rf-node-wrapper cat-${(meta?.category || 'api').toLowerCase().replace(/[^a-z]+/g, '-')} status-${status || 'idle'} ${selected ? 'selected' : ''} ${failed ? 'has-error' : ''} ${running ? 'is-running' : ''}`}
+      className={`rf-node rf-node-wrapper cat-${(meta?.category || 'api').toLowerCase().replace(/[^a-z]+/g, '-')} status-${status || 'idle'} ${selected ? 'selected' : ''} ${failed ? 'has-error' : ''} ${running ? 'is-running' : ''} ${!workflowActive ? 'is-draft' : ''}`}
       role="button"
       tabIndex={0}
       aria-label={`${label} node${status ? `, ${status}` : ''}`}
@@ -713,6 +721,56 @@ function CustomNode({ id, data, selected }) {
           </Fragment>
         ))}
       </div>
+
+      {/* Hover actions: Step Data (only when this step has stored runs) and
+          Run step (only while the workflow is inactive/draft). */}
+      {(hasStepData || !workflowActive) && canEditWorkflow && (
+        <div className="rf-node-actions nodrag nopan">
+          {hasStepData && (
+            <button
+              type="button"
+              className="rf-node-action rf-node-action--data"
+              title="View Step Data from recent runs"
+              aria-label={`View Step Data for ${label}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                openStepData(id, label, data.node.type)
+              }}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <ellipse cx="12" cy="5" rx="8" ry="3" />
+                <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5" />
+                <path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+              </svg>
+              <span>Step Data</span>
+            </button>
+          )}
+          {!workflowActive && (
+            <button
+              type="button"
+              className={`rf-node-action rf-node-action--run ${runningStep ? 'is-running' : ''}`}
+              title={runningStep ? 'Running this step…' : 'Run this step once'}
+              aria-label={`Run ${label} step`}
+              disabled={runningStep}
+              onClick={async (e) => {
+                e.stopPropagation()
+                const ok = await runStep(id, label, data.node.type)
+                if (!ok) {
+                  alert(`Run step failed: ${useStepDataStore.getState().runError || 'Unknown error'}`)
+                }
+              }}
+            >
+              {runningStep ? (
+                <span className="rf-node-action-spinner" />
+              ) : (
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Execution chips */}
       {showPreview && (

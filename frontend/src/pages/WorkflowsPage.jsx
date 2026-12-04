@@ -123,7 +123,7 @@ function WorkflowRow({ wf, isPinned, onTogglePin, onOpen, onDuplicate, onDelete,
               )}
             </div>
             <div className="hint" style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace', marginTop: 3 }}>
-              {wf.id.slice(0, 8)} · v{wf.version} · {(wf.data?.nodes?.length ?? wf.node_count ?? 0)} nodes
+              {wf.id.slice(0, 8)} · v{wf.version} · {(wf.nodes?.length ?? wf.data?.nodes?.length ?? wf.node_count ?? 0)} nodes
             </div>
           </div>
         </div>

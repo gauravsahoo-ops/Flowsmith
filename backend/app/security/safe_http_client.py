@@ -586,6 +586,10 @@ class SafeHTTPClient:
 
         Raises ConnectorError on blocked hosts, timeouts, or HTTP errors.
         """
+        # Space outbound calls per workflow execution (default 1s).
+        from app.security.api_throttle import wait_for_api_slot
+
+        await wait_for_api_slot()
 
         # Phase 14 (workflow testing): test-mode mocks short-circuit
         # ONLY active during workflow test runs (test_spec provided).

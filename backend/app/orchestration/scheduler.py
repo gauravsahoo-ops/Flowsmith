@@ -27,7 +27,10 @@ if TYPE_CHECKING:
     from app.engine.node_base import NodeContext
     from app.schemas.workflow import WorkflowNode
 
-DEFAULT_MAX_PARALLELISM = 8
+# Steps run one at a time by default. The engine still knows how to run
+# independent branches concurrently, but operators can opt in with
+# workflow.settings.max_parallelism when they explicitly want that.
+DEFAULT_MAX_PARALLELISM = 1
 
 MERGE_MODES = ("wait_for_all", "wait_for_one", "combine")
 

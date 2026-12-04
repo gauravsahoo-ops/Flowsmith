@@ -797,3 +797,275 @@ def test_execution_export_truncates_at_limit(client, monkeypatch):
     assert "exec_export_limit_0" in lines[1]
     assert "exec_export_limit_1" in lines[2]
     assert "exec_export_limit_2" not in resp.text
+
+
+def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
+    owner = register(client, email="step_data_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_step_data"), headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import ApiRequestTelemetry, Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        for index in range(12):
+            execution_id = f"exec_step_data_{index}"
+            db.add(
+                Execution(
+                    id=execution_id,
+                    workflow_id="wf_step_data",
+                    user_id=owner["user"]["id"],
+                    workflow_version=1,
+                    workflow_data={"id": "wf_step_data", "nodes": [], "connections": []},
+                    trigger="manual",
+                    status="success",
+                    started_at=now + timedelta(seconds=index),
+                )
+            )
+            db.flush()
+            db.add(
+                ExecutionStep(
+                    id=f"step_data_{index}",
+                    execution_id=execution_id,
+                    node_id="transform",
+                    node_type="set_data",
+                    sequence_number=1,
+                    status="success",
+                    started_at=now + timedelta(seconds=index),
+                    inputs={"index": index},
+                    outputs={"main": [{"index": index}]},
+                )
+            )
+            db.add(
+                ApiRequestTelemetry(
+                    id=f"req_step_data_{index}",
+                    execution_id=execution_id,
+                    step_id=f"step_data_{index}",
+                    node_id="transform",
+                    http_method="GET",
+                    endpoint_url=f"https://api.example.test/items/{index}",
+                    http_status_code=200,
+                    request_headers={"Authorization": "Bearer super-secret"},
+                    request_payload={"token": "super-secret"},
+                    response_payload={"ok": True, "index": index},
+                    created_at=now + timedelta(seconds=index),
+                )
+            )
+        db.commit()
+
+    availability = client.get(
+        "/api/workflows/wf_step_data/step-data", headers=headers
+    ).json()["data"]
+    assert availability["nodes"] == {"transform": 12}
+
+    body = client.get(
+        "/api/workflows/wf_step_data/step-data",
+        params={"node_id": "transform"},
+        headers=headers,
+    ).json()
+    assert body["meta"] == {"total": 10, "limit": 10}
+    runs = body["data"]["runs"]
+    assert len(runs) == 10
+    assert runs[0]["execution_id"] == "exec_step_data_11"
+    assert runs[-1]["execution_id"] == "exec_step_data_2"
+
+    latest = runs[0]
+    assert latest["status"] == "success"
+    assert latest["step"]["inputs"] == {"index": 11}
+    assert latest["step"]["outputs"] == {"main": [{"index": 11}]}
+    assert latest["requests"][0]["response_payload"] == {"ok": True, "index": 11}
+    # Secrets are masked before leaving the API.
+    assert latest["requests"][0]["request_headers"]["Authorization"] == "••••••••"
+    assert latest["requests"][0]["request_payload"]["token"] == "••••••••"
+
+
+def test_execution_transaction_groups_steps_and_requests(client):
+    owner = register(client, email="transaction_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_transaction"), headers=headers)
+
+    from datetime import UTC, datetime
+
+    from app.db import get_session
+    from app.models import ApiRequestTelemetry, Execution
+
+    now = datetime.now(UTC)
+    trace = [
+        {
+            "node_id": "trigger",
+            "node_type": "manual_trigger",
+            "status": "success",
+            "started_at": now.isoformat(),
+            "duration_ms": 2,
+            "inputs": [{}],
+            "outputs": {"main": [{}]},
+        },
+        {
+            "node_id": "transform",
+            "node_type": "set_data",
+            "status": "success",
+            "started_at": now.isoformat(),
+            "duration_ms": 12,
+            "inputs": {"main": [{"index": 1}]},
+            "outputs": {"main": [{"index": 1}]},
+        },
+        {
+            "node_id": "transform",
+            "node_type": "set_data",
+            "status": "success",
+            "started_at": now.isoformat(),
+            "duration_ms": 8,
+            "inputs": {"main": [{"index": 2}]},
+            "outputs": {"main": [{"index": 2}]},
+        },
+    ]
+    with get_session() as db:
+        db.add(
+            Execution(
+                id="exec_transaction",
+                workflow_id="wf_transaction",
+                user_id=owner["user"]["id"],
+                workflow_version=1,
+                workflow_data={
+                    "id": "wf_transaction",
+                    "nodes": [
+                        {"id": "trigger", "type": "manual_trigger", "name": "Manual Trigger", "parameters": {}},
+                        {"id": "transform", "type": "set_data", "name": "Set Data", "parameters": {"fields": {"a": 1}}},
+                    ],
+                    "connections": [],
+                },
+                trigger="manual",
+                status="success",
+                started_at=now,
+                trace=trace,
+                results={"inputs": {}, "outputs": {"transform": {"main": [{"index": 1}, {"index": 2}]}}},
+            )
+        )
+        db.add(
+            ApiRequestTelemetry(
+                id="req_transaction",
+                execution_id="exec_transaction",
+                node_id="transform",
+                http_method="POST",
+                endpoint_url="https://api.example.test/records",
+                http_status_code=201,
+                request_headers={"Authorization": "Bearer secret"},
+                request_payload={"index": 1},
+                response_payload={"ok": True},
+                created_at=now,
+            )
+        )
+        db.commit()
+
+    body = client.get(
+        "/api/executions/exec_transaction/transaction", headers=headers
+    ).json()["data"]
+    assert body["execution_id"] == "exec_transaction"
+    assert [s["node_id"] for s in body["steps"]] == ["trigger", "transform"]
+
+    transform = body["steps"][1]
+    assert transform["name"] == "Set Data"
+    assert transform["iterations"] == 2
+    assert transform["duration_ms"] == 20
+    assert transform["request_count"] == 1
+    assert transform["parameters"] == {"fields": {"a": 1}}
+    assert transform["outputs"] == {"main": [{"index": 1}, {"index": 2}]}
+    assert transform["requests"][0]["http_status_code"] == 201
+    assert transform["requests"][0]["request_headers"]["Authorization"] == "••••••••"
+
+
+def test_execution_transactions_list_and_detail_metadata(client):
+    owner = register(client, email="txn_list_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_txn_list"), headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import ApiRequestTelemetry, Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        db.add(
+            Execution(
+                id="exec_txn_list",
+                workflow_id="wf_txn_list",
+                user_id=owner["user"]["id"],
+                workflow_version=1,
+                workflow_data={
+                    "id": "wf_txn_list",
+                    "nodes": [
+                        {"id": "transform", "type": "set_data", "name": "Transform Records"},
+                    ],
+                    "connections": [],
+                },
+                trigger="manual",
+                status="success",
+                started_at=now,
+                finished_at=now + timedelta(seconds=3),
+                duration_ms=3000,
+            )
+        )
+        db.flush()
+        db.add(
+            ExecutionStep(
+                id="step_txn_list",
+                execution_id="exec_txn_list",
+                node_id="transform",
+                node_type="set_data",
+                sequence_number=1,
+                status="success",
+                started_at=now,
+                outputs={"main": [{"ok": True}]},
+            )
+        )
+        for index in range(3):
+            db.add(
+                ApiRequestTelemetry(
+                    id=f"req_txn_list_{index}",
+                    execution_id="exec_txn_list",
+                    step_id="step_txn_list",
+                    node_id="transform",
+                    http_method="DELETE",
+                    endpoint_url=f"https://api.example.test/records/{index}",
+                    http_status_code=204,
+                    duration_ms=100 + index,
+                    created_at=now + timedelta(seconds=index),
+                )
+            )
+        db.commit()
+
+    body = client.get(
+        "/api/executions/exec_txn_list/transactions",
+        params={"page": 1, "pageSize": 2},
+        headers=headers,
+    ).json()
+    assert body["meta"]["total"] == 3
+    assert body["meta"]["page"] == 1
+    assert body["meta"]["pageSize"] == 2
+    assert body["meta"]["execution"]["id"] == "exec_txn_list"
+    assert body["meta"]["nodes"][0]["node_id"] == "transform"
+    assert body["meta"]["nodes"][0]["count"] == 3
+    rows = body["data"]
+    assert [row["id"] for row in rows] == ["req_txn_list_0", "req_txn_list_1"]
+    assert rows[0]["transaction_number"] == 1
+    assert rows[0]["node_name"] == "Transform Records"
+    assert rows[0]["status"] == "success"
+
+    page_two = client.get(
+        "/api/executions/exec_txn_list/transactions",
+        params={"page": 2, "pageSize": 2},
+        headers=headers,
+    ).json()["data"]
+    assert [row["id"] for row in page_two] == ["req_txn_list_2"]
+    assert page_two[0]["transaction_number"] == 3
+
+    detail = client.get(
+        "/api/executions/exec_txn_list/requests/req_txn_list_1", headers=headers
+    ).json()["data"]
+    assert detail["node_name"] == "Transform Records"
+    assert detail["step_status"] == "success"
+    assert detail["execution"]["id"] == "exec_txn_list"
