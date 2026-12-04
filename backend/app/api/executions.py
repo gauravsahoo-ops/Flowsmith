@@ -1231,6 +1231,7 @@ def get_execution_transaction(
 
     recent_node_ids = order
     request_counts: dict[str, int] = {}
+    request_rows_by_node: dict[str, list[Any]] = {}
     if recent_node_ids:
         request_counts = {
             nid: int(count)
@@ -1244,21 +1245,27 @@ def get_execution_transaction(
             ).all()
             if nid
         }
+        # One query for every node instead of one query per node. Keep at
+        # most the first 10 captures per node, matching the previous limit.
+        for req in db.scalars(
+            select(ApiRequestTelemetry)
+            .where(
+                ApiRequestTelemetry.execution_id == execution_id,
+                ApiRequestTelemetry.node_id.in_(recent_node_ids),
+            )
+            .order_by(
+                ApiRequestTelemetry.node_id,
+                ApiRequestTelemetry.created_at.asc(),
+            )
+        ).all():
+            bucket = request_rows_by_node.setdefault(req.node_id, [])
+            if len(bucket) < 10:
+                bucket.append(req)
 
     for node_id in recent_node_ids:
         entry = grouped[node_id]
         node_snapshot = nodes.get(node_id) or {}
-        request_rows = list(
-            db.scalars(
-                select(ApiRequestTelemetry)
-                .where(
-                    ApiRequestTelemetry.execution_id == execution_id,
-                    ApiRequestTelemetry.node_id == node_id,
-                )
-                .order_by(ApiRequestTelemetry.created_at.asc())
-                .limit(10)
-            ).all()
-        )
+        request_rows = request_rows_by_node.get(node_id, [])
         entry["request_count"] = request_counts.get(node_id, 0)
         entry["parameters"] = safe(node_snapshot.get("parameters")) if can_edit else None
         entry["inputs"] = safe(result_inputs.get(node_id)) if can_edit else None
