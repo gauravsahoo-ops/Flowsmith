@@ -56,17 +56,25 @@ def _hidden_connector_keys(db: Session, user: User) -> set[str]:
 
 @router.get("")
 def list_connectors(
+    include_aliases: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """List the account's connectors (built-ins plus its generated ones)."""
+    """List the account's connectors (built-ins plus its generated ones).
+
+    Compatibility aliases are hidden by default so the marketplace shows one
+    card per canonical connector. Callers can opt into them explicitly.
+    """
     registry = get_registry()
     hidden = _hidden_connector_keys(db, user)
     definitions = [
         d for d in registry.list_definitions()
         if not is_hidden_in_catalog(d.connector_key)
         and d.connector_key not in hidden
-        and d.metadata.get("implementation") not in ("native_alias", "native_trigger")
+        and (
+            include_aliases
+            or d.metadata.get("implementation") not in ("native_alias", "native_trigger")
+        )
     ]
     return ok(
         [

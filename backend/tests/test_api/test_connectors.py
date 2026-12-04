@@ -108,6 +108,27 @@ def test_node_catalog_hides_internal_entries_and_uses_canonical_names(client):
     assert len(names) == len(set(names))
 
 
+def test_discovery_can_include_compatibility_aliases(client):
+    headers = _setup(client)
+    default = client.get("/api/connectors", headers=headers).json()["data"]
+    with_aliases = client.get(
+        "/api/connectors?include_aliases=true", headers=headers
+    ).json()["data"]
+
+    assert len(with_aliases) > len(default)
+    assert all(
+        c["metadata"].get("implementation") not in ("native_alias", "native_trigger")
+        for c in default
+    )
+    alias_entries = [
+        c for c in with_aliases
+        if c["metadata"].get("implementation") in ("native_alias", "native_trigger")
+    ]
+    assert alias_entries
+    # Deprecated/internal entries stay hidden even with aliases included.
+    assert all(c["connector_key"] != "e2e_test" for c in with_aliases)
+
+
 def test_discovery_returns_populated_connectors(client):
     headers = _setup(client)
     resp = client.get("/api/connectors", headers=headers)

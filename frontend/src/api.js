@@ -595,7 +595,8 @@ export const api = {
   resetBranding: (tenantId) =>
     request('POST', `/branding/reset${tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''}`),
   // Connectors & OpenAPI Importer
-  listConnectors: () => request('GET', '/connectors'),
+  listConnectors: (options = {}) =>
+    request('GET', `/connectors${options.includeAliases ? '?include_aliases=true' : ''}`),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   previewOpenApi: (payload) => request('POST', '/connectors/preview-openapi', payload),
   importOpenApi: (payload) => request('POST', '/connectors/import-openapi', payload),

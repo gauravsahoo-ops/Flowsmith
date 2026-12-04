@@ -35,14 +35,20 @@ export default function IntegrationsPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [fullDetail, setFullDetail] = useState(null)
   const [mainTab, setMainTab] = useState('marketplace')
+  const [includeAliases, setIncludeAliases] = useState(false)
 
   const credentials = useCredentialStore((s) => s.credentials)
   const loadCredentials = useCredentialStore((s) => s.load)
 
   useEffect(() => {
     loadCredentials().catch(() => {})
+  }, [loadCredentials])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
     api
-      .listConnectors()
+      .listConnectors({ includeAliases })
       .then((res) => {
         const list = Array.isArray(res) ? res : (res && res.data) || []
         setConnectors(list)
@@ -51,7 +57,7 @@ export default function IntegrationsPage() {
         setError(err.message || 'Failed to load connectors.')
       })
       .finally(() => setLoading(false))
-  }, [loadCredentials])
+  }, [includeAliases])
 
   useEffect(() => {
     api
@@ -136,7 +142,7 @@ export default function IntegrationsPage() {
 
   useEffect(() => {
     setVisibleLimit(60)
-  }, [category, deferredSearch])
+  }, [category, deferredSearch, includeAliases])
 
   const visibleConnectors = useMemo(
     () => filtered.slice(0, visibleLimit),
@@ -320,6 +326,24 @@ export default function IntegrationsPage() {
             style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: 8 }}
           />
         </div>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            color: 'var(--text-muted)',
+            whiteSpace: 'nowrap',
+          }}
+          title="Compatibility aliases resolve to the same native connector; enable to inspect them."
+        >
+          <input
+            type="checkbox"
+            checked={includeAliases}
+            onChange={(e) => setIncludeAliases(e.target.checked)}
+          />
+          Include compatibility aliases
+        </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
           {CATEGORIES.map((cat) => (
             <button
@@ -383,6 +407,7 @@ export default function IntegrationsPage() {
         >
           {visibleConnectors.map((conn) => {
             const connected = isConnected(conn)
+            const isAlias = ['native_alias', 'native_trigger'].includes(conn.metadata?.implementation)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
             const trigCount = Array.isArray(conn.triggers) ? conn.triggers.length : 0
             return (
@@ -440,6 +465,20 @@ export default function IntegrationsPage() {
                       }}
                     >
                       Connected
+                    </span>
+                  ) : isAlias ? (
+                    <span
+                      title="Compatibility alias: resolves to the same native connector."
+                      style={{
+                        fontSize: '11px',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        background: 'rgba(34, 211, 238, 0.12)',
+                        color: '#67e8f9',
+                        border: '1px solid rgba(34, 211, 238, 0.25)',
+                      }}
+                    >
+                      Alias
                     </span>
                   ) : (
                     <span
@@ -714,7 +753,7 @@ export default function IntegrationsPage() {
           isOpen={openApiModalOpen}
           onClose={() => setOpenApiModalOpen(false)}
           onImportSuccess={() => {
-            api.listConnectors().then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
+            api.listConnectors({ includeAliases }).then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
             api.listNodes().then((nodes) => {
               if (Array.isArray(nodes)) useWorkflowStore.setState({ catalog: nodes })
             }).catch(() => {})
@@ -727,7 +766,7 @@ export default function IntegrationsPage() {
           isOpen={packsModalOpen}
           onClose={() => setPacksModalOpen(false)}
           onInstalled={() => {
-            api.listConnectors().then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
+            api.listConnectors({ includeAliases }).then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
             api.listNodes().then((nodes) => {
               if (Array.isArray(nodes)) useWorkflowStore.setState({ catalog: nodes })
             }).catch(() => {})
