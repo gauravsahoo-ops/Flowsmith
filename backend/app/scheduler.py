@@ -35,7 +35,11 @@ from app.models import ScheduleTrigger, WorkflowRecord
 
 logger = logging.getLogger("scheduler")
 
-TICK_INTERVAL_S = 30
+# Bound scheduler start lag to ~1s (0.5s when second-level triggers exist).
+# The tick itself is cheap (one indexed scan + advisory lock); the previous
+# 30s cadence meant a cron schedule could start almost half a minute late.
+TICK_INTERVAL_S = 1.0
+SECONDS_TICK_INTERVAL_S = 0.5
 CATCH_UP_WINDOW = timedelta(minutes=5)
 # Advisory-lock key for distributed scheduler coordination (audit phase 18).
 # Fits in signed 32-bit range expected by pg_try_advisory_lock(int).
@@ -119,7 +123,9 @@ class Scheduler:
                             "scheduler fired workflow=%s node=%s cron=%s tz=%s",
                             rule.workflow_id, rule.node_id, rule.cron, rule.timezone,
                         )
-                self._cached_tick_s = 2.0 if has_seconds else float(TICK_INTERVAL_S)
+                self._cached_tick_s = (
+                    SECONDS_TICK_INTERVAL_S if has_seconds else float(TICK_INTERVAL_S)
+                )
                 return fired
             finally:
                 db.close()

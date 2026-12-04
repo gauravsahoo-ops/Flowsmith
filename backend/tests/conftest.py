@@ -13,6 +13,9 @@ os.environ["QUEUE_EMBEDDED_CONSUMER"] = "true"
 # Unit/API tests issue many stub HTTP calls; the product's 1s default would
 # make the suite needlessly slow.
 os.environ.setdefault("API_CALL_MIN_INTERVAL_SECONDS", "0")
+# Tests keep outbound pacing off by default; provider-limiter behavior is
+# covered explicitly in tests/test_provider_rate_limit.py.
+os.environ.setdefault("PROVIDER_RATE_LIMIT_ENABLED", "false")
 # Tests exercise the historical self-service registration flow to provision
 # fixtures; the product default (and production) keeps signup disabled.
 os.environ.setdefault("ALLOW_SELF_SERVICE_REGISTRATION", "true")
