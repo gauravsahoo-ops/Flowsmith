@@ -336,7 +336,11 @@ def test_batch19_connectors_are_native_definitions():
             spec_operation = connector.spec.operations[operation_key]
             assert operation.credential_require == connector.spec.key
             assert operation.node_types == [connector.spec.key]
-            assert operation.input_schema["required"] == list(spec_operation.requires)
+            # Self-hosted instance hostnames are required in addition to the
+            # operation inputs.
+            assert operation.input_schema["required"] == list(
+                dict.fromkeys((*connector.spec.extra_required, *spec_operation.requires))
+            )
             assert operation.retryable is spec_operation.retryable
             assert operation.idempotency == spec_operation.idempotency
 
