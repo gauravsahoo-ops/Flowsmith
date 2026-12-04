@@ -99,7 +99,9 @@ class Scheduler:
         try:
             lock_conn, locked = self._try_acquire_lock()
             if not locked:
-                logger.info("scheduler tick skipped: advisory lock not acquired")
+                # With a 1s tick this is expected on every non-owner worker;
+                # keep it out of INFO logs to avoid per-second noise.
+                logger.debug("scheduler tick skipped: advisory lock not acquired")
                 return 0
             db = get_session()
             try:
