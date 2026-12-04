@@ -1895,6 +1895,7 @@ def _cosmos_db_operations() -> dict[str, ConnectorOperationV1]:
                 "max_item_count": {
                     "type": "integer",
                     "title": "Max Item Count",
+                    "default": 100,
                     "minimum": 1,
                     "maximum": 1000,
                 },
@@ -2003,6 +2004,7 @@ def _storage_operations() -> dict[str, ConnectorOperationV1]:
     max_results_property = {
         "type": "integer",
         "title": "Max Results",
+        "default": 100,
         "minimum": 1,
         "maximum": 5000,
     }
