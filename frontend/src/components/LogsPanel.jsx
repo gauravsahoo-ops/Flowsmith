@@ -172,8 +172,15 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
         setMenuOpen(false)
       }
     }
+    function handleKey(e) {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
     window.addEventListener('pointerdown', handleClick, true)
-    return () => window.removeEventListener('pointerdown', handleClick, true)
+    window.addEventListener('keydown', handleKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', handleClick, true)
+      window.removeEventListener('keydown', handleKey, true)
+    }
   }, [menuOpen])
 
   // Auto-scroll to bottom of logs when running

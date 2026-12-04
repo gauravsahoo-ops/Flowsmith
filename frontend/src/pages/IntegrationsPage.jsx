@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useDeferredValue, useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -26,6 +26,8 @@ export default function IntegrationsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
+  const [visibleLimit, setVisibleLimit] = useState(60)
   const [category, setCategory] = useState('all')
   const [selectedConnector, setSelectedConnector] = useState(null)
   const [openApiModalOpen, setOpenApiModalOpen] = useState(false)
@@ -102,23 +104,44 @@ export default function IntegrationsPage() {
     return counts
   }, [connectors])
 
+  // Precompute the searchable text once per connector catalog; the old path
+  // rebuilt and scanned operation arrays on every keystroke.
+  const searchIndex = useMemo(() => {
+    const index = new Map()
+    for (const connector of connectors) {
+      index.set(
+        connector.connector_key,
+        [
+          connector.display_name || '',
+          connector.connector_key || '',
+          connector.description || '',
+          ...(Array.isArray(connector.operations) ? connector.operations : []),
+        ].join(' ').toLowerCase(),
+      )
+    }
+    return index
+  }, [connectors])
+
   const filtered = useMemo(() => {
     let list = connectors
     if (category !== 'all') {
       list = list.filter((c) => matchesCategory(c, category))
     }
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      list = list.filter(
-        (c) =>
-          (c.display_name || '').toLowerCase().includes(q) ||
-          (c.connector_key || '').toLowerCase().includes(q) ||
-          (c.description || '').toLowerCase().includes(q) ||
-          (Array.isArray(c.operations) && c.operations.some((op) => op.toLowerCase().includes(q)))
-      )
+    const q = deferredSearch.trim().toLowerCase()
+    if (q) {
+      list = list.filter((c) => (searchIndex.get(c.connector_key) || '').includes(q))
     }
     return list
-  }, [connectors, category, search])
+  }, [connectors, category, deferredSearch, searchIndex])
+
+  useEffect(() => {
+    setVisibleLimit(60)
+  }, [category, deferredSearch])
+
+  const visibleConnectors = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit],
+  )
 
   const handleSelectConnector = (conn) => {
     setSelectedConnector(conn)
@@ -358,7 +381,7 @@ export default function IntegrationsPage() {
             gap: '1.25rem',
           }}
         >
-          {filtered.map((conn) => {
+          {visibleConnectors.map((conn) => {
             const connected = isConnected(conn)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
             const trigCount = Array.isArray(conn.triggers) ? conn.triggers.length : 0
@@ -482,6 +505,17 @@ export default function IntegrationsPage() {
               </div>
             )
           })}
+        </div>
+      )}
+      {!loading && !error && filtered.length > visibleConnectors.length && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.25rem' }}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setVisibleLimit((value) => value + 60)}
+          >
+            Show more ({filtered.length - visibleConnectors.length})
+          </button>
         </div>
       )}
         </>

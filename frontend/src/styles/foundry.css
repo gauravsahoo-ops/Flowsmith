@@ -1453,6 +1453,8 @@ input.search-input {
   border: 1px solid var(--border-subtle) !important;
   background: var(--panel) !important;
   box-shadow: none !important;
+  content-visibility: auto;
+  contain-intrinsic-size: 250px;
 }
 .integrations-page .connector-card:hover {
   border-color: var(--border-strong) !important;
