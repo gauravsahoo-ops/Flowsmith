@@ -3,8 +3,8 @@ import { useReactFlow } from '@xyflow/react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useUiStore } from '../stores/uiStore'
 import { startNodeDrag } from '../utils/drag'
-import { fuzzyScore } from '../utils/fuzzy'
 import { nodeSearchText } from '../utils/nodeSearch'
+import { rankNodeSearch } from '../utils/nodeSearchRank'
 import SalesforceBrowser from './SalesforceBrowser'
 import SubWorkflowBrowser from './SubWorkflowBrowser'
 import Input from './shared/Input'
@@ -197,6 +197,9 @@ function Sidebar({ onOpenCredentials }) {
 
   const groups = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase()
+    // Search uses the ranked result list below; category grouping is only
+    // needed while browsing.
+    if (q) return {}
     const matches = catalog.filter((node) => {
       if (node.type === 'loop') return false
       if (!q && selectedCategory === 'Connectors') {
@@ -240,7 +243,12 @@ function Sidebar({ onOpenCredentials }) {
     fitView({ nodes: [{ id: target.id }], duration: 350, maxZoom: 1.4, padding: 6 })
   }
 
-  const searching = Boolean(query.trim())
+  const searching = Boolean(deferredQuery.trim())
+
+  const searchResults = useMemo(
+    () => rankNodeSearch(deferredQuery, catalog, searchIndex),
+    [catalog, deferredQuery, searchIndex],
+  )
 
 
   const flowPopularTypes = new Set(['filter', 'if_condition', 'if', 'loop_over_items', 'split_out', 'split', 'merge'])
@@ -607,13 +615,38 @@ function Sidebar({ onOpenCredentials }) {
         </div>
       )}
 
-      {searching && !Object.keys(groups).length && !connectorNodes.length && (
+      {searching && searchResults.length === 0 && (
         <p className="hint" style={{ padding: '8px 4px' }}>
           No nodes match "{query}". Try the command palette (Ctrl+K).
         </p>
       )}
 
-      {(selectedCategory || query.trim()) &&
+      {searching && searchResults.length > 0 && (
+        <div className="node-group">
+          <h3 style={{ margin: '0 0 6px' }}>Results ({searchResults.length})</h3>
+          {searchResults.slice(0, visibleLimit).map((node) => (
+            <PaletteRow
+              key={node.type}
+              node={node}
+              onCanvasCount={countsByType.get(node.type) || 0}
+              onJump={jumpToType}
+              onClick={() => handlePaletteClick(node)}
+            />
+          ))}
+          {searchResults.length > visibleLimit && (
+            <button
+              type="button"
+              className="ghost small"
+              style={{ marginTop: 8, width: '100%' }}
+              onClick={() => setVisibleLimit((value) => value + 80)}
+            >
+              Show more ({searchResults.length - visibleLimit})
+            </button>
+          )}
+        </div>
+      )}
+
+      {!searching && selectedCategory &&
         Object.entries(groups).map(([category, list]) => {
           if (category === 'Flow') {
             const triggerTypes = new Set(['execute_workflow_trigger', 'sub_workflow_trigger', 'when_executed_by_another_workflow'])
