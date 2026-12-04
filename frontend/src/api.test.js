@@ -155,6 +155,17 @@ describe('api.listWorkflows', () => {
       expect.objectContaining({ method: 'GET' }),
     )
   })
+
+  it('requests later pages with envelope metadata', async () => {
+    mockFetchSuccess([{ id: 'wf_101' }], { page: 2, pageSize: 100, total: 250 })
+    const res = await api.listWorkflowPage({ summary: true, page: 2 })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/workflows?pageSize=100&page=2&summary=true',
+      expect.objectContaining({ method: 'GET' }),
+    )
+    expect(res.meta.total).toBe(250)
+    expect(res.data[0].id).toBe('wf_101')
+  })
 })
 
 describe('api.createWorkflow', () => {

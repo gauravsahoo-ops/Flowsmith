@@ -507,6 +507,7 @@ def _build_and_cache_full_catalog() -> list[dict]:
 
 @router.get("")
 def get_nodes(
+    compact: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -518,6 +519,14 @@ def get_nodes(
     hidden = _hidden_node_types(db, user)
     if hidden:
         nodes = [n for n in nodes if n.get("type") not in hidden]
+    if compact:
+        # `fields` and `operations` account for most of the catalog payload
+        # and are only needed for the node being edited. The editor fetches
+        # them from /nodes/{type}/parameters on demand.
+        nodes = [
+            {k: v for k, v in n.items() if k not in ("fields", "operations")}
+            for n in nodes
+        ]
     return ok(nodes)
 
 

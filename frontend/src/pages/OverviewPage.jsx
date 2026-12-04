@@ -222,6 +222,7 @@ function ExecutionTable({ executions, loading, onOpen }) {
 export default function OverviewPage() {
   const navigate = useNavigate()
   const [workflows, setWorkflows] = useState([])
+  const [workflowStats, setWorkflowStats] = useState(null)
   const [executions, setExecutions] = useState([])
   const [credentials, setCredentials] = useState([])
   const [templates, setTemplates] = useState([])
@@ -235,16 +236,20 @@ export default function OverviewPage() {
     let alive = true
     setLoading(true)
     Promise.allSettled([
-      api.listWorkflows({ summary: true }),
+      api.listWorkflows({ summary: true, pageSize: 8 }),
       api.listExecutions({ pageSize: 10 }).then((result) => result.data || result),
       api.listCredentials().catch(() => []),
       api.listTemplates().catch(() => []),
       api.listDataTables({ pageSize: 100 }).then((result) => result.data || []).catch(() => []),
       api.getHealth().catch(() => null),
       api.getConnectorStats().catch(() => null),
-    ]).then(([wf, ex, cr, tp, dt, hl, cn]) => {
+      api.getWorkflowStats().catch(() => null),
+    ]).then(([wf, ex, cr, tp, dt, hl, cn, ws]) => {
       if (!alive) return
       if (wf.status === 'fulfilled') setWorkflows(Array.isArray(wf.value) ? wf.value : [])
+      if (ws.status === 'fulfilled' && ws.value && typeof ws.value === 'object') {
+        setWorkflowStats(ws.value)
+      }
       if (ex.status === 'fulfilled') {
         const data = ex.value?.data ?? ex.value
         setExecutions(Array.isArray(data) ? data : [])
@@ -279,7 +284,8 @@ export default function OverviewPage() {
     return () => clearInterval(timer)
   }, [executions])
 
-  const activeCount = workflows.filter((workflow) => workflow.active).length
+  const workflowTotal = workflowStats?.total ?? workflows.length
+  const activeCount = workflowStats?.active ?? workflows.filter((workflow) => workflow.active).length
   const failedRecent = executions.filter((execution) => execution.status === 'failed').length
   const successRate = executions.length
     ? Math.round(((executions.length - failedRecent) / executions.length) * 100)
@@ -323,7 +329,7 @@ export default function OverviewPage() {
           icon="workflows"
           label="Active workflows"
           value={loading ? '—' : activeCount}
-          meta={loading ? 'Loading workspace' : `${workflows.length} total workflows`}
+          meta={loading ? 'Loading workspace' : `${workflowTotal} total workflows`}
         />
         <KpiCard
           icon="executions"

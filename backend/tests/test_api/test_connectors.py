@@ -139,6 +139,22 @@ def test_node_stats_are_lightweight(client):
     assert stats["total"] == len(client.get("/api/nodes", headers=headers).json()["data"])
 
 
+def test_node_catalog_compact_omits_per_node_editor_metadata(client):
+    headers = _setup(client)
+    full = client.get("/api/nodes", headers=headers).json()["data"]
+    compact = client.get("/api/nodes?compact=true", headers=headers).json()["data"]
+
+    assert len(compact) == len(full)
+    assert all("parameters_schema" in node for node in compact)
+    assert all("fields" not in node and "operations" not in node for node in compact)
+
+    params = client.get(
+        "/api/nodes/http_request/parameters", headers=headers
+    ).json()["data"]
+    assert "fields" in params
+    assert "operations" in params
+
+
 def test_connector_options_and_stats_are_lightweight(client):
     headers = _setup(client)
     full = client.get("/api/connectors", headers=headers).json()["data"]

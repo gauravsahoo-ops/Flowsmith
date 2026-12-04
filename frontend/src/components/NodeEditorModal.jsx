@@ -122,6 +122,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [closing, setClosing] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [fullMetaState, setFullMetaState] = useState({ type: null, data: null })
   const modalRef = useRef(null)
   const previousFocusRef = useRef(null)
   const prevParamsRef = useRef(null)
@@ -131,9 +132,30 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
 
   const flowNode = nodes.find((n) => n.id === selectedId)
   const node = flowNode?.data?.node
-  const meta = useMemo(
+  const catalogMeta = useMemo(
     () => (node ? catalog.find((n) => n.type === node.type) : null),
     [catalog, node],
+  )
+  // The editor catalog is compact: fields/operations are fetched only for
+  // the node being edited instead of shipping them for all 487 node types.
+  const needsFullMeta = Boolean(
+    node && catalogMeta && !Array.isArray(catalogMeta.fields) && !catalogMeta.operations
+  )
+  useEffect(() => {
+    if (!node?.type || !needsFullMeta) return undefined
+    let active = true
+    api
+      .getNodeParameters(node.type)
+      .then((data) => {
+        if (active && data) setFullMetaState({ type: node.type, data })
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [node?.type, needsFullMeta])
+  const fullMeta = fullMetaState.type === node?.type ? fullMetaState.data : null
+  const meta = useMemo(
+    () => (fullMeta ? { ...catalogMeta, ...fullMeta } : catalogMeta),
+    [catalogMeta, fullMeta],
   )
   const schema = meta?.parameters_schema
   const credTypes = meta?.credential_types || []

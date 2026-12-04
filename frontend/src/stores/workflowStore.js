@@ -138,7 +138,7 @@ export const useWorkflowStore = create((set, get) => ({
     const loadSeqAtStart = loadSeq
     initPromise = (async () => {
       try {
-        const catalog = await api.listNodes()
+        const catalog = await api.listNodes({ compact: true })
         set({
           catalog,
           catalogIndex: new Map(catalog.map((n) => [n.type, n])),

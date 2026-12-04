@@ -110,6 +110,19 @@ def test_list_workflows_summary_omits_graph(client):
     assert rows["wf_sum_0"]["pinned"] is False
 
 
+def test_workflow_stats_reports_all_rows(client):
+    headers = _setup(client)
+    for i in range(3):
+        wf = make_workflow(workflow_id=f"wf_stats_{i}", name=f"Stats {i}")
+        assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+    assert client.patch(
+        "/api/workflows/wf_stats_1/active", json={"active": True}, headers=headers
+    ).status_code == 200
+
+    stats = client.get("/api/workflows/stats", headers=headers).json()["data"]
+    assert stats == {"total": 3, "active": 1}
+
+
 def test_update_bumps_version(client):
     headers = _setup(client)
     client.post("/api/workflows", json=make_workflow(), headers=headers)

@@ -227,6 +227,8 @@ export default function WorkflowsPage() {
   const [sortBy, setSortBy] = useState('updated') // updated | name | created
   const [filterActive, setFilterActive] = useState('all') // all | pinned | active | inactive
   const [visibleLimit, setVisibleLimit] = useState(WORKFLOW_RENDER_PAGE)
+  const [total, setTotal] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [importError, setImportError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -241,6 +243,8 @@ export default function WorkflowsPage() {
   })
   const fileRef = useRef(null)
   const createRef = useRef(null)
+  const nextPageRef = useRef(2)
+  const loadingMoreRef = useRef(false)
 
   const isWfPinned = useCallback((w) => {
     return Boolean(pinnedIds.has(w.id) || w.pinned || w.settings?.pinned)
@@ -268,9 +272,15 @@ export default function WorkflowsPage() {
   const load = async () => {
     setLoading(true); setError(null)
     try {
-      const data = await api.listWorkflows({ summary: true })
-      const list = Array.isArray(data) ? data : []
+      const res = await api.listWorkflowPage({
+        summary: true,
+        page: 1,
+        pageSize: WORKFLOW_RENDER_PAGE,
+      })
+      const list = Array.isArray(res?.data) ? res.data : []
       setWorkflows(list)
+      setTotal(res?.meta?.total ?? list.length)
+      nextPageRef.current = 2
       // Server pin state is authoritative for every workflow it returned —
       // an add-only union would make an unpin (here or on another device)
       // silently revert on reload. Local entries survive only for workflows
@@ -337,6 +347,37 @@ export default function WorkflowsPage() {
     [filtered, visibleLimit],
   )
 
+  async function loadMoreWorkflows() {
+    if (loadingMoreRef.current || workflows.length >= total) return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const page = nextPageRef.current
+      const res = await api.listWorkflowPage({
+        summary: true,
+        page,
+        pageSize: WORKFLOW_RENDER_PAGE,
+      })
+      const next = Array.isArray(res?.data) ? res.data : []
+      nextPageRef.current = page + 1
+      setWorkflows((prev) => {
+        const seen = new Set(prev.map((item) => item.id))
+        return [...prev, ...next.filter((item) => !seen.has(item.id))]
+      })
+      setTotal(next.length === 0 ? workflows.length : (res?.meta?.total ?? total))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }
+
+  function handleShowMore() {
+    setVisibleLimit((value) => value + WORKFLOW_RENDER_PAGE)
+    if (workflows.length < total) loadMoreWorkflows()
+  }
+
   async function handleCreateBlank() {
     setBusy(true)
     try {
@@ -344,6 +385,7 @@ export default function WorkflowsPage() {
       const wf = await api.createWorkflow({ id, name: 'My Workflow', nodes: [], connections: [], settings: {} })
       // The editor is about to open; don't pay a full list refetch first.
       setWorkflows((prev) => [wf, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${wf.id}`)
     } catch (e) { setError(e.message) }
     finally { setBusy(false); setCreateOpen(false) }
@@ -356,6 +398,7 @@ export default function WorkflowsPage() {
       const doc = JSON.parse(await file.text())
       const imported = await api.importWorkflow(doc)
       setWorkflows((prev) => [imported, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${imported.id}`)
     } catch (e) { setImportError(e.message) }
   }
@@ -383,6 +426,7 @@ export default function WorkflowsPage() {
         }
       }
       setWorkflows((prev) => [duplicated, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${duplicated.id}`)
     } catch (e) { setError(e.message) }
   }
@@ -391,6 +435,7 @@ export default function WorkflowsPage() {
     try {
       await useWorkflowStore.getState().deleteWorkflow(wf.id)
       setWorkflows((prev) => prev.filter((item) => item.id !== wf.id))
+      setTotal((value) => Math.max(0, value - 1))
       setDeleteTarget(null)
     } catch (e) { setError(e.message) }
   }
@@ -567,15 +612,25 @@ export default function WorkflowsPage() {
           </div>
           <div className="hint" style={{ marginTop: 12, padding: '0 4px', fontSize: 13, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span>
-              Showing {visibleWorkflows.length} of {filtered.length} workflow{filtered.length !== 1 ? 's' : ''} · {workflows.length} total
+              Showing {visibleWorkflows.length} of {filtered.length} workflow{filtered.length !== 1 ? 's' : ''} · {workflows.length} of {total || workflows.length} total
             </span>
             {filtered.length > visibleWorkflows.length && (
               <button
                 type="button"
                 className="ghost small"
-                onClick={() => setVisibleLimit((value) => value + WORKFLOW_RENDER_PAGE)}
+                onClick={handleShowMore}
               >
                 Show more
+              </button>
+            )}
+            {workflows.length < total && (
+              <button
+                type="button"
+                className="ghost small"
+                onClick={loadMoreWorkflows}
+                disabled={loadingMore}
+              >
+                {loadingMore ? 'Loading…' : `Load more (${total - workflows.length} remaining)`}
               </button>
             )}
           </div>

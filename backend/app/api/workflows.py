@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("workflows")
@@ -314,6 +314,28 @@ def list_workflows(
         [_to_dict(r, perms.get(r.id, "view")) for r in recs],
         {"page": page, "pageSize": size, "total": total},
     )
+
+
+@router.get("/stats")
+def workflow_stats(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Accurate totals without loading the workflow list page."""
+    ids = accessible_ids(db, user)
+    if not ids:
+        return ok({"total": 0, "active": 0})
+    total = db.scalar(
+        select(func.count())
+        .select_from(WorkflowRecord)
+        .where(WorkflowRecord.id.in_(ids))
+    ) or 0
+    active = db.scalar(
+        select(func.count())
+        .select_from(WorkflowRecord)
+        .where(WorkflowRecord.id.in_(ids), WorkflowRecord.active.is_(True))
+    ) or 0
+    return ok({"total": int(total), "active": int(active)})
 
 
 @router.get("/{workflow_id}/export")
