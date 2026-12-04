@@ -258,18 +258,57 @@ def _to_dict(rec: WorkflowRecord, permission: str) -> dict[str, Any]:
     }
 
 
+def _to_summary(row: Any, permission: str) -> dict[str, Any]:
+    """List-row projection: metadata only, without the workflow graph.
+
+    Returning every workflow's full nodes/edges for each row made the list
+    endpoint scale with total graph size. The editor still fetches the full
+    document from ``GET /api/workflows/{id}``.
+    """
+    data = getattr(row, "data", None)
+    if isinstance(data, dict):
+        pinned = bool((data.get("settings") or {}).get("pinned", False))
+        nodes = data.get("nodes")
+        node_count = len(nodes) if isinstance(nodes, list) else 0
+        name = data.get("name", row.name)
+    else:
+        pinned = bool(getattr(row, "pinned", False))
+        node_count = int(getattr(row, "node_count", 0) or 0)
+        name = row.name
+    return {
+        "id": row.id,
+        "name": name,
+        "version": row.version,
+        "active": row.active,
+        "pinned": pinned,
+        "permission": permission,
+        "node_count": node_count,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
 @router.get("")
 def list_workflows(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     page: int = 1,
     pageSize: int = 50,
+    summary: bool = False,
 ) -> dict:
     page, size = page_params(page=page, pageSize=pageSize)
     ids = accessible_ids(db, user)
     if not ids:
         return ok([], {"page": page, "pageSize": size, "total": 0})
-    recs, total = WorkflowRepository(db).list_page(ids, page=page, page_size=size)
+    repo = WorkflowRepository(db)
+    if summary:
+        rows, total = repo.list_summary_page(ids, page=page, page_size=size)
+        perms = batch_permissions(db, {r.id for r in rows}, user)
+        return ok(
+            [_to_summary(r, perms.get(r.id, "view")) for r in rows],
+            {"page": page, "pageSize": size, "total": total},
+        )
+    recs, total = repo.list_page(ids, page=page, page_size=size)
     perms = batch_permissions(db, {r.id for r in recs}, user)
     return ok(
         [_to_dict(r, perms.get(r.id, "view")) for r in recs],

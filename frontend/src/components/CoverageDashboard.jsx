@@ -11,6 +11,8 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
   const [loading, setLoading] = useState(initialLoading)
   const [activeTab, setActiveTab] = useState('overview')
   const [certFilter, setCertFilter] = useState('all')
+  const [certLimit, setCertLimit] = useState(80)
+  const [canonicalLimit, setCanonicalLimit] = useState(80)
 
   useEffect(() => {
     Promise.all([
@@ -67,6 +69,8 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
     if (certFilter === 'all') return true
     return (c.certification || '').toLowerCase() === certFilter.toLowerCase()
   })
+  const visibleCerts = filteredCerts.slice(0, certLimit)
+  const visibleCanonical = canonicalNodes.slice(0, canonicalLimit)
 
   return (
     <div className="coverage-dashboard" style={{ marginTop: '1rem' }}>
@@ -313,7 +317,7 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
                 </tr>
               </thead>
               <tbody>
-                {filteredCerts.map((c) => {
+                {visibleCerts.map((c) => {
                   const cert = (c.certification || 'MOCK_VALIDATED').toUpperCase()
                   const isLive = cert === 'LIVE_API_VALIDATED'
                   const isContract = cert === 'CONTRACT_VALIDATED'
@@ -417,6 +421,16 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
                 })}
               </tbody>
             </table>
+            {filteredCerts.length > visibleCerts.length && (
+              <button
+                type="button"
+                className="ghost small"
+                style={{ marginTop: 12 }}
+                onClick={() => setCertLimit((value) => value + 80)}
+              >
+                Show more ({filteredCerts.length - visibleCerts.length})
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -441,7 +455,7 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
                 </tr>
               </thead>
               <tbody>
-                {canonicalNodes.map((n) => (
+                {visibleCanonical.map((n) => (
                   <tr key={n.id || n.slug} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                     <td style={{ padding: '0.75rem 0.5rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <NodeIcon name={n.slug} size={18} />
@@ -461,6 +475,16 @@ export default function CoverageDashboard({ initialLoading = true, connectorStat
                 ))}
               </tbody>
             </table>
+            {canonicalNodes.length > visibleCanonical.length && (
+              <button
+                type="button"
+                className="ghost small"
+                style={{ marginTop: 12 }}
+                onClick={() => setCanonicalLimit((value) => value + 80)}
+              >
+                Show more ({canonicalNodes.length - visibleCanonical.length})
+              </button>
+            )}
           </div>
         </div>
       )}

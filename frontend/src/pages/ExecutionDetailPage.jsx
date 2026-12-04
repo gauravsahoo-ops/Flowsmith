@@ -49,6 +49,7 @@ export default function ExecutionDetailPage() {
   const [tab, setTab] = useState(initialTab)
   const [selected, setSelected] = useState(targetNodeId || null)
   const [copiedId, setCopiedId] = useState(false)
+  const [stepLimit, setStepLimit] = useState(150)
 
   // AI explanation state
   const [explain, setExplain] = useState(null)
@@ -76,6 +77,7 @@ export default function ExecutionDetailPage() {
 
   useEffect(() => {
     setRequestsPage(1)
+    setStepLimit(150)
     targetRequestFocusRef.current = Boolean(targetRequestId)
   }, [id, targetRequestId])
 
@@ -719,7 +721,7 @@ export default function ExecutionDetailPage() {
           <div className="execution-steps-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr', gap: 16 }}>
             <div className="steps-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {steps.length === 0 && <p className="hint">No steps recorded in this run.</p>}
-              {steps.map((s, index) => (
+              {steps.slice(0, stepLimit).map((s, index) => (
                 <button
                   // Loop iterations emit one step per record with the same
                   // node_id; index keeps React keys unique.
@@ -768,6 +770,15 @@ export default function ExecutionDetailPage() {
                   </div>
                 </button>
               ))}
+              {steps.length > stepLimit && (
+                <button
+                  type="button"
+                  className="ghost small"
+                  onClick={() => setStepLimit((value) => value + 150)}
+                >
+                  Show more ({steps.length - stepLimit})
+                </button>
+              )}
             </div>
 
             {selectedStep ? (

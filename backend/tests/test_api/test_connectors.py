@@ -129,6 +129,33 @@ def test_discovery_can_include_compatibility_aliases(client):
     assert all(c["connector_key"] != "e2e_test" for c in with_aliases)
 
 
+def test_connector_options_and_stats_are_lightweight(client):
+    headers = _setup(client)
+    full = client.get("/api/connectors", headers=headers).json()["data"]
+    options = client.get("/api/connectors/options", headers=headers).json()["data"]
+    stats = client.get("/api/connectors/stats", headers=headers).json()["data"]
+
+    assert len(options) == len(full)
+    assert len(options[0]) == 4
+    assert "operations" not in options[0]
+    assert stats["total"] == len(full)
+    assert (
+        stats["native"]
+        + stats["nativeAliases"]
+        + stats["generated"]
+        + stats["catalogOnly"]
+    ) == stats["total"]
+
+    alias_stats = client.get(
+        "/api/connectors/stats?include_aliases=true", headers=headers
+    ).json()["data"]
+    alias_options = client.get(
+        "/api/connectors/options?include_aliases=true", headers=headers
+    ).json()["data"]
+    assert alias_stats["total"] == len(alias_options)
+    assert alias_stats["nativeAliases"] > stats["nativeAliases"]
+
+
 def test_discovery_returns_populated_connectors(client):
     headers = _setup(client)
     resp = client.get("/api/connectors", headers=headers)

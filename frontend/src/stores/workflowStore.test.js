@@ -364,6 +364,19 @@ describe('load / refresh', () => {
     expect(state.savedAt).not.toBeNull()
   })
 
+  it('can initialize only the catalog for non-editor routes', async () => {
+    mockApi.listNodes.mockResolvedValue([{ type: 'set', display_name: 'Set' }])
+    mockApi.listWorkflows.mockResolvedValue([])
+    useWorkflowStore.setState({ loading: true, workflow: null })
+
+    await useWorkflowStore.getState().init(null, false)
+
+    expect(mockApi.listNodes).toHaveBeenCalled()
+    expect(mockApi.listWorkflows).not.toHaveBeenCalled()
+    expect(mockApi.getWorkflow).not.toHaveBeenCalled()
+    expect(useWorkflowStore.getState().loading).toBe(false)
+  })
+
   it('does not auto-load the first workflow when the route supplies a workflow id', async () => {
     const first = { id: 'wf_first', name: 'First', version: 1, nodes: [], connections: [], settings: {} }
     mockApi.listNodes.mockResolvedValue([])

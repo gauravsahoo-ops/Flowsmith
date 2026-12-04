@@ -268,7 +268,7 @@ export default function WorkflowsPage() {
   const load = async () => {
     setLoading(true); setError(null)
     try {
-      const data = await api.listWorkflows()
+      const data = await api.listWorkflows({ summary: true })
       const list = Array.isArray(data) ? data : []
       setWorkflows(list)
       // Server pin state is authoritative for every workflow it returned —

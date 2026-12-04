@@ -32,9 +32,20 @@ export default function NotificationBell() {
   }
 
   useEffect(() => {
-    loadStats()
-    const timer = setInterval(loadStats, 30000)
-    return () => clearInterval(timer)
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      loadStats()
+    }
+    tick()
+    const timer = setInterval(tick, 30000)
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) loadStats()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [])
 
   useEffect(() => {

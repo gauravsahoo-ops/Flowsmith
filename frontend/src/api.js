@@ -61,6 +61,23 @@ async function request(method, path, body, opts) {
   return data
 }
 
+// Share identical concurrent catalog reads (shell boot + page mount + global
+// search often ask for the same data at once). Keyed by token so sessions
+// can never observe each other's responses.
+const inflightReads = new Map()
+function dedupeRead(path, run) {
+  const key = `${getToken() || 'anon'}:${path}`
+  const pending = inflightReads.get(key)
+  if (pending) return pending
+  const promise = run()
+  inflightReads.set(key, promise)
+  const clear = () => {
+    if (inflightReads.get(key) === promise) inflightReads.delete(key)
+  }
+  promise.then(clear, clear)
+  return promise
+}
+
 // Fetch a stored binary file with header auth. Tokens never go in URLs
 // (URLs leak via history/logs/Referer); the Authorization header does not.
 async function fetchFileBlob(fileId, kind = 'view') {
@@ -212,7 +229,8 @@ export const api = {
   forgotPassword: (email) => request('POST', '/auth/forgot-password', { email }),
   resetPassword: (token, newPassword) =>
     request('POST', '/auth/reset-password', { token, new_password: newPassword }),
-  listWorkflows: () => request('GET', '/workflows?pageSize=100'),
+  listWorkflows: (options = {}) =>
+    request('GET', `/workflows?pageSize=100${options.summary ? '&summary=true' : ''}`),
   createWorkflow: (wf) => request('POST', '/workflows', wf),
   getWorkflow: (id) => request('GET', `/workflows/${id}`),
   expressionContext: (workflowId) => request('GET', `/workflows/${workflowId}/expression-context`),
@@ -393,7 +411,7 @@ export const api = {
     const suffix = q.size ? `?${q.toString()}` : ''
     return requestEnvelope('GET', `/executions/universal-search${suffix}`, undefined, opts)
   },
-  listNodes: () => request('GET', '/nodes'),
+  listNodes: () => dedupeRead('/nodes', () => request('GET', '/nodes')),
   listCredentials: () => request('GET', '/credentials'),
   listCredentialTypes: () => request('GET', '/credentials/types'),
   listCredentialProviders: () => request('GET', '/credentials/providers'),
@@ -595,8 +613,14 @@ export const api = {
   resetBranding: (tenantId) =>
     request('POST', `/branding/reset${tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''}`),
   // Connectors & OpenAPI Importer
-  listConnectors: (options = {}) =>
-    request('GET', `/connectors${options.includeAliases ? '?include_aliases=true' : ''}`),
+  listConnectors: (options = {}) => {
+    const path = `/connectors${options.includeAliases ? '?include_aliases=true' : ''}`
+    return dedupeRead(path, () => request('GET', path))
+  },
+  listConnectorOptions: () =>
+    dedupeRead('/connectors/options', () => request('GET', '/connectors/options')),
+  getConnectorStats: () =>
+    dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   previewOpenApi: (payload) => request('POST', '/connectors/preview-openapi', payload),
   importOpenApi: (payload) => request('POST', '/connectors/import-openapi', payload),

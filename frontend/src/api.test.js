@@ -146,6 +146,15 @@ describe('api.listWorkflows', () => {
     await api.listWorkflows()
     expect(fetchMock).toHaveBeenCalledWith('/api/workflows?pageSize=100', expect.objectContaining({ method: 'GET' }))
   })
+
+  it('requests summary rows when asked', async () => {
+    mockFetchSuccess([])
+    await api.listWorkflows({ summary: true })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/workflows?pageSize=100&summary=true',
+      expect.objectContaining({ method: 'GET' }),
+    )
+  })
 })
 
 describe('api.createWorkflow', () => {

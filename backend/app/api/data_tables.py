@@ -191,9 +191,19 @@ def _validate_row_data(table_columns: list[DataTableColumn], data: dict, partial
     return cleaned
 
 
-def _table_to_dict(tbl: DataTable, db: Session, include_rows: bool = False) -> dict:
-    cols = db.scalars(select(DataTableColumn).where(DataTableColumn.table_id == tbl.id).order_by(DataTableColumn.position)).all()
-    row_count = db.scalar(select(func.count()).select_from(DataTableRow).where(DataTableRow.table_id == tbl.id)) or 0
+def _table_to_dict(
+    tbl: DataTable,
+    db: Session,
+    include_rows: bool = False,
+    *,
+    columns: list | None = None,
+    row_count: int | None = None,
+) -> dict:
+    cols = columns
+    if cols is None:
+        cols = db.scalars(select(DataTableColumn).where(DataTableColumn.table_id == tbl.id).order_by(DataTableColumn.position)).all()
+    if row_count is None:
+        row_count = db.scalar(select(func.count()).select_from(DataTableRow).where(DataTableRow.table_id == tbl.id)) or 0
     d = {
         "id": tbl.id,
         "name": tbl.name,
@@ -362,10 +372,34 @@ def list_tables(
     total = db.scalar(count_q) or 0
     page, size = page, min(pageSize, 100)
     rows = db.scalars(q.order_by(DataTable.updated_at.desc()).offset((page - 1) * size).limit(size)).all()
-    data = []
-    for tbl in rows:
-        d = _table_to_dict(tbl, db)
-        data.append(d)
+    # Batch columns and row counts: the old serializer ran two queries per
+    # table, so a 50-table page issued 100 extra round trips.
+    ids = [tbl.id for tbl in rows]
+    columns_by_table: dict[str, list] = {}
+    counts_by_table: dict[str, int] = {}
+    if ids:
+        for col in db.scalars(
+            select(DataTableColumn)
+            .where(DataTableColumn.table_id.in_(ids))
+            .order_by(DataTableColumn.table_id, DataTableColumn.position)
+        ).all():
+            columns_by_table.setdefault(col.table_id, []).append(col)
+        counts_by_table = dict(
+            db.execute(
+                select(DataTableRow.table_id, func.count(DataTableRow.id))
+                .where(DataTableRow.table_id.in_(ids))
+                .group_by(DataTableRow.table_id)
+            ).all()
+        )
+    data = [
+        _table_to_dict(
+            tbl,
+            db,
+            columns=columns_by_table.get(tbl.id, []),
+            row_count=counts_by_table.get(tbl.id, 0),
+        )
+        for tbl in rows
+    ]
     return ok(data, {"page": page, "pageSize": size, "total": total})
 
 
