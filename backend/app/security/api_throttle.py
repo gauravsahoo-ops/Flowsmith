@@ -208,16 +208,6 @@ async def _wait_for_token(state: _ProviderState) -> None:
         await asyncio.sleep(max(0.001, (1.0 - state.tokens) / state.rate))
 
 
-class _ProviderLease:
-    __slots__ = ("_semaphore",)
-
-    def __init__(self, semaphore: asyncio.Semaphore) -> None:
-        self._semaphore = semaphore
-
-    def release(self) -> None:
-        self._semaphore.release()
-
-
 @asynccontextmanager
 async def api_slot(provider: str | None = None) -> AsyncIterator[None]:
     """Acquire pacing for one outbound call.
