@@ -84,6 +84,23 @@ describe('validateField', () => {
     expect(validateField(base({ type: 'boolean' }), false)).toBeNull()
     expect(validateField(base({ type: 'boolean', required: true }), false)).toBeNull()
   })
+
+  it('validates JSON text and allows expressions', () => {
+    expect(validateField(base({ type: 'json', title: 'Body' }), '{"a":1}')).toBeNull()
+    expect(validateField(base({ type: 'json', title: 'Body' }), 'not json')).toBe(
+      'Body must be valid JSON.',
+    )
+    expect(validateField(base({ type: 'json', title: 'Body' }), '{{ $json.body }}')).toBeNull()
+  })
+
+  it('validates the displayed default for required fields', () => {
+    expect(validateField(base({ required: true, default: 'Account' }), undefined)).toBeNull()
+    expect(validateField(base({ required: true, default: '' }), undefined)).toBe('X is required.')
+  })
+
+  it('does not apply literal pattern/length rules to expressions', () => {
+    expect(validateField(base({ pattern: '^SELECT', min_length: 20 }), '{{ $json.sql }}')).toBeNull()
+  })
 })
 
 describe('isFieldVisible', () => {

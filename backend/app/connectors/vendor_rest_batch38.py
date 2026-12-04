@@ -622,7 +622,7 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
             input_schema={
                 "type": "object",
                 "properties": {"params": {"type": "object"}, "body": {"type": "object"}},
-                "required": list(op.requires),
+                "required": list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires))),
             },
             output_schema={"type": "object"},
             credential_require=credential_require,

@@ -619,3 +619,10 @@ class TestConnectorCatalogParameters:
                     elif field.type == "json" and not isinstance(field.default, (dict, list)):
                         problems.append(f"{where}: bad json default")
         assert not problems, f"Connector parameter contract problems: {problems[:30]}"
+
+    def test_engine_passes_selected_operation_to_connectors(self):
+        from app.engine.executor import _connector_operation_key
+
+        assert _connector_operation_key({"operation": "get_person"}) == "get_person"
+        assert _connector_operation_key({}) == "execute"
+        assert _connector_operation_key(None) == "execute"

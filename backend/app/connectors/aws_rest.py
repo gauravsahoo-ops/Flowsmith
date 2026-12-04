@@ -494,7 +494,11 @@ def _definition(spec: AwsSpec) -> ConnectorDefinitionV1:
                 "type": "object",
                 "properties": {
                     "params": {"type": "object"},
-                    "body": {},
+                    "body": {
+                        "type": "object",
+                        "title": "Request body",
+                        "description": "JSON request body for this AWS API operation.",
+                    },
                 },
                 "required": list(op.requires),
             },
