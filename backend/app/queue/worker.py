@@ -292,6 +292,21 @@ class QueueWorker:
         logger.info("worker: stopping cleanly")
 
 
+async def consume_until_idle(worker: Any) -> int:
+    """Drain immediately-available jobs before the consumer sleeps.
+
+    Returns the number of jobs processed. ``QueueWorker.consume_once``
+    returns False only when the queue is idle, so a busy queue no longer
+    pays one poll interval between consecutive jobs.
+    """
+    processed = 0
+    while True:
+        had_job = await worker.consume_once()
+        if not had_job:
+            return processed
+        processed += 1
+
+
 def ensure_embedded_consumer() -> None:
     """Start the API-process consumer once (spec 13 v1: the API process
     is also a worker unless queue_embedded_consumer is disabled)."""
@@ -315,7 +330,7 @@ def ensure_embedded_consumer() -> None:
         try:
             while True:
                 try:
-                    await worker.consume_once()
+                    await consume_until_idle(worker)
                 except asyncio.CancelledError:
                     break
                 except Exception:
