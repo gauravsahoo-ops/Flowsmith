@@ -122,6 +122,9 @@ export default function WorkflowEditorPage() {
     }
 
     let active = true
+    // SPA navigation may enter the editor without a shell boot. Ensure the
+    // node catalog is available; init is idempotent when already loaded.
+    useWorkflowStore.getState().init(id, false).catch(() => {})
     // Guard unsaved changes before touching the current editor's panels or
     // selection. This also covers returning to the same workflow from the
     // list after leaving it dirty: reloading would silently discard edits.
@@ -220,7 +223,10 @@ export default function WorkflowEditorPage() {
       }
     }
 
-    const timer = setInterval(syncLiveExecution, 2500)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      syncLiveExecution()
+    }, 2500)
     return () => {
       active = false
       clearInterval(timer)

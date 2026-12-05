@@ -114,6 +114,7 @@ def _drain_db_events(db: Session, execution_id: str, after_seq: int) -> tuple[li
             "node_id": row.node_id,
             "status": row.status,
             "error": row.error,
+            **({"step": row.payload} if row.payload is not None else {}),
             **({"timestamp": row.timestamp.isoformat() if row.timestamp else None}),
         }
         for row in rows

@@ -9,6 +9,7 @@ import { useExecutionStore } from '../stores/executionStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useUiStore } from '../stores/uiStore'
 import { NodeIcon } from './NodeIcons'
+import LiveStepStream from './LiveStepStream'
 import { TableView, SchemaView } from './DataViewer'
 import JsonTree from './JsonTree'
 import { findPreviewTruncation, stripPreviewMarkers } from '../utils/preview'
@@ -37,7 +38,7 @@ function fmtDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
-const MAX_VISIBLE_LOG_ROWS = 1500
+const MAX_VISIBLE_LOG_ROWS = 250
 
 function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   const handleOpenConsole = onOpenConsole || onOpenDebugger
@@ -171,8 +172,15 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
         setMenuOpen(false)
       }
     }
+    function handleKey(e) {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
     window.addEventListener('pointerdown', handleClick, true)
-    return () => window.removeEventListener('pointerdown', handleClick, true)
+    window.addEventListener('keydown', handleKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', handleClick, true)
+      window.removeEventListener('keydown', handleKey, true)
+    }
   }, [menuOpen])
 
   // Auto-scroll to bottom of logs when running
@@ -229,6 +237,9 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   // input/output payloads. Records inside a connector search/list response
   // are also matched individually and rendered as searchable child rows.
   const logRows = useMemo(() => {
+    // Only the Logs tab needs the row/record model. While the dock is closed
+    // or showing Steps/Input/Output, avoid scanning hundreds of trace steps.
+    if (!open || activeTab !== 'logs') return []
     const q = search.trim()
     return trace.map((step, index) => {
       const node = nodeMap.get(step.node_id) || {}
@@ -248,7 +259,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
         visible: stepMatches || (Boolean(q) && matchingRecords.length > 0),
       }
     })
-  }, [trace, nodeMap, search])
+  }, [open, activeTab, trace, nodeMap, search])
 
   const visibleLogRows = useMemo(
     () => logRows.filter((row) => row.visible).slice(0, visibleLogLimit),
@@ -408,6 +419,20 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
               </svg>
             </span>
             <span className="logs-title">Logs</span>
+            {hasLogs && <span className="logs-count-chip">{trace.length}</span>}
+          </button>
+
+          {/* Live sequential steps with inline input/output */}
+          <button
+            type="button"
+            className={`logs-tab-btn steps ${open && activeTab === 'steps' ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              handleTabClick('steps')
+            }}
+            title="Live step-by-step execution with inputs, outputs and metadata"
+          >
+            <span className="logs-title">Steps</span>
             {hasLogs && <span className="logs-count-chip">{trace.length}</span>}
           </button>
 
@@ -577,7 +602,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       </div>
 
       {/* Sub-toolbar row for the log stream: record/node search + counts */}
-      {open && activeTab === 'logs' && (hasLogs || running) && (
+      {open && (activeTab === 'logs' || activeTab === 'steps') && (hasLogs || running) && (
         <div className="logs-sub-toolbar logs-sub-toolbar--logs">
           <div className="logs-sub-left">
             <div className="logs-search-wrap">
@@ -605,10 +630,12 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
               )}
             </div>
             <span className="logs-item-count" data-testid="logs-search-count">
-              {search.trim()
-                ? `${matchingLogCount} of ${logRows.length} steps`
-                : `${logRows.length} ${logRows.length === 1 ? 'step' : 'steps'}`}
-              {recordRowCount > 0 ? ` · ${recordRowCount} ${recordRowCount === 1 ? 'record' : 'records'}` : ''}
+              {activeTab === 'steps'
+                ? `${trace.length} ${trace.length === 1 ? 'step' : 'steps'}`
+                : search.trim()
+                  ? `${matchingLogCount} of ${logRows.length} steps`
+                  : `${logRows.length} ${logRows.length === 1 ? 'step' : 'steps'}`}
+              {activeTab === 'logs' && recordRowCount > 0 ? ` · ${recordRowCount} ${recordRowCount === 1 ? 'record' : 'records'}` : ''}
             </span>
           </div>
         </div>
@@ -706,7 +733,15 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
       {/* Expanded Logs Body */}
       {open && (
         <div className="logs-body">
-          {activeTab === 'logs' ? (
+          {activeTab === 'steps' ? (
+            /* Live sequential steps: input/output/metadata inline */
+            <LiveStepStream
+              steps={trace}
+              nodeMap={nodeMap}
+              search={search}
+              running={running}
+            />
+          ) : activeTab === 'logs' ? (
             /* Execution logs list */
             !hasLogs && !running ? (
               <div className="logs-empty-state">

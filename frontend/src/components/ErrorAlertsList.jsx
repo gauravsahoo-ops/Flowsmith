@@ -127,7 +127,10 @@ export default function ErrorAlertsList({ highlightedEventId }) {
 
   useEffect(() => {
     fetchEvents()
-    const timer = setInterval(fetchEvents, 20000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      fetchEvents()
+    }, 20000)
     return () => clearInterval(timer)
   }, [fetchEvents])
 

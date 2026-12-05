@@ -372,9 +372,11 @@ export default function ExecutionTransaction({ executionId, search, focusRequest
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
+  const [visibleLimit, setVisibleLimit] = useState(100)
 
   useEffect(() => {
     let active = true
+    setVisibleLimit(100)
     setLoading(true)
     setError(null)
     api
@@ -415,6 +417,16 @@ export default function ExecutionTransaction({ executionId, search, focusRequest
       )
     })
   }, [data, query])
+
+  useEffect(() => {
+    setVisibleLimit(100)
+  }, [query])
+
+  const visibleSteps = useMemo(() => {
+    if (!focusRequest) return filteredSteps.slice(0, visibleLimit)
+    const focusedIndex = filteredSteps.findIndex((step) => step.node_id === focusRequest.node_id)
+    return filteredSteps.slice(0, Math.max(visibleLimit, focusedIndex + 1))
+  }, [filteredSteps, focusRequest, visibleLimit])
 
   if (loading) return <LoadingSkeleton rows={5} />
 
@@ -464,7 +476,7 @@ export default function ExecutionTransaction({ executionId, search, focusRequest
         </div>
       ) : (
         <div className="txn-list">
-          {filteredSteps.map((step) => (
+          {visibleSteps.map((step) => (
             <TransactionCard
               key={step.node_id}
               step={step}
@@ -473,6 +485,15 @@ export default function ExecutionTransaction({ executionId, search, focusRequest
               focusRequest={focusRequest?.node_id === step.node_id ? focusRequest : null}
             />
           ))}
+          {filteredSteps.length > visibleSteps.length && (
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => setVisibleLimit((value) => value + 100)}
+            >
+              Show more ({filteredSteps.length - visibleSteps.length})
+            </button>
+          )}
         </div>
       )}
     </div>

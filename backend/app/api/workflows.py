@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 logger = logging.getLogger("workflows")
@@ -36,7 +36,7 @@ from app.audit import (
 )
 from app.api.access import (
     PERMISSION_VIEW,
-    accessible_ids,
+    accessible_ids_select,
     batch_permissions,
     get_permission,
     get_workflow,
@@ -258,23 +258,80 @@ def _to_dict(rec: WorkflowRecord, permission: str) -> dict[str, Any]:
     }
 
 
+def _to_summary(row: Any, permission: str) -> dict[str, Any]:
+    """List-row projection: metadata only, without the workflow graph.
+
+    Returning every workflow's full nodes/edges for each row made the list
+    endpoint scale with total graph size. The editor still fetches the full
+    document from ``GET /api/workflows/{id}``.
+    """
+    data = getattr(row, "data", None)
+    if isinstance(data, dict):
+        pinned = bool((data.get("settings") or {}).get("pinned", False))
+        nodes = data.get("nodes")
+        node_count = len(nodes) if isinstance(nodes, list) else 0
+        name = data.get("name", row.name)
+    else:
+        pinned = bool(getattr(row, "pinned", False))
+        node_count = int(getattr(row, "node_count", 0) or 0)
+        name = row.name
+    return {
+        "id": row.id,
+        "name": name,
+        "version": row.version,
+        "active": row.active,
+        "pinned": pinned,
+        "permission": permission,
+        "node_count": node_count,
+        "created_at": row.created_at,
+        "updated_at": row.updated_at,
+    }
+
+
 @router.get("")
 def list_workflows(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     page: int = 1,
     pageSize: int = 50,
+    summary: bool = False,
 ) -> dict:
     page, size = page_params(page=page, pageSize=pageSize)
-    ids = accessible_ids(db, user)
-    if not ids:
-        return ok([], {"page": page, "pageSize": size, "total": 0})
-    recs, total = WorkflowRepository(db).list_page(ids, page=page, page_size=size)
+    source = accessible_ids_select(db, user)
+    repo = WorkflowRepository(db)
+    if summary:
+        rows, total = repo.list_summary_page(source, page=page, page_size=size)
+        perms = batch_permissions(db, {r.id for r in rows}, user)
+        return ok(
+            [_to_summary(r, perms.get(r.id, "view")) for r in rows],
+            {"page": page, "pageSize": size, "total": total},
+        )
+    recs, total = repo.list_page(source, page=page, page_size=size)
     perms = batch_permissions(db, {r.id for r in recs}, user)
     return ok(
         [_to_dict(r, perms.get(r.id, "view")) for r in recs],
         {"page": page, "pageSize": size, "total": total},
     )
+
+
+@router.get("/stats")
+def workflow_stats(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Accurate totals without loading the workflow list page."""
+    source = accessible_ids_select(db, user)
+    total = db.scalar(
+        select(func.count())
+        .select_from(WorkflowRecord)
+        .where(WorkflowRecord.id.in_(source))
+    ) or 0
+    active = db.scalar(
+        select(func.count())
+        .select_from(WorkflowRecord)
+        .where(WorkflowRecord.id.in_(source), WorkflowRecord.active.is_(True))
+    ) or 0
+    return ok({"total": int(total), "active": int(active)})
 
 
 @router.get("/{workflow_id}/export")

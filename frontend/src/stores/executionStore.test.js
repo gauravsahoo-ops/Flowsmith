@@ -219,6 +219,44 @@ describe('connect (WS ticket)', () => {
   })
 })
 
+describe('live step events', () => {
+  it('appends the full step payload immediately and dedupes by step_id', () => {
+    useExecutionStore.setState({
+      executionId: 'exec_live',
+      status: 'running',
+      running: true,
+      trace: [],
+      runPreview: {},
+      nodeStatuses: {},
+      pendingNodeUpdates: {},
+      rafBatchHandle: null,
+    })
+    const step = {
+      step_id: 'stp_1_set',
+      node_id: 'set',
+      node_type: 'set_data',
+      status: 'success',
+      duration_ms: 12,
+      inputs: { main: [{ value: 'in' }] },
+      outputs: { main: [{ value: 'out' }, { value: 'two' }] },
+      note: 'Finished successfully',
+    }
+    const message = {
+      data: JSON.stringify({ event: 'node.step', node_id: 'set', status: 'success', step }),
+    }
+
+    useExecutionStore.getState().onEvent('exec_live', message)
+    let state = useExecutionStore.getState()
+    expect(state.trace).toHaveLength(1)
+    expect(state.trace[0].step_id).toBe('stp_1_set')
+    expect(state.runPreview.set.outputCount).toBe(2)
+
+    useExecutionStore.getState().onEvent('exec_live', message)
+    state = useExecutionStore.getState()
+    expect(state.trace).toHaveLength(1)
+  })
+})
+
 describe('clear', () => {
   it('resets all execution state and closes connections cleanly', () => {
     useExecutionStore.setState({

@@ -5,7 +5,7 @@
 // select the step in the debugger. A lane list sits underneath so the
 // same component doubles as the compact step index.
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { computeSpans, totalSpanMs } from '../utils/debugger'
 
 function fmt(ms) {
@@ -28,6 +28,8 @@ const STATUS_CLASS = {
 export default function ExecutionTimeline({ steps, selectedId, onSelect }) {
   const spans = useMemo(() => computeSpans(steps), [steps])
   const total = totalSpanMs(spans)
+  const [limit, setLimit] = useState(150)
+  const visibleSpans = spans.slice(0, limit)
 
   if (!spans.length) {
     return <p className="hint">No completed steps yet — the timeline fills in live as nodes finish.</p>
@@ -39,7 +41,7 @@ export default function ExecutionTimeline({ steps, selectedId, onSelect }) {
         <span>0</span>
         <span className="tl-total">{fmt(total)} total</span>
       </div>
-      {spans.map(({ step, leftPct, widthPct }, index) => {
+      {visibleSpans.map(({ step, leftPct, widthPct }, index) => {
         const cls = STATUS_CLASS[step.status] || 'idle'
         const selected = selectedId != null && step.node_id === selectedId
         return (
@@ -63,6 +65,16 @@ export default function ExecutionTimeline({ steps, selectedId, onSelect }) {
           </button>
         )
       })}
+      {spans.length > visibleSpans.length && (
+        <button
+          type="button"
+          className="ghost small"
+          style={{ marginTop: 8, width: '100%' }}
+          onClick={() => setLimit((value) => value + 150)}
+        >
+          Show more ({spans.length - visibleSpans.length})
+        </button>
+      )}
     </div>
   )
 }

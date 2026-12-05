@@ -54,20 +54,59 @@ def _hidden_connector_keys(db: Session, user: User) -> set[str]:
     ).all())
 
 
-@router.get("")
-def list_connectors(
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    """List the account's connectors (built-ins plus its generated ones)."""
-    registry = get_registry()
-    hidden = _hidden_connector_keys(db, user)
-    definitions = [
+def _visible_definitions(
+    registry: ConnectorRegistry,
+    hidden: set[str],
+    include_aliases: bool,
+) -> list:
+    return [
         d for d in registry.list_definitions()
         if not is_hidden_in_catalog(d.connector_key)
         and d.connector_key not in hidden
-        and d.metadata.get("implementation") not in ("native_alias", "native_trigger")
+        and (
+            include_aliases
+            or d.metadata.get("implementation") not in ("native_alias", "native_trigger")
+        )
     ]
+
+
+def _implementation_counts(definitions: list) -> dict[str, int]:
+    native = aliases = generated = catalog_only = 0
+    for d in definitions:
+        metadata = d.metadata or {}
+        implementation = metadata.get("implementation")
+        if implementation == "catalog_only":
+            catalog_only += 1
+        elif implementation in ("native_alias", "native_trigger"):
+            aliases += 1
+        elif metadata.get("source") == "openapi-import":
+            generated += 1
+        else:
+            native += 1
+    return {
+        "total": len(definitions),
+        "native": native,
+        "nativeAliases": aliases,
+        "generated": generated,
+        "catalogOnly": catalog_only,
+    }
+
+
+@router.get("")
+def list_connectors(
+    include_aliases: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """List the account's connectors (built-ins plus its generated ones).
+
+    Compatibility aliases are hidden by default so the marketplace shows one
+    card per canonical connector. Callers can opt into them explicitly.
+    """
+    registry = get_registry()
+    definitions = _visible_definitions(
+        registry, _hidden_connector_keys(db, user), include_aliases
+    )
     return ok(
         [
             {
@@ -86,6 +125,42 @@ def list_connectors(
             for d in definitions
         ]
     )
+
+
+@router.get("/options")
+def connector_options(
+    include_aliases: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Lightweight connector list for pickers and command-palette search."""
+    definitions = _visible_definitions(
+        get_registry(), _hidden_connector_keys(db, user), include_aliases
+    )
+    return ok(
+        [
+            {
+                "connector_key": d.connector_key,
+                "display_name": d.display_name,
+                "category": d.category,
+                "description": d.description,
+            }
+            for d in definitions
+        ]
+    )
+
+
+@router.get("/stats")
+def connector_stats(
+    include_aliases: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Counts by implementation without serializing every definition."""
+    definitions = _visible_definitions(
+        get_registry(), _hidden_connector_keys(db, user), include_aliases
+    )
+    return ok(_implementation_counts(definitions))
 
 
 @router.get("/{connector_key}")

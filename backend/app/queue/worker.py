@@ -120,6 +120,7 @@ class _DbEventSink:
             node_id=event.get("node_id"),
             status=event.get("status"),
             error=event.get("error"),
+            payload=event.get("step"),
         ))
         if (
             len(self._pending) >= self._batch_size

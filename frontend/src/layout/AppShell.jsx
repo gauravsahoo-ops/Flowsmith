@@ -77,7 +77,12 @@ export default function AppShell({ onLogout }) {
       }
     }
     useBrandingStore.getState().init().catch(() => {})
-    useWorkflowStore.getState().init(routeWorkflowId).catch(() => {})
+    // Only the editor needs the workflow store. Initializing it on every
+    // route downloaded the node catalog (and, before, the most recent
+    // workflow graph) even on pages that never touch the canvas.
+    if (routeWorkflowId) {
+      useWorkflowStore.getState().init(routeWorkflowId, false).catch(() => {})
+    }
     useCredentialStore.getState().load().catch(() => {})
     syncUserProfile(api).catch(() => {})
 

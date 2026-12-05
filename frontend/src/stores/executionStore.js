@@ -410,6 +410,33 @@ export const useExecutionStore = create((set, get) => ({
       setTimeout(() => get().loadTrace(id), 300)
       return
     }
+    // Live step stream: append the full step payload as soon as the engine
+    // records it (inputs, outputs, duration, retries, item metadata). The
+    // terminal loadTrace replaces this with the authoritative trace.
+    const step = ev.step
+    if (step && step.node_id) {
+      const stepId = step.step_id || `${step.node_id}:${get().trace.length}`
+      const already = get().trace.some((item) => item.step_id === stepId)
+      if (!already) {
+        const preview = {
+          ...(get().runPreview[step.node_id] || {}),
+          status: step.status || ev.status,
+          durationMs: step.duration_ms,
+          inputCount: countItems(step.full_inputs ?? step.inputs),
+          outputCount: countItems(step.full_outputs ?? step.outputs),
+          note: step.note || null,
+          error:
+            step.error && typeof step.error !== 'string'
+              ? step.error.message || JSON.stringify(step.error)
+              : step.error || null,
+        }
+        set({
+          trace: [...get().trace, { ...step, step_id: stepId }],
+          runPreview: { ...get().runPreview, [step.node_id]: preview },
+        })
+      }
+    }
+
     const { node_id, status } = ev
     if (node_id && status) {
       const now = Date.now()

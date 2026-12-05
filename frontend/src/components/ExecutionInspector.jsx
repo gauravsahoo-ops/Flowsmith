@@ -9,7 +9,7 @@
 // Step-level "Retry from here" lives in StepDetail and hits the safe
 // node-retry endpoint (upstream outputs are seeded, never re-run).
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useExecutionStore } from '../stores/executionStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { api } from '../api'
@@ -73,6 +73,8 @@ export default function ExecutionInspector({ onClose }) {
   const [loadingRecent, setLoadingRecent] = useState(false)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [copiedId, setCopiedId] = useState(false)
+  const [stepLimit, setStepLimit] = useState(150)
+  const exportMenuRef = useRef(null)
 
   function handleCopyExecId(e) {
     e?.stopPropagation?.()
@@ -118,14 +120,21 @@ export default function ExecutionInspector({ onClose }) {
     return (nodeId) => byId.get(nodeId) || nodeId
   }, [nodeNamesKey])
 
-  const steps = trace.length
-    ? trace.map((s) => ({ ...s, _name: nameOf(s.node_id) }))
-    : Object.entries(nodeStatuses).map(([nodeId, st]) => ({
-        node_id: nodeId,
-        status: st,
-        node_type: '',
-        _name: nameOf(nodeId),
-      }))
+  const steps = useMemo(() => (
+    trace.length
+      ? trace.map((s) => ({ ...s, _name: nameOf(s.node_id) }))
+      : Object.entries(nodeStatuses).map(([nodeId, st]) => ({
+          node_id: nodeId,
+          status: st,
+          node_type: '',
+          _name: nameOf(nodeId),
+        }))
+  ), [trace, nodeStatuses, nameOf])
+
+  const visibleSteps = useMemo(
+    () => steps.slice(0, stepLimit),
+    [steps, stepLimit],
+  )
 
   const selectedStep = useMemo(
     () =>
@@ -160,7 +169,26 @@ export default function ExecutionInspector({ onClose }) {
     setCompareWith('')
     setCompareData(null)
     setTab('timeline')
+    setStepLimit(150)
   }, [executionId])
+
+  useEffect(() => {
+    if (!exportMenuOpen) return
+    const onPointer = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false)
+      }
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setExportMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [exportMenuOpen])
 
   const loadSiblings = useCallback(() => {
     const wfId = useWorkflowStore.getState().workflow?.id
@@ -374,7 +402,7 @@ export default function ExecutionInspector({ onClose }) {
             </button>
           )}
           {terminal && (
-            <div style={{ position: 'relative', display: 'inline-block' }}>
+            <div ref={exportMenuRef} style={{ position: 'relative', display: 'inline-block' }}>
               <button
                 className="ghost"
                 onClick={() => setExportMenuOpen((o) => !o)}
@@ -594,7 +622,7 @@ export default function ExecutionInspector({ onClose }) {
           ) : (
             <div className="steps">
               {steps.length === 0 && <p className="hint">No steps yet.</p>}
-              {steps.map((s, i) => (
+              {visibleSteps.map((s, i) => (
                 <button
                   key={`${s.node_id}-${i}`}
                   type="button"
@@ -608,6 +636,16 @@ export default function ExecutionInspector({ onClose }) {
                   <span className="step-duration">{fmtDuration(s.duration_ms ?? null)}</span>
                 </button>
               ))}
+              {steps.length > visibleSteps.length && (
+                <button
+                  type="button"
+                  className="ghost small"
+                  style={{ marginTop: 8, width: '100%' }}
+                  onClick={() => setStepLimit((value) => value + 150)}
+                >
+                  Show more ({steps.length - visibleSteps.length})
+                </button>
+              )}
             </div>
           )}
           <StepDetail

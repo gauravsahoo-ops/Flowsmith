@@ -251,12 +251,14 @@ class ExecutionRepository:
         page_size: int = 50,
     ) -> tuple[list[Execution], int]:
         """Return one page plus the unpaginated total for the same filters."""
-        ids = list(workflow_ids)
-        if not ids:
-            return [], 0
+        source = workflow_ids
+        if not hasattr(source, "subquery"):
+            source = list(source)
+            if not source:
+                return [], 0
 
         active_filters = filters or ExecutionFilters()
-        stmt = self._filtered_statement(ids, active_filters)
+        stmt = self._filtered_statement(source, active_filters)
 
         total = self._db.scalar(
             select(func.count()).select_from(stmt.subquery())
@@ -279,12 +281,14 @@ class ExecutionRepository:
         limit: int,
     ) -> list[Execution]:
         """Newest matching rows for CSV export, without the count query."""
-        ids = list(workflow_ids)
-        if not ids:
-            return []
+        source = workflow_ids
+        if not hasattr(source, "subquery"):
+            source = list(source)
+            if not source:
+                return []
 
         active_filters = filters or ExecutionFilters()
-        stmt = self._filtered_statement(ids, active_filters)
+        stmt = self._filtered_statement(source, active_filters)
         return list(
             self._db.scalars(
                 stmt.order_by(Execution.started_at.desc(), Execution.id.desc())
@@ -294,13 +298,15 @@ class ExecutionRepository:
 
     def _filtered_statement(
         self,
-        workflow_ids: Sequence[str],
+        workflow_ids: Sequence[str] | Select,
         filters: ExecutionFilters,
     ) -> Select[tuple[Execution]]:
         stmt = self._apply_filters(self._base_statement(workflow_ids), filters)
         return self._apply_search(stmt, workflow_ids, filters)
 
-    def _base_statement(self, workflow_ids: Sequence[str]) -> Select[tuple[Execution]]:
+    def _base_statement(
+        self, workflow_ids: Sequence[str] | Select
+    ) -> Select[tuple[Execution]]:
         """Execution rows scoped to accessible workflows, without heavy JSON."""
         return (
             select(Execution)
@@ -366,12 +372,14 @@ class ExecutionRepository:
     def _apply_search(
         self,
         stmt: Select[tuple[Execution]],
-        workflow_ids: Sequence[str],
+        workflow_ids: Sequence[str] | Select,
         filters: ExecutionFilters,
     ) -> Select[tuple[Execution]]:
         if not (filters.search and filters.search.strip()):
             return stmt
 
+        if hasattr(workflow_ids, "subquery"):
+            workflow_ids = list(self._db.scalars(workflow_ids).all())
         term = filters.search.strip()
         parsed_dt = parse_datetime_query(term)
         date_win = parsed_dt.get("window") if parsed_dt else None

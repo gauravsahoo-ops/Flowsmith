@@ -32,6 +32,8 @@ class ExecutionEvent(Base):
     node_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str | None] = mapped_column(String(16), nullable=True)
     error: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Full step payload for live node.step events (inputs/outputs/metadata).
+    payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.now, server_default=func.now(), index=True
     )

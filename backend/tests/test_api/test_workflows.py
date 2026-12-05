@@ -84,6 +84,45 @@ def test_list_workflows_paginated(client):
     assert len(body["data"][0]["nodes"]) == 2
 
 
+def test_list_workflows_summary_omits_graph(client):
+    headers = _setup(client)
+    for i in range(3):
+        wf = make_workflow(workflow_id=f"wf_sum_{i}", name=f"Summary {i}")
+        client.post("/api/workflows", json=wf, headers=headers)
+
+    pinned = make_workflow(workflow_id="wf_sum_pinned", name="Pinned")
+    pinned["settings"] = {"pinned": True}
+    client.post("/api/workflows", json=pinned, headers=headers)
+
+    resp = client.get(
+        "/api/workflows?page=1&pageSize=10&summary=true", headers=headers
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["meta"]["total"] == 4
+    row = body["data"][0]
+    assert row["node_count"] == 2
+    assert "nodes" not in row
+    assert "connections" not in row
+    assert {"id", "name", "version", "active", "pinned", "permission"} <= set(row)
+    rows = {r["id"]: r for r in body["data"]}
+    assert rows["wf_sum_pinned"]["pinned"] is True
+    assert rows["wf_sum_0"]["pinned"] is False
+
+
+def test_workflow_stats_reports_all_rows(client):
+    headers = _setup(client)
+    for i in range(3):
+        wf = make_workflow(workflow_id=f"wf_stats_{i}", name=f"Stats {i}")
+        assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+    assert client.patch(
+        "/api/workflows/wf_stats_1/active", json={"active": True}, headers=headers
+    ).status_code == 200
+
+    stats = client.get("/api/workflows/stats", headers=headers).json()["data"]
+    assert stats == {"total": 3, "active": 1}
+
+
 def test_update_bumps_version(client):
     headers = _setup(client)
     client.post("/api/workflows", json=make_workflow(), headers=headers)

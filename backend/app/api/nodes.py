@@ -507,6 +507,7 @@ def _build_and_cache_full_catalog() -> list[dict]:
 
 @router.get("")
 def get_nodes(
+    compact: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -518,7 +519,37 @@ def get_nodes(
     hidden = _hidden_node_types(db, user)
     if hidden:
         nodes = [n for n in nodes if n.get("type") not in hidden]
+    if compact:
+        # `fields` and `operations` account for most of the catalog payload
+        # and are only needed for the node being edited. The editor fetches
+        # them from /nodes/{type}/parameters on demand.
+        nodes = [
+            {k: v for k, v in n.items() if k not in ("fields", "operations")}
+            for n in nodes
+        ]
     return ok(nodes)
+
+
+@router.get("/stats")
+def get_node_stats(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Small counts payload for pages that only need the catalog size."""
+    nodes = (
+        _CACHED_ALL_NODES
+        if _is_cache_valid() and _CACHED_ALL_NODES is not None
+        else _build_and_cache_full_catalog()
+    )
+    hidden = _hidden_node_types(db, user)
+    if hidden:
+        nodes = [n for n in nodes if n.get("type") not in hidden]
+    built_in = sum(1 for n in nodes if not n.get("is_connector"))
+    return ok({
+        "total": len(nodes),
+        "built_in": built_in,
+        "connectors": len(nodes) - built_in,
+    })
 
 
 @router.get("/{node_type}/schema")
