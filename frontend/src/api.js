@@ -581,6 +581,8 @@ export const api = {
   getTenantLookup: (code) => request('GET', `/tenants/lookup/${encodeURIComponent(code)}`),
   updateTenant: (id, data) => request('PATCH', `/tenants/${encodeURIComponent(id)}`, data),
   deactivateTenant: (id) => request('DELETE', `/tenants/${encodeURIComponent(id)}`),
+  purgeTenant: (id, confirm) =>
+    request('POST', `/tenants/${encodeURIComponent(id)}/purge`, { confirm }),
   listTenantUsers: (id) => request('GET', `/tenants/${encodeURIComponent(id)}/users`),
   createTenantUser: (id, data) => request('POST', `/tenants/${encodeURIComponent(id)}/users`, data),
   updateTenantUser: (id, userId, data) =>

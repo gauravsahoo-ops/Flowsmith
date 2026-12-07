@@ -1,0 +1,131 @@
+.tenant-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tenant-modal {
+  width: 540px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #0f141f;
+}
+
+.tenant-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.tenant-modal-head h3 {
+  margin: 0;
+}
+
+.tenant-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tenant-modal-form label,
+.tenant-confirm-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tenant-modal-form input,
+.tenant-modal-form textarea,
+.tenant-confirm-label input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.22);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.tenant-modal-form input:focus,
+.tenant-modal-form textarea:focus,
+.tenant-confirm-label input:focus {
+  outline: 0;
+  border-color: rgba(16, 185, 129, 0.5);
+}
+
+.tenant-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tenant-modal-section strong {
+  color: #e2e8f0;
+  font-size: 12.5px;
+}
+
+.tenant-modal-section .hint {
+  margin: 0;
+  font-size: 11px;
+}
+
+.tenant-checkbox {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  font-weight: 500 !important;
+}
+
+.tenant-checkbox input {
+  width: auto;
+}
+
+.tenant-modal-note {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.tenant-modal-note code {
+  color: #94a3b8;
+}
+
+.tenant-delete-warning {
+  padding: 12px 14px;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.07);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.tenant-delete-warning p {
+  margin: 0;
+}
+
+.tenant-delete-warning .tenant-delete-strong {
+  margin-top: 8px;
+  color: #fda4af;
+  font-weight: 700;
+}
+
+.tenant-confirm-label {
+  margin-top: 14px;
+}
+
+.tenant-confirm-label code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(244, 63, 94, 0.12);
+  color: #fda4af;
+}
