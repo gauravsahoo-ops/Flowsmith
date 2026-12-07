@@ -343,7 +343,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
   const editorOwnsCredentials = useMemo(
     () =>
       editorKind === 'dynamic' ||
-      ['ai', 'http_request', 'webhook'].includes(node?.type) ||
+      ['ai', 'http_request', 'webhook', 'flowsmith.data_load', 'data_load', 'csv_parser'].includes(node?.type) ||
       Boolean(node?.type?.endsWith('_trigger')),
     [editorKind, node?.type],
   )

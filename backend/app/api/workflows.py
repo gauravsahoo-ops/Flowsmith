@@ -148,6 +148,14 @@ def _regenerate_trigger_paths(
             node.parameters["path"] = regenerate_trigger_path(node.type, raw_path)
 
 
+DATA_LOAD_NODE_TYPES = frozenset({
+    "flowsmith.data_load",
+    "csv_parser",
+    "data_load",
+    "csv",
+})
+
+
 def _validate_credential_refs(
     workflow: Workflow, user: User, db: Session, allow_unbound: bool = False
 ) -> None:
@@ -162,6 +170,12 @@ def _validate_credential_refs(
     matching type, it is automatically bound.
     """
     for node in workflow.nodes:
+        if node.type in DATA_LOAD_NODE_TYPES:
+            # CSV Parser/DataLoad auth lives in parameters. Drop stale
+            # node-level credential IDs from imported workflows.
+            if node.credentials:
+                node.credentials = {}
+            continue
         if not node.credentials:
             continue
         node_cls = NODE_REGISTRY.get(node.type)

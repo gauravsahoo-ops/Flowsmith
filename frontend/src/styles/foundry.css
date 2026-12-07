@@ -3129,6 +3129,52 @@ input.search-input {
 .dl-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.dl-auth-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.015);
+}
+.dl-auth-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.dl-auth-details > summary::-webkit-details-marker {
+  display: none;
+}
+.dl-auth-details > summary:focus-visible {
+  outline: 1px solid var(--green);
+  outline-offset: -1px;
+  border-radius: 7px;
+}
+.dl-auth-optional {
+  padding: 1px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.dl-auth-chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--transition-fast);
+}
+.dl-auth-details[open] .dl-auth-chevron {
+  transform: rotate(180deg);
+}
+.dl-auth-body {
+  padding: 0 10px 10px;
+}
 .dl-field-hint {
   display: block;
   margin-top: 5px;
