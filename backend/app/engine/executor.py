@@ -476,6 +476,62 @@ async def _run_nodes(
     )
 
 
+_CONNECTOR_PAYLOAD_RESERVED = frozenset(
+    {"operation", "params", "body", "timeout_seconds"}
+)
+
+
+def _connector_operation_key(payload: Any) -> str:
+    """Return the selected connector operation, falling back to ``execute``."""
+    if isinstance(payload, dict):
+        return str(payload.get("operation") or "execute")
+    return "execute"
+
+
+def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]:
+    """Required operation fields that are not declared as schema properties.
+
+    These are the generic REST path/body identifiers the panel promotes into
+    the form. They are the only fields that need mirroring into ``params``;
+    operation fields that already have their own top-level property (for
+    example the Postgres connector's ``sql`` field) must not be duplicated.
+    """
+    try:
+        operation = str((payload or {}).get("operation") or "").lower()
+        definition = get_connector_registry().get_definition(connector.connector_id)
+        if definition is None or not operation:
+            return set()
+        op = (definition.operations or {}).get(operation)
+        if op is None:
+            return set()
+        schema = op.input_schema or {}
+        schema_properties = schema.get("properties") or {}
+        required = set(schema.get("required") or [])
+        properties = set(schema_properties.keys())
+        nested_params = schema_properties.get("params")
+        nested_fields: set[str] = set()
+        if isinstance(nested_params, dict):
+            nested_fields = set((nested_params.get("properties") or {}).keys())
+            nested_fields.update(nested_params.get("required") or [])
+        return (required - properties) | nested_fields
+    except Exception:
+        return set()
+
+
+def _normalize_connector_payload(payload: Any, mirror_fields: set[str]) -> dict[str, Any]:
+    """Mirror promoted path/body identifiers into a generic connector's params."""
+    normalized = dict(payload) if isinstance(payload, dict) else {}
+    raw_params = normalized.get("params")
+    params = dict(raw_params) if isinstance(raw_params, dict) else {}
+    for key in mirror_fields:
+        if key in _CONNECTOR_PAYLOAD_RESERVED or key not in normalized:
+            continue
+        params.setdefault(key, normalized[key])
+    if mirror_fields and (params or raw_params is not None):
+        normalized["params"] = params
+    return normalized
+
+
 async def _run_via_connector(
     connector: Any,
     node: WorkflowNode,
@@ -502,7 +558,13 @@ async def _run_via_connector(
     converted to NodeResult format so downstream nodes see the same
     interface regardless of whether a connector or node class ran.
     """
-    connector_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    raw_payload = params.model_dump() if hasattr(params, "model_dump") else dict(params)
+    mirror_fields = _connector_missing_required_fields(connector, raw_payload)
+    connector_payload = (
+        _normalize_connector_payload(raw_payload, mirror_fields)
+        if mirror_fields
+        else raw_payload
+    )
     connector_context: dict[str, Any] = {
         "credentials": ctx.credentials,
         "execution_id": ctx.execution_id,
@@ -512,10 +574,11 @@ async def _run_via_connector(
         "input_items": input_items,
     }
 
+    operation_key = _connector_operation_key(connector_payload)
     _current_retries = retries
     while True:
         try:
-            op = connector.op_execute("execute", connector_payload, connector_context)
+            op = connector.op_execute(operation_key, connector_payload, connector_context)
             if timeout:
                 op = asyncio.wait_for(op, timeout=timeout)
             raw_result = await op
@@ -748,7 +811,13 @@ async def _run_one(
                 per_params = expressions.resolve(node.parameters, per_ctx)
                 if cancelled.is_set() or ctx.is_cancelled():
                     raise NodeCancelledError(node.id)
-                connector_payload = per_params if isinstance(per_params, dict) else {}
+                per_payload = per_params if isinstance(per_params, dict) else {}
+                per_mirror_fields = _connector_missing_required_fields(connector, per_payload)
+                connector_payload = (
+                    _normalize_connector_payload(per_payload, per_mirror_fields)
+                    if per_mirror_fields
+                    else per_payload
+                )
                 connector_context: dict[str, Any] = {
                     "credentials": ctx.credentials,
                     "execution_id": ctx.execution_id,
@@ -760,9 +829,10 @@ async def _run_one(
                 # Per-item retry loop (mirrors _run_via_connector)
                 _retries = 0
                 item_error: NodeExecutionError | None = None
+                operation_key = _connector_operation_key(connector_payload)
                 while True:
                     try:
-                        op = connector.op_execute("execute", connector_payload, connector_context)
+                        op = connector.op_execute(operation_key, connector_payload, connector_context)
                         if timeout:
                             op = asyncio.wait_for(op, timeout=timeout)
                         raw_result = await op
