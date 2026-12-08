@@ -372,7 +372,7 @@ export default function MonitoringPage() {
 
       <PageHeader
         title="Central Monitoring & Diagnostics"
-        description="Global integration execution health, Cyclr-style telemetry, API throughput, and cluster error diagnostics."
+        description="Check integration runs, track API throughput, and investigate errors across the cluster."
         actions={
           <div className="monitoring-toolbar" role="toolbar" aria-label="Monitoring controls">
             <div className="monitoring-live-badge" title="Live telemetry: auto-updating continuously in background">
