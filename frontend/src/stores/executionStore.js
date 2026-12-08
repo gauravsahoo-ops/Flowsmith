@@ -212,6 +212,10 @@ export const useExecutionStore = create((set, get) => ({
   },
 
   async load(id) {
+    // Do not reload a terminal execution when the live monitor polls it.
+    // Reloading resets the UI to queued/running and can overwrite the final
+    // trace/results with an older snapshot.
+    if (get().executionId === id && TERMINAL_EXECUTION_STATUSES.has(get().status)) return
     // Open any past (or still-running) execution into the inspector. A
     // workflow switch can start several loads; only the newest may apply.
     const requestId = (get()._loadSeq || 0) + 1
@@ -264,7 +268,7 @@ export const useExecutionStore = create((set, get) => ({
       running: live,
     })
     if (live) get().connect(id)
-    else if (!(data.trace || []).length && !Object.keys(data.node_statuses || {}).length) {
+    else if (!(data.trace || []).length && !Object.keys(data.node_statuses || {}).length && !data.error) {
       // The execution is terminal but its trace/results commit may not have
       // landed yet (large outputs can take seconds). Keep polling for it.
       set({ traceLoading: true })
@@ -420,7 +424,7 @@ export const useExecutionStore = create((set, get) => ({
         set({ rafBatchHandle: null })
       }
       flushNodeBatch(set, get)
-      set({ status: ev.status, error: ev.error || null, running: false, traceLoading: true })
+      set({ status: ev.status, error: ev.error || null, running: false, traceLoading: !ev.error })
       get().close()
       if (useUiStore.getState().soundEffects) {
         playChime(ev.status === 'success' ? 'success' : 'error')
@@ -490,6 +494,11 @@ export const useExecutionStore = create((set, get) => ({
       if (get().executionId !== id) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
+        if (retries > 0) {
+          await new Promise((r) => setTimeout(r, 500))
+          return get().loadTrace(id, retries - 1)
+        }
+        set({ traceLoading: false })
         return
       }
       // If the trace is empty but we expect data (execution is terminal),

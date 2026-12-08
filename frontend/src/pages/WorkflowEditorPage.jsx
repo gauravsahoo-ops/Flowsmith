@@ -213,8 +213,10 @@ export default function WorkflowEditorPage() {
         )
 
         if (runningExec) {
-          // If a new execution is running for this workflow, attach immediately!
-          if (runningExec.id !== cur.executionId || !cur.running) {
+          // Attach only when it is a genuinely different execution. Reloading
+          // the execution we already track can replace a terminal success
+          // snapshot with stale queued/running data.
+          if (runningExec.id !== cur.executionId) {
             await useExecutionStore.getState().load(runningExec.id)
           }
         }
