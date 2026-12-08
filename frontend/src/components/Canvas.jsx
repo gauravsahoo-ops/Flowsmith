@@ -227,6 +227,7 @@ function CanvasInner() {
   const selectNode = useUiStore((s) => s.selectNode)
   const showMiniMap = useUiStore((s) => s.showMiniMap)
   const toggleMiniMap = useUiStore((s) => s.toggleMiniMap)
+  const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
   const wrapper = useRef(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -367,6 +368,12 @@ function CanvasInner() {
   // ------------------------------------------------------------------
   useEffect(() => {
     function onKeyDown(e) {
+      if (
+        useUiStore.getState().nodeEditorOpen ||
+        document.querySelector('.node-editor-modal, [role="dialog"][aria-modal="true"]')
+      ) {
+        return
+      }
       const tag = e.target?.tagName
       const typing =
         tag === 'INPUT' ||
@@ -376,8 +383,9 @@ function CanvasInner() {
       const mod = e.ctrlKey || e.metaKey
 
       // Palette opens even while typing (standard Ctrl+K behaviour).
-      if (mod && e.key.toLowerCase() === 'k') {
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        e.stopPropagation()
         setPaletteOpen((v) => !v)
         return
       }
@@ -496,7 +504,7 @@ function CanvasInner() {
           <span className="canvas-history-pill-title">
             {previewVersion
               ? `Viewing Version ${previewVersion.version}${previewVersion.is_active ? ' (Active)' : ''}`
-              : 'Working Draft'}
+              : workflow?.active ? 'Live Workflow' : 'Working Draft'}
           </span>
 
           {!previewVersion && (
@@ -624,7 +632,7 @@ function CanvasInner() {
         panOnScrollMode="free"
         zoomOnPinch={true}
         preventScrolling={true}
-        deleteKeyCode={['Backspace', 'Delete']}
+        deleteKeyCode={nodeEditorOpen ? [] : ['Backspace', 'Delete']}
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
         minZoom={0.1}
         maxZoom={1.5}

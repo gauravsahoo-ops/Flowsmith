@@ -84,3 +84,51 @@ def test_ws_db_drain_returns_step_payload():
     assert after == 1
     assert events[0]["step"]["step_id"] == "stp_1_n1"
     assert events[0]["step"]["outputs"] == {"main": [{"ok": True}]}
+
+
+@pytest.mark.asyncio
+async def test_db_event_sink_async_timer_flushes_step_before_slow_node():
+    import asyncio
+    from app.db import get_session
+    from app.models import ExecutionEvent
+    from app.queue.worker import _DbEventSink
+
+    execution_id = "exec_live_timer_flush"
+    sink = _DbEventSink(execution_id)
+    try:
+        sink({
+            "event": "node.started",
+            "node_id": "trigger",
+            "status": "running",
+        })
+        sink({
+            "event": "node.step",
+            "node_id": "trigger",
+            "status": "success",
+            "step": {
+                "step_id": "stp_1_trigger",
+                "node_id": "trigger",
+                "node_type": "manual_trigger",
+                "status": "success",
+                "outputs": {"main": [{}]},
+            },
+        })
+        sink({
+            "event": "node.started",
+            "node_id": "wait_1",
+            "status": "running",
+        })
+        # Simulate a slow downstream Wait/HTTP node before sink.close() runs.
+        await asyncio.sleep(0.15)
+        with get_session() as db:
+            rows = (
+                db.query(ExecutionEvent)
+                .filter(ExecutionEvent.execution_id == execution_id)
+                .order_by(ExecutionEvent.seq)
+                .all()
+            )
+            events = [r.event for r in rows]
+            assert "node.step" in events
+            assert "node.started" in events
+    finally:
+        sink.close()

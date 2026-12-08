@@ -328,11 +328,13 @@ export default function IntegrationsPage() {
         <label
           style={{
             display: 'inline-flex',
+            flexDirection: 'row',
             alignItems: 'center',
             gap: 6,
             fontSize: 12,
             color: 'var(--text-muted)',
             whiteSpace: 'nowrap',
+            cursor: 'pointer',
           }}
           title="Compatibility aliases resolve to the same native connector; enable to inspect them."
         >
@@ -518,7 +520,7 @@ export default function IntegrationsPage() {
                       </span>
                     )}
                   </div>
-                  <span style={{ color: '#38bdf8', fontWeight: 500 }}>Trace →</span>
+                  <span style={{ color: '#34d399', fontWeight: 500 }}>Inspect →</span>
                 </div>
               </div>
             )

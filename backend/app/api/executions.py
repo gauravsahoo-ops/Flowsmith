@@ -891,6 +891,52 @@ def get_execution_status(
     })
 
 
+def _live_progress_from_events(
+    db: Session,
+    execution_id: str,
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Derive partial trace steps and node statuses from streamed events mid-run."""
+    from app.eventbus import bus
+    from app.models import ExecutionEvent
+
+    rows = db.scalars(
+        select(ExecutionEvent)
+        .where(ExecutionEvent.execution_id == execution_id)
+        .order_by(ExecutionEvent.seq)
+        .limit(2000)
+    ).all()
+
+    live_trace: list[dict[str, Any]] = []
+    live_statuses: dict[str, str] = {}
+    seen_step_ids: set[str] = set()
+
+    if rows:
+        for row in rows:
+            if row.node_id and row.status:
+                live_statuses[row.node_id] = row.status
+            if row.event == "node.step" and isinstance(row.payload, dict):
+                step = dict(row.payload)
+                step_id = str(step.get("step_id") or f"{step.get('node_id', '')}:{len(live_trace)}")
+                if step_id not in seen_step_ids:
+                    seen_step_ids.add(step_id)
+                    live_trace.append(step)
+    else:
+        for ev in bus.drain(execution_id, 0):
+            nid = ev.get("node_id")
+            st = ev.get("status")
+            if nid and st:
+                live_statuses[nid] = st
+            step = ev.get("step")
+            if isinstance(step, dict) and step.get("node_id"):
+                step_copy = dict(step)
+                step_id = str(step_copy.get("step_id") or f"{step_copy['node_id']}:{len(live_trace)}")
+                if step_id not in seen_step_ids:
+                    seen_step_ids.add(step_id)
+                    live_trace.append(step_copy)
+
+    return live_trace, live_statuses
+
+
 @router.get("/api/executions/{execution_id}")
 def get_execution(
     execution_id: str,
@@ -933,6 +979,13 @@ def get_execution(
         else {}
     )
     trace = [dict(s) for s in (rec.trace or [])]
+    node_statuses = dict(rec.node_statuses or {})
+    if rec.status in ("queued", "running", "cancelling") and not trace:
+        live_trace, live_statuses = _live_progress_from_events(db, execution_id)
+        if live_trace:
+            trace = live_trace
+        if not node_statuses and live_statuses:
+            node_statuses = live_statuses
     if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
         for step in trace:
             nid = step.get("node_id")
@@ -954,7 +1007,7 @@ def get_execution(
     data = {
         **_to_dict(rec, wf_name=workflow_name),
         "results": redact_results(raw_results),
-        "node_statuses": rec.node_statuses,
+        "node_statuses": node_statuses,
         "trace": trace,
         "workflow_data": redact_sensitive(raw_wf_data),
     }

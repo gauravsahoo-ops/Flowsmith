@@ -122,8 +122,8 @@ function WorkflowRow({ wf, isPinned, onTogglePin, onOpen, onDuplicate, onDelete,
                 </span>
               )}
             </div>
-            <div className="hint" style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace', marginTop: 3 }}>
-              {wf.id.slice(0, 8)} · v{wf.version} · {(wf.nodes?.length ?? wf.data?.nodes?.length ?? wf.node_count ?? 0)} nodes
+            <div className="hint" style={{ fontSize: 11, fontFamily: 'JetBrains Mono, monospace', marginTop: 3 }} title={wf.id}>
+              {wf.id.length > 14 ? `${wf.id.slice(0, 12)}…` : wf.id} · v{wf.version} · {(wf.nodes?.length ?? wf.data?.nodes?.length ?? wf.node_count ?? 0)} nodes
             </div>
           </div>
         </div>
@@ -612,7 +612,8 @@ export default function WorkflowsPage() {
           </div>
           <div className="hint" style={{ marginTop: 12, padding: '0 4px', fontSize: 13, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span>
-              Showing {visibleWorkflows.length} of {filtered.length} workflow{filtered.length !== 1 ? 's' : ''} · {workflows.length} of {total || workflows.length} total
+              Showing {visibleWorkflows.length} of {filtered.length} workflow{filtered.length !== 1 ? 's' : ''}
+              {total > filtered.length ? ` · ${total} total` : ''}
             </span>
             {filtered.length > visibleWorkflows.length && (
               <button

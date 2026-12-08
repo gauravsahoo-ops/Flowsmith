@@ -272,9 +272,9 @@ export default function CodeNodeEditor({ node, onParamsChange }) {
         return { suggestions: [] }
       },
     })
-    // Also for python (simple)
+    // Also for python (sandbox runtime variables)
     const pyProvider = monaco.languages.registerCompletionItemProvider('python', {
-      triggerCharacters: ['$', '.'],
+      triggerCharacters: ['.', '['],
       provideCompletionItems: (model, position) => {
         const word = model.getWordUntilPosition(position)
         const range = {
@@ -286,9 +286,31 @@ export default function CodeNodeEditor({ node, onParamsChange }) {
         return {
           suggestions: [
             {
-              label: '$input.all()',
+              label: 'items',
+              kind: monaco.languages.CompletionItemKind.Variable,
+              insertText: 'items',
+              detail: 'All input item dicts (Python list)',
+              range,
+            },
+            {
+              label: 'item',
+              kind: monaco.languages.CompletionItemKind.Variable,
+              insertText: 'item',
+              detail: 'Current input item (per-item mode)',
+              range,
+            },
+            {
+              label: 'input_wrapper.all()',
               kind: monaco.languages.CompletionItemKind.Function,
-              insertText: '$input.all()',
+              insertText: 'input_wrapper.all()',
+              detail: 'Return all input items',
+              range,
+            },
+            {
+              label: 'input_wrapper.item()',
+              kind: monaco.languages.CompletionItemKind.Function,
+              insertText: 'input_wrapper.item()',
+              detail: 'Return current input item',
               range,
             },
           ],
@@ -307,7 +329,13 @@ export default function CodeNodeEditor({ node, onParamsChange }) {
           {MODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <span className="hint">
-          {mode === 'runOnceForAllItems' ? 'Process all items in one execution (e.g., loop over $input.all()).' : 'Process each item individually (e.g., modify $input.item).'}
+          {language === 'python'
+            ? (mode === 'runOnceForAllItems'
+                ? 'Process all items in one Python sandbox run (iterate over items and return a list/dict).'
+                : 'Process each item individually in Python (read item and return updated dict).')
+            : (mode === 'runOnceForAllItems'
+                ? 'Process all items in one execution (e.g., loop over $input.all()).'
+                : 'Process each item individually (e.g., modify $input.item).')}
         </span>
       </label>
 
@@ -399,19 +427,40 @@ export default function CodeNodeEditor({ node, onParamsChange }) {
         />
       )}
 
-      <span className="hint">
-        Use <code>$input.all()</code> for All Items, <code>$input.item</code> for Each Item. Example: <code>for (const item of $input.all()) item.json.x=1; return $input.all();</code>
-      </span>
+      {language === 'python' ? (
+        <>
+          <span className="hint">
+            Use <code>items</code> for All Items, <code>item</code> for Each Item, and <code>print(...)</code> to log. Example:{' '}
+            <code>return [{`{"json": item.get("json", item)}`}]</code>
+          </span>
 
-      {/* Autocomplete hint */}
-      <div style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '8px 10px' }}>
-        <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>Autocomplete</span>
-        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {['$input', '$input.all()', '$input.item', '$input.item.json'].map(s => (
-            <code key={s} style={{ background: 'var(--bg)', padding: '2px 6px', borderRadius: 4, fontSize: 10, border: '1px solid var(--border)' }}>{s}</code>
-          ))}
-        </div>
-      </div>
+          {/* Autocomplete hint */}
+          <div style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '8px 10px' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>Python Sandbox Variables</span>
+            <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {['items', 'item', 'input_wrapper.all()', 'input_wrapper.item()', 'print(...)'].map(s => (
+                <code key={s} style={{ background: 'var(--bg)', padding: '2px 6px', borderRadius: 4, fontSize: 10, border: '1px solid var(--border)' }}>{s}</code>
+              ))}
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <span className="hint">
+            Use <code>$input.all()</code> for All Items, <code>$input.item</code> for Each Item. Example: <code>for (const item of $input.all()) item.json.x=1; return $input.all();</code>
+          </span>
+
+          {/* Autocomplete hint */}
+          <div style={{ background: 'var(--panel-2)', border: '1px solid var(--border)', borderRadius: 6, padding: '8px 10px' }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>Autocomplete</span>
+            <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {['$input', '$input.all()', '$input.item', '$input.item.json'].map(s => (
+                <code key={s} style={{ background: 'var(--bg)', padding: '2px 6px', borderRadius: 4, fontSize: 10, border: '1px solid var(--border)' }}>{s}</code>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

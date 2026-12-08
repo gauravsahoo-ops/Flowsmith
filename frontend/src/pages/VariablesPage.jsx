@@ -16,6 +16,7 @@ export default function VariablesPage() {
   const [form, setForm] = useState({ key: '', value: '', is_secret: false })
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [editingVar, setEditingVar] = useState(null) // { id, key, value, is_secret }
   const [search, setSearch] = useState('')
 
   const loadWs = useCallback(async () => {
@@ -51,6 +52,23 @@ export default function VariablesPage() {
     } catch(err){ setError(err.message)} finally{ setBusy(false)}
   }
 
+  async function handleUpdateVar(e) {
+    e?.preventDefault?.()
+    if (!editingVar || !wsId) return
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      await api.upsertEnvVar({
+        workspace_id: wsId,
+        key: editingVar.key,
+        value: editingVar.value,
+        is_secret: editingVar.is_secret,
+      })
+      setNotice(`Updated “${editingVar.key}”.`)
+      setEditingVar(null)
+      await loadVars(wsId)
+    } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
+
   const filtered = vars.filter(v => !search.trim() || v.key.toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
@@ -75,7 +93,7 @@ export default function VariablesPage() {
         <form className="env-form" onSubmit={handleSave} style={{ margin: '16px 0' }}>
           <input placeholder="KEY" value={form.key} onChange={e => setForm({ ...form, key: e.target.value.toUpperCase() })} disabled={busy} required />
           <input placeholder="value" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} disabled={busy} required />
-          <label className="env-secret"><input type="checkbox" checked={form.is_secret} onChange={e => setForm({ ...form, is_secret: e.target.checked })} /> secret</label>
+          <label className="env-secret" style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={form.is_secret} onChange={e => setForm({ ...form, is_secret: e.target.checked })} /> <span>secret</span></label>
           <button className="primary" type="submit" disabled={busy || !form.key.trim()}>Save</button>
         </form>
       )}
@@ -119,7 +137,30 @@ export default function VariablesPage() {
                       </button>
                     </div>
                   </td>
-                  <td className={v.is_secret ? 'secret' : ''} style={{ fontFamily: 'monospace', fontSize: 12 }}>{v.is_secret ? '••••••••' : v.value}</td>
+                  <td className={v.is_secret ? 'secret' : ''} style={{ fontFamily: 'monospace', fontSize: 12 }}>
+                    {editingVar?.id === v.id ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <input
+                          value={editingVar.value}
+                          onChange={e => setEditingVar({ ...editingVar, value: e.target.value })}
+                          placeholder={v.is_secret ? 'Enter new secret value…' : 'Enter value…'}
+                          aria-label={`Value for ${v.key}`}
+                          style={{ minWidth: 180, fontFamily: 'monospace', fontSize: 12 }}
+                          autoFocus
+                        />
+                        <label className="env-secret" style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={editingVar.is_secret}
+                            onChange={e => setEditingVar({ ...editingVar, is_secret: e.target.checked })}
+                          />
+                          <span>secret</span>
+                        </label>
+                      </div>
+                    ) : (
+                      v.is_secret ? '••••••••' : v.value
+                    )}
+                  </td>
                   <td>
                     <span className={`badge ${v.is_secret ? 'badge-amber' : 'badge-muted'}`} style={{
                       padding: '2px 7px', borderRadius: 99, fontSize: 10.5, fontWeight: 600,
@@ -131,18 +172,56 @@ export default function VariablesPage() {
                     </span>
                   </td>
                   <td>
-                    <button
-                      className="ghost small"
-                      onClick={() => setDeleteTarget(v)}
-                      title={isConnStr ? 'Delete connection string' : 'Delete variable'}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                    >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </svg>
-                      <span>{isConnStr ? 'Delete connection string' : 'Delete'}</span>
-                    </button>
+                    <div className="row-actions" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {editingVar?.id === v.id ? (
+                        <>
+                          <button
+                            type="button"
+                            className="primary small"
+                            disabled={busy || !editingVar.value}
+                            onClick={handleUpdateVar}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost small"
+                            disabled={busy}
+                            onClick={() => setEditingVar(null)}
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="ghost small"
+                            onClick={() => setEditingVar({
+                              id: v.id,
+                              key: v.key,
+                              value: v.is_secret ? '' : (v.value ?? ''),
+                              is_secret: Boolean(v.is_secret),
+                            })}
+                            title={`Edit ${v.key}`}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="ghost small"
+                            onClick={() => setDeleteTarget(v)}
+                            title={isConnStr ? 'Delete connection string' : 'Delete variable'}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            </svg>
+                            <span>{isConnStr ? 'Delete connection string' : 'Delete'}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
                 )

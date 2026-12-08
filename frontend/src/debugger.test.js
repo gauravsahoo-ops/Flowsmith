@@ -70,6 +70,15 @@ describe('timeline spans', () => {
     expect(computeSpans([])).toEqual([])
     expect(computeSpans([{ node_id: 'x' }])).toEqual([]) // no started_at
   })
+
+  it('returns the maximum endMs across overlapping spans even when sorted last ends sooner', () => {
+    const spans = computeSpans([
+      step('code_1', '2024-01-01T00:00:00.002Z', 204),
+      step('merge_1', '2024-01-01T00:00:00.026Z', 16),
+    ])
+    expect(spans[spans.length - 1].endMs).toBe(40)
+    expect(totalSpanMs(spans)).toBe(204)
+  })
 })
 
 describe('deriveBranches', () => {

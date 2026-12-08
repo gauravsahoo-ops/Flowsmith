@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api'
+import { api, getToken } from '../api'
+
+let _statsInFlight = null
+let _statsLastFetch = 0
+let _statsCached = null
+let _statsToken = null
 
 export default function NotificationBell() {
   const navigate = useNavigate()
@@ -10,9 +15,34 @@ export default function NotificationBell() {
   const [loading, setLoading] = useState(false)
   const popoverRef = useRef(null)
 
-  const loadStats = async () => {
+  const loadStats = async (force = false) => {
     try {
-      const data = await api.getNotificationStats()
+      const now = Date.now()
+      const currentToken = getToken?.() || null
+      if (_statsToken !== currentToken) {
+        _statsCached = null
+        _statsLastFetch = 0
+        _statsInFlight = null
+        _statsToken = currentToken
+      }
+      if (!force && _statsCached && now - _statsLastFetch < 5000) {
+        setStats(_statsCached)
+        return
+      }
+      if (!_statsInFlight) {
+        _statsInFlight = api.getNotificationStats()
+          .then((data) => {
+            if (data) {
+              _statsCached = data
+              _statsLastFetch = Date.now()
+            }
+            return data
+          })
+          .finally(() => {
+            _statsInFlight = null
+          })
+      }
+      const data = await _statsInFlight
       if (data) setStats(data)
     } catch {
       // Best-effort in background

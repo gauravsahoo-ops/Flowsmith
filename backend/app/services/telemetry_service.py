@@ -411,7 +411,10 @@ def extract_execution_flow_metadata(
         destination_object = extract_node_object_name(params)
 
         op = str(params.get("operation") or params.get("bulk_operation") or "").lower()
-        if any(w in op for w in ("bulk", "insert", "create", "send", "post", "add")):
+        explicit_method = str(params.get("method") or "").strip().upper()
+        if destination_connector == "http_request" and explicit_method:
+            http_method = explicit_method
+        elif any(w in op for w in ("bulk", "insert", "create", "send", "post", "add")):
             http_method = "POST"
         elif any(w in op for w in ("update", "patch", "modify", "upsert")):
             http_method = "PATCH"
@@ -473,12 +476,33 @@ def extract_execution_flow_metadata(
     # HTTP Status Code resolution
     if destination_connector not in ("flowsmith_output", None):
         st = (status or "").lower()
-        if st in ("success", "completed"):
+        trace_steps = trace if isinstance(trace, list) else []
+        dest_steps = [
+            s for s in trace_steps
+            if isinstance(s, dict)
+            and (s.get("node_type") == destination_connector or (dest_node and s.get("node_id") == dest_node.get("id")))
+        ]
+        # Prefer actual HTTP output status observed in trace steps over status heuristics.
+        observed_status = None
+        for ds in dest_steps:
+            outs = (ds.get("outputs") or {}) if isinstance(ds.get("outputs"), dict) else {}
+            main_out = outs.get("main") if isinstance(outs.get("main"), list) else []
+            if main_out and isinstance(main_out[0], dict):
+                raw_sc = main_out[0].get("status")
+                if isinstance(raw_sc, int):
+                    observed_status = raw_sc
+                    break
+        if observed_status is not None:
+            http_status_code = observed_status
+        elif st in ("success", "completed"):
             is_bulk = "bulk" in str((dest_node.get("parameters", {}) or {}).get("operation", "") if dest_node else "")
             http_status_code = 201 if (http_method == "POST" and (is_bulk or destination_connector == "salesforce")) else 200
             if not http_method:
                 http_method = "POST"
         elif st in ("failed", "error"):
+            dest_failed = any(
+                s.get("status") in ("failed", "error") for s in dest_steps
+            )
             code_found = None
             if isinstance(error, dict):
                 for k in ("status_code", "status", "http_status"):
@@ -486,14 +510,19 @@ def extract_execution_flow_metadata(
                     if isinstance(val, int) and 400 <= val <= 599:
                         code_found = val
                         break
-            if not code_found and error:
+            if not code_found and error and (dest_failed or not trace_steps):
                 import re
                 m = re.search(r'\b(4\d\d|5\d\d)\b', str(error))
                 if m:
                     code_found = int(m.group(1))
-            http_status_code = code_found or 400
-            if not http_method:
-                http_method = "POST"
+            if code_found is not None:
+                http_status_code = code_found
+            elif dest_failed or not trace_steps:
+                http_status_code = 400
+                if not http_method:
+                    http_method = "POST"
+            else:
+                http_status_code = None
         elif st in ("cancelled", "cancelling"):
             http_status_code = None
 
@@ -2056,6 +2085,19 @@ def finalize_execution_telemetry(
             rec.api_endpoint = flow_meta["api_endpoint"]
         if not rec.http_status_code and flow_meta["http_status_code"]:
             rec.http_status_code = flow_meta["http_status_code"]
+        if buffered_api_calls:
+            # Prefer real captured outbound HTTP telemetry over metadata guesses
+            # (e.g. an unrelated upstream node failing after an HTTP 200 call).
+            primary_call = next(
+                (c for c in buffered_api_calls if (c.get("http_status_code") or 0) >= 400),
+                buffered_api_calls[-1],
+            )
+            if primary_call.get("http_method"):
+                rec.http_method = primary_call["http_method"]
+            if primary_call.get("endpoint_url"):
+                rec.api_endpoint = redact_url(primary_call["endpoint_url"])
+            if primary_call.get("http_status_code") is not None:
+                rec.http_status_code = primary_call["http_status_code"]
 
         # 4. Process steps & record counters
         trace = result.trace if hasattr(result, "trace") and result.trace else (rec.trace or [])

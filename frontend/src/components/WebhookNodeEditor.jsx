@@ -3,6 +3,8 @@ import Button from './shared/Button'
 import { WebhookDeliveryLog } from './WebhookDeliveryLog'
 import { api } from '../api'
 import { useCredentialStore } from '../stores/credentialStore'
+import { useWorkflowStore } from '../stores/workflowStore'
+import { useExecutionStore } from '../stores/executionStore'
 import './WebhookNodeEditor.css'
 
 const HTTP_METHODS = ['POST', 'GET', 'PUT', 'PATCH', 'DELETE']
@@ -90,6 +92,8 @@ export default function WebhookNodeEditor({ node, onParamsChange, workflowId }) 
   const provider = providerInfo?.provider
   const credentials = useCredentialStore((s) => s.credentials)
   const loadCredentials = useCredentialStore((s) => s.load)
+  const isWorkflowDirty = useWorkflowStore((s) => s._dirty)
+  const isWorkflowActive = useWorkflowStore((s) => Boolean(s.workflow?.active))
   const [providerCredentialId, setProviderCredentialId] = useState('')
   const [providerConfig, setProviderConfig] = useState({})
   const [providerSecret, setProviderSecret] = useState('')
@@ -288,6 +292,20 @@ print(response.status_code, response.json())`
     setTesting(true)
     setTestResult(null)
     try {
+      const wfStore = useWorkflowStore.getState()
+      if (wfStore._dirty && wfStore.workflow?.id && typeof wfStore.save === 'function') {
+        try {
+          await wfStore.save()
+        } catch (saveErr) {
+          setTestResult({
+            status: 0,
+            statusText: 'Save Required',
+            error: saveErr?.message || 'Save the workflow before dispatching a test webhook.',
+            timestamp: new Date().toLocaleTimeString(),
+          })
+          return
+        }
+      }
       let bodyData = undefined
       if (method !== 'GET') {
         try {
@@ -295,6 +313,30 @@ print(response.status_code, response.json())`
         } catch {
           bodyData = testPayload
         }
+      }
+      const activeNow = Boolean(useWorkflowStore.getState().workflow?.active)
+      const wfId = useWorkflowStore.getState().workflow?.id || workflowId
+      if (!activeNow && wfId) {
+        const res = await api.run(wfId, {
+          body: bodyData !== undefined ? bodyData : {},
+          headers: { 'content-type': 'application/json' },
+          query: {},
+          params: {},
+        })
+        if (res?.execution_id) {
+          useExecutionStore.getState().load(res.execution_id, { workflowId: wfId }).catch(() => {})
+        }
+        setTestResult({
+          status: 202,
+          statusText: 'Draft Test Run',
+          data: {
+            mode: 'draft_test',
+            execution_id: res?.execution_id || null,
+            note: 'Workflow is Inactive — ran authenticated draft test with sample payload. Activate workflow to arm public external webhook requests.',
+          },
+          timestamp: new Date().toLocaleTimeString(),
+        })
+        return
       }
       const res = await fetch(webhookUrl, {
         method,
@@ -405,7 +447,7 @@ print(response.status_code, response.json())`
               </label>
             </div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 14 }}>
+            <label style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 14, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={respond}
@@ -672,6 +714,12 @@ print(response.status_code, response.json())`
                 {!path && (
                   <span style={{ fontSize: 11, color: '#f87171' }}>Please enter a webhook path suffix first.</span>
                 )}
+                {path && !isWorkflowActive && (
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>Inactive draft: dispatches draft test run{isWorkflowDirty ? ' (auto-saves edits)' : ''}.</span>
+                )}
+                {path && isWorkflowActive && isWorkflowDirty && (
+                  <span style={{ fontSize: 11, color: '#94a3b8' }}>Unsaved changes will save automatically before dispatch.</span>
+                )}
               </div>
 
               {capturedEvent && (
@@ -708,7 +756,7 @@ print(response.status_code, response.json())`
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     <strong>
-                      HTTP {testResult.status} {testResult.statusText}
+                      {testResult.status > 0 ? `HTTP ${testResult.status} ` : ''}{testResult.statusText}
                     </strong>
                     <span style={{ fontSize: 11 }}>{testResult.timestamp}</span>
                   </div>

@@ -11,7 +11,8 @@ import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.api.auth import get_current_user
@@ -277,18 +278,12 @@ def list_mcp_tools(user: User = Depends(get_current_user)) -> dict:
     return ok([t.model_dump() for t in MCP_TOOLS])
 
 
-@router.post("/api/mcp/call")
-async def call_mcp_tool(
-    payload: MCPToolCall,
-    user: User = Depends(get_current_user),
-    db=Depends(get_db),
-) -> dict:
-    """Execute an MCP tool."""
-    tool = next((t for t in MCP_TOOLS if t.name == payload.name), None)
+def _execute_mcp_tool(name: str, args: dict[str, Any], user: User, db) -> Any:
+    """Execute one registered MCP tool with full workspace & ownership scoping."""
+    tool = next((t for t in MCP_TOOLS if t.name == name), None)
     if tool is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Tool not found: {payload.name}")
-
-    args = payload.arguments
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Tool not found: {name}")
+    payload = MCPToolCall(name=name, arguments=args)
 
     try:
         if payload.name == "list_workflows":
@@ -528,10 +523,132 @@ async def call_mcp_tool(
         else:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unknown tool: {payload.name}")
 
-        return ok(result)
+        return result
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error("MCP tool call failed: %s", e)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Tool execution failed.")
+
+
+@router.post("/api/mcp/call")
+async def call_mcp_tool(
+    payload: MCPToolCall,
+    user: User = Depends(get_current_user),
+    db=Depends(get_db),
+) -> dict:
+    """Execute an MCP tool."""
+    result = _execute_mcp_tool(payload.name, payload.arguments or {}, user, db)
+    return ok(result)
+
+
+@router.get("/api/mcp")
+def mcp_transport_info(request: Request, user: User = Depends(get_current_user)):
+    """Streamable HTTP discovery & SSE endpoint for external MCP clients."""
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/event-stream" in accept:
+        def _sse_stream():
+            yield "event: endpoint\ndata: /api/mcp\n\n"
+            yield (
+                "event: server\n"
+                f"data: {json.dumps({'name': 'flowsmith', 'protocolVersion': '2024-11-05'})}\n\n"
+            )
+        return StreamingResponse(_sse_stream(), media_type="text/event-stream")
+    return ok({
+        "name": "flowsmith",
+        "protocolVersion": "2024-11-05",
+        "transport": "streamable-http",
+        "endpoints": {
+            "jsonrpc": "/api/mcp",
+            "tools": "/api/mcp/tools",
+            "call": "/api/mcp/call",
+            "resources": "/api/mcp/resources",
+            "prompts": "/api/mcp/prompts",
+        },
+        "capabilities": {
+            "tools": {"listChanged": False},
+            "resources": {"subscribe": False, "listChanged": False},
+            "prompts": {"listChanged": False},
+        },
+    })
+
+
+@router.post("/api/mcp")
+def mcp_jsonrpc(
+    body: dict[str, Any],
+    user: User = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """MCP JSON-RPC 2.0 handler for Claude Desktop, Cursor, and Antigravity."""
+    rpc_id = body.get("id")
+    method = str(body.get("method") or "")
+    params = body.get("params") if isinstance(body.get("params"), dict) else {}
+
+    def _rpc_ok(res: Any) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": rpc_id, "result": res}
+
+    def _rpc_err(code: int, message: str) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": rpc_id, "error": {"code": code, "message": message}}
+
+    if method == "notifications/initialized":
+        return Response(status_code=status.HTTP_202_ACCEPTED)
+    if method == "initialize":
+        return _rpc_ok({
+            "protocolVersion": params.get("protocolVersion") or "2024-11-05",
+            "serverInfo": {"name": "flowsmith", "version": "1.6.0"},
+            "capabilities": {
+                "tools": {"listChanged": False},
+                "resources": {"subscribe": False, "listChanged": False},
+                "prompts": {"listChanged": False},
+            },
+        })
+    if method == "ping":
+        return _rpc_ok({})
+    if method == "tools/list":
+        return _rpc_ok({
+            "tools": [
+                {
+                    "name": t.name,
+                    "description": t.description,
+                    "inputSchema": t.input_schema,
+                }
+                for t in MCP_TOOLS
+            ]
+        })
+    if method == "tools/call":
+        name = str(params.get("name") or "")
+        arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+        try:
+            res = _execute_mcp_tool(name, arguments, user, db)
+            return _rpc_ok({
+                "content": [{"type": "text", "text": json.dumps(res, default=str)}],
+                "isError": False,
+            })
+        except HTTPException as exc:
+            return _rpc_ok({
+                "content": [{"type": "text", "text": str(exc.detail)}],
+                "isError": True,
+            })
+    if method == "resources/list":
+        resources = list_mcp_resources(user=user, db=db).get("data", [])
+        return _rpc_ok({"resources": resources})
+    if method == "resources/read":
+        uri = str(params.get("uri") or "")
+        if not uri.startswith("workflow://"):
+            return _rpc_err(-32602, f"Unsupported resource URI: {uri}")
+        wf_id = uri.removeprefix("workflow://")
+        try:
+            content = read_mcp_resource(workflow_id=wf_id, user=user, db=db).get("data", {})
+            return _rpc_ok({"contents": [content]})
+        except HTTPException as exc:
+            return _rpc_err(-32004, str(exc.detail))
+    if method == "prompts/list":
+        return _rpc_ok({"prompts": MCP_PROMPTS})
+    if method == "prompts/get":
+        pname = str(params.get("name") or "")
+        prompt = next((p for p in MCP_PROMPTS if p["name"] == pname), None)
+        if prompt is None:
+            return _rpc_err(-32602, f"Prompt not found: {pname}")
+        return _rpc_ok(prompt)
+    return _rpc_err(-32601, f"Method not found: {method}")

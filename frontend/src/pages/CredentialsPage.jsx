@@ -750,7 +750,7 @@ export default function CredentialsPage() {
           <option value="all">All types</option>
           {types.map(t => <option key={t.type} value={t.type}>{t.name}</option>)}
         </select>
-        <span className="hint">{filtered.length}/{credentials.length}</span>
+        <span className="hint">{credentials.length > 0 ? `${filtered.length} of ${credentials.length} shown` : 'No credentials yet'}</span>
       </div>
 
       {notice && <div className="banner-inline ok">{notice}</div>}
@@ -1352,7 +1352,7 @@ export default function CredentialsPage() {
         <button className="ghost" onClick={() => setReportOpen(v => !v)} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="cfg-caret">{reportOpen ? '▾' : '▸'}</span>
           <span style={{ fontWeight: 600 }}>Provider Capability Report</span>
-          <span className="hint" style={{ marginLeft: 'auto', fontSize: 11 }}>{providers.length} generic · {predefined.length} generic presets</span>
+          <span className="hint" style={{ marginLeft: 'auto', fontSize: 11 }}>{providers.length} auth providers · {predefined.length} presets</span>
         </button>
         {reportOpen && (
           <div style={{ marginTop: 12 }}>

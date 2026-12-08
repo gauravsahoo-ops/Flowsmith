@@ -619,7 +619,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
             <textarea
               rows={5}
               value={csvContent.startsWith('data:') ? '/* Binary DataURL loaded */' : csvContent}
-              placeholder="FirstName,LastName,Email\nAda,Lovelace,ada@example.com"
+              placeholder={"FirstName,LastName,Email\nAda,Lovelace,ada@example.com"}
               onChange={(e) => {
                 setCsvContent(e.target.value)
                 updateParam('csv_content', e.target.value)
@@ -674,7 +674,8 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
         </div>
       )}
 
-      {/* Archive Configuration (Shown for ZIP / TAR) */}
+      {/* Archive Configuration (hidden in pure inline text mode unless binary DataURL loaded) */}
+      {(sourceMode !== 'inline' || csvContent.startsWith('data:')) && (
       <div className="form-section dl-section" style={cardStyle}>
         <div className="dl-section-head">
           <h4 className="dl-section-title">Archive extraction</h4>
@@ -751,6 +752,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
           </div>
         </div>
       </div>
+      )}
 
       {/* Parser & Delimiter Settings */}
       <div className="form-section dl-section" style={cardStyle}>

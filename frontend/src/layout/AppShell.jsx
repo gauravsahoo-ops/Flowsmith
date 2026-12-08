@@ -28,13 +28,17 @@ export default function AppShell({ onLogout }) {
     })
   }, [])
 
-  // Global shortcut for search (Ctrl+K or Cmd+K) and sidebar toggle (Ctrl+B or Cmd+B)
+  // Global shortcut for search (Ctrl+K or Cmd+K outside workflow editor;
+  // Ctrl+Shift+K inside workflow editor so Canvas owns Ctrl+K without collision).
   useEffect(() => {
     const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && e.key.toLowerCase() === 'k') {
+        const inEditor = /^\/workflows\/[^/]+/.test(window.location.pathname || '')
+        if (inEditor && !e.shiftKey) return
         e.preventDefault()
         setSearchOpen((prev) => !prev)
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
+      } else if (mod && e.key.toLowerCase() === 'b' && !e.shiftKey && !e.altKey) {
         const tag = document.activeElement?.tagName?.toLowerCase()
         if (tag !== 'input' && tag !== 'textarea' && !document.activeElement?.isContentEditable) {
           e.preventDefault()

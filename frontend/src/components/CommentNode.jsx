@@ -85,6 +85,8 @@ function CommentNode({ id, data }) {
               type="button"
               className="comment-color-dot"
               title={c.label}
+              aria-label={`Set note color to ${c.label}`}
+              aria-pressed={currentColor === c.id}
               onClick={(e) => {
                 e.stopPropagation()
                 updateComment(id, { color: c.id })
@@ -97,8 +99,10 @@ function CommentNode({ id, data }) {
           ))}
         </div>
         <button
+          type="button"
           className="comment-delete"
           title="Delete note"
+          aria-label="Delete note"
           onClick={(e) => {
             e.stopPropagation()
             deleteComment(id)

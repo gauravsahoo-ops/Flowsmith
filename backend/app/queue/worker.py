@@ -21,6 +21,7 @@ import asyncio
 import logging
 import signal
 import sys
+import threading
 import time
 from typing import Any
 
@@ -65,12 +66,25 @@ def _touch_alive_marker() -> None:
         pass
 
 
+_IMMEDIATE_FLUSH_EVENTS = frozenset({
+    "execution.started",
+    "execution.completed",
+    "execution.failed",
+    "execution.cancelled",
+    "execution.waiting_auth",
+    "node.waiting_approval",
+    "node.failed",
+})
+
+
 class _DbEventSink:
     """Durable event sink that reuses one session for an execution.
 
     Opening a fresh session/connection for every streamed event dominated
     the external-worker hot path. The sink initializes the sequence once,
-    reuses the session, and the worker closes it after ``run_job``.
+    reuses the session, schedules a short async flush timer when an event
+    is buffered (so slow steps like Wait/HTTP don't strand prior completed
+    steps in memory), and closes the session after ``run_job``.
     """
 
     def __init__(self, execution_id: str) -> None:
@@ -80,10 +94,19 @@ class _DbEventSink:
         self.execution_id = execution_id
         self._execution_event = ExecutionEvent
         self.db = get_session()
+        self._lock = threading.RLock()
         self._pending: list[Any] = []
         self._last_flush = time.monotonic()
-        self._flush_interval_s = 0.1
+        self._flush_interval_s = 0.05
         self._batch_size = 50
+        self._closed = False
+        self._flush_handle: Any = None
+        try:
+            self._loop: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
+            self._loop_thread_id: int | None = threading.get_ident()
+        except RuntimeError:
+            self._loop = None
+            self._loop_thread_id = None
         try:
             last = (
                 self.db.query(ExecutionEvent)
@@ -96,41 +119,90 @@ class _DbEventSink:
             logger.exception("failed to initialize event sink for %s", execution_id)
             self.seq = 0
 
-    def _flush(self) -> None:
-        if not self._pending:
-            self._last_flush = time.monotonic()
-            return
-        try:
-            self.db.add_all(self._pending)
-            self.db.commit()
-            self._pending.clear()
-        except Exception:
-            self.db.rollback()
-            self._pending.clear()
-            logger.exception("failed to persist batched events for %s", self.execution_id)
-        finally:
-            self._last_flush = time.monotonic()
+    def _cancel_timer_unlocked(self) -> None:
+        handle = self._flush_handle
+        if handle is not None:
+            self._flush_handle = None
+            try:
+                handle.cancel()
+            except Exception:
+                pass
 
-    def __call__(self, event: dict[str, Any]) -> None:
-        self.seq += 1
-        self._pending.append(self._execution_event(
-            execution_id=self.execution_id,
-            seq=self.seq,
-            event=event.get("event", ""),
-            node_id=event.get("node_id"),
-            status=event.get("status"),
-            error=event.get("error"),
-            payload=event.get("step"),
-        ))
-        if (
-            len(self._pending) >= self._batch_size
-            or time.monotonic() - self._last_flush >= self._flush_interval_s
-        ):
+    def _on_timer(self) -> None:
+        with self._lock:
+            self._flush_handle = None
+            if self._closed or not self._pending:
+                return
             self._flush()
 
+    def _arm_timer(self) -> None:
+        with self._lock:
+            if (
+                self._closed
+                or not self._pending
+                or self._flush_handle is not None
+                or self._loop is None
+                or self._loop.is_closed()
+            ):
+                return
+            try:
+                self._flush_handle = self._loop.call_later(self._flush_interval_s, self._on_timer)
+            except RuntimeError:
+                pass
+
+    def _flush(self) -> None:
+        with self._lock:
+            self._cancel_timer_unlocked()
+            if not self._pending:
+                self._last_flush = time.monotonic()
+                return
+            try:
+                self.db.add_all(self._pending)
+                self.db.commit()
+                self._pending.clear()
+            except Exception:
+                self.db.rollback()
+                self._pending.clear()
+                logger.exception("failed to persist batched events for %s", self.execution_id)
+            finally:
+                self._last_flush = time.monotonic()
+
+    def __call__(self, event: dict[str, Any]) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self.seq += 1
+            event_name = event.get("event", "")
+            self._pending.append(self._execution_event(
+                execution_id=self.execution_id,
+                seq=self.seq,
+                event=event_name,
+                node_id=event.get("node_id"),
+                status=event.get("status"),
+                error=event.get("error"),
+                payload=event.get("step"),
+            ))
+            is_immediate = event_name in _IMMEDIATE_FLUSH_EVENTS or self._loop is None
+            if (
+                is_immediate
+                or len(self._pending) >= self._batch_size
+                or time.monotonic() - self._last_flush >= self._flush_interval_s
+            ):
+                self._flush()
+            elif self._flush_handle is None and not self._loop.is_closed():
+                if self._loop_thread_id == threading.get_ident():
+                    self._arm_timer()
+                else:
+                    try:
+                        self._loop.call_soon_threadsafe(self._arm_timer)
+                    except RuntimeError:
+                        self._flush()
+
     def close(self) -> None:
-        self._flush()
-        self.db.close()
+        with self._lock:
+            self._closed = True
+            self._flush()
+            self.db.close()
 
 
 def _event_sink_to_db(execution_id: str) -> _DbEventSink:

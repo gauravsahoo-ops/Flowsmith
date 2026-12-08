@@ -36,4 +36,28 @@ describe('JsonTree large payload guard', () => {
     expect(html).not.toContain('auto-collapsed')
     expect(openNodeCount(html)).toBeGreaterThan(1)
   })
+
+  it('uses dot notation for array-valued keys and supports data prop fallback', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JsonTree, {
+        data: { records: [{ id: 1, mrr: 2500 }] },
+        defaultExpandDepth: 5,
+      }),
+    )
+
+    expect(html).toContain('Path: $json.records[0].mrr')
+    expect(html).not.toContain('$json[records]')
+  })
+
+  it('omits editor insert hints when allowInsert is false', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(JsonTree, {
+        value: { status: 'ok' },
+        allowInsert: false,
+      }),
+    )
+
+    expect(html).toContain('Path: $json.status')
+    expect(html).not.toContain('Focus a parameter field')
+  })
 })

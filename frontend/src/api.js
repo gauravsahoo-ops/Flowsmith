@@ -228,6 +228,8 @@ export const api = {
       webauthn_token: webauthnToken,
       credential,
     }),
+  webauthnCapabilities: () =>
+    request('GET', '/auth/webauthn/capabilities'),
   webauthnConditionalOptions: () =>
     request('POST', '/auth/webauthn/conditional/options'),
   webauthnConditionalComplete: (webauthnToken, credential) =>
@@ -262,7 +264,7 @@ export const api = {
     request('GET', `/workflows/${workflowId}/upstream-fields?node_id=${encodeURIComponent(nodeId)}`),
   previewExpression: (workflowId, body) =>
     request('POST', `/workflows/${workflowId}/preview-expression`, body),
-  run: (id) => request('POST', `/workflows/${id}/run`, {}),
+  run: (id, data) => request('POST', `/workflows/${id}/run`, data !== undefined ? { data } : {}),
   runNode: (workflowId, nodeId, sourceExecutionId = null) =>
     request('POST', `/workflows/${workflowId}/run-node`, {
       node_id: nodeId,

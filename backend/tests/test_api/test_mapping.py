@@ -148,3 +148,45 @@ def test_preview_never_leaks_secret_env_values(client):
         headers=headers,
     ).json()["data"]
     assert sec["missing"] is True  # secret key not in preview context
+
+
+def test_preview_expression_prefers_direct_parent_over_empty_trigger(client):
+    """When trigger outputs {} and producer outputs nested records, $json in downstream resolves producer."""
+    headers = auth_headers(register(client, email="map4@x.com")["token"])
+    wf = {
+        "id": "wf_chain_prev",
+        "name": "Chain Preview",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "producer",
+                "type": "code",
+                "parameters": {
+                    "language": "javascript",
+                    "code": "return { records: [{ id: 1, mrr: 2500 }] };",
+                },
+            },
+            {"id": "downstream", "type": "if_condition", "parameters": {}},
+        ],
+        "connections": [
+            {"source": "trigger", "target": "producer", "sourceHandle": "main", "targetHandle": "main"},
+            {"source": "producer", "target": "downstream", "sourceHandle": "main", "targetHandle": "main"},
+        ],
+        "settings": {},
+    }
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+    run = client.post("/api/workflows/wf_chain_prev/run-to-node", json={"node_id": "producer"}, headers=headers).json()["data"]
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        d = client.get(f"/api/executions/{run['execution_id']}", headers=headers).json()["data"]
+        if d["status"] not in ("queued", "running"):
+            break
+        time.sleep(0.05)
+
+    preview = client.post(
+        "/api/workflows/wf_chain_prev/preview-expression",
+        json={"expression": "{{ $json.records[0].mrr }}", "node_id": "downstream"},
+        headers=headers,
+    ).json()["data"]
+    assert preview["missing"] is False
+    assert preview["value"] == 2500

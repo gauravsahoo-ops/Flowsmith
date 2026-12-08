@@ -1209,6 +1209,13 @@ def webauthn_delete(
     return ok({"deleted": True})
 
 
+@router.get("/webauthn/capabilities")
+def webauthn_capabilities() -> dict:
+    """Report whether WebAuthn/passkeys are enabled so UIs avoid futile 400 probes."""
+    settings = get_settings()
+    return ok({"enabled": bool(settings.webauthn_enabled)})
+
+
 @router.post("/webauthn/conditional/options")
 def webauthn_conditional_options() -> dict:
     """Return discoverable-credential options for passkey autofill/passwordless login."""

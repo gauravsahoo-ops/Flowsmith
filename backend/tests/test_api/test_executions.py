@@ -1103,3 +1103,118 @@ def test_execution_transactions_list_and_detail_metadata(client):
     assert detail["node_name"] == "Transform Records"
     assert detail["step_status"] == "success"
     assert detail["execution"]["id"] == "exec_txn_list"
+
+
+def test_run_node_ignores_unrelated_incomplete_http_node(client):
+    """Single-step run-node must validate only the target node, not draft peers."""
+    headers = _setup(client)
+    wf = {
+        "id": "wf_partial_draft",
+        "name": "Partial Draft",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "code_1",
+                "type": "code",
+                "parameters": {"language": "javascript", "code": "return [{ ok: true }];"},
+            },
+            {
+                "id": "http_incomplete",
+                "type": "http_request",
+                "parameters": {"method": "GET", "url": ""},
+            },
+        ],
+        "connections": [],
+        "settings": {},
+    }
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+    resp = client.post("/api/workflows/wf_partial_draft/run-node", json={"node_id": "code_1"}, headers=headers)
+    assert resp.status_code == 202, resp.text
+    exec_data = _poll(client, resp.json()["data"]["execution_id"], headers)
+    assert exec_data["status"] == "success"
+    assert exec_data["node_statuses"]["code_1"] == "success"
+
+
+def test_telemetry_preserves_http_200_on_unrelated_node_failure():
+    """HTTP Telemetry must reflect observed GET 200 rather than guessing POST 400 when another node fails."""
+    from app.services.telemetry_service import extract_execution_flow_metadata
+
+    wf = {
+        "id": "wf_tel_err",
+        "name": "Lead Pipeline",
+        "nodes": [
+            {"id": "manual_1", "type": "manual_trigger", "parameters": {}},
+            {"id": "if_1", "type": "if_condition", "parameters": {}},
+            {"id": "http_1", "type": "http_request", "parameters": {"method": "GET", "url": "https://api.example.com/health"}},
+        ],
+        "connections": [],
+    }
+    trace = [
+        {"node_id": "manual_1", "node_type": "manual_trigger", "status": "success", "outputs": {"main": [{}]}},
+        {"node_id": "if_1", "node_type": "if_condition", "status": "error", "error": {"message": "Bad expression"}},
+        {"node_id": "http_1", "node_type": "http_request", "status": "success", "outputs": {"main": [{"status": 200, "body": {"ok": True}}]}},
+    ]
+    meta = extract_execution_flow_metadata(
+        wf,
+        trigger="manual",
+        trace=trace,
+        error={"node_id": "if_1", "message": "Bad expression"},
+        status="failed",
+        workflow_name="Lead Pipeline",
+    )
+    assert meta["http_method"] == "GET"
+    assert meta["http_status_code"] == 200
+
+
+def test_get_execution_hydrates_live_trace_while_running(client):
+    """Polling GET /api/executions/{id} while running must surface completed step events."""
+    from app.db import get_session
+    from app.models import Execution, ExecutionEvent
+
+    headers = _setup(client)
+    assert client.post("/api/workflows", json=WF_OK, headers=headers).status_code == 201
+
+    with get_session() as db:
+        db.merge(Execution(
+            id="exec_running_live_trace",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="running",
+            trigger="manual",
+            node_statuses={},
+            trace=[],
+        ))
+        db.add(ExecutionEvent(
+            execution_id="exec_running_live_trace",
+            seq=1,
+            event="node.step",
+            node_id="trigger",
+            status="success",
+            payload={
+                "step_id": "stp_1_trigger",
+                "node_id": "trigger",
+                "node_type": "manual_trigger",
+                "status": "success",
+                "duration_ms": 1.0,
+                "outputs": {"main": [{"ok": True}]},
+            },
+        ))
+        db.add(ExecutionEvent(
+            execution_id="exec_running_live_trace",
+            seq=2,
+            event="node.started",
+            node_id="transform",
+            status="running",
+            payload=None,
+        ))
+        db.commit()
+
+    resp = client.get("/api/executions/exec_running_live_trace", headers=headers)
+    assert resp.status_code == 200
+    body = resp.json()["data"]
+    assert body["status"] == "running"
+    assert len(body["trace"]) == 1
+    assert body["trace"][0]["step_id"] == "stp_1_trigger"
+    assert body["node_statuses"] == {"trigger": "success", "transform": "running"}

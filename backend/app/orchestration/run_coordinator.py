@@ -150,14 +150,23 @@ class RunCoordinator:
             evaluator = evaluate_test
         return evaluator(test_spec, payload)
 
-    def _validate_credentials(self, workflow_data: dict[str, Any]) -> None:
+    def _validate_credentials(
+        self,
+        workflow_data: dict[str, Any],
+        *,
+        skip_nodes: set[str] | None = None,
+    ) -> None:
         """Pre-execution credential validation.
 
         Catch unimplemented providers BEFORE the workflow runs so users
         get clear errors at queue time rather than opaque runtime
-        failures.
+        failures. Skips pre-seeded/skipped nodes during run-node/run-to-node.
         """
         for wf_node in (workflow_data or {}).get("nodes", []):
+            if wf_node.get("disabled") is True or (wf_node.get("settings") or {}).get("disabled") is True:
+                continue
+            if skip_nodes and wf_node.get("id") in skip_nodes:
+                continue
             creds = wf_node.get("credentials") or {}
             for cred_type, cred_id in creds.items():
                 if not cred_id:
@@ -347,7 +356,10 @@ class RunCoordinator:
                     await _commit(db)
                 # The normal path was already CAS-flipped to "running" above;
                 # avoid a redundant second commit here.
-                self._validate_credentials(job.workflow_data or {})
+                self._validate_credentials(
+                    job.workflow_data or {},
+                    skip_nodes=set((initial_results or {}).keys()) or None,
+                )
                 mock_token = None
                 if test_spec is not None:
                     from app.security import http_mocks

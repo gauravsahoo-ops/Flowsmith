@@ -32,6 +32,7 @@ beforeEach(() => {
   useExecutionStore.getState().close()
   useExecutionStore.setState({
     executionId: null,
+    workflowId: null,
     status: null,
     nodeStatuses: {},
     trace: [],
@@ -187,7 +188,7 @@ describe('connect (WS ticket)', () => {
         wsUrls.push(url)
       }
 
-      close() {}
+      close() { }
     }
   })
 
@@ -261,6 +262,7 @@ describe('clear', () => {
   it('resets all execution state and closes connections cleanly', () => {
     useExecutionStore.setState({
       executionId: 'exec_old',
+      workflowId: 'wf_old',
       status: 'running',
       running: true,
       nodeStatuses: { n1: 'running' },
@@ -273,6 +275,7 @@ describe('clear', () => {
 
     const s = useExecutionStore.getState()
     expect(s.executionId).toBeNull()
+    expect(s.workflowId).toBeNull()
     expect(s.status).toBeNull()
     expect(s.running).toBe(false)
     expect(s.nodeStatuses).toEqual({})
@@ -280,4 +283,55 @@ describe('clear', () => {
     expect(s.trace).toEqual([])
     expect(s.error).toBeNull()
   })
-})
+
+  it('poll preserves live streamed trace and nodeStatuses while execution is running', async () => {
+    const liveStep = {
+      step_id: 'stp_1_trigger',
+      node_id: 'trigger',
+      node_type: 'manual_trigger',
+      status: 'success',
+      duration_ms: 1,
+      outputs: { main: [{}] },
+    }
+    useExecutionStore.setState({
+      executionId: 'exec_wait',
+      workflowId: 'wf_wait',
+      status: 'running',
+      running: true,
+      nodeStatuses: { trigger: 'success', wait_1: 'running' },
+      trace: [liveStep],
+      runPreview: { trigger: { status: 'success', outputCount: 1 } },
+      _loadSeq: 3,
+    })
+
+    mockApi.getExecution.mockResolvedValue({
+      id: 'exec_wait',
+      workflow_id: 'wf_wait',
+      status: 'running',
+      node_statuses: {},
+      trace: [],
+      started_at: '2026-12-08T12:00:00Z',
+    })
+
+    await useExecutionStore.getState().poll('exec_wait', 3)
+    const s = useExecutionStore.getState()
+    expect(s.running).toBe(true)
+    expect(s.trace).toEqual([liveStep])
+    expect(s.nodeStatuses).toEqual({ trigger: 'success', wait_1: 'running' })
+  })
+
+  it('load ignores execution from a different workflowId', async () => {
+    mockApi.getExecution.mockResolvedValue({
+      id: 'exec_from_wf1',
+      workflow_id: 'wf_1',
+      status: 'running',
+      node_statuses: { n1: 'running' },
+      trace: [],
+    })
+
+    await useExecutionStore.getState().load('exec_from_wf1', { workflowId: 'wf_2' })
+    const s = useExecutionStore.getState()
+    expect(s.running).toBe(false)
+    expect(s.status).toBeNull()
+  })
+})

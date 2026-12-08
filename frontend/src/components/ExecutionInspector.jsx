@@ -564,11 +564,12 @@ export default function ExecutionInspector({ onClose }) {
             <details className="iec-details">
               <summary>
                 <span>Technical details</span>
+              </summary>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
                 <button
                   type="button"
                   className="ghost small iec-copy-btn"
                   onClick={(e) => {
-                    e.preventDefault()
                     e.stopPropagation()
                     const payload = error.details || error.issues
                     navigator.clipboard?.writeText(typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2))
@@ -581,7 +582,7 @@ export default function ExecutionInspector({ onClose }) {
                   </svg>
                   <span>Copy</span>
                 </button>
-              </summary>
+              </div>
               <pre className="iec-pre">
                 {typeof error.details === 'string'
                   ? error.details

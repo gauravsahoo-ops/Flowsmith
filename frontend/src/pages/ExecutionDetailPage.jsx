@@ -995,7 +995,7 @@ export default function ExecutionDetailPage() {
                         </div>
                         {typeof selectedRequestDetail.request_payload === 'object' && selectedRequestDetail.request_payload !== null ? (
                           <div style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.05)', maxHeight: 220, overflowY: 'auto' }}>
-                            <JsonTree data={selectedRequestDetail.request_payload} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} />
+                            <JsonTree value={selectedRequestDetail.request_payload} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
                           </div>
                         ) : (
                           <pre
@@ -1034,7 +1034,7 @@ export default function ExecutionDetailPage() {
                         </div>
                         {typeof selectedRequestDetail.response_payload === 'object' && selectedRequestDetail.response_payload !== null ? (
                           <div style={{ background: 'rgba(0,0,0,0.3)', padding: 10, borderRadius: 6, border: '1px solid rgba(255,255,255,0.05)', maxHeight: 260, overflowY: 'auto' }}>
-                            <JsonTree data={selectedRequestDetail.response_payload} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} />
+                            <JsonTree value={selectedRequestDetail.response_payload} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
                           </div>
                         ) : (
                           <pre
@@ -1140,7 +1140,7 @@ export default function ExecutionDetailPage() {
               </button>
             </div>
             <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 8, maxHeight: 600, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)' }}>
-              <JsonTree data={steps} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} />
+              <JsonTree value={steps} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
             </div>
           </div>
         )}

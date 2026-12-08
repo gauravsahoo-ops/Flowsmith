@@ -6,6 +6,7 @@ import { useUiStore } from '../stores/uiStore'
 import { useStepDataStore } from '../stores/stepDataStore'
 import { NodeIcon } from './NodeIcons'
 import { isNextNode } from '../utils/executionNext'
+import { getNodeInputHandles, getNodeOutputHandles } from '../utils/nodeHandles'
 
 const CATEGORY_COLORS = {
   Trigger: '#10b981',
@@ -427,22 +428,8 @@ function CustomNode({ id, data, selected }) {
     CATEGORY_COLORS[meta?.category] ||
     '#5b6472'
 
-  const isLoop = data.node.type === 'loop' || data.node.type === 'loop_over_items'
-  const isSwitch = data.node.type === 'switch'
-  const isIf = data.node.type === 'if_condition' || data.node.type === 'if'
-  const inputHandles = meta?.input_handles?.length ? meta.input_handles : ['main']
-  const outputHandles = isLoop
-    ? ['done', 'loop']
-    : isIf
-    ? (meta?.output_handles?.length ? meta.output_handles : ['true', 'false'])
-    : isSwitch
-    ? (Array.isArray(params.rules) && params.rules.length > 0
-        ? [
-            ...params.rules.map((r, i) => (r.rename_output && r.output_name ? r.output_name : (r.output || `route_${i}`))),
-            ...(params.options?.fallbackOutput ? ['fallback'] : []),
-          ]
-        : (meta?.output_handles?.length ? meta.output_handles : ['route_0', 'route_1', 'route_2', 'default']))
-    : (meta?.output_handles?.length ? meta.output_handles : ['main'])
+  const inputHandles = getNodeInputHandles(rawType, meta)
+  const outputHandles = getNodeOutputHandles(rawType, meta, params)
   const nInputs = inputHandles.length
   const nOutputs = outputHandles.length
 
@@ -558,7 +545,7 @@ function CustomNode({ id, data, selected }) {
     subtitle = params.field ? `Field: ${params.field}` : 'Filter'
   } else if (nodeType === 'switch') {
     subtitle = Array.isArray(params.rules) && params.rules.length > 0 ? `${params.rules.length} route(s)` : 'Branch'
-  } else if (isLoop) {
+  } else if (nodeType === 'loop' || nodeType === 'loop_over_items') {
     subtitle = params.batch_size ? `Batch: ${params.batch_size}` : 'Loop'
   } else if (nodeType === 'split' || nodeType === 'split_out') {
     subtitle = params.field ? `Split: ${params.field}` : 'Split Items'
@@ -654,7 +641,7 @@ function CustomNode({ id, data, selected }) {
     <div
       ref={nodeRef}
       className={`rf-node rf-node-wrapper cat-${(meta?.category || 'api').toLowerCase().replace(/[^a-z]+/g, '-')} status-${status || 'idle'} ${selected ? 'selected' : ''} ${failed ? 'has-error' : ''} ${running ? 'is-running' : ''} ${isNext ? 'is-next' : ''} ${!workflowActive ? 'is-draft' : ''}`}
-      role="button"
+      role="group"
       tabIndex={0}
       data-next={isNext ? 'true' : undefined}
       aria-label={`${label} node${status ? `, ${status}` : ''}${isNext ? ', next to run' : ''}`}
@@ -664,7 +651,7 @@ function CustomNode({ id, data, selected }) {
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
-          if (e.target.closest('.react-flow__handle')) return
+          if (e.target !== nodeRef.current && e.target.closest('.react-flow__handle, button')) return
           e.preventDefault()
           openNodeEditor(id)
         }
@@ -685,6 +672,10 @@ function CustomNode({ id, data, selected }) {
             type="target"
             position={Position.Left}
             className="rf-handle rf-handle-left"
+            role="button"
+            tabIndex={0}
+            aria-label={`Input ${h} to ${label}`}
+            title={`Input (${h})`}
             style={nInputs > 1 ? { top: `${((i + 1) / (nInputs + 1)) * 100}%` } : undefined}
           />
         ))}
@@ -731,6 +722,10 @@ function CustomNode({ id, data, selected }) {
               type="source"
               position={Position.Right}
               className="rf-handle rf-handle-right"
+              role="button"
+              tabIndex={0}
+              aria-label={`Output ${h} from ${label}`}
+              title={`Output (${h})`}
               style={nOutputs > 1 ? { top: `${((i + 1) / (nOutputs + 1)) * 100}%` } : undefined}
             />
           </Fragment>
