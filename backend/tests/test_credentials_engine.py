@@ -150,3 +150,41 @@ async def test_db_credential_available_in_ctx():
     result = await execute_workflow(wf, credential_resolver=resolver)
     assert result.status == "success"
     assert result.results["db"]["main"] == [{"1": 1}]
+
+
+def test_dataload_node_stale_credentials_are_cleared():
+    from app.credentials.validator import validate_workflow_credentials
+
+    workflow = {
+        "nodes": [{
+            "id": "csv",
+            "type": "flowsmith.data_load",
+            "credentials": {"http": "cred_missing", "bearer_auth": "cred_also_missing"},
+        }],
+    }
+    # Does not touch the database: DataLoad/CSV Parser credentials are
+    # parameter-driven and stale node-level bindings are discarded.
+    validate_workflow_credentials(workflow, None, 1)
+    assert workflow["nodes"][0]["credentials"] == {}
+
+
+def test_empty_credential_references_are_ignored(monkeypatch):
+    from app.credentials import validator
+
+    calls = []
+
+    class Resolver:
+        def resolve(self, *args, **kwargs):
+            calls.append(args)
+            raise AssertionError("empty credential refs must not be resolved")
+
+    monkeypatch.setattr(validator, "get_credential_resolver", lambda: Resolver())
+    workflow = {
+        "nodes": [{
+            "id": "email",
+            "type": "send_email",
+            "credentials": {"smtp": ""},
+        }],
+    }
+    validator.validate_workflow_credentials(workflow, None, 1)
+    assert calls == []

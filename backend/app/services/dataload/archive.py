@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import fnmatch
 import io
+import logging
 import os
 import zipfile
 
@@ -22,6 +23,8 @@ from app.services.dataload.security import ZipSecurityValidator
 
 
 SUPPORTED_TABULAR_EXTENSIONS = (".csv", ".tsv", ".tab", ".txt", ".dat")
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -104,6 +107,13 @@ class ArchiveManager:
         try:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
                 valid_infos = ZipSecurityValidator.validate_archive(zf, node_id=node_id)
+                logger.info(
+                    "archive inspect node=%s entries=%s total_uncompressed=%s depth=%s",
+                    node_id,
+                    len(valid_infos),
+                    sum(info.file_size for info in valid_infos),
+                    current_depth,
+                )
 
                 # Process nested archives first if within depth limit
                 nested_infos = [info for info in valid_infos if info.filename.lower().endswith(".zip")]
@@ -180,6 +190,15 @@ class ArchiveManager:
                                 size_bytes=len(data_bytes),
                             )
                         )
+
+            logger.info(
+                "archive extracted node=%s files=%s unsupported=%s extracted_bytes=%s depth=%s",
+                node_id,
+                len(extracted_items),
+                len(unsupported_entries),
+                sum(item.size_bytes for item in extracted_items),
+                current_depth,
+            )
 
             # Apply process_mode
             if process_mode == "single" and len(extracted_items) > 1:

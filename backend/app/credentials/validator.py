@@ -9,6 +9,16 @@ from .resolver import get_credential_resolver
 from .type_registry import get_credential_type_registry
 from app.engine.errors import WorkflowValidationError
 
+# CSV Parser/DataLoad authentication is configured through parameters
+# (auth_type/auth_token/credential_id). It does not consume node-level
+# credential bindings, so stale imported IDs must not block the workflow.
+DATA_LOAD_NODE_TYPES = frozenset({
+    "flowsmith.data_load",
+    "csv_parser",
+    "data_load",
+    "csv",
+})
+
 
 def validate_workflow_credentials(workflow: Dict[str, Any], db: Session, user_id: int) -> None:
     """Validate every node's credential references and HTTP config before queue.
@@ -20,8 +30,16 @@ def validate_workflow_credentials(workflow: Dict[str, Any], db: Session, user_id
     for node in nodes:
         node_id = node.get("id", "unknown")
         node_type = node.get("type", "")
+        if node_type in DATA_LOAD_NODE_TYPES:
+            # DataLoad/CSV Parser authenticates through parameters, never
+            # through node-level credential references. Clear stale IDs left
+            # by an import so scheduled runs are not rejected.
+            node["credentials"] = {}
+            continue
         creds: Dict[str, str] = node.get("credentials") or {}
         for cred_type, cred_id in creds.items():
+            if not cred_id:
+                continue
             # Check type known
             type_reg = get_credential_type_registry()
             entry = type_reg.get(cred_type)

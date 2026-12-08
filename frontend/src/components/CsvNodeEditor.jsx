@@ -41,7 +41,6 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
   const [isUploading, setIsUploading] = useState(false)
   const [previewRows, setPreviewRows] = useState([])
   const [previewColumns, setPreviewColumns] = useState([])
-
   const updateParam = (key, value) => {
     onParamsChange({
       ...params,
@@ -495,54 +494,61 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
               <span className="dl-field-hint">Supports literal URLs and <code>{'{{ expressions }}'}</code>.</span>
             </div>
 
-            {/* SSRF & Security Guard Indicator */}
-            <div className="dl-callout dl-callout-safe">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-              <span><strong>SSRF Guard Active:</strong> Rejects loopback, private networks (RFC 1918), and cloud metadata destinations. Validates DNS and redirects.</span>
-            </div>
+            {/* Authentication is optional for CSV downloads. Keep the
+                credential fields collapsed so public URLs are not shown as
+                missing authentication. */}
+            <details className="dl-auth-details">
+              <summary>
+                <span>Authentication</span>
+                <span className="dl-auth-optional">
+                  {authType === 'none' ? 'Optional' : 'Configured'}
+                </span>
+                <svg className="dl-auth-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </summary>
+              <div className="dl-auth-body">
+                <div className="dl-grid dl-grid-2">
+                  <div>
+                    <label style={labelStyle}>
+                      Authentication Type
+                    </label>
+                    <select
+                      value={authType}
+                      onChange={(e) => {
+                        setAuthType(e.target.value)
+                        updateParam('auth_type', e.target.value)
+                      }}
+                      style={inputStyle}
+                    >
+                      <option value="none">None (Public Download)</option>
+                      <option value="bearer">Bearer Token</option>
+                      <option value="basic">Basic Auth (user:pass)</option>
+                    </select>
+                  </div>
 
-            <div className="dl-grid dl-grid-2">
-              <div>
-                <label style={labelStyle}>
-                  Authentication Type
-                </label>
-                <select
-                  value={authType}
-                  onChange={(e) => {
-                    setAuthType(e.target.value)
-                    updateParam('auth_type', e.target.value)
-                  }}
-                  style={inputStyle}
-                >
-                  <option value="none">None (Public Download)</option>
-                  <option value="bearer">Bearer Token</option>
-                  <option value="basic">Basic Auth (user:pass)</option>
-                </select>
+                  <div>
+                    <label style={labelStyle}>
+                      Auth Token / Secret
+                    </label>
+                    <input
+                      type="password"
+                      value={authToken}
+                      placeholder={authType === 'basic' ? 'username:password' : 'Bearer token or expression'}
+                      onChange={(e) => {
+                        setAuthToken(e.target.value)
+                        updateParam('auth_token', e.target.value)
+                      }}
+                      disabled={authType === 'none'}
+                      style={{
+                        ...inputStyle,
+                        opacity: authType === 'none' ? 0.6 : 1,
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-
-              <div>
-                <label style={labelStyle}>
-                  Auth Token / Secret
-                </label>
-                <input
-                  type="password"
-                  value={authToken}
-                  placeholder={authType === 'basic' ? 'username:password' : 'Bearer token or expression'}
-                  onChange={(e) => {
-                    setAuthToken(e.target.value)
-                    updateParam('auth_token', e.target.value)
-                  }}
-                  disabled={authType === 'none'}
-                  style={{
-                    ...inputStyle,
-                    opacity: authType === 'none' ? 0.6 : 1,
-                  }}
-                />
-              </div>
-            </div>
+            </details>
 
             <div className="dl-grid dl-grid-2">
               <div>
@@ -555,7 +561,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
                   max="300"
                   value={timeoutSeconds}
                   onChange={(e) => {
-                    const val = parseFloat(e.target.value) || 30.0
+                    const val = Math.min(300, Math.max(1, parseFloat(e.target.value) || 30.0))
                     setTimeoutSeconds(val)
                     updateParam('timeout_seconds', val)
                   }}
@@ -573,7 +579,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
                   max="200"
                   value={Math.round(maxDownloadBytes / (1024 * 1024))}
                   onChange={(e) => {
-                    const mb = parseInt(e.target.value, 10) || 50
+                    const mb = Math.min(200, Math.max(1, parseInt(e.target.value, 10) || 50))
                     const bytes = mb * 1024 * 1024
                     setMaxDownloadBytes(bytes)
                     updateParam('max_download_bytes', bytes)

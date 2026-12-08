@@ -77,6 +77,8 @@ function countItems(payload) {
   return 0
 }
 
+const TERMINAL_EXECUTION_STATUSES = new Set(['success', 'failed', 'cancelled', 'timeout'])
+
 /**
  * Build the per-node canvas preview map from a finished (or partial) trace.
  * @param {Array} trace - Array of trace steps
@@ -168,6 +170,7 @@ export const useExecutionStore = create((set, get) => ({
   pauseState: null,
   approval: null,
   results: null,
+  traceLoading: false,
   socket: null,
   pollTimer: null,
   _loadSeq: 0,
@@ -209,6 +212,10 @@ export const useExecutionStore = create((set, get) => ({
   },
 
   async load(id) {
+    // Do not reload a terminal execution when the live monitor polls it.
+    // Reloading resets the UI to queued/running and can overwrite the final
+    // trace/results with an older snapshot.
+    if (get().executionId === id && TERMINAL_EXECUTION_STATUSES.has(get().status)) return
     // Open any past (or still-running) execution into the inspector. A
     // workflow switch can start several loads; only the newest may apply.
     const requestId = (get()._loadSeq || 0) + 1
@@ -228,6 +235,7 @@ export const useExecutionStore = create((set, get) => ({
       pauseState: null,
       approval: null,
       results: null,
+      traceLoading: false,
     })
     let data
     try {
@@ -238,6 +246,12 @@ export const useExecutionStore = create((set, get) => ({
       return
     }
     if (get()._loadSeq !== requestId) return
+    const currentStatus = get().status
+    if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
+      // A slow initial GET must not overwrite a terminal WebSocket event with
+      // its older queued/running snapshot.
+      return
+    }
     const live = data.status === 'running' || data.status === 'cancelling' || data.status === 'queued'
     set({
       status: data.status,
@@ -254,6 +268,14 @@ export const useExecutionStore = create((set, get) => ({
       running: live,
     })
     if (live) get().connect(id)
+    else if (!(data.trace || []).length && !Object.keys(data.node_statuses || {}).length && !data.error) {
+      // The execution is terminal but its trace/results commit may not have
+      // landed yet (large outputs can take seconds). Keep polling for it.
+      set({ traceLoading: true })
+      setTimeout(() => {
+        if (get().executionId === id) get().loadTrace(id, 30)
+      }, 500)
+    }
   },
 
   async run(workflowId) {
@@ -272,6 +294,7 @@ export const useExecutionStore = create((set, get) => ({
       error: null,
       pauseState: null,
       approval: null,
+      traceLoading: false,
       _pollRetryCount: 0,
     })
     try {
@@ -306,6 +329,7 @@ export const useExecutionStore = create((set, get) => ({
       error: null,
       pauseState: null,
       approval: null,
+      traceLoading: false,
     })
     try {
       const { execution_id } = await api.retry(executionId)
@@ -333,6 +357,7 @@ export const useExecutionStore = create((set, get) => ({
       error: null,
       running: false,
       results: null,
+      traceLoading: false,
       pauseState: null,
       approval: null,
     })
@@ -399,15 +424,14 @@ export const useExecutionStore = create((set, get) => ({
         set({ rafBatchHandle: null })
       }
       flushNodeBatch(set, get)
-      set({ status: ev.status, error: ev.error || null, running: false })
+      set({ status: ev.status, error: ev.error || null, running: false, traceLoading: !ev.error })
       get().close()
       if (useUiStore.getState().soundEffects) {
         playChime(ev.status === 'success' ? 'success' : 'error')
       }
-      // Delay loadTrace slightly to allow DB commit to finish after
-      // the execution completes (the terminal bus event fires before
-      // the worker writes trace/node_statuses to the DB).
-      setTimeout(() => get().loadTrace(id), 300)
+      // Delay loadTrace to allow DB commit to finish after the execution
+      // completes. Large node results can take several seconds to persist.
+      setTimeout(() => get().loadTrace(id, 30), 1000)
       return
     }
     // Live step stream: append the full step payload as soon as the engine
@@ -463,17 +487,27 @@ export const useExecutionStore = create((set, get) => ({
     }
   },
 
-  async loadTrace(id, retries = 3) {
+  async loadTrace(id, retries = 30) {
     if (get().executionId !== id) return
     try {
       const data = await api.getExecution(id)
       if (get().executionId !== id) return
+      const currentStatus = get().status
+      if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
+        if (retries > 0) {
+          await new Promise((r) => setTimeout(r, 500))
+          return get().loadTrace(id, retries - 1)
+        }
+        set({ traceLoading: false })
+        return
+      }
       // If the trace is empty but we expect data (execution is terminal),
-      // retry — the DB commit may not have propagated yet.
+      // retry — a large results/trace commit may still be landing.
       const hasTrace = Array.isArray(data.trace) && data.trace.length > 0
+      if (!hasTrace && (get().trace || []).length > 0) return
       const isTerminal = data.status === 'success' || data.status === 'failed' || data.status === 'cancelled' || data.status === 'timeout'
       if (!hasTrace && isTerminal && retries > 0) {
-        await new Promise((r) => setTimeout(r, 500))
+        await new Promise((r) => setTimeout(r, 750))
         return get().loadTrace(id, retries - 1)
       }
       set({
@@ -485,9 +519,11 @@ export const useExecutionStore = create((set, get) => ({
         nodeStatuses: data.node_statuses || {},
         results: data.results || null,
         approval: data.results?.approval || null,
+        traceLoading: false,
       })
     } catch {
       // the poll fallback keeps retrying
+      set({ traceLoading: false })
     }
   },
 
@@ -521,6 +557,10 @@ export const useExecutionStore = create((set, get) => ({
     try {
       const data = await api.getExecution(id)
       if (get().executionId !== id) return
+      const currentStatus = get().status
+      if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
+        return
+      }
       set({
         status: data.status,
         nodeStatuses: data.node_statuses || {},

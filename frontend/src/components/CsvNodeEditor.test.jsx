@@ -44,7 +44,7 @@ describe('CsvNodeEditor Suite', () => {
     expect(html).toContain('Inline text')
   })
 
-  it('renders SSRF protection guard when in URL mode', () => {
+  it('keeps optional authentication collapsed and does not show the SSRF guard copy', () => {
     const node = {
       id: 'node_dataload_3',
       type: 'flowsmith.data_load',
@@ -59,8 +59,12 @@ describe('CsvNodeEditor Suite', () => {
         onParamsChange: () => {},
       })
     )
-    expect(html).toContain('SSRF Guard Active')
-    expect(html).toContain('Rejects loopback, private networks')
+    expect(html).toContain('dl-auth-details')
+    expect(html).toContain('Authentication')
+    expect(html).toContain('Optional')
+    expect(html).not.toContain('SSRF Guard Active')
+    expect(html).not.toContain('Rejects loopback, private networks')
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/)
     expect(html).toContain('Download URL')
   })
 

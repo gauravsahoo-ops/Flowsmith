@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import re
+import time
 from typing import Any
 from urllib.parse import urlparse, urljoin
 
@@ -42,6 +43,7 @@ class SecureFileDownloader:
         Returns:
             (file_bytes, filename_hint, metadata)
         """
+        started_at = time.perf_counter()
         current_url = url.strip()
         redacted_initial_url = redact_sensitive_url(current_url)
         logger.info("Initiating secure file download from %s (size cap: %d bytes)", redacted_initial_url, max_download_bytes)
@@ -83,6 +85,8 @@ class SecureFileDownloader:
         chunks: list[bytes] = []
         total_downloaded = 0
         filename_hint = ""
+        final_status_code: int | None = None
+        final_content_length: str | None = None
 
         # Use httpx without automatic redirect following so each redirect hop is checked for SSRF
         client_timeout = httpx.Timeout(timeout_seconds, connect=10.0)
@@ -136,12 +140,22 @@ class SecureFileDownloader:
                                 current_url = new_url
                                 continue
 
+                            final_status_code = response.status_code
+                            final_content_length = response.headers.get("content-length")
+
                             # Validate HTTP status
                             if response.status_code >= 400:
                                 if response.status_code in (502, 503, 504) and attempt < max_attempts - 1:
                                     # Transient gateway error, wait and retry
                                     await asyncio.sleep(1.0)
                                     break
+                                logger.warning(
+                                    "Secure download HTTP error url=%s status=%s content_length=%s elapsed_ms=%.1f",
+                                    redact_sensitive_url(current_url),
+                                    response.status_code,
+                                    final_content_length or "",
+                                    (time.perf_counter() - started_at) * 1000,
+                                )
                                 raise NodeExecutionError(
                                     f"Download failed with HTTP status {response.status_code} from {redact_sensitive_url(current_url)}.",
                                     code=f"HTTP_{response.status_code}",
@@ -218,8 +232,19 @@ class SecureFileDownloader:
             if base_name and "." in base_name:
                 filename_hint = base_name
 
+        logger.info(
+            "Secure download completed url=%s status=%s bytes=%s content_type=%s redirects=%s elapsed_ms=%.1f",
+            redact_sensitive_url(current_url),
+            final_status_code,
+            len(content),
+            final_response_headers.get("content-type", "application/octet-stream"),
+            redirect_count,
+            (time.perf_counter() - started_at) * 1000,
+        )
+
         meta = {
             "final_url": redact_sensitive_url(current_url),
+            "http_status": final_status_code,
             "redirect_count": redirect_count,
             "total_bytes": len(content),
             "content_type": final_response_headers.get("content-type", "application/octet-stream"),

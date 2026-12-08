@@ -2124,6 +2124,14 @@ async def run_single_node(
     if body.node_id not in workflow_nodes:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown node '{body.node_id}'.")
 
+    logger.info(
+        "run-node requested workflow=%s node=%s user=%s source_execution=%s",
+        workflow_id,
+        body.node_id,
+        user.id,
+        body.source_execution_id or "-",
+    )
+
     source_exec_id = body.source_execution_id
     source_rec = None
     if source_exec_id:
@@ -2163,9 +2171,22 @@ async def run_single_node(
             },
         )
     except WorkflowValidationError as ve:
+        logger.warning(
+            "run-node validation failed workflow=%s node=%s issues=%s",
+            workflow_id,
+            body.node_id,
+            ve.issues,
+        )
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ve.to_dict())
     log_event(db, EXECUTION_RUN, target_type="workflow", target_id=workflow_id, user_id=user.id,
               detail={"execution_id": execution_id, "run_node": body.node_id, "source_execution": source_exec_id})
+    logger.info(
+        "run-node queued workflow=%s node=%s execution=%s source_execution=%s",
+        workflow_id,
+        body.node_id,
+        execution_id,
+        source_exec_id or "-",
+    )
     return ok({"execution_id": execution_id})
 
 

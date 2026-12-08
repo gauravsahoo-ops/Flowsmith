@@ -112,6 +112,9 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
   const results = useExecutionStore((s) => s.results)
   const nodeStatuses = useExecutionStore((s) => s.nodeStatuses)
   const runPreview = useExecutionStore((s) => s.runPreview)
+  const executionStatus = useExecutionStore((s) => s.status)
+  const executionError = useExecutionStore((s) => s.error)
+  const traceLoading = useExecutionStore((s) => s.traceLoading)
 
   const [mapping, setMapping] = useState([])
   const [_upstreamData, setUpstreamData] = useState(null)
@@ -311,11 +314,15 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
     }
   }, [node?.parameters?.resource, node?.parameters?.object_name, node?.parameters?.operation, node?.parameters?.soql, nodeEditorOpen, node, selectedId])
 
-  const status = nodeStatuses[selectedId]
+  const executionWideError = !trace.length && executionStatus === 'failed' ? executionError : null
+  const nodeStatus = nodeStatuses[selectedId]
+  const executionInProgress = !nodeStatus && (executionStatus === 'queued' || executionStatus === 'running')
+  const status = nodeStatus || (executionWideError ? 'failed' : executionInProgress ? executionStatus : undefined)
   const preview = runPreview[selectedId]
   const stepTrace = trace.find((s) => s.node_id === selectedId)
   const stepErr = stepTrace?.error
-  const rawError = execError || stepErr || preview?.error || (status === 'failed' || status === 'error' ? (preview?.note || 'Execution failed') : null)
+  const rawError = execError || stepErr || preview?.error || executionWideError
+    || (status === 'failed' || status === 'error' ? (preview?.note || 'Execution failed') : null)
   const effectiveError = typeof rawError === 'object' && rawError !== null && !isValidElement(rawError)
     ? (rawError.message || (rawError.code ? `${rawError.code}: ${JSON.stringify(rawError.details || rawError)}` : JSON.stringify(rawError)))
     : rawError
@@ -365,7 +372,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
   const editorOwnsCredentials = useMemo(
     () =>
       editorKind === 'dynamic' ||
-      ['ai', 'http_request', 'webhook'].includes(node?.type) ||
+      ['ai', 'http_request', 'webhook', 'flowsmith.data_load', 'data_load', 'csv_parser'].includes(node?.type) ||
       Boolean(node?.type?.endsWith('_trigger')),
     [editorKind, node?.type],
   )
@@ -406,6 +413,30 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
     return api.previewExpression(workflow.id, { expression, node_id: selectedId })
   }
 
+  // A single-step run must use the exact parameters visible in the editor.
+  // save() returns null when another save is already in flight, so wait for
+  // that save, then flush any edits made while it was running.
+  async function persistWorkflowBeforeRun() {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const state = useWorkflowStore.getState()
+      if (state.saving) {
+        await new Promise((resolve) => {
+          const unsubscribe = useWorkflowStore.subscribe((next) => {
+            if (!next.saving) {
+              unsubscribe()
+              resolve()
+            }
+          })
+        })
+        continue
+      }
+      if (state.error) throw new Error(state.error)
+      if (!state._dirty) return
+      await state.save()
+    }
+    throw new Error('Workflow changes could not be saved before execution.')
+  }
+
   // Execute single step — always use current workflow params (save first), run node fresh
   const handleExecuteStep = useCallback(async (_options = {}) => {
     if (!workflow?.id || !selectedId) return null
@@ -415,7 +446,12 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
     setOutputData(null)
     try {
       // Ensure latest parameters and credentials are saved before execution
-      try { await useWorkflowStore.getState().save() } catch {}
+      try {
+        await persistWorkflowBeforeRun()
+      } catch (saveErr) {
+        setExecError(saveErr.message || 'Could not save the workflow before execution.')
+        return null
+      }
       const result = await api.runNode(workflow.id, selectedId, executionId)
       if (result?.execution_id) {
         await useExecutionStore.getState().load(result.execution_id)
@@ -511,7 +547,12 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
     setExecuting(true)
     setExecError(null)
     try {
-      try { await useWorkflowStore.getState().save() } catch {}
+      try {
+        await persistWorkflowBeforeRun()
+      } catch (saveErr) {
+        setExecError(saveErr.message || 'Could not save the workflow before execution.')
+        return
+      }
       const target = (typeof targetNodeId === 'string' && targetNodeId)
         ? targetNodeId
         : (upstreamNode?.id || selectedId)
@@ -1040,7 +1081,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
             <OutputPanel
               data={outputData}
               status={status}
-              executing={executing}
+              executing={executing || executionInProgress || traceLoading || nodeStatus === 'running' || nodeStatus === 'queued'}
               error={rawError}
               nodeId={selectedId}
               nodeLabel={node?.settings?.label || node?.name || node?.data?.label || meta?.display_name || node?.type}
