@@ -74,7 +74,7 @@ export default function ExecuteWorkflowNodeEditor({
   useEffect(() => {
     let alive = true
     setLoadingWfs(true)
-    api.listWorkflows()
+    api.listWorkflows({ summary: true })
       .then((data) => {
         if (!alive) return
         setWorkflows(Array.isArray(data) ? data : [])

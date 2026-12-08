@@ -39,12 +39,16 @@ export default function WorkflowHistoryDrawer() {
   const [versionsExpanded, setVersionsExpanded] = useState(true)
   const [restoring, setRestoring] = useState(false)
   const [error, setError] = useState(null)
+  const [versionLimit, setVersionLimit] = useState(50)
+  const [timelineLimit, setTimelineLimit] = useState(100)
 
   const menuRef = useRef(null)
 
   // Refresh versions list when drawer opens
   useEffect(() => {
     if (!historyDrawerOpen || !workflow?.id) return
+    setVersionLimit(50)
+    setTimelineLimit(100)
     setLoading(true)
     listVersions(workflow.id)
       .catch((e) => setError(e.message))
@@ -72,11 +76,16 @@ export default function WorkflowHistoryDrawer() {
         setActiveMenuVersion(null)
       }
     }
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setActiveMenuVersion(null)
+    }
     window.addEventListener('pointerdown', handleClick, true)
     window.addEventListener('touchstart', handleClick, true)
+    window.addEventListener('keydown', handleKey, true)
     return () => {
       window.removeEventListener('pointerdown', handleClick, true)
       window.removeEventListener('touchstart', handleClick, true)
+      window.removeEventListener('keydown', handleKey, true)
     }
   }, [activeMenuVersion])
 
@@ -133,6 +142,8 @@ export default function WorkflowHistoryDrawer() {
 
   // Active version is the one marked is_active, or the current saved workflow.version if active
   const activeVersionNum = workflow?.active ? (versions.find((v) => v.is_active)?.version || workflow.version) : null
+  const visibleVersions = versions.slice(0, versionLimit)
+  const visibleTimeline = timelineEvents.slice(0, timelineLimit)
 
   return (
     <aside className="history-drawer" aria-label="Workflow History">
@@ -228,7 +239,7 @@ export default function WorkflowHistoryDrawer() {
               ) : versions.length === 0 ? (
                 <div className="history-empty">No previous versions saved yet.</div>
               ) : (
-                versions.map((ver) => {
+                visibleVersions.map((ver) => {
                   const isPreviewing = previewVersion?.version === ver.version
                   const isActive = ver.is_active || ver.version === activeVersionNum
                   return (
@@ -313,6 +324,17 @@ export default function WorkflowHistoryDrawer() {
             </div>
           )}
 
+          {versionsExpanded && versions.length > visibleVersions.length && (
+            <button
+              type="button"
+              className="ghost small"
+              style={{ margin: '8px 12px' }}
+              onClick={() => setVersionLimit((value) => value + 50)}
+            >
+              Show more ({versions.length - visibleVersions.length})
+            </button>
+          )}
+
           <div className="history-footer-hint">
             Workflow history is saved automatically every time changes are saved.
           </div>
@@ -328,13 +350,13 @@ export default function WorkflowHistoryDrawer() {
             <div className="history-empty">No activation events recorded yet.</div>
           ) : (
             <div className="history-timeline">
-              {timelineEvents.map((ev, i) => {
+              {visibleTimeline.map((ev, i) => {
                 const isActivated = ev.is_active || ev.action === 'activated'
                 return (
                   <div key={ev.id || i} className="timeline-item">
                     <div className="timeline-rail">
                       <div className={`timeline-dot ${isActivated ? 'dot-active' : 'dot-deactive'}`} />
-                      {i < timelineEvents.length - 1 && <div className="timeline-line" />}
+                      {i < visibleTimeline.length - 1 && <div className="timeline-line" />}
                     </div>
                     <div className="timeline-content">
                       <div className="timeline-header">
@@ -366,6 +388,16 @@ export default function WorkflowHistoryDrawer() {
                 )
               })}
             </div>
+          )}
+          {timelineEvents.length > visibleTimeline.length && (
+            <button
+              type="button"
+              className="ghost small"
+              style={{ margin: '8px 12px' }}
+              onClick={() => setTimelineLimit((value) => value + 100)}
+            >
+              Show more ({timelineEvents.length - visibleTimeline.length})
+            </button>
           )}
         </div>
       )}

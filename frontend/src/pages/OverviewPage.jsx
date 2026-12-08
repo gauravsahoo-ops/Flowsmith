@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
-import { summarizeConnectors } from '../utils/connectorStats'
 
 function Icon({ name, size = 18, color = 'currentColor' }) {
   const common = {
@@ -223,6 +222,7 @@ function ExecutionTable({ executions, loading, onOpen }) {
 export default function OverviewPage() {
   const navigate = useNavigate()
   const [workflows, setWorkflows] = useState([])
+  const [workflowStats, setWorkflowStats] = useState(null)
   const [executions, setExecutions] = useState([])
   const [credentials, setCredentials] = useState([])
   const [templates, setTemplates] = useState([])
@@ -236,16 +236,20 @@ export default function OverviewPage() {
     let alive = true
     setLoading(true)
     Promise.allSettled([
-      api.listWorkflows(),
+      api.listWorkflows({ summary: true, pageSize: 8 }),
       api.listExecutions({ pageSize: 10 }).then((result) => result.data || result),
       api.listCredentials().catch(() => []),
       api.listTemplates().catch(() => []),
       api.listDataTables({ pageSize: 100 }).then((result) => result.data || []).catch(() => []),
       api.getHealth().catch(() => null),
-      api.listConnectors().catch(() => []),
-    ]).then(([wf, ex, cr, tp, dt, hl, cn]) => {
+      api.getConnectorStats().catch(() => null),
+      api.getWorkflowStats().catch(() => null),
+    ]).then(([wf, ex, cr, tp, dt, hl, cn, ws]) => {
       if (!alive) return
       if (wf.status === 'fulfilled') setWorkflows(Array.isArray(wf.value) ? wf.value : [])
+      if (ws.status === 'fulfilled' && ws.value && typeof ws.value === 'object') {
+        setWorkflowStats(ws.value)
+      }
       if (ex.status === 'fulfilled') {
         const data = ex.value?.data ?? ex.value
         setExecutions(Array.isArray(data) ? data : [])
@@ -254,9 +258,8 @@ export default function OverviewPage() {
       if (tp.status === 'fulfilled') setTemplates(Array.isArray(tp.value) ? tp.value : [])
       if (dt.status === 'fulfilled') setDataTables(Array.isArray(dt.value) ? dt.value : [])
       if (hl.status === 'fulfilled') setHealth(hl.value)
-      if (cn.status === 'fulfilled') {
-        const connectorList = Array.isArray(cn.value) ? cn.value : (cn.value?.data || cn.value?.connectors || [])
-        if (connectorList.length > 0) setConnectorStats(summarizeConnectors(connectorList))
+      if (cn.status === 'fulfilled' && cn.value && typeof cn.value === 'object') {
+        setConnectorStats(cn.value)
       }
       setLoading(false)
     }).catch((err) => {
@@ -272,6 +275,7 @@ export default function OverviewPage() {
     const hasActive = executions.some((execution) => ['running', 'queued', 'waiting_approval'].includes(execution.status))
     if (!hasActive) return undefined
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       api.listExecutions({ pageSize: 10 }).then((result) => {
         const data = result?.data ?? result
         if (Array.isArray(data)) setExecutions(data)
@@ -280,7 +284,8 @@ export default function OverviewPage() {
     return () => clearInterval(timer)
   }, [executions])
 
-  const activeCount = workflows.filter((workflow) => workflow.active).length
+  const workflowTotal = workflowStats?.total ?? workflows.length
+  const activeCount = workflowStats?.active ?? workflows.filter((workflow) => workflow.active).length
   const failedRecent = executions.filter((execution) => execution.status === 'failed').length
   const successRate = executions.length
     ? Math.round(((executions.length - failedRecent) / executions.length) * 100)
@@ -324,7 +329,7 @@ export default function OverviewPage() {
           icon="workflows"
           label="Active workflows"
           value={loading ? '—' : activeCount}
-          meta={loading ? 'Loading workspace' : `${workflows.length} total workflows`}
+          meta={loading ? 'Loading workspace' : `${workflowTotal} total workflows`}
         />
         <KpiCard
           icon="executions"

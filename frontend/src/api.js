@@ -61,6 +61,31 @@ async function request(method, path, body, opts) {
   return data
 }
 
+function workflowsPath(options = {}) {
+  const params = new URLSearchParams()
+  params.set('pageSize', String(options.pageSize || 100))
+  if (options.page && options.page > 1) params.set('page', String(options.page))
+  if (options.summary) params.set('summary', 'true')
+  return `/workflows?${params.toString()}`
+}
+
+// Share identical concurrent catalog reads (shell boot + page mount + global
+// search often ask for the same data at once). Keyed by token so sessions
+// can never observe each other's responses.
+const inflightReads = new Map()
+function dedupeRead(path, run) {
+  const key = `${getToken() || 'anon'}:${path}`
+  const pending = inflightReads.get(key)
+  if (pending) return pending
+  const promise = run()
+  inflightReads.set(key, promise)
+  const clear = () => {
+    if (inflightReads.get(key) === promise) inflightReads.delete(key)
+  }
+  promise.then(clear, clear)
+  return promise
+}
+
 // Fetch a stored binary file with header auth. Tokens never go in URLs
 // (URLs leak via history/logs/Referer); the Authorization header does not.
 async function fetchFileBlob(fileId, kind = 'view') {
@@ -98,6 +123,9 @@ export async function downloadStoredFile(fileId, fileName) {
 }
 
 async function requestEnvelope(method, path, body, opts = {}) {
+  // A catalog read that started before a write must not be shared with
+  // callers that expect post-write data (e.g. importing a connector).
+  if (method !== 'GET') inflightReads.clear()
   const { timeout = DEFAULT_TIMEOUT_MS, signal: userSignal } = opts
   const headers = { 'Content-Type': 'application/json' }
   const token = getToken()
@@ -212,7 +240,10 @@ export const api = {
   forgotPassword: (email) => request('POST', '/auth/forgot-password', { email }),
   resetPassword: (token, newPassword) =>
     request('POST', '/auth/reset-password', { token, new_password: newPassword }),
-  listWorkflows: () => request('GET', '/workflows?pageSize=100'),
+  listWorkflows: (options = {}) => request('GET', workflowsPath(options)),
+  listWorkflowPage: (options = {}) => requestEnvelope('GET', workflowsPath(options)),
+  getWorkflowStats: () =>
+    dedupeRead('/workflows/stats', () => request('GET', '/workflows/stats')),
   createWorkflow: (wf) => request('POST', '/workflows', wf),
   getWorkflow: (id) => request('GET', `/workflows/${id}`),
   expressionContext: (workflowId) => request('GET', `/workflows/${workflowId}/expression-context`),
@@ -393,7 +424,14 @@ export const api = {
     const suffix = q.size ? `?${q.toString()}` : ''
     return requestEnvelope('GET', `/executions/universal-search${suffix}`, undefined, opts)
   },
-  listNodes: () => request('GET', '/nodes'),
+  listNodes: (options = {}) => {
+    const path = `/nodes${options.compact ? '?compact=true' : ''}`
+    return dedupeRead(path, () => request('GET', path))
+  },
+  getNodeParameters: (type) =>
+    dedupeRead(`/nodes/${encodeURIComponent(type)}/parameters`, () =>
+      request('GET', `/nodes/${encodeURIComponent(type)}/parameters`)),
+  getNodeStats: () => dedupeRead('/nodes/stats', () => request('GET', '/nodes/stats')),
   listCredentials: () => request('GET', '/credentials'),
   listCredentialTypes: () => request('GET', '/credentials/types'),
   listCredentialProviders: () => request('GET', '/credentials/providers'),
@@ -597,7 +635,14 @@ export const api = {
   resetBranding: (tenantId) =>
     request('POST', `/branding/reset${tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ''}`),
   // Connectors & OpenAPI Importer
-  listConnectors: () => request('GET', '/connectors'),
+  listConnectors: (options = {}) => {
+    const path = `/connectors${options.includeAliases ? '?include_aliases=true' : ''}`
+    return dedupeRead(path, () => request('GET', path))
+  },
+  listConnectorOptions: () =>
+    dedupeRead('/connectors/options', () => request('GET', '/connectors/options')),
+  getConnectorStats: () =>
+    dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   previewOpenApi: (payload) => request('POST', '/connectors/preview-openapi', payload),
   importOpenApi: (payload) => request('POST', '/connectors/import-openapi', payload),

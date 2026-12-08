@@ -146,11 +146,6 @@ async def request_with_size_cap(
         else DEFAULT_MAX_RESPONSE_BYTES
     )
 
-    # SafeHTTPClient throttles in _request; only pace plain httpx clients here.
-    if not hasattr(client, "_request_with_size_cap"):
-        from app.security.api_throttle import wait_for_api_slot
-
-        await wait_for_api_slot()
     start_t = time.monotonic()
     response: httpx.Response | None = None
     err_msg: str | None = None
@@ -251,22 +246,43 @@ async def _dispatch_capped(
 ) -> httpx.Response:
     """Single attempt of ``request_with_size_cap``, split out so the
     decode-failure handler can replay it with modified headers."""
+    from contextlib import AsyncExitStack
+    from urllib.parse import urlparse
+
+    from app.security.api_throttle import api_slot, note_provider_response
+
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except Exception:
+        host = ""
     filtered = filter_client_kwargs(client, {**kwargs, "max_response_bytes": cap})
-    if "max_response_bytes" in filtered:
-        response = await client.request(method, url, **filtered)
-        await _assert_redirects_public(response, node_id)
-    elif isinstance(client, httpx.AsyncClient):
-        response = await _stream_capped(
-            client, method, url, filtered, cap, node_id=node_id, code=code
-        )
-    else:
-        request_fn = getattr(client, "request", None)
-        if request_fn is None:
-            # Test double exposing only verb helpers (post/get/...).
-            response = await getattr(client, method.lower())(url, **filtered)
+    # SafeHTTPClient applies its own provider lease in _request; only bare
+    # clients need pacing here. Wrapping both would double-consume tokens.
+    paced = not hasattr(client, "_request_with_size_cap")
+    async with AsyncExitStack() as stack:
+        if paced:
+            await stack.enter_async_context(api_slot(host))
+        if "max_response_bytes" in filtered:
+            response = await client.request(method, url, **filtered)
+            await _assert_redirects_public(response, node_id)
+        elif isinstance(client, httpx.AsyncClient):
+            response = await _stream_capped(
+                client, method, url, filtered, cap, node_id=node_id, code=code
+            )
         else:
-            response = await request_fn(method, url, **filtered)
-        await _assert_redirects_public(response, node_id)
+            request_fn = getattr(client, "request", None)
+            if request_fn is None:
+                # Test double exposing only verb helpers (post/get/...).
+                response = await getattr(client, method.lower())(url, **filtered)
+            else:
+                response = await request_fn(method, url, **filtered)
+            await _assert_redirects_public(response, node_id)
+    if paced:
+        note_provider_response(
+            host,
+            getattr(response, "status_code", None),
+            dict(response.headers) if hasattr(response, "headers") else None,
+        )
     return response
 
 

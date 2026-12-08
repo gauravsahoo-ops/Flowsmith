@@ -131,19 +131,26 @@ export const useWorkflowStore = create((set, get) => ({
   // lifecycle
   // ------------------------------------------------------------------
 
-  async init(preferredWorkflowId = null) {
+  async init(preferredWorkflowId = null, hydrateMostRecent = true) {
     // Idempotent: React StrictMode double-invokes this in dev; a second
     // call must not create a duplicate workflow for fresh users.
     if (initPromise) return initPromise
     const loadSeqAtStart = loadSeq
     initPromise = (async () => {
       try {
-        const catalog = await api.listNodes()
+        const catalog = await api.listNodes({ compact: true })
         set({
           catalog,
           catalogIndex: new Map(catalog.map((n) => [n.type, n])),
         })
-        const list = await api.listWorkflows()
+        // Non-editor routes only need the node catalog. Fetching the most
+        // recent workflow's full graph there delays first paint for no gain;
+        // the editor hydrates via load(id) when a workflow is opened.
+        if (!hydrateMostRecent) {
+          set({ loading: false })
+          return
+        }
+        const list = await api.listWorkflows({ summary: true })
 
         // On /workflows/:id the editor page owns hydration. Loading the
         // most-recent workflow here would race it and can leave the canvas
@@ -380,7 +387,7 @@ export const useWorkflowStore = create((set, get) => ({
     set({ workflow: null, hydratedId: null, nodes: [], edges: [], versions: [], comments: [], groups: [], edgeLabels: {}, savedAt: null })
     get()._history.reset()
     set({ canUndo: false, canRedo: false })
-    const list = await api.listWorkflows()
+    const list = await api.listWorkflows({ summary: true })
     if (list.length) await get().load(list[0].id)
     else get().resetCanvas()
   },

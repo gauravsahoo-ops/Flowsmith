@@ -61,26 +61,77 @@ class WorkflowRepository:
         page_size: int,
     ) -> tuple[list[WorkflowRecord], int]:
         """Return one page plus the unpaginated total, newest update first."""
-        ids = list(workflow_ids)
-        if not ids:
-            return [], 0
+        source = workflow_ids
+        if not hasattr(source, "subquery"):
+            source = list(source)
+            if not source:
+                return [], 0
 
         total = (
             self._db.scalar(
                 select(func.count())
                 .select_from(WorkflowRecord)
-                .where(WorkflowRecord.id.in_(ids))
+                .where(WorkflowRecord.id.in_(source))
             )
             or 0
         )
         recs = self._db.scalars(
             select(WorkflowRecord)
-            .where(WorkflowRecord.id.in_(ids))
+            .where(WorkflowRecord.id.in_(source))
             .order_by(WorkflowRecord.updated_at.desc())
             .offset((page - 1) * page_size)
             .limit(page_size)
         ).all()
         return list(recs), int(total)
+
+    def list_summary_page(
+        self,
+        workflow_ids: Iterable[str],
+        *,
+        page: int,
+        page_size: int,
+    ) -> tuple[list, int]:
+        """List metadata rows without transferring the workflow JSON graph.
+
+        Node count and pinned state are derived in SQL so PostgreSQL never
+        detoasts every workflow document just to render the list page.
+        """
+        source = workflow_ids
+        if not hasattr(source, "subquery"):
+            source = list(source)
+            if not source:
+                return [], 0
+
+        total = (
+            self._db.scalar(
+                select(func.count())
+                .select_from(WorkflowRecord)
+                .where(WorkflowRecord.id.in_(source))
+            )
+            or 0
+        )
+        data = WorkflowRecord.data
+        if self._db.get_bind().dialect.name == "postgresql":
+            node_count = func.jsonb_array_length(data["nodes"])
+        else:
+            node_count = func.json_array_length(data["nodes"])
+        stmt = (
+            select(
+                WorkflowRecord.id,
+                WorkflowRecord.name,
+                WorkflowRecord.version,
+                WorkflowRecord.active,
+                WorkflowRecord.created_at,
+                WorkflowRecord.updated_at,
+                func.coalesce(node_count, 0).label("node_count"),
+                func.coalesce(data["settings"]["pinned"].as_boolean(), False).label("pinned"),
+            )
+            .where(WorkflowRecord.id.in_(source))
+            .order_by(WorkflowRecord.updated_at.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return list(self._db.execute(stmt).all()), int(total)
 
     def names_by_ids(self, workflow_ids: Iterable[str]) -> dict[str, str]:
         """Map workflow ids to display names, skipping unknown ids."""

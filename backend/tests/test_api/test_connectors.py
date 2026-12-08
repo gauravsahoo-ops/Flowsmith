@@ -108,6 +108,80 @@ def test_node_catalog_hides_internal_entries_and_uses_canonical_names(client):
     assert len(names) == len(set(names))
 
 
+def test_discovery_can_include_compatibility_aliases(client):
+    headers = _setup(client)
+    default = client.get("/api/connectors", headers=headers).json()["data"]
+    with_aliases = client.get(
+        "/api/connectors?include_aliases=true", headers=headers
+    ).json()["data"]
+
+    assert len(with_aliases) > len(default)
+    assert all(
+        c["metadata"].get("implementation") not in ("native_alias", "native_trigger")
+        for c in default
+    )
+    alias_entries = [
+        c for c in with_aliases
+        if c["metadata"].get("implementation") in ("native_alias", "native_trigger")
+    ]
+    assert alias_entries
+    # Deprecated/internal entries stay hidden even with aliases included.
+    assert all(c["connector_key"] != "e2e_test" for c in with_aliases)
+
+
+def test_node_stats_are_lightweight(client):
+    headers = _setup(client)
+    resp = client.get("/api/nodes/stats", headers=headers)
+    assert resp.status_code == 200
+    stats = resp.json()["data"]
+    assert stats["built_in"] > 0
+    assert stats["total"] >= stats["built_in"]
+    assert stats["total"] == len(client.get("/api/nodes", headers=headers).json()["data"])
+
+
+def test_node_catalog_compact_omits_per_node_editor_metadata(client):
+    headers = _setup(client)
+    full = client.get("/api/nodes", headers=headers).json()["data"]
+    compact = client.get("/api/nodes?compact=true", headers=headers).json()["data"]
+
+    assert len(compact) == len(full)
+    assert all("parameters_schema" in node for node in compact)
+    assert all("fields" not in node and "operations" not in node for node in compact)
+
+    params = client.get(
+        "/api/nodes/http_request/parameters", headers=headers
+    ).json()["data"]
+    assert "fields" in params
+    assert "operations" in params
+
+
+def test_connector_options_and_stats_are_lightweight(client):
+    headers = _setup(client)
+    full = client.get("/api/connectors", headers=headers).json()["data"]
+    options = client.get("/api/connectors/options", headers=headers).json()["data"]
+    stats = client.get("/api/connectors/stats", headers=headers).json()["data"]
+
+    assert len(options) == len(full)
+    assert len(options[0]) == 4
+    assert "operations" not in options[0]
+    assert stats["total"] == len(full)
+    assert (
+        stats["native"]
+        + stats["nativeAliases"]
+        + stats["generated"]
+        + stats["catalogOnly"]
+    ) == stats["total"]
+
+    alias_stats = client.get(
+        "/api/connectors/stats?include_aliases=true", headers=headers
+    ).json()["data"]
+    alias_options = client.get(
+        "/api/connectors/options?include_aliases=true", headers=headers
+    ).json()["data"]
+    assert alias_stats["total"] == len(alias_options)
+    assert alias_stats["nativeAliases"] > stats["nativeAliases"]
+
+
 def test_discovery_returns_populated_connectors(client):
     headers = _setup(client)
     resp = client.get("/api/connectors", headers=headers)

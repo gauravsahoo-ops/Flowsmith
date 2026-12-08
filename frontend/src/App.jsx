@@ -1,13 +1,15 @@
 import { Component, Suspense, lazy, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom'
 import Login from './components/Login'
-import AppShell from './layout/AppShell'
-import OverviewPage from './pages/OverviewPage'
-import WorkflowsPage from './pages/WorkflowsPage'
 import OAuthCallbackPage from './pages/OAuthCallbackPage'
 import { api, getToken, setToken } from './api'
 
-// Route code-splitting: heavy and secondary pages are lazy-loaded to keep the initial bundle light
+// Route code-splitting: heavy and secondary pages are lazy-loaded to keep the initial bundle light.
+// The authenticated shell is split too, so the login page does not download
+// the React Flow vendor chunk or sidebar/topbar modules.
+const AppShell = lazy(() => import('./layout/AppShell'))
+const OverviewPage = lazy(() => import('./pages/OverviewPage'))
+const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage'))
 const CredentialsPage = lazy(() => import('./pages/CredentialsPage'))
 const ExecutionsPage = lazy(() => import('./pages/ExecutionsPage'))
 const TemplatesPage = lazy(() => import('./pages/TemplatesPage'))
