@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import time
 import uuid
 from typing import Any, Literal
 from pydantic import BaseModel, Field
@@ -24,10 +25,23 @@ from app.engine.expressions import interpolate
 from app.nodes.registry import register
 from app.services.dataload.registry import DataLoadOptions
 from app.services.dataload.service import DataLoadService
+from app.services.dataload.ssrf_validator import redact_sensitive_url
 from app.services.csv_service import CsvService
 from app.db import get_session
 
 logger = logging.getLogger(__name__)
+
+
+def _rss_mb() -> float | None:
+    """Best-effort process RSS for diagnosing worker OOM/restarts."""
+    try:
+        import resource
+        import sys
+
+        value = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        return round(value / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
+    except Exception:
+        return None
 
 
 class DataLoadParams(BaseModel):
@@ -193,6 +207,8 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         params: DataLoadParams,
         input_items: list[dict[str, Any]],
     ) -> NodeResult:
+        started_at = time.perf_counter()
+        execution_ref = params.execution_id or getattr(ctx, "execution_id", None) or "-"
         first_item = input_items[0] if input_items else {}
 
         # 1. Resolve expressions in download_url and auth_token if present
@@ -205,6 +221,16 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         resolved_url = ""
         if raw_url:
             resolved_url = str(interpolate(raw_url, base_item=first_item))
+
+        logger.info(
+            "csv_parser start execution=%s source_mode=%s url=%s timeout=%ss max_bytes=%s rss_mb=%s",
+            execution_ref,
+            params.source_mode,
+            redact_sensitive_url(resolved_url) if resolved_url else "",
+            params.timeout_seconds,
+            params.max_download_bytes,
+            _rss_mb(),
+        )
 
         # Check credentials from ctx if credential_id is set
         auth_type = params.auth_type
@@ -261,8 +287,26 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                 workspace_id=getattr(ctx, "workspace_id", None),
             )
         except NodeExecutionError as exc:
-            logger.warning("DataLoadNode failed during payload resolution: %s", exc)
+            logger.exception(
+                "csv_parser payload resolution failed execution=%s source_mode=%s url=%s code=%s",
+                execution_ref,
+                params.source_mode,
+                redact_sensitive_url(resolved_url) if resolved_url else "",
+                getattr(exc, "code", "DATA_LOAD_ERROR"),
+            )
             raise
+
+        logger.info(
+            "csv_parser downloaded execution=%s source=%s filename=%s bytes=%s content_type=%s redirects=%s elapsed_ms=%.1f rss_mb=%s",
+            execution_ref,
+            source_meta.get("source_type"),
+            filename_hint,
+            len(raw_bytes),
+            source_meta.get("content_type", ""),
+            source_meta.get("redirect_count", 0),
+            (time.perf_counter() - started_at) * 1000,
+            _rss_mb(),
+        )
 
         # 3. Build options
         load_opts = DataLoadOptions(
@@ -285,10 +329,19 @@ class DataLoadNode(BaseNode[DataLoadParams]):
 
         # 4. Stream and parse records (Single Responsibility Principle)
         total_parsed = 0
+        batch_count = 0
         accumulated_records: list[dict[str, Any]] = []
         MAX_IN_MEMORY_RECORDS = 10000
         persisted_count = 0
         persisted_duration_ms = 0.0
+
+        logger.info(
+            "csv_parser parsing execution=%s filename=%s source=%s persist_to_db=%s",
+            execution_ref,
+            filename_hint,
+            source_meta.get("source_type"),
+            params.persist_to_db,
+        )
 
         try:
             with get_session() as db:
@@ -298,6 +351,7 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                     options=load_opts,
                     node_id="flowsmith.data_load",
                 ):
+                    batch_count += 1
                     # Pure parsing: if optional field_mapping is provided, apply column mapping
                     if params.field_mapping:
                         processed_batch = []
@@ -307,6 +361,14 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                         batch = processed_batch
 
                     total_parsed += len(batch)
+                    if batch_count % 10 == 0:
+                        logger.debug(
+                            "csv_parser progress execution=%s batches=%s records=%s elapsed_ms=%.1f",
+                            execution_ref,
+                            batch_count,
+                            total_parsed,
+                            (time.perf_counter() - started_at) * 1000,
+                        )
 
                     # Persist chunk to database if requested
                     if params.persist_to_db and batch:
@@ -327,13 +389,34 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                         accumulated_records.extend(batch[:avail])
 
         except NodeExecutionError as exc:
-            logger.warning("DataLoadNode failed during parsing: %s", exc)
+            logger.exception(
+                "csv_parser parse failed execution=%s filename=%s source=%s batches=%s records=%s code=%s rss_mb=%s",
+                execution_ref,
+                filename_hint,
+                source_meta.get("source_type"),
+                batch_count,
+                total_parsed,
+                getattr(exc, "code", "DATA_LOAD_ERROR"),
+                _rss_mb(),
+            )
             return NodeResult(output_items=[{
                 "success": False,
                 "error": str(exc.message if hasattr(exc, "message") else exc),
                 "error_code": getattr(exc, "code", "DATA_LOAD_ERROR"),
                 "total_parsed": total_parsed,
             }])
+
+        logger.info(
+            "csv_parser completed execution=%s filename=%s source=%s batches=%s records=%s persisted=%s elapsed_ms=%.1f rss_mb=%s",
+            execution_ref,
+            filename_hint,
+            source_meta.get("source_type"),
+            batch_count,
+            total_parsed,
+            persisted_count,
+            (time.perf_counter() - started_at) * 1000,
+            _rss_mb(),
+        )
 
         # Calculate metrics using independent separate methods (SRP)
         dedup_key = params.dedup_key if params.dedup_key else None

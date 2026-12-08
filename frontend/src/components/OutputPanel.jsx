@@ -527,7 +527,9 @@ export default function OutputPanel({
   const isEmpty = !extracted.hasData && !executing && !error && !pinned
   const isError = !!error || status === 'error' || status === 'failed'
   const isSuccess = status === 'success' && !executing && !isError
-  const execStatus = executing ? 'running' : isError ? 'failed' : isSuccess ? 'success' : 'idle'
+  const execStatus = (executing || status === 'running' || status === 'queued' || status === 'cancelling')
+    ? 'running'
+    : isError ? 'failed' : isSuccess ? 'success' : 'idle'
 
   const errorTableData = useMemo(() => {
     if (!error) return []

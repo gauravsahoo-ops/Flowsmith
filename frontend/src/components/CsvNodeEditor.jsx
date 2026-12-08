@@ -561,7 +561,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
                   max="300"
                   value={timeoutSeconds}
                   onChange={(e) => {
-                    const val = parseFloat(e.target.value) || 30.0
+                    const val = Math.min(300, Math.max(1, parseFloat(e.target.value) || 30.0))
                     setTimeoutSeconds(val)
                     updateParam('timeout_seconds', val)
                   }}
@@ -579,7 +579,7 @@ export default function CsvNodeEditor({ node, onParamsChange }) {
                   max="200"
                   value={Math.round(maxDownloadBytes / (1024 * 1024))}
                   onChange={(e) => {
-                    const mb = parseInt(e.target.value, 10) || 50
+                    const mb = Math.min(200, Math.max(1, parseInt(e.target.value, 10) || 50))
                     const bytes = mb * 1024 * 1024
                     setMaxDownloadBytes(bytes)
                     updateParam('max_download_bytes', bytes)

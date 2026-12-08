@@ -306,6 +306,14 @@ class RunCoordinator:
                 retry_from_node = payload.get("_retry_from_node")
                 run_node = payload.get("_run_node")
                 run_to_node = payload.get("_run_to_node")
+                logger.info(
+                    "execution %s running workflow=%s trigger=%s run_node=%s run_to_node=%s",
+                    execution_id,
+                    job.workflow_id,
+                    job.trigger,
+                    run_node or "-",
+                    run_to_node or "-",
+                )
                 test_spec = payload.get("_test_run")  # Phase 14 test mocks
                 # Safe node retry runs in a NEW execution row.
                 retry_source_id = payload.get("_retry_source") or execution_id
@@ -532,6 +540,14 @@ class RunCoordinator:
                     except Exception:
                         logger.exception("Failed to finalize telemetry for execution %s", execution_id)
                 final_status = "cancelled" if (rec and rec.status == "cancelled") else result.status
+                logger.info(
+                    "execution %s finished workflow=%s trigger=%s status=%s run_node=%s",
+                    execution_id,
+                    job.workflow_id,
+                    job.trigger,
+                    final_status,
+                    run_node or "-",
+                )
                 await asyncio.to_thread(_mark_deliveries, db, execution_id, final_status)
                 execution_finished(execution_id, final_status, job.trigger)
                 if final_status in ("failed", "timeout"):
