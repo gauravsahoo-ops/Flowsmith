@@ -60,3 +60,33 @@ def test_prompts_library(client: TestClient):
     for p in prompts:
         assert p["messages"], f"prompt {p['name']} has no messages"
         assert "{execution}" in p["messages"][0]["content"] or True
+
+
+def test_mcp_streamable_http_and_jsonrpc(client: TestClient):
+    headers = _setup(client)
+    info = client.get("/api/mcp", headers=headers)
+    assert info.status_code == 200
+    assert info.json()["data"]["transport"] == "streamable-http"
+
+    init = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}, headers=headers)
+    assert init.status_code == 200
+    assert init.json()["result"]["serverInfo"]["name"] == "flowsmith"
+
+    tools = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, headers=headers)
+    assert tools.status_code == 200
+    assert any(t["name"] == "list_workflows" for t in tools.json()["result"]["tools"])
+
+    call = client.post(
+        "/api/mcp",
+        json={"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "list_workflows", "arguments": {}}},
+        headers=headers,
+    )
+    assert call.status_code == 200
+    assert call.json()["result"]["isError"] is False
+
+    res_list = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 4, "method": "resources/list"}, headers=headers)
+    assert res_list.status_code == 200
+
+    prompt_list = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 5, "method": "prompts/list"}, headers=headers)
+    assert prompt_list.status_code == 200
+    assert len(prompt_list.json()["result"]["prompts"]) >= 3

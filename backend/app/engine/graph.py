@@ -117,7 +117,13 @@ def build_graph(workflow: Workflow) -> Graph:
     return graph
 
 
-def validate_graph(workflow: Workflow, graph: Graph | None = None, validate_params: bool = True) -> None:
+def validate_graph(
+    workflow: Workflow,
+    graph: Graph | None = None,
+    validate_params: bool = True,
+    *,
+    skip_param_nodes: set[str] | None = None,
+) -> None:
     """Structural validation. Raises WorkflowValidationError with issues.
 
     Rules (spec 24.3): unique node ids, known node types, every
@@ -163,7 +169,8 @@ def validate_graph(workflow: Workflow, graph: Graph | None = None, validate_para
                            "field": "type", "message": f"Unknown node type '{node.type}'."})
             continue
 
-        if validate_params:
+        is_disabled = bool(getattr(node, "disabled", False) or (node.settings or {}).get("disabled") is True)
+        if validate_params and not (skip_param_nodes and node.id in skip_param_nodes) and not is_disabled:
             try:
                 node_cls().build_params(node.parameters)
             except Exception as exc:

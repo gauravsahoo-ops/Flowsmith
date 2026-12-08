@@ -116,6 +116,8 @@ export default function Tooltip({ label, children, placement = 'bottom' }) {
       ref={targetRef}
       onMouseEnter={open}
       onMouseLeave={close}
+      onPointerDown={close}
+      onClickCapture={close}
       onFocus={open}
       onBlur={close}
     >

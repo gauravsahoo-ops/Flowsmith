@@ -313,7 +313,6 @@ export default function SearchableSelect({
       {/* Dropdown Menu */}
       {open && (
         <div
-          role="listbox"
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
@@ -399,6 +398,8 @@ export default function SearchableSelect({
           {/* Virtualized Options List */}
           <div
             ref={listRef}
+            role="listbox"
+            aria-label={searchPlaceholder}
             onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
             style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}
           >
@@ -441,6 +442,7 @@ export default function SearchableSelect({
                     key={opt.value || absIdx}
                     data-idx={absIdx}
                     role="option"
+                    aria-label={opt.label}
                     aria-selected={isSelected}
                     aria-disabled={!!opt.disabled}
                     onClick={() => {

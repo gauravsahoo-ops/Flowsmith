@@ -942,7 +942,7 @@ export default function AIArchitectureSection() {
 
             {/* Tool Selection Pills */}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-              {mcpTools.slice(0, 6).map((tool) => (
+              {mcpTools.map((tool) => (
                 <button
                   key={tool.name}
                   onClick={() => handleSelectTool(tool.name)}

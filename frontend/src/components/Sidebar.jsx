@@ -70,7 +70,7 @@ function PaletteRow({ node, onCanvasCount, onJump, onClick }) {
             onJump(node.type)
           }}
         >
-          Ã—{onCanvasCount}
+          ×{onCanvasCount}
         </button>
       )}
       {(node.type === 'sub_workflow' || node.type === 'execute_sub_workflow') && (
@@ -91,7 +91,6 @@ function Sidebar({ onOpenCredentials }) {
   const nodeTypesKey = useWorkflowStore(
     (s) => s.nodes.map((n) => (n.type === 'custom' ? n.data?.node?.type : null)).filter(Boolean).sort().join(',')
   )
-  const addNode = useWorkflowStore((s) => s.addNode)
   const selectNode = useUiStore((s) => s.selectNode)
   const closeSidebar = useUiStore((s) => s.closeSidebar)
   const { fitView, screenToFlowPosition } = useReactFlow()
@@ -138,7 +137,7 @@ function Sidebar({ onOpenCredentials }) {
       guard += 1
     }
 
-    const id = addNode(type, position)
+    const id = state.addConnectedNode(type, position, useUiStore.getState().selectedNodeId)
     if (id) selectNode(id)
   }
 
@@ -203,7 +202,7 @@ function Sidebar({ onOpenCredentials }) {
     const matches = catalog.filter((node) => {
       if (node.type === 'loop') return false
       if (!q && selectedCategory === 'Connectors') {
-        return Boolean(node.icon === 'ðŸ”Œ' || node.category === 'Connectors' || node.is_connector || node.icon === 'connector' || (node.credential_types && node.credential_types.length > 0))
+        return Boolean(node.icon === '🔌' || node.category === 'Connectors' || node.is_connector || node.icon === 'connector' || (node.credential_types && node.credential_types.length > 0))
       }
       if (!q && selectedCategory === 'Triggers') {
         return Boolean(node.category === 'Triggers' || node.type?.includes('trigger') || node.display_name?.toLowerCase().includes('trigger'))

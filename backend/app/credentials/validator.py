@@ -20,15 +20,29 @@ DATA_LOAD_NODE_TYPES = frozenset({
 })
 
 
-def validate_workflow_credentials(workflow: Dict[str, Any], db: Session, user_id: int) -> None:
-    """Validate every node's credential references and HTTP config before queue.
+def validate_workflow_credentials(
+    workflow: Dict[str, Any],
+    db: Session,
+    user_id: int,
+    *,
+    target_node_ids: set[str] | None = None,
+) -> None:
+    """Validate node credential references and HTTP config before queue.
 
-    If any step fails, DO NOT QUEUE — raise WorkflowValidationError with issues.
+    When ``target_node_ids`` is given (e.g. ``run-node`` or ``run-to-node``),
+    only those active nodes are validated so incomplete unrelated draft nodes
+    on the canvas do not block step-by-step testing.
+
+    If any target node fails, DO NOT QUEUE — raise WorkflowValidationError.
     """
     issues: List[Dict[str, Any]] = []
     nodes = workflow.get("nodes", [])
     for node in nodes:
         node_id = node.get("id", "unknown")
+        if node.get("disabled") is True or (node.get("settings") or {}).get("disabled") is True:
+            continue
+        if target_node_ids is not None and node_id not in target_node_ids:
+            continue
         node_type = node.get("type", "")
         if node_type in DATA_LOAD_NODE_TYPES:
             # DataLoad/CSV Parser authenticates through parameters, never

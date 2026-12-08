@@ -60,8 +60,10 @@ export default function ErrorState({ icon = 'alert', title, description, details
       {safeDesc && <div className="es-desc">{safeDesc}</div>}
       {safeDetails && (
         <details className="es-details" open={detailsOpen}>
-          <summary style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
+          <summary style={{ cursor: 'pointer' }}>
             <span>Technical details</span>
+          </summary>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
             <button
               type="button"
               className="ghost small"
@@ -75,7 +77,7 @@ export default function ErrorState({ icon = 'alert', title, description, details
               </svg>
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
-          </summary>
+          </div>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 220, overflowY: 'auto' }}>{safeDetails}</pre>
         </details>
       )}

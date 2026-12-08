@@ -269,7 +269,8 @@ async def execute_workflow(
     - `timeout_seconds`: kill the whole run and mark it 'timeout'.
     - `max_parallelism`: how many independent branches run at once.
     """
-    validate_graph(workflow)
+    skip_params = set(initial_results.keys()) if initial_results else None
+    validate_graph(workflow, skip_param_nodes=skip_params)
     graph = build_graph(workflow)
     order = topological_sort(graph)
     trigger_items = trigger_items if trigger_items is not None else [{}]

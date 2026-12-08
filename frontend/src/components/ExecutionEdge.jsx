@@ -8,12 +8,22 @@ import { NodeIcon } from './NodeIcons'
 
 function EdgeNodePicker({ onSelect, onClose }) {
   const [query, setQuery] = useState('')
+  const [placeAbove, setPlaceAbove] = useState(false)
   const catalog = useWorkflowStore((s) => s.catalog)
   const pickerRef = useRef(null)
   const inputRef = useRef(null)
 
   useEffect(() => {
     inputRef.current?.focus()
+    const el = pickerRef.current
+    if (el) {
+      const rect = el.getBoundingClientRect()
+      const drawer = document.querySelector('.logs-drawer.is-open, .logs-panel.is-open')
+      const bottomLimit = drawer ? drawer.getBoundingClientRect().top - 8 : window.innerHeight - 24
+      if (rect.bottom > bottomLimit && rect.top - rect.height > 20) {
+        setPlaceAbove(true)
+      }
+    }
     function handlePointer(e) {
       if (pickerRef.current && !pickerRef.current.contains(e.target)) {
         onClose()
@@ -22,17 +32,21 @@ function EdgeNodePicker({ onSelect, onClose }) {
     function handleKey(e) {
       if (e.key === 'Escape') onClose()
     }
+    function handleWheel(e) {
+      if (pickerRef.current && pickerRef.current.contains(e.target)) return
+      onClose()
+    }
     window.addEventListener('pointerdown', handlePointer, true)
     window.addEventListener('mousedown', handlePointer, true)
     window.addEventListener('touchstart', handlePointer, true)
     window.addEventListener('keydown', handleKey, true)
-    window.addEventListener('wheel', onClose, { passive: true, capture: true })
+    window.addEventListener('wheel', handleWheel, { passive: true, capture: true })
     return () => {
       window.removeEventListener('pointerdown', handlePointer, true)
       window.removeEventListener('mousedown', handlePointer, true)
       window.removeEventListener('touchstart', handlePointer, true)
       window.removeEventListener('keydown', handleKey, true)
-      window.removeEventListener('wheel', onClose, { capture: true })
+      window.removeEventListener('wheel', handleWheel, { capture: true })
     }
   }, [onClose])
 
@@ -53,7 +67,7 @@ function EdgeNodePicker({ onSelect, onClose }) {
   return (
     <div
       ref={pickerRef}
-      className="edge-node-picker nodrag nopan"
+      className={`edge-node-picker ${placeAbove ? 'edge-node-picker--up' : ''} nodrag nopan`}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="edge-picker-header">
@@ -63,9 +77,10 @@ function EdgeNodePicker({ onSelect, onClose }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Insert node..."
+          aria-label="Search node to insert"
           className="edge-picker-input"
         />
-        <button type="button" className="ghost edge-picker-close" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button type="button" className="ghost edge-picker-close" onClick={onClose} aria-label="Close node picker" title="Close" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
@@ -223,6 +238,7 @@ function ExecutionEdge({
                 e.stopPropagation()
                 setMenuOpen((v) => !v)
               }}
+              aria-label="Insert node between these steps"
               title="Insert node between these steps"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -234,6 +250,7 @@ function ExecutionEdge({
               type="button"
               className="edge-action-btn delete"
               onClick={handleDelete}
+              aria-label="Delete connection"
               title="Delete connection"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

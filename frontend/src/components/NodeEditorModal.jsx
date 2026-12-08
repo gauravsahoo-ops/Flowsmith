@@ -254,6 +254,11 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
     }
   }, [nodeEditorOpen, visible, onClosed])
 
+  // Reset Parameters/Settings sub-tab when opening a different node
+  useEffect(() => {
+    setSettingsTab(false)
+  }, [selectedId, nodeEditorOpen])
+
   // Load upstream fields
   useEffect(() => {
     setMapping([])
@@ -458,8 +463,16 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
       }
       return result
     } catch (err) {
-      setExecError(err.message || String(err))
-      throw err
+      const issues = err?.details?.issues
+      if (Array.isArray(issues) && issues.length > 0) {
+        const formatted = issues
+          .map((i) => (i.node_id ? `[${i.node_id}] ${i.message}` : i.message))
+          .join('; ')
+        setExecError(formatted || err.message || String(err))
+      } else {
+        setExecError(err?.message || String(err))
+      }
+      return null
     } finally {
       setExecuting(false)
     }

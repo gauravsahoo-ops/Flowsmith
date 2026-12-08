@@ -23,7 +23,7 @@ export default function TemplatesPage() {
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('all')
-  const [visibleCount, setVisibleCount] = useState(12)
+  const [visibleCount, setVisibleCount] = useState(15)
   const [busyId, setBusyId] = useState(null)
 
   // Modal dialog state
@@ -268,7 +268,7 @@ export default function TemplatesPage() {
       {!loading && filtered.length > visibleCount && (
         <div className="templates-load-more">
           <span>Showing {visibleCount} of {filtered.length} templates</span>
-          <button type="button" className="ghost" onClick={() => setVisibleCount((count) => count + 12)}>
+          <button type="button" className="ghost" onClick={() => setVisibleCount((count) => count + 15)}>
             Load more
           </button>
         </div>

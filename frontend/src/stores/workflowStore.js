@@ -17,6 +17,7 @@ import {
 import { useUiStore } from './uiStore'
 import { edgeKey } from '../utils/graphUtils'
 import { createHistory } from '../utils/history'
+import { getNodeInputHandles, getNodeOutputHandles } from '../utils/nodeHandles'
 
 let saveTimer = null
 let initPromise = null
@@ -577,8 +578,50 @@ export const useWorkflowStore = create((set, get) => ({
     return id
   },
 
+  addConnectedNode(type, fallbackPosition, fromNodeId = null) {
+    const state = get()
+    const isTrigger = type?.includes('trigger') || type === 'webhook'
+    const sourceNode = !isTrigger && fromNodeId
+      ? state.nodes.find((n) => n.id === fromNodeId && n.type === 'custom')
+      : null
+
+    let position = fallbackPosition
+    let sourceHandle = null
+    let targetHandle = null
+
+    if (sourceNode) {
+      const sType = sourceNode.data?.node?.type
+      const sMeta = state.catalogIndex.get(sType) || state.catalog.find((n) => n.type === sType) || {}
+      const sHandles = getNodeOutputHandles(sType, sMeta, sourceNode.data?.node?.parameters || {})
+      const usedHandles = new Set(
+        state.edges.filter((e) => e.source === sourceNode.id).map((e) => e.sourceHandle || sHandles[0] || 'main'),
+      )
+      sourceHandle = sHandles.find((h) => !usedHandles.has(h)) || sHandles[0] || 'main'
+      const siblingCount = state.edges.filter((e) => e.source === sourceNode.id).length
+      const branchIdx = Math.max(sHandles.indexOf(sourceHandle), 0)
+      const yOffset = siblingCount > 0 ? (branchIdx > 0 ? branchIdx * 130 : siblingCount * 130) : 0
+      position = {
+        x: Math.round((sourceNode.position?.x ?? 0) + 270),
+        y: Math.round((sourceNode.position?.y ?? 0) + yOffset),
+      }
+      const tMeta = state.catalogIndex.get(type) || state.catalog.find((n) => n.type === type) || {}
+      targetHandle = getNodeInputHandles(type, tMeta)[0] || 'main'
+    }
+
+    const newId = get().addNode(type, position)
+    if (newId && sourceNode) {
+      get().onConnect({
+        source: sourceNode.id,
+        sourceHandle,
+        target: newId,
+        targetHandle,
+      })
+    }
+    return newId
+  },
+
   insertNodeOnEdge(edgeId, type) {
-    const { nodes, edges, addNode } = get()
+    const { nodes, edges, addNode, catalogIndex, catalog } = get()
     const edge = edges.find((e) => e.id === edgeId)
     if (!edge) return null
 
@@ -586,36 +629,65 @@ export const useWorkflowStore = create((set, get) => ({
     const targetNode = nodes.find((n) => n.id === edge.target)
     if (!sourceNode || !targetNode) return null
 
-    // Calculate midpoint between source and target
     const sPos = sourceNode.position || { x: 0, y: 0 }
     const tPos = targetNode.position || { x: 0, y: 0 }
-    const midX = Math.round((sPos.x + tPos.x) / 2)
+    const dx = tPos.x - sPos.x
+    const minSpan = 500
+    const shiftX = dx >= -40 && dx < minSpan ? minSpan - dx : 0
+
+    const midX = shiftX > 0 ? Math.round(sPos.x + minSpan / 2) : Math.round((sPos.x + tPos.x) / 2)
     const midY = Math.round((sPos.y + tPos.y) / 2)
 
-    // Add the new node at the midpoint
+    // Add the new node with cleanly spaced coordinates
     const newNodeId = addNode(type, { x: midX, y: midY })
+    const insertedNode = get().nodes.find((n) => n.id === newNodeId)
+    const meta = catalogIndex.get(type) || catalog.find((n) => n.type === type) || {}
+    const insertedParams = insertedNode?.data?.node?.parameters || {}
+    const primaryIn = getNodeInputHandles(type, meta)[0] || 'main'
+    const primaryOut = getNodeOutputHandles(type, meta, insertedParams)[0] || 'main'
 
-    // Replace the old edge with two new connecting edges
+    // Shift downstream subtree horizontally when source & target were too close
+    let nextNodes = get().nodes
+    if (shiftX > 0) {
+      const downstream = new Set([edge.target])
+      const queue = [edge.target]
+      while (queue.length) {
+        const cur = queue.shift()
+        for (const e of edges) {
+          if (e.source === cur && e.target && !downstream.has(e.target) && e.target !== newNodeId) {
+            downstream.add(e.target)
+            queue.push(e.target)
+          }
+        }
+      }
+      nextNodes = nextNodes.map((n) => (
+        downstream.has(n.id) && (n.position?.x ?? 0) >= tPos.x - 10
+          ? { ...n, position: { ...n.position, x: Math.round((n.position?.x ?? 0) + shiftX) } }
+          : n
+      ))
+    }
+
+    // Replace the old edge with two properly handled connecting edges
     const currentEdges = get().edges.filter((e) => e.id !== edgeId)
     const edge1 = {
       id: crypto.randomUUID(),
       source: edge.source,
       sourceHandle: edge.sourceHandle || null,
       target: newNodeId,
-      targetHandle: null,
+      targetHandle: primaryIn,
       type: 'exec',
     }
     const edge2 = {
       id: crypto.randomUUID(),
       source: newNodeId,
-      sourceHandle: null,
+      sourceHandle: primaryOut,
       target: edge.target,
-      targetHandle: edge.targetHandle || null,
+      targetHandle: edge.targetHandle || 'main',
       type: 'exec',
     }
 
     get().pushHistory()
-    set({ edges: [...currentEdges, edge1, edge2] })
+    set({ nodes: nextNodes, edges: [...currentEdges, edge1, edge2] })
     scheduleSave()
 
     useUiStore.getState().selectNode(newNodeId)
@@ -788,7 +860,7 @@ export const useWorkflowStore = create((set, get) => ({
     set({
       comments: [
         ...get().comments,
-        { id, x: at.x, y: at.y, width: 220, height: 90, text, color: 'amber' },
+        { id, x: at.x, y: at.y, width: 250, height: 120, text, color: 'amber' },
       ],
     })
     scheduleSave()

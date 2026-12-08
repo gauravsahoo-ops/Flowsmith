@@ -72,7 +72,7 @@ export function computeSpans(steps) {
 
 export function totalSpanMs(spans) {
   if (!spans.length) return 0;
-  return spans[spans.length - 1].endMs;
+  return spans.reduce((max, s) => Math.max(max, s.endMs || 0), 0);
 }
 
 /**

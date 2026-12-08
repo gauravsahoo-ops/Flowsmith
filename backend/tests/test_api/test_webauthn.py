@@ -413,3 +413,25 @@ def test_passkey_can_be_deleted(client, webauthn_settings):
     assert removed.status_code == 200, removed.text
     status = client.get("/api/auth/webauthn", headers=headers)
     assert status.json()["data"]["credentials"] == []
+
+
+def test_webauthn_capabilities_reports_enabled_state(client, monkeypatch):
+    disabled = client.get("/api/auth/webauthn/capabilities")
+    assert disabled.status_code == 200
+    assert disabled.json()["data"]["enabled"] is False
+
+    from app.config import get_settings
+
+    monkeypatch.setenv("WEBAUTHN_ENABLED", "true")
+    monkeypatch.setenv("WEBAUTHN_ORIGIN", "https://app.example.com")
+    monkeypatch.setenv("WEBAUTHN_RP_ID", "app.example.com")
+    get_settings.cache_clear()
+    try:
+        enabled = client.get("/api/auth/webauthn/capabilities")
+        assert enabled.status_code == 200
+        assert enabled.json()["data"]["enabled"] is True
+    finally:
+        monkeypatch.delenv("WEBAUTHN_ENABLED", raising=False)
+        monkeypatch.delenv("WEBAUTHN_ORIGIN", raising=False)
+        monkeypatch.delenv("WEBAUTHN_RP_ID", raising=False)
+        get_settings.cache_clear()

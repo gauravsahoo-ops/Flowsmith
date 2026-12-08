@@ -973,7 +973,8 @@
 
 @media (max-width: 600px) {
   .login-screen {
-    padding: 24px 16px;
+    padding: 20px 14px;
+    overflow-x: hidden;
   }
   .hero-heading {
     font-size: 28px;
@@ -982,8 +983,11 @@
     display: none;
   }
   .login-card {
-    padding: 24px 20px;
+    padding: 22px 16px;
     border-radius: 16px;
+  }
+  .login-card .styled-input {
+    font-size: 13px;
   }
 }
 
@@ -1002,8 +1006,8 @@
 }
 .tab.active { color: var(--text); border-color: var(--accent); }
 
-label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 13px; }
-label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.login-card label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 13px; }
+label.check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 
 input, select, textarea {
   background: var(--bg);

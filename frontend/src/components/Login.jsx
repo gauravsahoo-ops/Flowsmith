@@ -247,6 +247,8 @@ export default function Login({ onAuthed }) {
     const controller = new AbortController()
     ;(async () => {
       try {
+        const cap = await api.webauthnCapabilities?.().catch(() => null)
+        if (cancelled || !cap?.enabled) return
         let conditional = false
         try {
           conditional = Boolean(
@@ -663,31 +665,33 @@ export default function Login({ onAuthed }) {
             ) : (
             <div className="login-fields-group">
               {mode !== 'reset' && (
-                <label className="input-field-label">
-                  <span className="label-text">{mode === 'login' ? 'Email or username' : 'Email address'}</span>
+                <div className="input-field-label">
+                  <label className="label-text" htmlFor="login-email">{mode === 'login' ? 'Email or username' : 'Email address'}</label>
                   <div className="input-with-icon">
                     <svg className="input-prefix-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <rect width="20" height="16" x="2" y="4" rx="2" />
                       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                     </svg>
                     <input
+                      id="login-email"
+                      name="email"
                       type={mode === 'login' ? 'text' : 'email'}
                       className="styled-input"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
-                      placeholder={mode === 'login' ? 'name@company.com or username' : 'name@company.com'}
+                      placeholder={mode === 'login' ? 'name@company.com or user' : 'name@company.com'}
                       autoComplete={mode === 'login' ? 'username' : 'email'}
                       autoFocus
                     />
                   </div>
-                </label>
+                </div>
               )}
 
               {mode !== 'forgot' && (
-                <label className="input-field-label">
+                <div className="input-field-label">
                   <div className="label-row">
-                    <span className="label-text">{mode === 'reset' ? 'New password' : 'Password'}</span>
+                    <label className="label-text" htmlFor="login-password">{mode === 'reset' ? 'New password' : 'Password'}</label>
                     {mode === 'login' && (
                       <button
                         type="button"
@@ -704,6 +708,8 @@ export default function Login({ onAuthed }) {
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
                     <input
+                      id="login-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
                       className="styled-input has-toggle"
                       value={password}
@@ -728,7 +734,7 @@ export default function Login({ onAuthed }) {
                       )}
                     </button>
                   </div>
-                </label>
+                </div>
               )}
             </div>
             )}

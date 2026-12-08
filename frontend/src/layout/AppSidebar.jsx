@@ -177,7 +177,7 @@ const NAV = [
     items: [
       { id: 'staff', label: 'Staff', path: '/staff', desc: 'Tenant users', roles: ['admin'] },
       { id: 'tenants', label: 'Tenants', path: '/tenants', desc: 'All customers', roles: ['superadmin'] },
-      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: ['superadmin'] },
+      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: ADMIN_OR_SUPER },
       { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: ADMIN_OR_SUPER },
       { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: ADMIN_OR_SUPER },
     ],

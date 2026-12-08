@@ -914,9 +914,16 @@ def preview_expression(
         uf = {**uf, "outputs": redact_sensitive(uf.get("outputs") or {})}
     node_ctx: dict[str, Any] = {}
     json_first: dict[str, Any] | None = None
-    node_name_map = build_node_name_map((rec.data or {}).get("nodes") or [])
+    workflow_data = rec.data or {}
+    node_name_map = build_node_name_map(workflow_data.get("nodes") or [])
+    direct_parents = [
+        c.get("source")
+        for c in (workflow_data.get("connections") or [])
+        if isinstance(c, dict) and c.get("target") == body.node_id and c.get("source")
+    ]
+    direct_set = set(direct_parents)
 
-    for nid in uf["upstream_nodes"]:
+    def _extract_first_item(nid: str) -> Any | None:
         by_handle = uf["outputs"].get(nid) or {}
         items = []
         if isinstance(by_handle, dict):
@@ -931,14 +938,33 @@ def preview_expression(
                         break
         elif isinstance(by_handle, list):
             items = by_handle
+        if not items or not isinstance(items, list):
+            return None
+        first_item = items[0]
+        if isinstance(first_item, dict) and "json" in first_item and isinstance(first_item["json"], dict):
+            first_item = first_item["json"]
+        return first_item
 
-        if items and isinstance(items, list):
-            first_item = items[0]
-            if isinstance(first_item, dict) and "json" in first_item and isinstance(first_item["json"], dict):
-                first_item = first_item["json"]
+    for nid in uf["upstream_nodes"]:
+        first_item = _extract_first_item(nid)
+        if first_item is not None:
             node_ctx[nid] = {"json": first_item}
-            if json_first is None:
-                json_first = first_item
+
+    # Pick $json from direct incoming parents first (preferring non-empty payloads over {} triggers),
+    # then nearest ancestor with non-empty data, then any upstream item.
+    ordered_candidates = direct_parents + [n for n in reversed(uf["upstream_nodes"]) if n not in direct_set]
+    for nid in ordered_candidates:
+        item = (node_ctx.get(nid) or {}).get("json")
+        if item is None:
+            continue
+        if json_first is None:
+            json_first = item
+        if isinstance(item, dict) and len(item) > 0:
+            json_first = item
+            break
+        if not isinstance(item, dict):
+            json_first = item
+            break
 
     # Also populate alias keys in node_ctx so $node['Login Api'] or $node.Login Api works directly
     for alias, target_nid in node_name_map.items():

@@ -293,7 +293,7 @@ export default function StepDetail({
           </span>
         )}
       </div>
-      <JsonTree value={displayInputs} defaultExpandDepth={search ? 10 : 3} search={search} />
+      <JsonTree value={displayInputs} defaultExpandDepth={search ? 10 : 3} search={search} allowInsert={false} />
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 4 }}>
         <h5 style={{ margin: 0 }}>Outputs</h5>
@@ -324,7 +324,7 @@ export default function StepDetail({
           )}
         </div>
       )}
-      <JsonTree value={displayOutputs} defaultExpandDepth={search ? 10 : 3} search={search} />
+      <JsonTree value={displayOutputs} defaultExpandDepth={search ? 10 : 3} search={search} allowInsert={false} />
     </div>
   )
 }

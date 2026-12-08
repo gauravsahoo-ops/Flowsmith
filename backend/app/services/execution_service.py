@@ -77,6 +77,34 @@ class RetryOutcome:
     idempotent_replay: bool = False
 
 
+def _validation_scope_for_execution(
+    workflow_data: dict[str, Any] | None,
+    extra_payload: dict[str, Any] | None,
+) -> set[str] | None:
+    """Return targeted node IDs for partial runs, or None to validate all nodes."""
+    if not extra_payload:
+        return None
+    run_node = extra_payload.get("_run_node")
+    if isinstance(run_node, str) and run_node:
+        return {run_node}
+    run_to_node = extra_payload.get("_run_to_node")
+    if not isinstance(run_to_node, str) or not run_to_node:
+        return None
+    incoming: dict[str, list[str]] = {}
+    for conn in (workflow_data or {}).get("connections", []):
+        if isinstance(conn, dict) and conn.get("target") and conn.get("source"):
+            incoming.setdefault(str(conn["target"]), []).append(str(conn["source"]))
+    scope: set[str] = {run_to_node}
+    stack = [run_to_node]
+    while stack:
+        cur = stack.pop()
+        for src in incoming.get(cur, []):
+            if src not in scope:
+                scope.add(src)
+                stack.append(src)
+    return scope
+
+
 class ExecutionService:
     """Execution write operations with injectable eventing for tests."""
 
@@ -140,8 +168,14 @@ class ExecutionService:
         )
 
         # Validate credential references before queue — fail fast with clear error
+        target_scope = _validation_scope_for_execution(workflow_data, extra_payload)
         try:
-            validate_workflow_credentials(workflow_data, db, user_id)
+            validate_workflow_credentials(
+                workflow_data,
+                db,
+                user_id,
+                target_node_ids=target_scope,
+            )
         except WorkflowValidationError as ve:
             # Create a failed execution record for audit, then raise for API to
             # return 422.

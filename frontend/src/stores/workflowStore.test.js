@@ -526,6 +526,44 @@ describe('insertNodeOnEdge', () => {
     expect(state.edges.some((e) => e.source === newId && e.target === b)).toBe(true)
     expect(useUiStore.getState().selectedNodeId).toBe(newId)
   })
+
+  it('wires branching output handles such as if_condition true instead of null', () => {
+    useWorkflowStore.setState({
+      catalog: [
+        { type: 'set_data', display_name: 'Set Data', output_handles: ['main'], parameters_schema: { properties: {} } },
+        { type: 'if_condition', display_name: 'If', output_handles: ['true', 'false'], parameters_schema: { properties: {} } },
+      ],
+    })
+    add('set_data', 0)
+    add('set_data', 200)
+    const [a, b] = useWorkflowStore.getState().nodes.map((n) => n.id)
+    const edgeId = 'edge_branch'
+    useWorkflowStore.setState({
+      edges: [{ id: edgeId, source: a, sourceHandle: 'main', target: b, targetHandle: 'main', type: 'exec' }],
+    })
+
+    const newId = useWorkflowStore.getState().insertNodeOnEdge(edgeId, 'if_condition')
+    const state = useWorkflowStore.getState()
+    const outEdge = state.edges.find((e) => e.source === newId && e.target === b)
+    expect(outEdge?.sourceHandle).toBe('true')
+    const shiftedTarget = state.nodes.find((n) => n.id === b)
+    expect(shiftedTarget.position.x).toBeGreaterThanOrEqual(500)
+  })
+
+  it('addConnectedNode connects true then false handles sequentially from selected if_condition', () => {
+    useWorkflowStore.setState({
+      catalog: [
+        { type: 'if_condition', display_name: 'If', output_handles: ['true', 'false'], parameters_schema: { properties: {} } },
+        { type: 'set_data', display_name: 'Set Data', output_handles: ['main'], parameters_schema: { properties: {} } },
+      ],
+    })
+    const ifId = useWorkflowStore.getState().addNode('if_condition', { x: 100, y: 100 })
+    const b1 = useWorkflowStore.getState().addConnectedNode('set_data', { x: 0, y: 0 }, ifId)
+    const b2 = useWorkflowStore.getState().addConnectedNode('set_data', { x: 0, y: 0 }, ifId)
+    const state = useWorkflowStore.getState()
+    expect(state.edges.find((e) => e.target === b1)?.sourceHandle).toBe('true')
+    expect(state.edges.find((e) => e.target === b2)?.sourceHandle).toBe('false')
+  })
 })
 
 describe('group frames', () => {

@@ -118,7 +118,7 @@ function ColumnManager({ table, onChanged }) {
         <label>Default<input value={newCol.default_value} onChange={e => setNewCol({ ...newCol, default_value: e.target.value })} placeholder="optional" /></label>
         <button className="primary" type="submit" disabled={busy || !newCol.name.trim()}>Add column</button>
       </form>
-      <p className="hint" style={{ marginTop: 8 }}>Drag ↑↓ to reorder. Changing a column name updates existing rows atomically.</p>
+      <p className="hint" style={{ marginTop: 8 }}>Use ↑↓ buttons to reorder columns. Changing a column name updates existing rows atomically.</p>
     </div>
   )
 }
@@ -137,6 +137,7 @@ function RowEditor({ table, onRowChanged }) {
   const [page, setPage] = useState(1)
   const [editingRow, setEditingRow] = useState(null) // id or 'new'
   const [editData, setEditData] = useState({})
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -145,6 +146,7 @@ function RowEditor({ table, onRowChanged }) {
       const filters = filterCol && filterVal ? JSON.stringify([{ column: filterCol, op: filterOp, value: filterVal }]) : undefined
       const { data, meta: m } = await api.listDataTableRows(table.id, { page, pageSize: 25, search: search.trim() || undefined, sort_by: sortBy || undefined, sort_order: sortOrder, filters })
       setRows(data || [])
+      setSelectedIds(new Set())
       if (m) setMeta(m)
     } catch (e) { setError(e.message) } finally { setLoading(false) }
   }, [table.id, page, search, sortBy, sortOrder, filterCol, filterOp, filterVal])
@@ -180,7 +182,7 @@ function RowEditor({ table, onRowChanged }) {
       }
       setEditingRow(null)
       setEditData({})
-      load()
+      await load()
       onRowChanged?.()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
@@ -190,21 +192,34 @@ function RowEditor({ table, onRowChanged }) {
     setBusy(true); setError(null)
     try {
       await api.deleteDataTableRow(table.id, row.id)
-      load()
+      await load()
       onRowChanged?.()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
 
   const handleBulkDelete = async () => {
-    const selected = Array.from(document.querySelectorAll('input.row-check:checked')).map(el => el.dataset.id)
-    if (!selected.length) return alert('No rows selected')
+    const selected = Array.from(selectedIds)
+    if (!selected.length) return
     if (!window.confirm(`Delete ${selected.length} rows?`)) return
     setBusy(true); setError(null)
     try {
       await api.bulkDeleteDataTableRows(table.id, selected)
-      load()
+      await load()
       onRowChanged?.()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  const allSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id))
+  const toggleAllRows = (checked) => {
+    setSelectedIds(checked ? new Set(rows.map((r) => r.id)) : new Set())
+  }
+  const toggleRowSelection = (id, checked) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
   }
 
   return (
@@ -212,7 +227,14 @@ function RowEditor({ table, onRowChanged }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>Rows</h3>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="ghost small" onClick={handleBulkDelete} disabled={busy}>Bulk delete</button>
+          <button
+            className="ghost small"
+            onClick={handleBulkDelete}
+            disabled={busy || selectedIds.size === 0}
+            title={selectedIds.size === 0 ? 'Select rows to delete' : `Delete ${selectedIds.size} selected row(s)`}
+          >
+            Bulk delete{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+          </button>
           <button className="primary" onClick={startNew} disabled={busy}>＋ Add row</button>
         </div>
       </div>
@@ -250,9 +272,13 @@ function RowEditor({ table, onRowChanged }) {
       {editingRow && (
         <div className="card" style={{ marginBottom: 12, borderColor: 'var(--accent)' }}>
           <h4 style={{ margin: '0 0 8px' }}>{editingRow === 'new' ? 'New row' : `Edit ${editingRow.slice(0,8)}`}</h4>
-          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', alignItems: 'start' }}>
             {table.columns.map(col => (
-              <label key={col.id}>{col.name} {col.required && <span style={{ color: 'var(--red)' }}>*</span>}
+              <label key={col.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span>{col.name}</span>
+                  {col.required && <span style={{ color: 'var(--red)' }} aria-hidden="true">*</span>}
+                </span>
                 {col.type === 'boolean' ? (
                   <select value={String(editData[col.name] ?? false)} onChange={e => setEditData({ ...editData, [col.name]: e.target.value === 'true' })}>
                     <option value="true">true</option>
@@ -286,14 +312,12 @@ function RowEditor({ table, onRowChanged }) {
         <>
           <div className="table-wrap" style={{ overflowX: 'auto' }}>
             <table className="data-table">
-              <thead><tr><th><input type="checkbox" onChange={e => {
-                document.querySelectorAll('input.row-check').forEach(el => { el.checked = e.target.checked })
-              }} /></th><th>ID</th>{table.columns.map(c => <th key={c.id}>{c.name}<div className="hint" style={{ fontSize: 10 }}>{c.type}</div></th>)}<th>Created</th><th>Actions</th></tr></thead>
+              <thead><tr><th><input type="checkbox" aria-label="Select all rows" checked={allSelected} onChange={e => toggleAllRows(e.target.checked)} /></th><th>ID</th>{table.columns.map(c => <th key={c.id}>{c.name}<div className="hint" style={{ fontSize: 10 }}>{c.type}</div></th>)}<th>Created</th><th>Actions</th></tr></thead>
               <tbody>
                 {rows.map(row => (
                   <tr key={row.id}>
-                    <td><input type="checkbox" className="row-check" data-id={row.id} /></td>
-                    <td className="muted" style={{ fontSize: 11 }}>{row.id.slice(0,8)}</td>
+                    <td><input type="checkbox" className="row-check" aria-label={`Select row ${row.id}`} checked={selectedIds.has(row.id)} onChange={e => toggleRowSelection(row.id, e.target.checked)} /></td>
+                    <td className="muted" style={{ fontSize: 11, fontFamily: 'monospace' }} title={row.id}>{row.id.length > 10 ? `${row.id.slice(0, 10)}…` : row.id}</td>
                     {table.columns.map(col => (
                       <td key={col.id} style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={String(row.data[col.name] ?? '')}>
                         {col.type === 'json' ? (
@@ -343,23 +367,24 @@ export default function DataTableEditorPage() {
   const [editDesc, setEditDesc] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null)
+  const load = useCallback(async ({ showSkeleton = false } = {}) => {
+    if (showSkeleton) setLoading(true)
+    setError(null)
     try {
       const data = await api.getDataTable(tableId)
       setTable(data)
       setEditName(data.name)
       setEditDesc(data.description || '')
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
+    } catch (e) { setError(e.message) } finally { if (showSkeleton) setLoading(false) }
   }, [tableId])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load({ showSkeleton: true }) }, [load])
 
   const handleSaveMeta = async () => {
     setSaving(true); setError(null)
     try {
       await api.updateDataTable(tableId, { name: editName.trim(), description: editDesc.trim() })
-      load()
+      await load({ showSkeleton: false })
     } catch (e) { setError(e.message) } finally { setSaving(false) }
   }
 
@@ -385,9 +410,9 @@ export default function DataTableEditorPage() {
 
       {error && <div className="banner-inline err">{error}</div>}
 
-      <ColumnManager table={table} onChanged={load} />
+      <ColumnManager table={table} onChanged={() => load({ showSkeleton: false })} />
 
-      <RowEditor table={table} onRowChanged={load} />
+      <RowEditor table={table} onRowChanged={() => load({ showSkeleton: false })} />
     </div>
   )
 }

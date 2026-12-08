@@ -136,7 +136,7 @@ function isLargePayload(value) {
   return remaining <= 0
 }
 
-function Node({ label, value, depth, search, path = '', forceOpen = null, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE }) {
+function Node({ label, value, depth, search, path = '', forceOpen = null, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE, allowInsert = true }) {
   const [chunkLimit, setChunkLimit] = useState(initialChunkLimit)
   const [copiedPath, setCopiedPath] = useState(false)
   const [inserted, setInserted] = useState(false)
@@ -150,9 +150,10 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
 
   const currentPath = useMemo(() => {
     if (label == null) return '$json'
-    if (isArr || /^\d+$/.test(label)) return `${path}[${label}]`
-    return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(label) ? `${path}.${label}` : `${path}['${label.replace(/'/g, "\\'")}']`
-  }, [label, path, isArr])
+    // Numeric segments represent array indices ([0]); dictionary keys (including array-valued ones) use dot/quoted-bracket syntax.
+    if (/^\d+$/.test(String(label))) return `${path}[${label}]`
+    return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(label) ? `${path}.${label}` : `${path}['${String(label).replace(/'/g, "\\'")}']`
+  }, [label, path])
 
   const expression = `{{ ${currentPath} }}`
 
@@ -160,6 +161,7 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   // user focused last. Without a focused field, the existing copy behaviour
   // (copy path / scalar value) is left untouched.
   const tryInsert = (event) => {
+    if (!allowInsert) return false
     if (!requestParameterInsert(expression)) return false
     event.preventDefault()
     event.stopPropagation()
@@ -211,13 +213,13 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   if (!isObj) {
     return (
       <div
-        className="jt-row jt-draggable"
+        className={`jt-row ${allowInsert ? 'jt-draggable' : ''}`}
         style={{ paddingLeft: depth * 14 }}
-        draggable
-        onClickCapture={tryInsert}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        title={`Focus a parameter field and click, or drag, to insert ${expression}`}
+        draggable={allowInsert}
+        onClickCapture={allowInsert ? tryInsert : undefined}
+        onDragStart={allowInsert ? handleDragStart : undefined}
+        onDragEnd={allowInsert ? handleDragEnd : undefined}
+        title={allowInsert ? `Focus a parameter field and click, or drag, to insert ${expression}` : `Path: ${currentPath}`}
       >
         {label != null && (
           <span className="jt-key" title={`Path: ${currentPath} (click to copy)`} onClick={copyPath}>
@@ -242,11 +244,11 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
     >
       <summary
         style={{ paddingLeft: depth * 14 }}
-        draggable
-        onClickCapture={tryInsert}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        title={`Focus a parameter field and click, or drag, to insert ${expression}`}
+        draggable={allowInsert}
+        onClickCapture={allowInsert ? tryInsert : undefined}
+        onDragStart={allowInsert ? handleDragStart : undefined}
+        onDragEnd={allowInsert ? handleDragEnd : undefined}
+        title={allowInsert ? `Focus a parameter field and click, or drag, to insert ${expression}` : `Path: ${currentPath}`}
       >
         {label != null && (
           <span
@@ -290,6 +292,7 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
                 forceOpen={forceOpen}
                 defaultExpandDepth={defaultExpandDepth}
                 initialChunkLimit={initialChunkLimit}
+                allowInsert={allowInsert}
               />
             )
           ))}
@@ -326,36 +329,37 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   )
 }
 
-function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE }) {
+function JsonTree({ value, data, search, showToolbar = true, defaultExpandDepth = 3, initialChunkLimit = CHUNK_SIZE, allowInsert = true }) {
+  const resolvedValue = value !== undefined ? value : data
   const [expandAll, setExpandAll] = useState(null)
   const [copiedAll, setCopiedAll] = useState(false)
 
   const handleCopyAll = useCallback(() => {
     try {
-      const text = JSON.stringify(value, null, 2)
+      const text = JSON.stringify(resolvedValue, null, 2)
       navigator.clipboard?.writeText(text)
       setCopiedAll(true)
       setTimeout(() => setCopiedAll(false), 1800)
     } catch {
       // ignore
     }
-  }, [value])
+  }, [resolvedValue])
 
   const totalCount = useMemo(() => {
-    if (value == null) return 0
-    if (Array.isArray(value)) return value.length
-    if (typeof value === 'object') return Object.keys(value).length
+    if (resolvedValue == null) return 0
+    if (Array.isArray(resolvedValue)) return resolvedValue.length
+    if (typeof resolvedValue === 'object') return Object.keys(resolvedValue).length
     return 1
-  }, [value])
+  }, [resolvedValue])
 
-  const largePayload = useMemo(() => isLargePayload(value), [value])
+  const largePayload = useMemo(() => isLargePayload(resolvedValue), [resolvedValue])
   // Arrays: open the array itself only. Objects: open the object and its
   // immediate children (usually {main: [...]}) but stop before the records.
   const effectiveDepth = largePayload
-    ? Math.min(defaultExpandDepth, Array.isArray(value) ? 1 : 2)
+    ? Math.min(defaultExpandDepth, Array.isArray(resolvedValue) ? 1 : 2)
     : defaultExpandDepth
 
-  if (value == null || (typeof value === 'object' && !Object.keys(value).length)) {
+  if (resolvedValue == null || (typeof resolvedValue === 'object' && !Object.keys(resolvedValue).length)) {
     return <p className="hint jt-empty">empty</p>
   }
 
@@ -367,7 +371,7 @@ function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3, i
             className="jt-count-badge"
             title={largePayload ? 'Large payload auto-collapsed so the page stays responsive. Expand a record or use Expand all.' : undefined}
           >
-            {totalCount} {Array.isArray(value) ? (totalCount === 1 ? 'item' : 'items') : (totalCount === 1 ? 'key' : 'keys')}
+            {totalCount} {Array.isArray(resolvedValue) ? (totalCount === 1 ? 'item' : 'items') : (totalCount === 1 ? 'key' : 'keys')}
             {largePayload && <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · auto-collapsed</span>}
           </span>
           <div className="jt-toolbar-actions">
@@ -401,13 +405,14 @@ function JsonTree({ value, search, showToolbar = true, defaultExpandDepth = 3, i
       <div className="json-tree">
         <Node
           label={null}
-          value={value}
+          value={resolvedValue}
           depth={0}
           search={search}
           path="$json"
           forceOpen={expandAll}
           defaultExpandDepth={effectiveDepth}
           initialChunkLimit={initialChunkLimit}
+          allowInsert={allowInsert}
         />
       </div>
     </div>

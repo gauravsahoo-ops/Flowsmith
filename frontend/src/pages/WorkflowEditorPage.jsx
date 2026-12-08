@@ -168,7 +168,7 @@ export default function WorkflowEditorPage() {
           )
           const target = activeExecution || data[0]
           if (target?.id && active) {
-            await useExecutionStore.getState().load(target.id)
+            await useExecutionStore.getState().load(target.id, { workflowId: id })
           }
         }
       } catch {
@@ -217,21 +217,38 @@ export default function WorkflowEditorPage() {
           // the execution we already track can replace a terminal success
           // snapshot with stale queued/running data.
           if (runningExec.id !== cur.executionId) {
-            await useExecutionStore.getState().load(runningExec.id)
+            await useExecutionStore.getState().load(runningExec.id, { workflowId: id })
           }
+        } else if (cur.workflowId && cur.workflowId !== id) {
+          useExecutionStore.getState().clear()
         }
       } catch {
         // non-blocking
       }
     }
 
-    const timer = setInterval(() => {
+    const isActiveWorkflow = Boolean(workflow?.active)
+    const onFocusOrShow = () => {
       if (typeof document !== 'undefined' && document.hidden) return
       syncLiveExecution()
-    }, 2500)
+    }
+    window.addEventListener('focus', onFocusOrShow)
+    document.addEventListener('visibilitychange', onFocusOrShow)
+
+    // Only poll periodically in background when webhooks/schedules can trigger runs remotely;
+    // manual executions already attach immediately via useExecutionStore.run().
+    const timer = isActiveWorkflow
+      ? setInterval(() => {
+          if (typeof document !== 'undefined' && document.hidden) return
+          syncLiveExecution()
+        }, 10000)
+      : null
+
     return () => {
       active = false
-      clearInterval(timer)
+      window.removeEventListener('focus', onFocusOrShow)
+      document.removeEventListener('visibilitychange', onFocusOrShow)
+      if (timer) clearInterval(timer)
     }
   }, [id, workflow?.active])
 
@@ -370,7 +387,11 @@ export default function WorkflowEditorPage() {
               <LogsPanel onOpenDebugger={() => handleSetDebuggerOpen(true)} />
             </div>
             <WorkflowHistoryDrawer />
-            <div className={`nodes-palette-wrap ${sidebarOpen ? 'is-open' : 'is-closed'}`}>
+            <div
+              className={`nodes-palette-wrap ${sidebarOpen ? 'is-open' : 'is-closed'}`}
+              aria-hidden={!sidebarOpen}
+              inert={!sidebarOpen}
+            >
               <Sidebar onOpenCredentials={() => navigate('/credentials')} />
             </div>
             {!debuggerOpen && !historyDrawerOpen && !smithOpen && (

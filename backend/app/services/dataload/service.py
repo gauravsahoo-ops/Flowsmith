@@ -151,7 +151,7 @@ class DataLoadService:
             return raw_bytes, "inline_data.csv", meta
 
         raise NodeExecutionError(
-            "No data source provided (file upload, download_url, or file_path required).",
+            "No data source provided (file upload, download URL, file path, or inline CSV/TSV text required).",
             code="NO_SOURCE_PROVIDED",
             node_id=node_id,
             retryable=False,

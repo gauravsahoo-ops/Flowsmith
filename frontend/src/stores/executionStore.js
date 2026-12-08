@@ -159,6 +159,7 @@ function flushNodeBatch(set, get) {
 
 export const useExecutionStore = create((set, get) => ({
   executionId: null,
+  workflowId: null,
   status: null, // running | success | failed | cancelled
   nodeStatuses: {},
   trace: [], // step-by-step run log (M8)
@@ -211,11 +212,12 @@ export const useExecutionStore = create((set, get) => ({
     }
   },
 
-  async load(id) {
+  async load(id, opts = {}) {
+    const expectedWorkflowId = opts?.workflowId || null
     // Do not reload a terminal execution when the live monitor polls it.
     // Reloading resets the UI to queued/running and can overwrite the final
     // trace/results with an older snapshot.
-    if (get().executionId === id && TERMINAL_EXECUTION_STATUSES.has(get().status)) return
+    if (get().executionId === id && !get().running && TERMINAL_EXECUTION_STATUSES.has(get().status)) return
     // Open any past (or still-running) execution into the inspector. A
     // workflow switch can start several loads; only the newest may apply.
     const requestId = (get()._loadSeq || 0) + 1
@@ -223,6 +225,7 @@ export const useExecutionStore = create((set, get) => ({
     set({
       _loadSeq: requestId,
       executionId: id,
+      workflowId: expectedWorkflowId,
       running: false,
       status: null,
       nodeStatuses: {},
@@ -246,6 +249,7 @@ export const useExecutionStore = create((set, get) => ({
       return
     }
     if (get()._loadSeq !== requestId) return
+    if (expectedWorkflowId && data.workflow_id && data.workflow_id !== expectedWorkflowId) return
     const currentStatus = get().status
     if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
       // A slow initial GET must not overwrite a terminal WebSocket event with
@@ -254,6 +258,7 @@ export const useExecutionStore = create((set, get) => ({
     }
     const live = data.status === 'running' || data.status === 'cancelling' || data.status === 'queued'
     set({
+      workflowId: data.workflow_id || expectedWorkflowId || null,
       status: data.status,
       nodeStatuses: data.node_statuses || {},
       trace: data.trace || [],
@@ -273,7 +278,7 @@ export const useExecutionStore = create((set, get) => ({
       // landed yet (large outputs can take seconds). Keep polling for it.
       set({ traceLoading: true })
       setTimeout(() => {
-        if (get().executionId === id) get().loadTrace(id, 30)
+        if (get().executionId === id && get()._loadSeq === requestId) get().loadTrace(id, 30, requestId)
       }, 500)
     }
   },
@@ -283,6 +288,7 @@ export const useExecutionStore = create((set, get) => ({
     get().close()
     set({
       _loadSeq: requestId,
+      workflowId: workflowId || null,
       running: true,
       status: 'running',
       nodeStatuses: {},
@@ -347,6 +353,7 @@ export const useExecutionStore = create((set, get) => ({
     set({
       _loadSeq: (get()._loadSeq || 0) + 1,
       executionId: null,
+      workflowId: null,
       status: null,
       nodeStatuses: {},
       runPreview: {},
@@ -404,7 +411,11 @@ export const useExecutionStore = create((set, get) => ({
 
   fallback(id) {
     set({ socket: null })
-    if (get().status === 'running' || get().status === 'queued' || get().status === null) {
+    if (
+      get().executionId === id &&
+      get().running &&
+      (get().status === 'running' || get().status === 'queued' || get().status === 'cancelling' || get().status === null)
+    ) {
       get().schedulePoll(id)
     }
   },
@@ -418,6 +429,7 @@ export const useExecutionStore = create((set, get) => ({
       return // malformed message, ignore
     }
     if (ev.type === 'execution.terminal') {
+      const seq = get()._loadSeq
       const batchHandle = get().rafBatchHandle
       if (batchHandle && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(batchHandle)
@@ -431,7 +443,9 @@ export const useExecutionStore = create((set, get) => ({
       }
       // Delay loadTrace to allow DB commit to finish after the execution
       // completes. Large node results can take several seconds to persist.
-      setTimeout(() => get().loadTrace(id, 30), 1000)
+      setTimeout(() => {
+        if (get().executionId === id && get()._loadSeq === seq) get().loadTrace(id, 30, seq)
+      }, 1000)
       return
     }
     // Live step stream: append the full step payload as soon as the engine
@@ -487,16 +501,17 @@ export const useExecutionStore = create((set, get) => ({
     }
   },
 
-  async loadTrace(id, retries = 30) {
-    if (get().executionId !== id) return
+  async loadTrace(id, retries = 30, expectedSeq = null) {
+    const seq = expectedSeq ?? get()._loadSeq
+    if (get().executionId !== id || get()._loadSeq !== seq) return
     try {
       const data = await api.getExecution(id)
-      if (get().executionId !== id) return
+      if (get().executionId !== id || get()._loadSeq !== seq) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
         if (retries > 0) {
           await new Promise((r) => setTimeout(r, 500))
-          return get().loadTrace(id, retries - 1)
+          return get().loadTrace(id, retries - 1, seq)
         }
         set({ traceLoading: false })
         return
@@ -508,7 +523,7 @@ export const useExecutionStore = create((set, get) => ({
       const isTerminal = data.status === 'success' || data.status === 'failed' || data.status === 'cancelled' || data.status === 'timeout'
       if (!hasTrace && isTerminal && retries > 0) {
         await new Promise((r) => setTimeout(r, 750))
-        return get().loadTrace(id, retries - 1)
+        return get().loadTrace(id, retries - 1, seq)
       }
       set({
         trace: data.trace || [],
@@ -552,27 +567,30 @@ export const useExecutionStore = create((set, get) => ({
     }
   },
 
-  async poll(id) {
-    if (get().executionId !== id) return
+  async poll(id, expectedSeq = null) {
+    const seq = expectedSeq ?? get()._loadSeq
+    if (get().executionId !== id || get()._loadSeq !== seq) return
     try {
       // Status-only poll: the full detail endpoint carries the complete
       // results/trace payload (tens of MB for large loops) and must not be
       // fetched every 500 ms. loadTrace() fetches it once at terminal.
       const data = await api.getExecutionStatus(id)
-      if (get().executionId !== id) return
+      if (get().executionId !== id || get()._loadSeq !== seq) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
         return
       }
+      const live = data.status === 'running' || data.status === 'cancelling' || data.status === 'queued'
       set({
         status: data.status,
         finishedAt: data.finished_at,
         error: data.error_summary
           ? { code: 'EXECUTION_FAILED', message: data.error_summary }
           : null,
+        running: live,
         _pollRetryCount: 0,
       })
-      if (data.status === 'running' || data.status === 'cancelling' || data.status === 'queued') {
+      if (live) {
         get().schedulePoll(id)
       } else {
         const prevRunning = get().running
@@ -580,11 +598,12 @@ export const useExecutionStore = create((set, get) => ({
         if (prevRunning && useUiStore.getState().soundEffects) {
           playChime(data.status === 'success' ? 'success' : 'error')
         }
-        // The terminal row is authoritative; load trace/results once.
-        get().loadTrace(id)
+        // The terminal row may have been read before the final commit
+        // landed; loadTrace retries like the WS path, then stops.
+        get().loadTrace(id, 30, seq)
       }
     } catch (err) {
-      if (get().executionId !== id) return
+      if (get().executionId !== id || get()._loadSeq !== seq) return
       const retryCount = (get()._pollRetryCount || 0) + 1
       set({ _pollRetryCount: retryCount })
       if (retryCount > 10) {
@@ -597,9 +616,14 @@ export const useExecutionStore = create((set, get) => ({
 
   schedulePoll(id) {
     if (get().executionId !== id) return
+    const seq = get()._loadSeq
     const { pollTimer } = get()
     if (pollTimer) clearTimeout(pollTimer)
-    set({ pollTimer: setTimeout(() => get().poll(id), 500) })
+    set({
+      pollTimer: setTimeout(() => {
+        if (get().executionId === id && get()._loadSeq === seq) get().poll(id, seq)
+      }, 500),
+    })
   },
 
   close() {
