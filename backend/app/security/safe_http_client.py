@@ -586,11 +586,6 @@ class SafeHTTPClient:
 
         Raises ConnectorError on blocked hosts, timeouts, or HTTP errors.
         """
-        # Space outbound calls per workflow execution (default 1s).
-        from app.security.api_throttle import wait_for_api_slot
-
-        await wait_for_api_slot()
-
         # Phase 14 (workflow testing): test-mode mocks short-circuit
         # ONLY active during workflow test runs (test_spec provided).
         # Production execution never activates mocks.
@@ -663,29 +658,34 @@ class SafeHTTPClient:
         resp_headers: dict[str, Any] | None = None
         resp_payload: Any = None
 
+        from app.security.api_throttle import api_slot, note_provider_response
+
         try:
             if max_response_bytes is not None:
                 cap = max_response_bytes
             else:
                 cap = self.max_response_bytes
-            if cap is None:
-                response = await client.request(
-                    method=method,
-                    url=url,
-                    params=params,
-                    json=json,
-                    data=data,
-                    files=files,
-                    headers=request_headers,
-                    cookies=cookies,
-                    timeout=timeout,
-                )
-                return response
-            response = await self._request_with_size_cap(
-                client, method, url, cap,
-                params=params, json=json, data=data, files=files,
-                headers=request_headers, cookies=cookies, timeout=timeout,
-            )
+            # Provider-aware pacing: different hosts run concurrently, while
+            # one host is bounded by its token bucket and concurrency cap.
+            async with api_slot(host):
+                if cap is None:
+                    response = await client.request(
+                        method=method,
+                        url=url,
+                        params=params,
+                        json=json,
+                        data=data,
+                        files=files,
+                        headers=request_headers,
+                        cookies=cookies,
+                        timeout=timeout,
+                    )
+                else:
+                    response = await self._request_with_size_cap(
+                        client, method, url, cap,
+                        params=params, json=json, data=data, files=files,
+                        headers=request_headers, cookies=cookies, timeout=timeout,
+                    )
             return response
         except httpx.DecodingError as exc:
             err_msg = str(exc)
@@ -755,6 +755,8 @@ class SafeHTTPClient:
                     status_code = getattr(response, "status_code", None)
                     if hasattr(response, "headers"):
                         resp_headers = dict(response.headers)
+                    # A 429/503 pauses only this provider/tenant bucket.
+                    note_provider_response(host, status_code, resp_headers)
                     try:
                         resp_payload = response.json()
                     except Exception:

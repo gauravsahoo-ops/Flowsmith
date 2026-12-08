@@ -101,6 +101,10 @@ function useLabeledStatefulEdges(edges, edgeLabels, nodeStatuses, running) {
           (sourceStatus === 'success' && targetStatus === 'running')
         ) {
           state = 'active'
+        } else if (sourceStatus === 'success' && targetStatus == null) {
+          // Parent finished and the target has not started: show the wire
+          // that the scheduler will traverse next.
+          state = 'next'
         } else if (sourceStatus === 'success' && targetStatus === 'success') {
           state = 'completed'
         }
@@ -639,7 +643,7 @@ function CanvasInner() {
         }}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={22} size={1.4} />
+        <Background variant="lines" gap={32} size={1} />
         {isEmpty && (
           <div className="canvas-empty-state">
             <div className="canvas-empty-card">

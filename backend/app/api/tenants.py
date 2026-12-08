@@ -475,18 +475,10 @@ def purge_tenant_endpoint(
     from app.services.tenant_purge import TenantPurgeError, purge_tenant
 
     try:
-        result = purge_tenant(db, tenant)
+        result = purge_tenant(db, tenant, audit_user_id=user.id)
     except TenantPurgeError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
-    log_event(
-        db,
-        "tenant.purged",
-        target_type="tenant",
-        target_id=tenant_id,
-        user_id=user.id,
-        detail=result,
-    )
     return ok({"id": tenant_id, "deleted": True, **result})
 
 

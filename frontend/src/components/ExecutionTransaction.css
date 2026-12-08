@@ -63,6 +63,8 @@
 .txn-card {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
+  content-visibility: auto;
+  contain-intrinsic-size: 96px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 11px;

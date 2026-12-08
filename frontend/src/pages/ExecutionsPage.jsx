@@ -297,8 +297,8 @@ export default function ExecutionsPage() {
   useEffect(() => {
     let active = true
     Promise.allSettled([
-      api.listWorkflows(),
-      api.listConnectors(),
+      api.listWorkflows({ summary: true }),
+      api.listConnectorOptions(),
       api.getExecutionErrorTypes(),
     ]).then(([workflowResult, connectorResult, errorTypeResult]) => {
       if (!active) return

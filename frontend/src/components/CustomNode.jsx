@@ -5,6 +5,7 @@ import { useExecutionStore } from '../stores/executionStore'
 import { useUiStore } from '../stores/uiStore'
 import { useStepDataStore } from '../stores/stepDataStore'
 import { NodeIcon } from './NodeIcons'
+import { isNextNode } from '../utils/executionNext'
 
 const CATEGORY_COLORS = {
   Trigger: '#10b981',
@@ -399,6 +400,7 @@ const FRIENDLY_NODE_LABELS = {
 
 function CustomNode({ id, data, selected }) {
   const meta = useWorkflowStore((s) => s.catalogIndex.get(data.node.type))
+  const edges = useWorkflowStore((s) => s.edges)
   const status = useExecutionStore((s) => s.nodeStatuses[id])
   const preview = useExecutionStore((s) => s.runPreview[id])
   const openNodeEditor = useUiStore((s) => s.openNodeEditor)
@@ -447,6 +449,18 @@ function CustomNode({ id, data, selected }) {
   const failed = status === 'failed' || status === 'error'
   const skipped = status === 'skipped'
   const running = status === 'running' || status === 'waiting' || status === 'waiting_approval'
+  // A node is "next" when every parent has finished successfully/skipped and
+  // this node has not started yet. This gives the canvas an explicit sign of
+  // what the scheduler will run next, instead of looking idle.
+  // Subscribe to a derived boolean, not the whole status map: otherwise every
+  // node re-renders on every step event during a run.
+  const isNext = useExecutionStore((s) => isNextNode({
+    id,
+    status: s.nodeStatuses[id],
+    edges,
+    nodeStatuses: s.nodeStatuses,
+    running: s.running,
+  }))
   const showPreview =
     running ||
     Boolean(
@@ -639,10 +653,11 @@ function CustomNode({ id, data, selected }) {
   return (
     <div
       ref={nodeRef}
-      className={`rf-node rf-node-wrapper cat-${(meta?.category || 'api').toLowerCase().replace(/[^a-z]+/g, '-')} status-${status || 'idle'} ${selected ? 'selected' : ''} ${failed ? 'has-error' : ''} ${running ? 'is-running' : ''} ${!workflowActive ? 'is-draft' : ''}`}
+      className={`rf-node rf-node-wrapper cat-${(meta?.category || 'api').toLowerCase().replace(/[^a-z]+/g, '-')} status-${status || 'idle'} ${selected ? 'selected' : ''} ${failed ? 'has-error' : ''} ${running ? 'is-running' : ''} ${isNext ? 'is-next' : ''} ${!workflowActive ? 'is-draft' : ''}`}
       role="button"
       tabIndex={0}
-      aria-label={`${label} node${status ? `, ${status}` : ''}`}
+      data-next={isNext ? 'true' : undefined}
+      aria-label={`${label} node${status ? `, ${status}` : ''}${isNext ? ', next to run' : ''}`}
       onClick={(e) => {
         if (e.target.closest('.react-flow__handle')) return
         openNodeEditor(id)
@@ -808,6 +823,15 @@ function CustomNode({ id, data, selected }) {
                 : `${(preview.durationMs / 1000).toFixed(1)}s`}
             </span>
           )}
+        </div>
+      )}
+
+      {isNext && (
+        <div className="rf-node-preview">
+          <span className="preview-chip next-chip">
+            <span className="next-pulse-dot" />
+            Next
+          </span>
         </div>
       )}
 

@@ -69,7 +69,7 @@ export default function TopBar({
   const logoSrc = logoData || logoUrl
 
   async function listWorkflows() {
-    setWorkflows(await api.listWorkflows())
+    setWorkflows(await api.listWorkflows({ summary: true }))
   }
 
   async function handleExport() {

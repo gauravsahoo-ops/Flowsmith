@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
-import { summarizeConnectors } from '../utils/connectorStats'
 
 function Icon({ name, size = 18, color = 'currentColor' }) {
   const common = {
@@ -223,6 +222,7 @@ function ExecutionTable({ executions, loading, onOpen }) {
 export default function OverviewPage() {
   const navigate = useNavigate()
   const [workflows, setWorkflows] = useState([])
+  const [workflowStats, setWorkflowStats] = useState(null)
   const [executions, setExecutions] = useState([])
   const [credentials, setCredentials] = useState([])
   const [templates, setTemplates] = useState([])
@@ -236,16 +236,20 @@ export default function OverviewPage() {
     let alive = true
     setLoading(true)
     Promise.allSettled([
-      api.listWorkflows(),
+      api.listWorkflows({ summary: true, pageSize: 8 }),
       api.listExecutions({ pageSize: 10 }).then((result) => result.data || result),
       api.listCredentials().catch(() => []),
       api.listTemplates().catch(() => []),
       api.listDataTables({ pageSize: 100 }).then((result) => result.data || []).catch(() => []),
       api.getHealth().catch(() => null),
-      api.listConnectors().catch(() => []),
-    ]).then(([wf, ex, cr, tp, dt, hl, cn]) => {
+      api.getConnectorStats().catch(() => null),
+      api.getWorkflowStats().catch(() => null),
+    ]).then(([wf, ex, cr, tp, dt, hl, cn, ws]) => {
       if (!alive) return
       if (wf.status === 'fulfilled') setWorkflows(Array.isArray(wf.value) ? wf.value : [])
+      if (ws.status === 'fulfilled' && ws.value && typeof ws.value === 'object') {
+        setWorkflowStats(ws.value)
+      }
       if (ex.status === 'fulfilled') {
         const data = ex.value?.data ?? ex.value
         setExecutions(Array.isArray(data) ? data : [])
@@ -254,9 +258,8 @@ export default function OverviewPage() {
       if (tp.status === 'fulfilled') setTemplates(Array.isArray(tp.value) ? tp.value : [])
       if (dt.status === 'fulfilled') setDataTables(Array.isArray(dt.value) ? dt.value : [])
       if (hl.status === 'fulfilled') setHealth(hl.value)
-      if (cn.status === 'fulfilled') {
-        const connectorList = Array.isArray(cn.value) ? cn.value : (cn.value?.data || cn.value?.connectors || [])
-        if (connectorList.length > 0) setConnectorStats(summarizeConnectors(connectorList))
+      if (cn.status === 'fulfilled' && cn.value && typeof cn.value === 'object') {
+        setConnectorStats(cn.value)
       }
       setLoading(false)
     }).catch((err) => {
@@ -272,6 +275,7 @@ export default function OverviewPage() {
     const hasActive = executions.some((execution) => ['running', 'queued', 'waiting_approval'].includes(execution.status))
     if (!hasActive) return undefined
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       api.listExecutions({ pageSize: 10 }).then((result) => {
         const data = result?.data ?? result
         if (Array.isArray(data)) setExecutions(data)
@@ -280,12 +284,14 @@ export default function OverviewPage() {
     return () => clearInterval(timer)
   }, [executions])
 
-  const activeCount = workflows.filter((workflow) => workflow.active).length
+  const workflowTotal = workflowStats?.total ?? workflows.length
+  const activeCount = workflowStats?.active ?? workflows.filter((workflow) => workflow.active).length
   const failedRecent = executions.filter((execution) => execution.status === 'failed').length
-  const successRate = executions.length
-    ? Math.round(((executions.length - failedRecent) / executions.length) * 100)
-    : 100
-  const successTone = successRate >= 90 ? 'positive' : successRate >= 70 ? 'warning' : 'negative'
+  const finishedRuns = executions.filter(({ status }) => ['success', 'partial_success', 'failed', 'cancelled'].includes(status))
+  const successRate = finishedRuns.length
+    ? Math.round(100 * finishedRuns.filter(({ status }) => status === 'success').length / finishedRuns.length)
+    : null
+  const successTone = successRate === null ? 'neutral' : successRate >= 90 ? 'positive' : successRate >= 70 ? 'warning' : 'negative'
   const connectorCount = connectorStats.native || connectorStats.total || 0
   const totalRows = dataTables.reduce((sum, table) => sum + (table.row_count || 0), 0)
   const today = new Date().toLocaleDateString(undefined, {
@@ -324,7 +330,7 @@ export default function OverviewPage() {
           icon="workflows"
           label="Active workflows"
           value={loading ? '—' : activeCount}
-          meta={loading ? 'Loading workspace' : `${workflows.length} total workflows`}
+          meta={loading ? 'Loading workspace' : `${workflowTotal} total workflows`}
         />
         <KpiCard
           icon="executions"
@@ -336,8 +342,8 @@ export default function OverviewPage() {
         <KpiCard
           icon="health"
           label="Success rate"
-          value={loading ? '—' : `${successRate}%`}
-          meta={loading ? 'Loading telemetry' : 'Across the last 10 executions'}
+          value={loading || successRate === null ? '—' : `${successRate}%`}
+          meta={loading ? 'Loading telemetry' : finishedRuns.length ? `Across ${finishedRuns.length} finished ${finishedRuns.length === 1 ? 'run' : 'runs'}` : 'No finished runs'}
           tone={successTone}
         />
         <KpiCard
@@ -377,60 +383,59 @@ export default function OverviewPage() {
           )}
         </section>
 
-        <aside className="f-overview-side">
-          <section className="f-panel f-health-panel">
-            <div className="f-panel-head">
-              <div>
-                <h2>System health</h2>
-                <p>Runtime and telemetry.</p>
-              </div>
-              <span className={`f-status ${health ? 'is-active' : 'is-idle'}`}>
-                <span />{health ? 'Operational' : 'Connecting'}
-              </span>
-            </div>
-            <div className="f-health-list">
-              <div><span>Version</span><strong>{health?.version || '—'}</strong></div>
-              <div><span>Uptime</span><strong>{health?.uptime_s != null ? `${Math.floor(health.uptime_s / 60)}m ${Math.round(health.uptime_s % 60)}s` : '—'}</strong></div>
-              <div><span>Credentials</span><strong>{credentials.length}</strong></div>
-              <div><span>Data tables</span><strong>{dataTables.length} <small>{totalRows} rows</small></strong></div>
-              <div><span>Templates</span><strong>{templates.length}</strong></div>
-            </div>
-            <button className="ghost f-full-button" onClick={() => navigate('/monitoring')}>Open monitoring</button>
-          </section>
 
-          <section className="f-panel f-quick-panel">
-            <div className="f-panel-head">
-              <div>
-                <h2>Quick actions</h2>
-                <p>Common workspace shortcuts.</p>
-              </div>
+        <section className="f-panel f-execution-panel">
+          <div className="f-panel-head">
+            <div>
+              <h2>Recent executions</h2>
+              <p>Latest runs across your workspace.</p>
             </div>
-            <div className="f-quick-grid">
-              <button onClick={() => navigate('/credentials')}><span><Icon name="credentials" size={16} /></span>Credential</button>
-              <button onClick={() => navigate('/templates')}><span><Icon name="templates" size={16} /></span>Templates</button>
-              <button onClick={() => navigate('/data-tables')}><span><Icon name="data" size={16} /></span>Data table</button>
-              <button onClick={() => navigate('/ai')}><span><Icon name="ai" size={16} /></span>AI Studio</button>
-              <button onClick={() => navigate('/approvals')}><span><Icon name="approvals" size={16} /></span>Approvals</button>
-              <button onClick={() => navigate('/integrations')}><span><Icon name="connectors" size={16} /></span>Connectors</button>
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      <section className="f-panel f-execution-panel">
-        <div className="f-panel-head">
-          <div>
-            <h2>Recent executions</h2>
-            <p>Latest runs across your workspace.</p>
+            <button className="ghost small" onClick={() => navigate('/executions')}>View all</button>
           </div>
-          <button className="ghost small" onClick={() => navigate('/executions')}>View all</button>
-        </div>
-        <ExecutionTable
-          executions={executions}
-          loading={loading}
-          onOpen={(id) => navigate(id ? `/executions/${id}` : '/executions')}
-        />
-      </section>
+          <ExecutionTable
+            executions={executions}
+            loading={loading}
+            onOpen={(id) => navigate(id ? `/executions/${id}` : '/executions')}
+          />
+        </section>
+
+        <section className="f-panel f-health-panel">
+          <div className="f-panel-head">
+            <div>
+              <h2>System health</h2>
+              <p>Runtime and telemetry.</p>
+            </div>
+            <span className={`f-status ${health ? 'is-active' : 'is-idle'}`}>
+              <span />{health ? 'Operational' : 'Connecting'}
+            </span>
+          </div>
+          <div className="f-health-list">
+            <div><span>Version</span><strong>{health?.version || '—'}</strong></div>
+            <div><span>Uptime</span><strong>{health?.uptime_s != null ? `${Math.floor(health.uptime_s / 60)}m ${Math.round(health.uptime_s % 60)}s` : '—'}</strong></div>
+            <div><span>Credentials</span><strong>{credentials.length}</strong></div>
+            <div><span>Data tables</span><strong>{dataTables.length} <small>{totalRows} rows</small></strong></div>
+            <div><span>Templates</span><strong>{templates.length}</strong></div>
+          </div>
+          <button className="ghost f-full-button" onClick={() => navigate('/monitoring')}>Open monitoring</button>
+        </section>
+
+        <section className="f-panel f-quick-panel">
+          <div className="f-panel-head">
+            <div>
+              <h2>Quick actions</h2>
+              <p>Common workspace shortcuts.</p>
+            </div>
+          </div>
+          <div className="f-quick-grid">
+            <button onClick={() => navigate('/credentials')}><span><Icon name="credentials" size={16} /></span>Credential</button>
+            <button onClick={() => navigate('/templates')}><span><Icon name="templates" size={16} /></span>Templates</button>
+            <button onClick={() => navigate('/data-tables')}><span><Icon name="data" size={16} /></span>Data table</button>
+            <button onClick={() => navigate('/ai')}><span><Icon name="ai" size={16} /></span>AI Studio</button>
+            <button onClick={() => navigate('/approvals')}><span><Icon name="approvals" size={16} /></span>Approvals</button>
+            <button onClick={() => navigate('/integrations')}><span><Icon name="connectors" size={16} /></span>Connectors</button>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

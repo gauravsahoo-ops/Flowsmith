@@ -216,6 +216,8 @@ function WorkflowRow({ wf, isPinned, onTogglePin, onOpen, onDuplicate, onDelete,
   )
 }
 
+const WORKFLOW_RENDER_PAGE = 100
+
 export default function WorkflowsPage() {
   const navigate = useNavigate()
   const [workflows, setWorkflows] = useState([])
@@ -224,6 +226,9 @@ export default function WorkflowsPage() {
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('updated') // updated | name | created
   const [filterActive, setFilterActive] = useState('all') // all | pinned | active | inactive
+  const [visibleLimit, setVisibleLimit] = useState(WORKFLOW_RENDER_PAGE)
+  const [total, setTotal] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [importError, setImportError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -238,6 +243,8 @@ export default function WorkflowsPage() {
   })
   const fileRef = useRef(null)
   const createRef = useRef(null)
+  const nextPageRef = useRef(2)
+  const loadingMoreRef = useRef(false)
 
   const isWfPinned = useCallback((w) => {
     return Boolean(pinnedIds.has(w.id) || w.pinned || w.settings?.pinned)
@@ -265,9 +272,15 @@ export default function WorkflowsPage() {
   const load = async () => {
     setLoading(true); setError(null)
     try {
-      const data = await api.listWorkflows()
-      const list = Array.isArray(data) ? data : []
+      const res = await api.listWorkflowPage({
+        summary: true,
+        page: 1,
+        pageSize: WORKFLOW_RENDER_PAGE,
+      })
+      const list = Array.isArray(res?.data) ? res.data : []
       setWorkflows(list)
+      setTotal(res?.meta?.total ?? list.length)
+      nextPageRef.current = 2
       // Server pin state is authoritative for every workflow it returned —
       // an add-only union would make an unpin (here or on another device)
       // silently revert on reload. Local entries survive only for workflows
@@ -325,12 +338,54 @@ export default function WorkflowsPage() {
     return out
   }, [workflows, search, sortBy, filterActive, isWfPinned])
 
+  useEffect(() => {
+    setVisibleLimit(WORKFLOW_RENDER_PAGE)
+  }, [search, sortBy, filterActive])
+
+  const visibleWorkflows = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit],
+  )
+
+  async function loadMoreWorkflows() {
+    if (loadingMoreRef.current || workflows.length >= total) return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const page = nextPageRef.current
+      const res = await api.listWorkflowPage({
+        summary: true,
+        page,
+        pageSize: WORKFLOW_RENDER_PAGE,
+      })
+      const next = Array.isArray(res?.data) ? res.data : []
+      nextPageRef.current = page + 1
+      setWorkflows((prev) => {
+        const seen = new Set(prev.map((item) => item.id))
+        return [...prev, ...next.filter((item) => !seen.has(item.id))]
+      })
+      setTotal(next.length === 0 ? workflows.length : (res?.meta?.total ?? total))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }
+
+  function handleShowMore() {
+    setVisibleLimit((value) => value + WORKFLOW_RENDER_PAGE)
+    if (workflows.length < total) loadMoreWorkflows()
+  }
+
   async function handleCreateBlank() {
     setBusy(true)
     try {
       const id = `wf_${Math.random().toString(36).slice(2, 10)}`
       const wf = await api.createWorkflow({ id, name: 'My Workflow', nodes: [], connections: [], settings: {} })
-      await load()
+      // The editor is about to open; don't pay a full list refetch first.
+      setWorkflows((prev) => [wf, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${wf.id}`)
     } catch (e) { setError(e.message) }
     finally { setBusy(false); setCreateOpen(false) }
@@ -342,7 +397,8 @@ export default function WorkflowsPage() {
     try {
       const doc = JSON.parse(await file.text())
       const imported = await api.importWorkflow(doc)
-      await load()
+      setWorkflows((prev) => [imported, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${imported.id}`)
     } catch (e) { setImportError(e.message) }
   }
@@ -369,7 +425,8 @@ export default function WorkflowsPage() {
           throw err
         }
       }
-      await load()
+      setWorkflows((prev) => [duplicated, ...prev])
+      setTotal((value) => value + 1)
       navigate(`/workflows/${duplicated.id}`)
     } catch (e) { setError(e.message) }
   }
@@ -377,15 +434,19 @@ export default function WorkflowsPage() {
   async function handleDelete(wf) {
     try {
       await useWorkflowStore.getState().deleteWorkflow(wf.id)
-      await load()
+      setWorkflows((prev) => prev.filter((item) => item.id !== wf.id))
+      setTotal((value) => Math.max(0, value - 1))
       setDeleteTarget(null)
     } catch (e) { setError(e.message) }
   }
 
   async function handleToggleActive(wf) {
     try {
-      await api.setActive(wf.id, !wf.active)
-      await load()
+      const nextActive = !wf.active
+      await api.setActive(wf.id, nextActive)
+      setWorkflows((prev) => prev.map((item) => (
+        item.id === wf.id ? { ...item, active: nextActive } : item
+      )))
     } catch (e) { setError(e.message) }
   }
 
@@ -533,7 +594,7 @@ export default function WorkflowsPage() {
             <table className="data-table">
               <thead><tr><th>Workflow</th><th>Status</th><th>Updated</th><th>Created</th><th>Actions</th></tr></thead>
               <tbody>
-                {filtered.map(w => (
+                {visibleWorkflows.map(w => (
                   <WorkflowRow
                     key={w.id}
                     wf={w}
@@ -549,8 +610,29 @@ export default function WorkflowsPage() {
               </tbody>
             </table>
           </div>
-          <div className="hint" style={{ marginTop: 12, padding: '0 4px', fontSize: 13, color: 'var(--muted)' }}>
-            {filtered.length} workflow{filtered.length !== 1 ? 's' : ''} · {workflows.length} total
+          <div className="hint" style={{ marginTop: 12, padding: '0 4px', fontSize: 13, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span>
+              Showing {visibleWorkflows.length} of {filtered.length} workflow{filtered.length !== 1 ? 's' : ''} · {workflows.length} of {total || workflows.length} total
+            </span>
+            {filtered.length > visibleWorkflows.length && (
+              <button
+                type="button"
+                className="ghost small"
+                onClick={handleShowMore}
+              >
+                Show more
+              </button>
+            )}
+            {workflows.length < total && (
+              <button
+                type="button"
+                className="ghost small"
+                onClick={loadMoreWorkflows}
+                disabled={loadingMore}
+              >
+                {loadingMore ? 'Loading…' : `Load more (${total - workflows.length} remaining)`}
+              </button>
+            )}
           </div>
         </>
       )}

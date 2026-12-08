@@ -244,9 +244,24 @@ class Settings(BaseSettings):
     app_env: str = "development"
     run_migrations_on_startup: bool = True
 
-    # Minimum spacing between outbound third-party API calls made by one
-    # workflow execution. Keeps loops/connectors from bursting providers.
+    # Legacy global spacing between outbound calls. Provider-aware pacing
+    # (below) supersedes this for HTTP calls; it remains the fallback for
+    # callers that cannot identify a provider host.
     api_call_min_interval_seconds: float = 1.0
+
+    # Provider-aware outbound pacing. A per-provider token bucket (keyed by
+    # tenant, or execution when no tenant context is available) replaces the
+    # 1-call/second-per-execution gate for HTTP calls, allowing different
+    # providers and independent branches to run concurrently without
+    # bursting any single provider.
+    provider_rate_limit_enabled: bool = True
+    provider_rate_limit_default_rps: float = 5.0
+    provider_rate_limit_default_burst: int = 10
+    provider_rate_limit_default_concurrency: int = 5
+    # JSON overrides for strict providers, e.g.
+    # {"api.openai.com":{"rps":3,"burst":5,"concurrency":3}}
+    provider_rate_limit_overrides: str = ""
+    provider_rate_limit_max_retry_after_s: float = 300.0
 
     # Self-service registration is disabled: accounts are provisioned by the
     # platform superadmin (tenant admins) or a tenant admin (staff). This flag
@@ -364,7 +379,9 @@ class Settings(BaseSettings):
     redis_socket_timeout_s: float = 5.0
     redis_connect_timeout_s: float = 5.0
     queue_embedded_consumer: bool = True
-    worker_poll_interval_s: float = 0.5
+    # Idle poll interval for the DB queue. Redis queues wake immediately;
+    # this only bounds pickup latency when the DB backend is used.
+    worker_poll_interval_s: float = 0.1
     worker_heartbeat_s: float = 10.0
     worker_stale_seconds: float = 60.0
     worker_stale_sweep_s: float = 30.0

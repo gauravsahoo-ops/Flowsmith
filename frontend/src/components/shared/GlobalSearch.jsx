@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
+import { useDeferredValue, useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api'
 import { NodeIcon } from '../NodeIcons'
@@ -86,17 +86,27 @@ const QUICK_ACTIONS = [
   },
 ]
 
+const EMPTY_RESULTS = {
+  workflows: [],
+  credentials: [],
+  templates: [],
+  dataTables: [],
+  connectors: [],
+  executions: [],
+}
+
+function asList(value) {
+  if (Array.isArray(value)) return value
+  return Array.isArray(value?.data) ? value.data : []
+}
+
 export default function GlobalSearch({ open, onClose }) {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
-  const [results, setResults] = useState({
-    workflows: [],
-    credentials: [],
-    templates: [],
-    dataTables: [],
-    connectors: [],
-    executions: [],
-  })
+  const [dataset, setDataset] = useState(null)
+  const datasetRef = useRef(null)
+  const datasetAtRef = useRef(0)
+  const deferredQuery = useDeferredValue(query)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef(null)
   const listRef = useRef(null)
@@ -121,21 +131,80 @@ export default function GlobalSearch({ open, onClose }) {
       setSelectedIndex(0)
     } else {
       setQuery('')
-      setResults({
-        workflows: [],
-        credentials: [],
-        templates: [],
-        dataTables: [],
-        connectors: [],
-        executions: [],
-      })
       setSelectedIndex(0)
     }
   }, [open])
 
+  // Prefetch the searchable collections once per palette open (with a short
+  // cache) instead of issuing six requests on every keystroke.
+  useEffect(() => {
+    if (!open) return
+    const fresh = datasetRef.current && Date.now() - datasetAtRef.current < 60_000
+    if (fresh) {
+      setDataset(datasetRef.current)
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    Promise.all([
+      api.listWorkflows({ summary: true }).catch(() => []),
+      api.listCredentials().catch(() => []),
+      api.listTemplates().catch(() => []),
+      api.listDataTables({ pageSize: 100 }).catch(() => []),
+      api.listConnectorOptions().catch(() => []),
+      api.listExecutions({ pageSize: 20 }).catch(() => []),
+    ])
+      .then(([workflows, credentials, templates, dataTables, connectors, executions]) => {
+        if (cancelled) return
+        const data = {
+          workflows: asList(workflows),
+          credentials: asList(credentials),
+          templates: asList(templates),
+          dataTables: asList(dataTables),
+          connectors: asList(connectors),
+          executions: asList(executions),
+        }
+        datasetRef.current = data
+        datasetAtRef.current = Date.now()
+        setDataset(data)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [open])
+
+  // Filter the prefetched dataset locally as the user types.
+  const results = useMemo(() => {
+    const q = deferredQuery.trim().toLowerCase()
+    if (!q || q.length < 2 || !dataset) return EMPTY_RESULTS
+    const wf = (dataset.workflows || []).filter(w =>
+      `${w.name} ${w.id}`.toLowerCase().includes(q)
+    ).slice(0, 5)
+    const cr = (dataset.credentials || []).filter(c =>
+      `${c.name} ${c.type}`.toLowerCase().includes(q)
+    ).slice(0, 5)
+    const tp = (dataset.templates || []).filter(t =>
+      `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(q)
+    ).slice(0, 5)
+    const dts = (dataset.dataTables || []).filter(t =>
+      `${t.name} ${t.description}`.toLowerCase().includes(q)
+    ).slice(0, 5)
+    const terms = q.split(/\s+/).filter(Boolean)
+    const conns = (dataset.connectors || []).filter(c => {
+      const haystack = `${c.display_name} ${c.connector_key} ${c.category} ${c.description} methods operations actions`.toLowerCase()
+      return terms.every(term => haystack.includes(term))
+    }).slice(0, 5)
+    const ex = (dataset.executions || []).filter(e =>
+      `${e.id} ${e.workflow_id} ${e.status} ${e.trigger || e.trigger_type || ''}`.toLowerCase().includes(q)
+    ).slice(0, 4)
+    return { workflows: wf, credentials: cr, templates: tp, dataTables: dts, connectors: conns, executions: ex }
+  }, [deferredQuery, dataset])
+
   // Flatten active items for keyboard navigation (arrows + enter)
   const flatItems = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = deferredQuery.trim().toLowerCase()
     if (!q) {
       return QUICK_ACTIONS.map(a => ({
         id: a.id,
@@ -258,7 +327,7 @@ export default function GlobalSearch({ open, onClose }) {
       })
     })
     return items
-  }, [query, results])
+  }, [deferredQuery, results])
 
   // Clamp selected index
   useEffect(() => {
@@ -292,63 +361,6 @@ export default function GlobalSearch({ open, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose, flatItems, selectedIndex, go])
 
-  // Live async search query with debouncing
-  useEffect(() => {
-    const q = query.trim().toLowerCase()
-    if (!q || q.length < 2) {
-      setResults({
-        workflows: [],
-        credentials: [],
-        templates: [],
-        dataTables: [],
-        connectors: [],
-        executions: [],
-      })
-      return
-    }
-    let cancelled = false
-    setLoading(true)
-    const t = setTimeout(async () => {
-      try {
-        const [workflows, creds, templates, dtRes, connectors, execs] = await Promise.all([
-          api.listWorkflows().catch(() => []),
-          api.listCredentials().catch(() => []),
-          api.listTemplates().catch(() => []),
-          api.listDataTables({ pageSize: 100 }).then(r => r.data || []).catch(() => []),
-          api.listConnectors().then(r => Array.isArray(r) ? r : (r && r.data) || []).catch(() => []),
-          api.listExecutions({ pageSize: 20 }).then(r => Array.isArray(r) ? r : (r && r.data) || []).catch(() => []),
-        ])
-        if (cancelled) return
-        const wf = (Array.isArray(workflows) ? workflows : []).filter(w =>
-          `${w.name} ${w.id}`.toLowerCase().includes(q)
-        ).slice(0, 5)
-        const cr = (Array.isArray(creds) ? creds : []).filter(c =>
-          `${c.name} ${c.type}`.toLowerCase().includes(q)
-        ).slice(0, 5)
-        const tp = (Array.isArray(templates) ? templates : []).filter(t =>
-          `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(q)
-        ).slice(0, 5)
-        const dts = (Array.isArray(dtRes) ? dtRes : []).filter(t =>
-          `${t.name} ${t.description}`.toLowerCase().includes(q)
-        ).slice(0, 5)
-        const terms = q.split(/\s+/).filter(Boolean)
-        const conns = (Array.isArray(connectors) ? connectors : []).filter(c => {
-          const haystack = `${c.display_name} ${c.connector_key} ${c.category} ${c.description} methods operations actions`.toLowerCase()
-          return terms.every(term => haystack.includes(term))
-        }).slice(0, 5)
-        const ex = (Array.isArray(execs) ? execs : []).filter(e =>
-          `${e.id} ${e.workflow_id} ${e.status} ${e.trigger}`.toLowerCase().includes(q)
-        ).slice(0, 4)
-        setResults({ workflows: wf, credentials: cr, templates: tp, dataTables: dts, connectors: conns, executions: ex })
-      } catch {
-        if (!cancelled) setResults({ workflows: [], credentials: [], templates: [], dataTables: [], connectors: [], executions: [] })
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }, 200)
-    return () => { cancelled = true; clearTimeout(t) }
-  }, [query])
-
   if (!open) return null
 
   return (
@@ -372,7 +384,7 @@ export default function GlobalSearch({ open, onClose }) {
         </div>
 
         <div className="global-search-body" ref={listRef} style={{ maxHeight: '52vh', overflowY: 'auto', padding: '6px 8px' }}>
-          {loading && (
+          {loading && query.trim().length >= 2 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', color: '#94a3b8', fontSize: 13 }}>
               <span className="app-topbar-context-dot" />
               <span>Searching workspace across services…</span>

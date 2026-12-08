@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useDeferredValue, useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -26,6 +26,8 @@ export default function IntegrationsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
+  const [visibleLimit, setVisibleLimit] = useState(60)
   const [category, setCategory] = useState('all')
   const [selectedConnector, setSelectedConnector] = useState(null)
   const [openApiModalOpen, setOpenApiModalOpen] = useState(false)
@@ -33,14 +35,20 @@ export default function IntegrationsPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [fullDetail, setFullDetail] = useState(null)
   const [mainTab, setMainTab] = useState('marketplace')
+  const [includeAliases, setIncludeAliases] = useState(false)
 
   const credentials = useCredentialStore((s) => s.credentials)
   const loadCredentials = useCredentialStore((s) => s.load)
 
   useEffect(() => {
     loadCredentials().catch(() => {})
+  }, [loadCredentials])
+
+  useEffect(() => {
+    setLoading(true)
+    setError(null)
     api
-      .listConnectors()
+      .listConnectors({ includeAliases })
       .then((res) => {
         const list = Array.isArray(res) ? res : (res && res.data) || []
         setConnectors(list)
@@ -49,14 +57,13 @@ export default function IntegrationsPage() {
         setError(err.message || 'Failed to load connectors.')
       })
       .finally(() => setLoading(false))
-  }, [loadCredentials])
+  }, [includeAliases])
 
   useEffect(() => {
     api
-      .listNodes()
-      .then((res) => {
-        const list = Array.isArray(res) ? res : (res && res.data) || []
-        setNodeCount(list.filter((node) => !node.is_connector).length)
+      .getNodeStats()
+      .then((stats) => {
+        if (stats && typeof stats.built_in === 'number') setNodeCount(stats.built_in)
       })
       .catch(() => {})
   }, [])
@@ -102,23 +109,44 @@ export default function IntegrationsPage() {
     return counts
   }, [connectors])
 
+  // Precompute the searchable text once per connector catalog; the old path
+  // rebuilt and scanned operation arrays on every keystroke.
+  const searchIndex = useMemo(() => {
+    const index = new Map()
+    for (const connector of connectors) {
+      index.set(
+        connector.connector_key,
+        [
+          connector.display_name || '',
+          connector.connector_key || '',
+          connector.description || '',
+          ...(Array.isArray(connector.operations) ? connector.operations : []),
+        ].join(' ').toLowerCase(),
+      )
+    }
+    return index
+  }, [connectors])
+
   const filtered = useMemo(() => {
     let list = connectors
     if (category !== 'all') {
       list = list.filter((c) => matchesCategory(c, category))
     }
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      list = list.filter(
-        (c) =>
-          (c.display_name || '').toLowerCase().includes(q) ||
-          (c.connector_key || '').toLowerCase().includes(q) ||
-          (c.description || '').toLowerCase().includes(q) ||
-          (Array.isArray(c.operations) && c.operations.some((op) => op.toLowerCase().includes(q)))
-      )
+    const q = deferredSearch.trim().toLowerCase()
+    if (q) {
+      list = list.filter((c) => (searchIndex.get(c.connector_key) || '').includes(q))
     }
     return list
-  }, [connectors, category, search])
+  }, [connectors, category, deferredSearch, searchIndex])
+
+  useEffect(() => {
+    setVisibleLimit(60)
+  }, [category, deferredSearch, includeAliases])
+
+  const visibleConnectors = useMemo(
+    () => filtered.slice(0, visibleLimit),
+    [filtered, visibleLimit],
+  )
 
   const handleSelectConnector = (conn) => {
     setSelectedConnector(conn)
@@ -297,6 +325,24 @@ export default function IntegrationsPage() {
             style={{ width: '100%', padding: '0.65rem 1rem', borderRadius: 8 }}
           />
         </div>
+        <label
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            color: 'var(--text-muted)',
+            whiteSpace: 'nowrap',
+          }}
+          title="Compatibility aliases resolve to the same native connector; enable to inspect them."
+        >
+          <input
+            type="checkbox"
+            checked={includeAliases}
+            onChange={(e) => setIncludeAliases(e.target.checked)}
+          />
+          Include compatibility aliases
+        </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
           {CATEGORIES.map((cat) => (
             <button
@@ -351,15 +397,10 @@ export default function IntegrationsPage() {
 
       {/* Grid of Connectors */}
       {!loading && !error && filtered.length > 0 && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
-            gap: '1.25rem',
-          }}
-        >
-          {filtered.map((conn) => {
+        <div className="connector-grid">
+          {visibleConnectors.map((conn) => {
             const connected = isConnected(conn)
+            const isAlias = ['native_alias', 'native_trigger'].includes(conn.metadata?.implementation)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
             const trigCount = Array.isArray(conn.triggers) ? conn.triggers.length : 0
             return (
@@ -367,27 +408,13 @@ export default function IntegrationsPage() {
                 key={conn.connector_key}
                 className="card connector-card"
                 onClick={() => handleSelectConnector(conn)}
-                style={{
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  cursor: 'pointer',
-                  borderRadius: 10,
-                  border: '1px solid rgba(255, 255, 255, 0.08)',
-                  background: 'rgba(255, 255, 255, 0.02)',
-                  transition: 'all 0.2s ease',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-2px)'
-                  e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.4)'
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)'
-                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)'
-                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.02)'
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleSelectConnector(conn)
+                  }
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
@@ -417,6 +444,20 @@ export default function IntegrationsPage() {
                       }}
                     >
                       Connected
+                    </span>
+                  ) : isAlias ? (
+                    <span
+                      title="Compatibility alias: resolves to the same native connector."
+                      style={{
+                        fontSize: '11px',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        background: 'rgba(34, 211, 238, 0.12)',
+                        color: '#67e8f9',
+                        border: '1px solid rgba(34, 211, 238, 0.25)',
+                      }}
+                    >
+                      Alias
                     </span>
                   ) : (
                     <span
@@ -482,6 +523,17 @@ export default function IntegrationsPage() {
               </div>
             )
           })}
+        </div>
+      )}
+      {!loading && !error && filtered.length > visibleConnectors.length && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.25rem' }}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => setVisibleLimit((value) => value + 60)}
+          >
+            Show more ({filtered.length - visibleConnectors.length})
+          </button>
         </div>
       )}
         </>
@@ -680,7 +732,7 @@ export default function IntegrationsPage() {
           isOpen={openApiModalOpen}
           onClose={() => setOpenApiModalOpen(false)}
           onImportSuccess={() => {
-            api.listConnectors().then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
+            api.listConnectors({ includeAliases }).then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
             api.listNodes().then((nodes) => {
               if (Array.isArray(nodes)) useWorkflowStore.setState({ catalog: nodes })
             }).catch(() => {})
@@ -693,7 +745,7 @@ export default function IntegrationsPage() {
           isOpen={packsModalOpen}
           onClose={() => setPacksModalOpen(false)}
           onInstalled={() => {
-            api.listConnectors().then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
+            api.listConnectors({ includeAliases }).then((res) => setConnectors(Array.isArray(res) ? res : (res && res.data) || []))
             api.listNodes().then((nodes) => {
               if (Array.isArray(nodes)) useWorkflowStore.setState({ catalog: nodes })
             }).catch(() => {})

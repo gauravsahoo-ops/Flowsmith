@@ -17,7 +17,7 @@ export default function SharedPage() {
     setError(null)
     let alive = true
     api
-      .listWorkflows()
+      .listWorkflows({ summary: true })
       .then((data) => {
         if (!alive) return
         const all = Array.isArray(data) ? data : []

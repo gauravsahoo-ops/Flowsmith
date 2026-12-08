@@ -792,6 +792,8 @@
 .data-table tr.clickable { cursor: pointer; }
 .data-table tbody tr {
   transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  content-visibility: auto;
+  contain-intrinsic-size: 48px;
 }
 .data-table tbody tr:hover {
   background: rgba(16, 185, 129, 0.06);
