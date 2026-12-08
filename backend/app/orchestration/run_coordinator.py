@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.credentials import service as credential_service
 from app.credentials.type_registry import get_credential_type_registry
 from app.engine.errors import NodeExecutionError, WorkflowValidationError
+from app.engine.redact import preview_sanitize
 from app.metrics import execution_finished
 from app.models import Execution as ExecutionModel
 from app.orchestration.cancellation import register, unregister, watch_durable_cancel
@@ -439,6 +440,7 @@ class RunCoordinator:
                     rec.node_statuses = plan.node_statuses
                     rec.trace = plan.trace
                     rec.results = plan.results
+                    rec.results_preview = preview_sanitize(plan.results)
                     rec.error = None
                     await _commit(db)
                     await asyncio.to_thread(_mark_deliveries, db, execution_id, "waiting_approval")
@@ -463,6 +465,7 @@ class RunCoordinator:
                         rec.node_statuses = plan.node_statuses
                         rec.trace = plan.trace
                         rec.results = plan.results
+                        rec.results_preview = preview_sanitize(plan.results)
                         await _commit(db)
                         await asyncio.to_thread(_mark_deliveries, db, execution_id, "waiting_auth")
 
@@ -526,6 +529,7 @@ class RunCoordinator:
                     rec.node_statuses = plan.node_statuses
                     rec.trace = plan.trace
                     rec.results = plan.results
+                    rec.results_preview = preview_sanitize(plan.results)
                     rec.error = plan.error
                     rec.pause_state = None
                     # Commit the delivery outcome in the same transaction as the

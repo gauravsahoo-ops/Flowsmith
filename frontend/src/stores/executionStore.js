@@ -555,7 +555,10 @@ export const useExecutionStore = create((set, get) => ({
   async poll(id) {
     if (get().executionId !== id) return
     try {
-      const data = await api.getExecution(id)
+      // Status-only poll: the full detail endpoint carries the complete
+      // results/trace payload (tens of MB for large loops) and must not be
+      // fetched every 500 ms. loadTrace() fetches it once at terminal.
+      const data = await api.getExecutionStatus(id)
       if (get().executionId !== id) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
@@ -563,16 +566,10 @@ export const useExecutionStore = create((set, get) => ({
       }
       set({
         status: data.status,
-        nodeStatuses: data.node_statuses || {},
-        trace: data.trace || [],
-        runPreview: deriveRunPreview(data.trace || []),
-        startedAt: data.started_at,
         finishedAt: data.finished_at,
-        version: data.workflow_version,
-        error: data.error,
-        pauseState: data.pause_state || null,
-        approval: data.results?.approval || null,
-        results: data.results || null,
+        error: data.error_summary
+          ? { code: 'EXECUTION_FAILED', message: data.error_summary }
+          : null,
         _pollRetryCount: 0,
       })
       if (data.status === 'running' || data.status === 'cancelling' || data.status === 'queued') {
@@ -583,9 +580,7 @@ export const useExecutionStore = create((set, get) => ({
         if (prevRunning && useUiStore.getState().soundEffects) {
           playChime(data.status === 'success' ? 'success' : 'error')
         }
-        // The terminal row may have been read before the final commit
-        // landed (trace/node_statuses empty for one tick). loadTrace
-        // retries exactly like the WS path, then stops.
+        // The terminal row is authoritative; load trace/results once.
         get().loadTrace(id)
       }
     } catch (err) {

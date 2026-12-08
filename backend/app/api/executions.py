@@ -65,9 +65,9 @@ EXPORT_ROW_LIMIT = 10_000
 # a row must stay small too: the same 200-300 record array is attached to the
 # loop/trigger/IF steps, so a 500-item window multiplied the detail payload to
 # ~12 MB for a 291-step run and locked the inspector UI while it rendered.
-# 50 mirrors the results preview (MAX_PREVIEW_ITEMS); the full data remains
+# 10 mirrors the results preview (MAX_PREVIEW_ITEMS); the full data remains
 # available through the execution export.
-TRACE_PREVIEW_MAX_ITEMS = 50
+TRACE_PREVIEW_MAX_ITEMS = 10
 TRACE_PREVIEW_MAX_ROWS = 5000
 
 
@@ -898,7 +898,8 @@ def get_execution(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    rec = ExecutionRepository(db).get(execution_id)
+    repo = ExecutionRepository(db)
+    rec = repo.get(execution_id) if full else repo.get_light(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -906,8 +907,31 @@ def get_execution(
     wf_rec = db.get(WorkflowRecord, rec.workflow_id)
     workflow_name = wf_rec.name if wf_rec else rec.workflow_id
 
-    results_outputs = (rec.results or {}).get("outputs") if isinstance(rec.results, dict) else {}
-    results_inputs = (rec.results or {}).get("inputs") if isinstance(rec.results, dict) else {}
+    if full:
+        results_payload = rec.results
+    else:
+        results_payload = rec.results_preview
+        if results_payload is None:
+            # Legacy rows created before the preview column: build it once
+            # and persist it so later detail loads stay small.
+            results_payload = preview_sanitize(rec.results)
+            if results_payload is not None:
+                rec.results_preview = results_payload
+                try:
+                    db.commit()
+                except Exception:
+                    db.rollback()
+
+    results_outputs = (
+        results_payload.get("outputs")
+        if isinstance(results_payload, dict)
+        else {}
+    )
+    results_inputs = (
+        results_payload.get("inputs")
+        if isinstance(results_payload, dict)
+        else {}
+    )
     trace = [dict(s) for s in (rec.trace or [])]
     if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
         for step in trace:
@@ -917,12 +941,12 @@ def get_execution(
             if not step.get("inputs") and results_inputs and isinstance(results_inputs, dict) and nid in results_inputs:
                 step["inputs"] = results_inputs[nid]
 
-    raw_results = rec.results
+    raw_results = results_payload
     raw_wf_data = rec.workflow_data
 
     if not full:
         trace = _preview_trace_rows(trace)
-        raw_results = preview_sanitize(raw_results)
+        # results_payload is already a bounded preview (or None).
         raw_wf_data = preview_sanitize(raw_wf_data)
 
     trace = redact_trace_steps(trace)
@@ -2133,27 +2157,28 @@ async def run_single_node(
     )
 
     source_exec_id = body.source_execution_id
-    source_rec = None
+    source_row = None
     if source_exec_id:
         # Scope to this workflow: never reuse trigger data from another
-        # tenant's execution (arbitrary-ID IDOR).
-        source_rec = db.scalar(
-            select(Execution).where(
+        # tenant's execution (arbitrary-ID IDOR). Only trigger_data is needed;
+        # loading the full execution row would pull multi-MB results/trace.
+        source_row = db.execute(
+            select(Execution.id, Execution.trigger_data).where(
                 Execution.id == source_exec_id,
                 Execution.workflow_id == workflow_id,
             )
-        )
-    if source_rec is None:
-        source_rec = db.execute(
-            select(Execution)
+        ).first()
+    if source_row is None:
+        source_row = db.execute(
+            select(Execution.id, Execution.trigger_data)
             .where(Execution.workflow_id == workflow_id)
             .order_by(Execution.started_at.desc(), Execution.id.desc())
             .limit(1)
-        ).scalar_one_or_none()
-        if source_rec:
-            source_exec_id = source_rec.id
+        ).first()
+        if source_row:
+            source_exec_id = source_row.id
 
-    trigger_items = (source_rec.trigger_data if source_rec and source_rec.trigger_data else None) or [{}]
+    trigger_items = (source_row.trigger_data if source_row and source_row.trigger_data else None) or [{}]
 
     try:
         execution_id = start_execution(

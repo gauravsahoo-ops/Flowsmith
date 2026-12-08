@@ -42,7 +42,7 @@ SENSITIVE_KEY_MARKERS = (
 )
 
 _MAX_DEPTH = 12
-MAX_PREVIEW_ITEMS = 50
+MAX_PREVIEW_ITEMS = 10
 MAX_PREVIEW_STR_LEN = 4000
 
 
@@ -62,6 +62,16 @@ def preview_sanitize(
     if depth > 12:
         return val
     if isinstance(val, list):
+        # Already windowed by this function (e.g. a stored results preview);
+        # do not replace the real total with the preview length.
+        if (
+            val
+            and isinstance(val[-1], dict)
+            and val[-1].get("_truncated") is True
+            and "_total_count" in val[-1]
+            and len(val) - 1 <= max_items
+        ):
+            return val
         if len(val) > max_items:
             items = [preview_sanitize(x, max_items, max_str_len, depth + 1) for x in val[:max_items]]
             items.append({

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Select, String, and_, cast, func, or_, select
+from sqlalchemy import Select, String, and_, cast, func, or_, select, text
 from sqlalchemy.orm import Session, defer
 
 from app.models import Execution, User
@@ -73,6 +73,12 @@ class ExecutionRepository:
     def get(self, execution_id: str) -> Execution | None:
         """Load one execution by id, including its snapshot/trace columns."""
         return self._db.get(Execution, execution_id)
+
+    def get_light(self, execution_id: str) -> Execution | None:
+        """Load one execution without its (potentially huge) results payload."""
+        return self._db.get(
+            Execution, execution_id, options=[defer(Execution.results)]
+        )
 
     def count_error_types(
         self, workflow_ids: Iterable[str]
@@ -227,18 +233,75 @@ class ExecutionRepository:
         JSON columns persist Python ``None`` as JSON ``null`` rather than SQL
         NULL on some dialects, so both spellings are excluded.
         """
-        return list(
-            self._db.scalars(
+        rows = [
+            row
+            for row in self._db.scalars(
                 select(Execution)
                 .where(
                     Execution.workflow_id == workflow_id,
                     Execution.results.is_not(None),
-                    cast(Execution.results, String) != "null",
                 )
                 .order_by(Execution.started_at.desc())
-                .limit(limit)
+                .limit(limit + 5)
             ).all()
-        )
+            if row.results is not None
+        ]
+        return rows[:limit]
+
+    def latest_output_first_items(self, workflow_id: str) -> dict[str, dict[str, list[Any]]]:
+        """First output item per node/handle from the newest execution with results.
+
+        Upstream-field discovery only needs the first item to infer field paths.
+        Loading a complete ``results`` payload (often tens of MB) and casting it
+        to text can exceed the database statement timeout, so PostgreSQL
+        extracts the first item in-database.
+        """
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql":
+            rows = self._db.execute(
+                text(
+                    """
+                    WITH latest AS (
+                        SELECT results
+                        FROM executions
+                        WHERE workflow_id = :workflow_id
+                          AND results IS NOT NULL
+                        ORDER BY started_at DESC, id DESC
+                        LIMIT 1
+                    )
+                    SELECT n.key AS node_id, h.key AS handle, h.value -> 0 AS first_item
+                    FROM latest
+                    CROSS JOIN LATERAL json_each(
+                        COALESCE(results -> 'outputs', '{}'::json)
+                    ) AS n
+                    CROSS JOIN LATERAL json_each(
+                        CASE WHEN json_typeof(n.value) = 'object'
+                             THEN n.value ELSE '{}'::json END
+                    ) AS h
+                    WHERE h.value IS NOT NULL
+                    """
+                ),
+                {"workflow_id": workflow_id},
+            ).all()
+            outputs: dict[str, dict[str, list[Any]]] = {}
+            for node_id, handle, first_item in rows:
+                if first_item is None:
+                    continue
+                outputs.setdefault(str(node_id), {})[str(handle)] = [first_item]
+            return outputs
+
+        # Non-PostgreSQL fallback (tests/local sqlite): only one row is loaded.
+        rows = self.latest_with_results(workflow_id, limit=1)
+        if not rows or not isinstance(rows[0].results, dict):
+            return {}
+        outputs = {}
+        for node_id, handles in (rows[0].results.get("outputs") or {}).items():
+            if not isinstance(handles, dict):
+                continue
+            for handle, items in handles.items():
+                if isinstance(items, list) and items:
+                    outputs.setdefault(str(node_id), {})[str(handle)] = [items[0]]
+        return outputs
 
     def list_page(
         self,
@@ -313,6 +376,7 @@ class ExecutionRepository:
             .options(
                 defer(Execution.trace),
                 defer(Execution.results),
+                defer(Execution.results_preview),
                 defer(Execution.workflow_data),
                 defer(Execution.node_statuses),
             )

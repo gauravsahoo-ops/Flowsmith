@@ -134,7 +134,7 @@ def test_trace_404_for_other_user(client):
 
 
 def test_preview_trace_keeps_every_per_record_step(client):
-    """The 50-row preview cap must not hide records after the 49th step."""
+    """The preview cap must not hide records after the last included step."""
     wf = {
         "id": "wf_per_record_preview",
         "name": "Per-record preview",

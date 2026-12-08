@@ -197,7 +197,18 @@ def _add_step(
     # them would also change the persisted node_statuses contract.
     if emit_event is not None and status != "skipped":
         try:
-            emit_event("node.step", node_id=node_id, status=status, step=step_data)
+            # Live UI events must stay small: a loop/API node can emit
+            # thousands of records, and shipping them to the browser blocks
+            # the editor while it renders. The persisted trace keeps the
+            # larger bounded window; interactive views show 10 + a marker.
+            from app.engine.redact import preview_sanitize
+
+            emit_event(
+                "node.step",
+                node_id=node_id,
+                status=status,
+                step=preview_sanitize(step_data, max_items=10),
+            )
         except Exception:  # live telemetry must never fail the run
             logger.exception("failed to emit live step event for %s", node_id)
 
