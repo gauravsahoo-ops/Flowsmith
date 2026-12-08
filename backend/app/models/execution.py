@@ -44,6 +44,10 @@ class Execution(Base):
     trigger_data: Mapped[list | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="running", index=True, nullable=False)
     results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Bounded copy of ``results`` (10 items per list + truncation markers)
+    # for interactive detail views. The full payload can be hundreds of MB
+    # for large loop/API runs, so non-full API responses read this instead.
+    results_preview: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     node_statuses: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     trace: Mapped[list | None] = mapped_column(JSON, nullable=True)
     error: Mapped[dict | None] = mapped_column(JSON, nullable=True)

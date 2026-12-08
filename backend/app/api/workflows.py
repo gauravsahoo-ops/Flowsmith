@@ -50,6 +50,8 @@ from app.db import get_db
 from app.importexport import WorkflowImportError, build_export, parse_import, sanitize_workflow_data
 from app.models import (
     Credential,
+    Execution,
+    ExecutionStep,
     PollingTrigger,
     ScheduleTrigger,
     User,
@@ -61,7 +63,6 @@ from app.models import (
 )
 from app.services.tenants import ensure_tenant_workspace, tenant_for_user
 from app.nodes.registry import NODE_REGISTRY
-from app.repositories import ExecutionRepository
 from app.repositories.workflows import WorkflowRepository
 from app.schemas.workflow import Workflow
 from app.engine.expressions import resolve as resolve_expression, build_node_name_map
@@ -75,6 +76,15 @@ from app.triggers.paths import (
 from app.triggers.registry import sync_webhooks
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
+
+# First-item outputs for upstream-field discovery, keyed by workflow id and
+# upstream node ids. The raw results payload can be tens of MB; recomputing
+# it for every expression field on a page is unnecessary. Entries are
+# invalidated when the workflow's newest execution id changes.
+_UF_OUTPUTS_CACHE: dict[
+    tuple[str, tuple[str, ...]], tuple[str | None, dict[str, dict[str, list[Any]]]]
+] = {}
+_UF_OUTPUTS_CACHE_MAX = 128
 
 SHARE_TARGET = "workflow"
 
@@ -782,6 +792,61 @@ def upstream_fields(
     })
 
 
+def _latest_upstream_outputs(
+    db: Session, wf_id: str, node_ids: list[str]
+) -> dict[str, dict[str, list[Any]]]:
+    """Cached first output item per upstream node.
+
+    ExecutionStep.outputs is already capped by the executor, so field
+    discovery never has to parse the full (potentially hundreds of MB)
+    Execution.results document. Debug "run node" executions only contain the
+    target node, so the newest execution may not have data for every upstream
+    node; a per-node lookup keeps field discovery working after debug runs.
+    """
+    if not node_ids:
+        return {}
+    cache_key = (wf_id, tuple(sorted(set(node_ids))))
+    latest_id = db.scalar(
+        select(Execution.id)
+        .where(Execution.workflow_id == wf_id)
+        .order_by(Execution.started_at.desc(), Execution.id.desc())
+        .limit(1)
+    )
+    cached = _UF_OUTPUTS_CACHE.get(cache_key)
+    if cached is not None and cached[0] == latest_id:
+        return cached[1]
+    rows = db.execute(
+        select(ExecutionStep.node_id, ExecutionStep.outputs)
+        .join(Execution, Execution.id == ExecutionStep.execution_id)
+        .where(
+            Execution.workflow_id == wf_id,
+            ExecutionStep.node_id.in_(cache_key[1]),
+            ExecutionStep.outputs.is_not(None),
+        )
+        .distinct(ExecutionStep.node_id)
+        .order_by(
+            ExecutionStep.node_id,
+            Execution.started_at.desc(),
+            Execution.id.desc(),
+            ExecutionStep.sequence_number.desc(),
+        )
+    ).all()
+    outputs: dict[str, dict[str, list[Any]]] = {}
+    for node_id, step_outputs in rows:
+        if not isinstance(step_outputs, dict):
+            continue
+        node_out = outputs.setdefault(str(node_id), {})
+        for handle, items in step_outputs.items():
+            if handle in node_out or not isinstance(items, list) or not items:
+                continue
+            node_out[str(handle)] = [items[0]]
+    if outputs:
+        if len(_UF_OUTPUTS_CACHE) >= _UF_OUTPUTS_CACHE_MAX:
+            _UF_OUTPUTS_CACHE.pop(next(iter(_UF_OUTPUTS_CACHE)))
+        _UF_OUTPUTS_CACHE[cache_key] = (latest_id, outputs)
+    return outputs
+
+
 def _uf_impl(db: Session, workflow_data: dict, node_id: str) -> dict:
     """Shared implementation returning upstream ids + latest outputs."""
     conns = (workflow_data or {}).get("connections", [])
@@ -798,26 +863,7 @@ def _uf_impl(db: Session, workflow_data: dict, node_id: str) -> dict:
     upstream = list(reversed(seen))
 
     wf_id = workflow_data.get("id")
-    rows = (
-        ExecutionRepository(db).latest_with_results(wf_id) if wf_id else []
-    )
-    outputs = {}
-    for row in rows:
-        if not isinstance(row.results, dict):
-            continue
-        candidate = row.results.get("outputs") or {}
-        # Check all handles (main, true, false, default, etc.)
-        has_data = any(
-            bool(items)
-            for handles in candidate.values()
-            for items in (
-                handles.values() if isinstance(handles, dict) else [handles] if isinstance(handles, list) else []
-            )
-            if items
-        )
-        if has_data:
-            outputs = candidate
-            break
+    outputs = _latest_upstream_outputs(db, wf_id, upstream) if wf_id else {}
     return {"upstream_nodes": upstream, "outputs": outputs}
 
 

@@ -468,8 +468,9 @@ export default function OutputPanel({
 
   // Small/medium results are safe to hydrate automatically. Larger results
   // stay behind the explicit button so opening a node never downloads 10k+
-  // records by surprise.
-  const AUTO_LOAD_LIMIT = 1000
+  // records by surprise. A 500-record trace window can already be tens of MB,
+  // so keep this threshold well below the executor's trace cap.
+  const AUTO_LOAD_LIMIT = 100
   useEffect(() => {
     if (!previewTruncation || hydratedOutput || pinned || !onLoadFullOutput) return
     if (previewTruncation.total > AUTO_LOAD_LIMIT) return

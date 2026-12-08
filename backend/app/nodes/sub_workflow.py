@@ -50,6 +50,7 @@ from pydantic import BaseModel, Field
 from app.engine import expressions as _expr
 from app.engine.errors import NodeExecutionError
 from app.engine.node_base import BaseNode, NodeContext, NodeResult
+from app.engine.redact import preview_sanitize
 from app.nodes.registry import register
 
 logger = logging.getLogger("sub_workflow")
@@ -226,6 +227,7 @@ def _persist_child_terminal(child_id: str, result: Any) -> None:
         computed = node_statuses(result.events, execution_id=child_id)
         row.status = result.status
         row.results = _child_results(result)
+        row.results_preview = preview_sanitize(row.results)
         row.trace = result.trace
         row.node_statuses = {**(row.node_statuses or {}), **computed}
         row.error = result.error.to_dict() if result.error else None
@@ -271,6 +273,7 @@ def _persist_child_pause(
         row.status = "waiting_approval"
         row.pause_state = child_pause_state
         row.results = _child_results(result)
+        row.results_preview = preview_sanitize(row.results)
         row.trace = result.trace
         row.node_statuses = {
             **(row.node_statuses or {}),

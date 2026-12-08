@@ -129,7 +129,7 @@ def test_execution_items_paginated(client):
 
 
 def test_execution_node_output_returns_untruncated_records(client):
-    """The normal execution view is a 50-item preview; the node output
+    """The normal execution view is a 10-item preview; the node output
     endpoint must return the complete records array for explicit inspection."""
     headers = _setup(client)
     client.post("/api/workflows", json=WF_OK, headers=headers)
@@ -166,7 +166,7 @@ def test_execution_node_output_returns_untruncated_records(client):
 
     preview = client.get("/api/executions/exec_preview_test", headers=headers).json()["data"]
     preview_records = preview["results"]["outputs"]["csv"]["main"][0]["records"]
-    assert len(preview_records) == 51
+    assert len(preview_records) == 11
     assert preview_records[-1]["_truncated"] is True
     assert preview_records[-1]["_total_count"] == 282
 
@@ -178,6 +178,40 @@ def test_execution_node_output_returns_untruncated_records(client):
     assert len(full_records) == 282
     assert full_records[0]["name"] == "Record 1"
     assert full_records[-1]["name"] == "Record 282"
+
+
+def test_execution_preview_uses_stored_results_preview(client):
+    """Interactive detail must read the bounded preview instead of the full
+    results payload (which can be hundreds of MB for large loops)."""
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+
+    from app.db import get_session
+    from app.models import Execution
+
+    marker = {
+        "_truncated": True,
+        "_total_count": 9347,
+        "_omitted": 9337,
+        "_note": "... and 9,337 more items (9,347 total).",
+    }
+    preview_items = [{"name": f"Preview {index + 1}"} for index in range(10)] + [marker]
+    with get_session() as db:
+        db.merge(Execution(
+            id="exec_preview_stored",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="success",
+            trigger="manual",
+            results={"outputs": {"csv": {"main": [{"name": "full payload"}]}}},
+            results_preview={"outputs": {"csv": {"main": preview_items}}},
+        ))
+        db.commit()
+
+    detail = client.get("/api/executions/exec_preview_stored", headers=headers).json()["data"]
+    assert detail["results"]["outputs"]["csv"]["main"] == preview_items
 
 
 def test_get_execution_404_for_other_user(client):

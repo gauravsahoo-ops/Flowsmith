@@ -15,6 +15,20 @@ function unwrapItem(item) {
   return item
 }
 
+function isPreviewMarker(item) {
+  return (
+    item != null &&
+    typeof item === 'object' &&
+    !Array.isArray(item) &&
+    item._truncated === true &&
+    '_total_count' in item
+  )
+}
+
+function toItems(value) {
+  return value.filter((item) => !isPreviewMarker(item)).map(unwrapItem)
+}
+
 function extractOutputs(step, incomingEdge, fallbackOutputs) {
   if (!step && !fallbackOutputs) {
     return { hasData: false, isSkipped: false, branches: {}, defaultBranch: 'main' }
@@ -31,7 +45,7 @@ function extractOutputs(step, incomingEdge, fallbackOutputs) {
   let branches = {}
 
   if (Array.isArray(raw)) {
-    branches.main = raw.map(unwrapItem)
+    branches.main = toItems(raw)
   } else if (typeof raw === 'object') {
     const keys = Object.keys(raw)
     const hasHandles = keys.some((k) =>
@@ -44,13 +58,13 @@ function extractOutputs(step, incomingEdge, fallbackOutputs) {
         if (Array.isArray(val)) {
           // If 2D array (raw format: [ [ item1, item2 ] ])
           if (val.length > 0 && Array.isArray(val[0])) {
-            branches[k] = val[0].map(unwrapItem)
+            branches[k] = toItems(val[0])
           } else {
-            branches[k] = val.map(unwrapItem)
+            branches[k] = toItems(val)
           }
         } else if (val && typeof val === 'object') {
           if (Array.isArray(val.records)) {
-            branches[k] = val.records.map(unwrapItem)
+            branches[k] = toItems(val.records)
           } else {
             branches[k] = [unwrapItem(val)]
           }
@@ -61,11 +75,11 @@ function extractOutputs(step, incomingEdge, fallbackOutputs) {
         }
       }
     } else if (Array.isArray(raw.records)) {
-      branches.main = raw.records.map(unwrapItem)
+      branches.main = toItems(raw.records)
     } else if (raw.output && Array.isArray(raw.output.records)) {
-      branches.main = raw.output.records.map(unwrapItem)
+      branches.main = toItems(raw.output.records)
     } else if (raw.output && Array.isArray(raw.output)) {
-      branches.main = raw.output.map(unwrapItem)
+      branches.main = toItems(raw.output)
     } else if (raw.output && typeof raw.output === 'object') {
       branches.main = [unwrapItem(raw.output)]
     } else {
@@ -137,7 +151,7 @@ export default function InputPanel({
   const directInputItems = useMemo(() => {
     if (directInputsRaw == null) return []
     if (Array.isArray(directInputsRaw)) {
-      return directInputsRaw.map(unwrapItem)
+      return toItems(directInputsRaw)
     }
     if (typeof directInputsRaw === 'object') {
       return [unwrapItem(directInputsRaw)]
