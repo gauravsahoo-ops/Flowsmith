@@ -104,3 +104,7 @@ tmp/
 hubspot.config.yml
 hubspot.config.local.yml
 *.config.local.yml
+
+# Temporary local diagnostic scripts
+frontend/.tmp-*
+.tmp-*
