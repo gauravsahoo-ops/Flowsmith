@@ -26,7 +26,7 @@ import base64
 import io
 import json
 import re
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, NoReturn
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -40,7 +40,7 @@ _STATIC_KEY_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _PAGE_SPEC_RE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?$")
 
 
-def _fail(node_id: str, code: str, message: str) -> None:
+def _fail(node_id: str, code: str, message: str) -> NoReturn:
     raise NodeExecutionError(message, code=code, node_id=node_id, retryable=False)
 
 

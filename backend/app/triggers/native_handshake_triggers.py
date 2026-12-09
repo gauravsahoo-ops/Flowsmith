@@ -164,7 +164,7 @@ class HandshakeTriggerSpec:
             return None
         return self.challenge(ctx)
 
-    def delivery_key(self, ctx: WebhookPresetContext) -> str:
+    def delivery_key(self, ctx: WebhookPresetContext) -> str | None:
         return handshake_trigger_delivery_key(self.node_type, ctx.headers, ctx.raw_body, ctx.params)
 
     def to_webhook_preset_spec(self) -> WebhookPresetSpec:

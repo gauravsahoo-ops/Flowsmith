@@ -35,9 +35,10 @@ logger = logging.getLogger(__name__)
 def _rss_mb() -> float | None:
     """Best-effort process RSS for diagnosing worker OOM/restarts."""
     try:
-        import resource
+        import importlib
         import sys
 
+        resource = importlib.import_module("resource")
         value = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         return round(value / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
     except Exception:

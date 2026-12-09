@@ -247,8 +247,34 @@ def _to_number(val: Any) -> float | None:
     return None
 
 
+def _parse_pipe_args(args_str: str) -> list[str]:
+    """Parse comma-separated pipe arguments while respecting quotes."""
+    raw = (args_str or "").strip()
+    if not raw:
+        return []
+    args: list[str] = []
+    cur: list[str] = []
+    quote: str | None = None
+    for ch in raw:
+        if quote:
+            if ch == quote:
+                quote = None
+            else:
+                cur.append(ch)
+        elif ch in ("'", '"'):
+            quote = ch
+        elif ch == ",":
+            args.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    if cur or raw.endswith(","):
+        args.append("".join(cur).strip())
+    return args
+
+
 def _apply_pipe(func_name: str, value: Any, args_str: str = "") -> Any:
-    """Apply a pipe operation to a value (string ops + type validators)."""
+    """Apply a pipe operation to a value (strings, collections, numbers, encoding, dates)."""
     if func_name == "typeof":
         if value is None:
             return "null"
@@ -263,8 +289,16 @@ def _apply_pipe(func_name: str, value: Any, args_str: str = "") -> Any:
         if isinstance(value, dict):
             return "object"
         return "unknown"
+
+    args = _parse_pipe_args(args_str)
+    if func_name == "default":
+        if value is None or value == "":
+            return args[0] if args else ""
+        return value
+
     if value is None:
         return None
+
     if func_name == "int":
         try:
             return int(float(value))  # "3.0" -> 3, rejects junk via ValueError below
@@ -277,20 +311,77 @@ def _apply_pipe(func_name: str, value: Any, args_str: str = "") -> Any:
             return None
     if func_name == "bool":
         return bool(value)
-    if func_name == "typeof":
-        if value is None:
-            return "null"
-        if isinstance(value, bool):
-            return "boolean"
-        if isinstance(value, (int, float)):
-            return "number"
-        if isinstance(value, str):
-            return "string"
-        if isinstance(value, list):
-            return "array"
-        if isinstance(value, dict):
-            return "object"
-        return "unknown"
+    if func_name in ("json", "to_json"):
+        import json
+
+        return json.dumps(value, ensure_ascii=False, default=str)
+    if func_name == "parse_json":
+        import json
+
+        if isinstance(value, (dict, list)):
+            return value
+        try:
+            return json.loads(str(value))
+        except ValueError:
+            return None
+    if func_name == "length":
+        if isinstance(value, (list, dict, tuple, set)):
+            return len(value)
+        return len(str(value))
+    if func_name == "first":
+        if isinstance(value, (list, tuple)):
+            return value[0] if value else None
+        s_val = str(value)
+        return s_val[0] if s_val else None
+    if func_name == "last":
+        if isinstance(value, (list, tuple)):
+            return value[-1] if value else None
+        s_val = str(value)
+        return s_val[-1] if s_val else None
+    if func_name == "reverse":
+        if isinstance(value, (list, tuple)):
+            return list(reversed(value))
+        return str(value)[::-1]
+    if func_name == "unique":
+        if isinstance(value, (list, tuple)):
+            import json
+
+            out: list[Any] = []
+            seen: set[str] = set()
+            for item in value:
+                key = json.dumps(item, sort_keys=True, default=str)
+                if key not in seen:
+                    seen.add(key)
+                    out.append(item)
+            return out
+        return value
+    if func_name == "keys":
+        return list(value.keys()) if isinstance(value, dict) else []
+    if func_name == "values":
+        return list(value.values()) if isinstance(value, dict) else []
+    if func_name == "join":
+        sep = args[0] if args else ","
+        if isinstance(value, (list, tuple)):
+            return sep.join(str(x) for x in value)
+        return str(value)
+    if func_name == "round":
+        num = _to_number(value)
+        if num is None:
+            return None
+        if args:
+            try:
+                ndigits = int(args[0])
+                return round(num, ndigits)
+            except ValueError:
+                pass
+        return int(round(num))
+    if func_name == "abs":
+        num = _to_number(value)
+        if num is None:
+            return None
+        res = abs(num)
+        return int(res) if res == int(res) else res
+
     s = str(value)
     if func_name == "upper":
         return s.upper()
@@ -298,18 +389,49 @@ def _apply_pipe(func_name: str, value: Any, args_str: str = "") -> Any:
         return s.lower()
     if func_name == "trim":
         return s.strip()
-    if func_name == "length":
-        return len(s)
+    if func_name == "split":
+        sep = args[0] if args else ","
+        return s.split(sep)
     if func_name == "contains":
-        # Parse quoted arg: contains("ali") -> "ali"
-        arg = args_str.strip().strip("\"'")
+        arg = args[0] if args else args_str.strip().strip("\"'")
         return arg in s
     if func_name == "replace":
-        # Parse two quoted args: replace("old", "new")
-        parts = [p.strip().strip("\"'") for p in args_str.split(",", 1)]
-        if len(parts) == 2:
-            return s.replace(parts[0], parts[1])
+        if len(args) >= 2:
+            return s.replace(args[0], args[1])
         return s
+    if func_name == "slugify":
+        slug = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+        return slug
+    if func_name == "url_encode":
+        from urllib.parse import quote_plus
+
+        return quote_plus(s)
+    if func_name == "base64_encode":
+        import base64
+
+        return base64.b64encode(s.encode("utf-8")).decode("ascii")
+    if func_name == "base64_decode":
+        import base64
+
+        try:
+            return base64.b64decode(s.encode("ascii")).decode("utf-8")
+        except Exception:
+            return None
+    if func_name == "sha256":
+        import hashlib
+
+        return hashlib.sha256(s.encode("utf-8")).hexdigest()
+    if func_name == "format_date":
+        fmt = args[0] if args else "%Y-%m-%d"
+        try:
+            num_ts = float(s) if re.fullmatch(r"-?\d+(?:\.\d+)?", s.strip()) else None
+            if num_ts is not None:
+                dt_obj = datetime.fromtimestamp(num_ts, tz=timezone.utc)
+            else:
+                dt_obj = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            return dt_obj.strftime(fmt)
+        except Exception:
+            return s
     return s
 
 

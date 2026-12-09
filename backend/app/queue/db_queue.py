@@ -174,6 +174,28 @@ class DbJobQueue(QueueBackend):
         finally:
             db.close()
 
+    def cancel_queued(self, execution_id: str) -> bool:
+        db = get_session()
+        try:
+            changed = db.query(Job).filter(
+                Job.execution_id == execution_id,
+                Job.status == QUEUED,
+            ).update(
+                {
+                    Job.status: FAILED,
+                    Job.finished_at: datetime.now(UTC),
+                    Job.error: {"code": "CANCELLED_IN_QUEUE", "message": "Execution cancelled before starting."},
+                },
+                synchronize_session=False,
+            )
+            db.commit()
+            return bool(changed)
+        except Exception:
+            db.rollback()
+            return False
+        finally:
+            db.close()
+
     def complete(self, job_id: str, status: str = DONE, error: dict | None = None) -> None:
         db = get_session()
         try:

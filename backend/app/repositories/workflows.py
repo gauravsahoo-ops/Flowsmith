@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import case, cast, func, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.audit import WORKFLOW_ACTIVATE, WORKFLOW_DEACTIVATE
@@ -112,7 +113,11 @@ class WorkflowRepository:
         )
         data = WorkflowRecord.data
         if self._db.get_bind().dialect.name == "postgresql":
-            node_count = func.jsonb_array_length(data["nodes"])
+            nodes_jsonb = cast(data["nodes"], JSONB)
+            node_count = case(
+                (func.jsonb_typeof(nodes_jsonb) == "array", func.jsonb_array_length(nodes_jsonb)),
+                else_=0,
+            )
         else:
             node_count = func.json_array_length(data["nodes"])
         stmt = (

@@ -66,3 +66,27 @@ def test_repositories_do_not_import_fastapi() -> None:
     assert offenders == [], "app.repositories must not import fastapi:\n" + "\n".join(
         offenders
     )
+
+
+def test_workspace_access_services_and_nodes_do_not_import_api() -> None:
+    targets = (
+        APP_ROOT / "services" / "workspace_access.py",
+        APP_ROOT / "services" / "file_access.py",
+        APP_ROOT / "nodes" / "data_table.py",
+    )
+    offenders: list[str] = []
+    for path in targets:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "app.api" or alias.name.startswith("app.api."):
+                        offenders.append(f"{path.relative_to(APP_ROOT).as_posix()}:{node.lineno}")
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                if module == "app.api" or module.startswith("app.api."):
+                    offenders.append(f"{path.relative_to(APP_ROOT).as_posix()}:{node.lineno}")
+
+    assert offenders == [], "workspace_access/file_access/data_table must not import app.api:\n" + "\n".join(
+        offenders
+    )

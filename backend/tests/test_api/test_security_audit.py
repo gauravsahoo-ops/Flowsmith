@@ -70,6 +70,7 @@ PUBLIC_ROUTES = {
     ("POST", "/api/webhooks/{path}"),            # entropy-gated secret path
     ("POST", "/api/triggers/salesforce/{path:path}"),
     ("GET", "/api/auth/sso/providers"),          # list configured identity providers for login UI
+    ("GET", "/api/auth/webauthn/capabilities"),  # public passkey capability discovery for login UI
     ("GET", "/api/auth/sso/{provider}/login"),   # initiates SSO flow and redirects to IdP
     ("GET", "/api/auth/sso/{provider}/callback"),# OAuth state-bound SSO callback
     ("GET", "/api/branding"),                    # public branding (app name/logo for login and app shell)

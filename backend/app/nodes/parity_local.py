@@ -35,7 +35,7 @@ import random
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from functools import cmp_to_key
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -53,7 +53,7 @@ _MAX_IMAGE_PIXELS = 40_000_000
 # ---------------------------------------------------------------------------
 
 
-def _fail(node_id: str, code: str, message: str) -> None:
+def _fail(node_id: str, code: str, message: str) -> NoReturn:
     raise NodeExecutionError(message, code=code, node_id=node_id, retryable=False)
 
 

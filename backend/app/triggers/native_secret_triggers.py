@@ -46,7 +46,17 @@ import hmac
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
+
+if TYPE_CHECKING:
+    from app.triggers.native_providers import NativeProviderVerificationError as _NativeVerificationError
+else:
+    try:  # Keep the exception catchable by the native runtime.
+        from app.triggers.native_providers import (
+            NativeProviderVerificationError as _NativeVerificationError,
+        )
+    except Exception:  # pragma: no cover - defensive during parallel workstreams
+        _NativeVerificationError = ValueError
 from urllib.parse import parse_qsl
 
 __all__ = [
@@ -63,14 +73,6 @@ __all__ = [
     "secret_trigger_delivery_key",
     "secret_trigger_native_specs",
 ]
-
-
-try:  # Keep the exception catchable by the native runtime.
-    from app.triggers.native_providers import (  # type: ignore
-        NativeProviderVerificationError as _NativeVerificationError,
-    )
-except Exception:  # pragma: no cover - defensive during parallel workstreams
-    _NativeVerificationError = ValueError
 
 
 class SecretTriggerVerificationError(_NativeVerificationError):
@@ -176,7 +178,7 @@ class SecretTriggerResult:
     """
 
     spec: "SecretTriggerSpec"
-    delivery_key: str
+    delivery_key: str | None = None
     challenge: None = None
 
     @property
@@ -213,7 +215,7 @@ class SecretTriggerSpec:
     def verify(self, ctx: SecretTriggerContext) -> None:
         self.verifier(ctx)
 
-    def delivery_key(self, ctx: SecretTriggerContext) -> str:
+    def delivery_key(self, ctx: SecretTriggerContext) -> str | None:
         return secret_trigger_delivery_key(
             self.node_type, ctx.headers, ctx.raw_body, ctx.params
         )

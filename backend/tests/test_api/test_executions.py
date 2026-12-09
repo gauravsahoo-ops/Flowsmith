@@ -59,6 +59,26 @@ def test_run_workflow_succeeds(client):
     assert outputs == [{"greeting": "hi", "name": "Ada"}]
 
 
+def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+    captured = {}
+
+    def fake_start(*args, **kwargs):
+        captured.update(kwargs)
+        return "exec_preview"
+
+    monkeypatch.setattr("app.api.executions.start_execution", fake_start)
+    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+    assert resp.status_code == 202
+    assert captured["extra_payload"] == {"_single_item": True}
+
+    client.patch("/api/workflows/wf_1/active", json={"active": True}, headers=headers)
+    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+    assert resp.status_code == 202
+    assert captured["extra_payload"] == {"_single_item": False}
+
+
 def test_run_without_token_rejected(client):
     assert client.post("/api/workflows/wf_1/run", json={}).status_code == 401
 
@@ -212,6 +232,152 @@ def test_execution_preview_uses_stored_results_preview(client):
 
     detail = client.get("/api/executions/exec_preview_stored", headers=headers).json()["data"]
     assert detail["results"]["outputs"]["csv"]["main"] == preview_items
+
+
+def test_execution_node_output_available_while_running_via_checkpoint_and_fallback(client):
+    """'Load all' on a completed upstream node must succeed while downstream nodes keep running."""
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionEvent
+    from app.orchestration.run_coordinator import _persist_node_output
+
+    records = [{"_row_number": i + 1, "name": f"Rec {i + 1}"} for i in range(501)]
+    with get_session() as db:
+        db.merge(Execution(
+            id="exec_running_checkpoint",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="running",
+            trigger="manual",
+            results=None,
+        ))
+        db.merge(Execution(
+            id="exec_running_truncated_only",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="running",
+            trigger="manual",
+            results=None,
+        ))
+        db.add(ExecutionEvent(
+            execution_id="exec_running_truncated_only",
+            seq=1,
+            event="node.step",
+            node_id="csv",
+            status="success",
+            payload={
+                "node_id": "csv",
+                "outputs": {
+                    "main": [{"name": "Rec 1"}, {"_truncated": True, "_total_count": 501, "_omitted": 500}],
+                },
+            },
+        ))
+        db.merge(Execution(
+            id="exec_running_small_event",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="running",
+            trigger="manual",
+            results=None,
+        ))
+        db.add(ExecutionEvent(
+            execution_id="exec_running_small_event",
+            seq=1,
+            event="node.step",
+            node_id="csv",
+            status="success",
+            payload={
+                "node_id": "csv",
+                "outputs": {"main": [{"name": "Only 1"}, {"name": "Only 2"}]},
+            },
+        ))
+        db.commit()
+        bind = db.get_bind()
+
+    _persist_node_output(
+        bind,
+        "exec_running_checkpoint",
+        "csv",
+        {"main": [{"summary": {"total_parsed": 501}, "records": records}]},
+    )
+
+    res = client.get("/api/executions/exec_running_checkpoint/nodes/csv/output", headers=headers)
+    assert res.status_code == 200
+    assert len(res.json()["data"]["output"]["main"][0]["records"]) == 501
+
+    # Giant outputs (> _DB_CHECKPOINT_NODE_MAX_BYTES) skip DB bloat and serve via ObjectStore.
+    import app.orchestration.run_coordinator as rc_mod
+
+    giant_blob = "x" * 2048
+    giant_records = [{"_row_number": i + 1, "blob": giant_blob} for i in range(1200)]
+    with get_session() as db:
+        db.merge(Execution(
+            id="exec_running_giant_objectstore",
+            workflow_id=WF_OK["id"],
+            user_id=1,
+            workflow_version=1,
+            workflow_data=WF_OK,
+            status="running",
+            trigger="manual",
+            results=None,
+        ))
+        db.commit()
+        bind_giant = db.get_bind()
+
+    _persist_node_output(
+        bind_giant,
+        "exec_running_giant_objectstore",
+        "csv",
+        {"main": [{"records": giant_records}]},
+    )
+    with get_session() as db:
+        ex_giant = db.get(Execution, "exec_running_giant_objectstore")
+        assert ex_giant is not None and ex_giant.results is None
+
+    res_giant = client.get("/api/executions/exec_running_giant_objectstore/nodes/csv/output", headers=headers)
+    assert res_giant.status_code == 200
+    assert len(res_giant.json()["data"]["output"]["main"][0]["records"]) == 1200
+
+    # Finalizing huge results spills oversized nodes out of DB JSON while preserving full reads & replay hydration.
+    compact, spilled = rc_mod._compact_db_results(
+        "exec_running_giant_objectstore",
+        {"outputs": {"csv": {"main": [{"records": giant_records}]}}, "inputs": {"csv": [{"records": giant_records}]}},
+    )
+    assert spilled == {"csv"}
+    assert compact is not None
+    assert compact["outputs"]["csv"] == {"_spilled_to_object_store": True}
+    with get_session() as db:
+        ex_giant = db.get(Execution, "exec_running_giant_objectstore")
+        assert ex_giant is not None
+        ex_giant.status = "success"
+        ex_giant.results = compact
+        db.commit()
+    res_spilled = client.get("/api/executions/exec_running_giant_objectstore/nodes/csv/output", headers=headers)
+    assert res_spilled.status_code == 200
+    assert len(res_spilled.json()["data"]["output"]["main"][0]["records"]) == 1200
+    hydrated = rc_mod._hydrate_spilled_outputs("exec_running_giant_objectstore", compact["outputs"])
+    assert len(hydrated["csv"]["main"][0]["records"]) == 1200
+
+    rc_mod._cleanup_node_output_cache("exec_running_checkpoint", {"csv"})
+    rc_mod._cleanup_node_output_cache("exec_running_giant_objectstore", {"csv"})
+
+    # Never pass off a preview-truncated step event as the full dataset.
+    res_trunc = client.get("/api/executions/exec_running_truncated_only/nodes/csv/output", headers=headers)
+    assert res_trunc.status_code == 404
+    assert "still running" in res_trunc.json()["detail"].lower()
+
+    # Complete untruncated step events (< preview cap) are recoverable mid-run.
+    res_small = client.get("/api/executions/exec_running_small_event/nodes/csv/output", headers=headers)
+    assert res_small.status_code == 200
+    assert [row["name"] for row in res_small.json()["data"]["output"]["main"]] == ["Only 1", "Only 2"]
 
 
 def test_get_execution_404_for_other_user(client):

@@ -1030,3 +1030,18 @@ def test_unknown_preset_is_rejected():
             "not_a_trigger",
             _ctx(Case(body=b"{}", headers={}, params={})),
         )
+
+
+def test_non_rsa_public_key_rejected_cleanly():
+    """Passing an Ed25519 public key into RSA signature verifiers raises WebhookPresetVerificationError."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from app.triggers.native_webhook_presets import _load_public_key
+
+    pem = (
+        ed25519.Ed25519PrivateKey.generate()
+        .public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode("utf-8")
+    )
+    with pytest.raises(WebhookPresetVerificationError, match="RSA key"):
+        _load_public_key(pem)

@@ -551,6 +551,8 @@ def _ldap_result(connection: Any) -> dict[str, Any]:
 
 def _ldap_result_code(connection: Any) -> int | None:
     code = _ldap_result(connection).get("result")
+    if code is None:
+        return None
     try:
         return int(code)
     except (TypeError, ValueError):
@@ -675,22 +677,22 @@ def _prepare_ldap_operation(op: str, payload: dict[str, Any], creds: dict[str, A
                 "LDAP search 'scope' must be base, one, or sub.",
                 retryable=False,
             )
-        attributes = _as_list(_pick(payload, "attributes", default=None)) or ALL_ATTRIBUTES
+        search_attributes: Any = _as_list(_pick(payload, "attributes", default=None)) or ALL_ATTRIBUTES
         size_limit = _int_param(payload, ("size_limit", "sizeLimit", "limit"), 1000, 1, 10000)
         time_limit = _int_param(payload, ("time_limit", "timeLimit"), 30, 1, 3600)
         return {
             "base_dn": base_dn,
             "filter": filter_text,
             "scope": scope,
-            "attributes": attributes,
+            "attributes": search_attributes,
             "size_limit": size_limit,
             "time_limit": time_limit,
         }
 
     if op == "get":
         dn = _require_text(payload, ("dn", "distinguished_name", "distinguishedName"), "dn")
-        attributes = _as_list(_pick(payload, "attributes", default=None)) or ALL_ATTRIBUTES
-        return {"dn": dn, "attributes": attributes}
+        get_attributes: Any = _as_list(_pick(payload, "attributes", default=None)) or ALL_ATTRIBUTES
+        return {"dn": dn, "attributes": get_attributes}
 
     if op == "compare":
         dn = _require_text(payload, ("dn", "distinguished_name", "distinguishedName"), "dn")

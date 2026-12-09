@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import copy
 import hashlib
+import inspect
 import json
 import logging
 import os
@@ -238,6 +239,8 @@ async def execute_workflow(
     workspace_id: str | None = None,
     user_id: int | None = None,
     approval_owner: dict[str, Any] | None = None,
+    on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item: bool = False,
 ) -> ExecutionResult:
     """Run the workflow and return per-node results (spec 8.5).
 
@@ -337,9 +340,12 @@ async def execute_workflow(
             cancelled=cancelled,
             execute_node=_make_execute_node(
                 graph, ctx, result, emit_all, cancelled, credential_resolver, results_store,
+                on_node_output=on_node_output,
+                single_item_mode=single_item,
             ),
             max_parallelism=max_parallelism,
             initial_results=results_store,
+            on_node_output=on_node_output,
         ))
         if workflow_timeout:
             await asyncio.wait_for(run, timeout=workflow_timeout)
@@ -405,6 +411,8 @@ def _make_execute_node(
     cancelled: asyncio.Event,
     credential_resolver: Callable[[dict[str, str]], dict[str, Any]] | None,
     results: NodeResults,
+    on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item_mode: bool = False,
 ) -> Callable[[str, list[dict[str, Any]] | None], Awaitable[None]]:
     """Build the scheduler's node executor.
 
@@ -414,9 +422,17 @@ def _make_execute_node(
     into the scheduler task).
     """
 
-    async def execute_node(nid: str, seed_items: list[dict[str, Any]] | None) -> None:
+    async def execute_node(
+        nid: str,
+        seed_items: list[dict[str, Any]] | None,
+        *,
+        results_override: NodeResults | None = None,
+        result_override: ExecutionResult | None = None,
+    ) -> None:
         gnode = graph[nid]
         node = gnode.node
+        active_results = results_override if results_override is not None else results
+        active_result = result_override if result_override is not None else result
         from app.telemetry.context import current_node_id
         current_node_id.set(node.id)
         from app.telemetry.tracer import start_trace_span
@@ -431,15 +447,15 @@ def _make_execute_node(
                 },
             ):
                 await _run_one(
-                    graph, gnode.node, gnode, seed_items, results, ctx, result, emit, cancelled,
-                    credential_resolver,
+                    graph, gnode.node, gnode, seed_items, active_results, ctx, active_result, emit, cancelled,
+                    credential_resolver, single_item_mode=single_item_mode,
                 )
         except (asyncio.CancelledError, NodeCancelledError):
             cancelled.set()
             ctx._cancelled = True
             emit("node.failed", node_id=node.id, status="cancelled")
             _add_step(
-                result, node_id=node.id, node_type=node.type, status="cancelled",
+                active_result, node_id=node.id, node_type=node.type, status="cancelled",
                 started_at=datetime.now(UTC).isoformat(), duration_ms=0,
                 note="Cancelled during execution.",
             )
@@ -448,12 +464,12 @@ def _make_execute_node(
             # Errors raised before _run_one's own handlers (e.g. credential
             # resolution) must still fail the run, not vanish into the task.
             exc.node_id = gnode.node.id
-            _fail(gnode.node, gnode, results, result, exc, emit, graph)
+            _fail(gnode.node, gnode, active_results, active_result, exc, emit, graph)
         except CredentialError as exc:
             # Missing/foreign/undecryptable credentials are permanent
             # (never retried) and typed, so callers can distinguish them.
             _fail(
-                gnode.node, gnode, results, result,
+                gnode.node, gnode, active_results, active_result,
                 NodeExecutionError(
                     exc.message,
                     code=exc.code or "CREDENTIALS_REQUIRED",
@@ -464,9 +480,20 @@ def _make_execute_node(
             )
         except Exception as exc:  # never let a raw exception escape the task
             _fail(
-                gnode.node, gnode, results, result,
+                gnode.node, gnode, active_results, active_result,
                 NodeExecutionError(str(exc), code="NODE_ERROR", node_id=nid), emit, graph,
             )
+        if (
+            on_node_output is not None
+            and results_override is None
+            and node.id in active_results
+        ):
+            try:
+                maybe_coro = on_node_output(node.id, active_results[node.id])
+                if inspect.isawaitable(maybe_coro):
+                    await maybe_coro
+            except Exception:
+                logger.warning("failed to checkpoint node output for %s", node.id, exc_info=True)
 
     return execute_node
 
@@ -481,6 +508,8 @@ async def _run_nodes(
     credential_resolver: Callable[[dict[str, str]], dict[str, Any]] | None = None,
     max_parallelism: int = DEFAULT_MAX_PARALLELISM,
     initial_results: NodeResults | None = None,
+    on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item_mode: bool = False,
 ) -> None:
     """Compatibility wrapper around :func:`schedule_graph`.
 
@@ -498,9 +527,12 @@ async def _run_nodes(
         cancelled=cancelled,
         execute_node=_make_execute_node(
             graph, ctx, result, emit, cancelled, credential_resolver, results,
+            on_node_output=on_node_output,
+            single_item_mode=single_item_mode,
         ),
         max_parallelism=max_parallelism,
         initial_results=results,
+        on_node_output=on_node_output,
     )
 
 
@@ -681,6 +713,8 @@ async def _run_one(
     emit: Callable[..., Any],
     cancelled: asyncio.Event,
     credential_resolver: Callable[[dict[str, str]], dict[str, Any]] | None = None,
+    *,
+    single_item_mode: bool = False,
 ) -> None:
     # Per-node context copy: node_id, credentials and expression_context
     # are mutated below while sibling nodes run concurrently (task-per-
@@ -745,6 +779,10 @@ async def _run_one(
             return
 
     input_items = _gather_input(gnode, results) if gnode.input_connections else (seed_items or [])
+    # Inactive-workflow manual runs are previews: only the first item from
+    # the upstream array is processed. Active runs keep the full batch.
+    if single_item_mode and len(input_items) > 1:
+        input_items = input_items[:1]
     if hasattr(result, "inputs"):
         result.inputs[node.id] = input_items
 
@@ -952,6 +990,14 @@ async def _run_one(
                     untraced_items += 1
                     if len(untraced_samples) < 5:
                         untraced_samples.append(single_item)
+                    if item_index % 100 == 0 or item_index == item_total:
+                        emit(
+                            "node.progress",
+                            node_id=node.id,
+                            status="running",
+                            processed=item_index,
+                            total=item_total,
+                        )
             if untraced_items:
                 _add_step(
                     result, node_id=node.id, node_type=node.type, status="success",
@@ -1029,7 +1075,20 @@ async def _run_one(
         untraced_items = 0
         untraced_samples: list[dict[str, Any]] = []
 
-        for idx, single_item in enumerate(input_items):
+        raw_item_conc = node.settings.get("item_concurrency")
+        if raw_item_conc is not None:
+            try:
+                item_concurrency = max(1, min(int(raw_item_conc), 20))
+            except (TypeError, ValueError):
+                item_concurrency = 1
+        elif node.type == "http_request":
+            item_concurrency = 5
+        else:
+            item_concurrency = 1
+
+        async def _exec_single_item(
+            idx: int, single_item: dict[str, Any]
+        ) -> tuple[NodeResult | None, str | None, int, float]:
             per_context = dict(context)
             per_context["$json"] = single_item
             per_raw_params = expressions.resolve(node.parameters, per_context)
@@ -1050,13 +1109,15 @@ async def _run_one(
                     if item_retries + 1 >= budget.max_attempts or not exc.retryable:
                         if not node.settings.get("continue_on_error"):
                             raise
-                        error_item = {
-                            "$error": exc.to_dict(),
-                            "success": False,
-                            "item": single_item,
-                        }
-                        all_output_items.append(error_item)
                         per_error_message = str(exc)
+                        per_result = NodeResult(
+                            output_items=[{
+                                "$error": exc.to_dict(),
+                                "success": False,
+                                "item": single_item,
+                            }],
+                            metadata={"_item_error": True},
+                        )
                         break
                     item_retries += 1
                     delay = _retry_delay(budget.backoff_s, item_retries, getattr(exc, "retry_after", None))
@@ -1082,15 +1143,27 @@ async def _run_one(
                     wrapped = NodeExecutionError(
                         str(exc), code="NODE_ERROR", node_id=node.id, retryable=False
                     )
-                    error_item = {
-                        "$error": wrapped.to_dict(),
-                        "success": False,
-                        "item": single_item,
-                    }
-                    all_output_items.append(error_item)
                     per_error_message = str(wrapped)
+                    per_result = NodeResult(
+                        output_items=[{
+                            "$error": wrapped.to_dict(),
+                            "success": False,
+                            "item": single_item,
+                        }],
+                        metadata={"_item_error": True},
+                    )
                     break
+            return per_result, per_error_message, item_retries, (time.monotonic() - per_started) * 1000
 
+        def _record_item_outcome(
+            idx: int,
+            single_item: dict[str, Any],
+            per_result: NodeResult | None,
+            per_error_message: str | None,
+            item_retries: int,
+            per_elapsed: float,
+        ) -> bool:
+            nonlocal untraced_items
             if per_result is not None and per_result.metadata.get("waiting_approval"):
                 all_output_items.extend(per_result.output_items or [])
                 results[node.id] = {"main": all_output_items}
@@ -1102,7 +1175,7 @@ async def _run_one(
                     result, node_id=node.id, node_type=node.type,
                     status="waiting_approval",
                     started_at=datetime.now(UTC).isoformat(),
-                    duration_ms=(time.monotonic() - per_started) * 1000,
+                    duration_ms=per_elapsed,
                     inputs=_cap({"main": [single_item]}),
                     outputs=_cap({"main": per_result.output_items or []}),
                     note=(
@@ -1112,14 +1185,14 @@ async def _run_one(
                     item_index=idx + 1,
                     item_total=item_total,
                 )
-                return
+                return True
 
+            is_err_item = bool(per_result is not None and per_result.metadata.get("_item_error"))
             if per_result is not None and per_result.output_items:
                 all_output_items.extend(per_result.output_items)
 
             if idx < MAX_INDIVIDUAL_TRACE_ITEMS:
-                per_elapsed = (time.monotonic() - per_started) * 1000
-                if per_result is not None:
+                if per_result is not None and not is_err_item:
                     _add_step(
                         result, node_id=node.id, node_type=node.type, status="success",
                         started_at=datetime.now(UTC).isoformat(),
@@ -1152,9 +1225,56 @@ async def _run_one(
                 untraced_items += 1
                 if len(untraced_samples) < 5:
                     untraced_samples.append(single_item)
+                if (idx + 1) % 100 == 0 or (idx + 1) == item_total:
+                    emit(
+                        "node.progress",
+                        node_id=node.id,
+                        status="running",
+                        processed=idx + 1,
+                        total=item_total,
+                    )
+            return False
 
-            if cancelled.is_set() or ctx.is_cancelled():
-                raise NodeCancelledError(node.id)
+        if item_concurrency <= 1:
+            for idx, single_item in enumerate(input_items):
+                per_result, per_error_message, item_retries, per_elapsed = await _exec_single_item(idx, single_item)
+                paused_now = _record_item_outcome(
+                    idx, single_item, per_result, per_error_message, item_retries, per_elapsed
+                )
+                if paused_now:
+                    return
+                if cancelled.is_set() or ctx.is_cancelled():
+                    raise NodeCancelledError(node.id)
+        else:
+            item_sem = asyncio.Semaphore(item_concurrency)
+            window_size = max(item_concurrency * 4, 20)
+
+            async def _exec_guarded(idx: int, single_item: dict[str, Any]) -> Any:
+                async with item_sem:
+                    if cancelled.is_set() or ctx.is_cancelled():
+                        raise NodeCancelledError(node.id)
+                    return await _exec_single_item(idx, single_item)
+
+            for start in range(0, item_total, window_size):
+                if cancelled.is_set() or ctx.is_cancelled():
+                    raise NodeCancelledError(node.id)
+                end = min(start + window_size, item_total)
+                outcomes = await asyncio.gather(
+                    *(_exec_guarded(idx, input_items[idx]) for idx in range(start, end)),
+                    return_exceptions=True,
+                )
+                for offset, outcome in enumerate(outcomes):
+                    idx = start + offset
+                    if isinstance(outcome, BaseException):
+                        raise outcome
+                    per_result, per_error_message, item_retries, per_elapsed = outcome
+                    paused_now = _record_item_outcome(
+                        idx, input_items[idx], per_result, per_error_message, item_retries, per_elapsed
+                    )
+                    if paused_now:
+                        return
+                if cancelled.is_set() or ctx.is_cancelled():
+                    raise NodeCancelledError(node.id)
 
         if untraced_items:
             _add_step(

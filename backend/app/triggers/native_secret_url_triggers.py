@@ -61,7 +61,17 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
+
+if TYPE_CHECKING:
+    from app.triggers.native_providers import NativeProviderVerificationError as _NativeVerificationError
+else:
+    try:  # Keep the exception catchable by the native runtime/receiver.
+        from app.triggers.native_providers import (
+            NativeProviderVerificationError as _NativeVerificationError,
+        )
+    except Exception:  # pragma: no cover - defensive during parallel workstreams
+        _NativeVerificationError = ValueError
 from urllib.parse import parse_qsl, unquote, urlparse
 
 __all__ = [
@@ -81,14 +91,6 @@ __all__ = [
     "secret_url_trigger_native_specs",
     "validate_path_secret",
 ]
-
-
-try:  # Keep the exception catchable by the native runtime/receiver.
-    from app.triggers.native_providers import (  # type: ignore
-        NativeProviderVerificationError as _NativeVerificationError,
-    )
-except Exception:  # pragma: no cover - defensive during parallel workstreams
-    _NativeVerificationError = ValueError
 
 
 class SecretUrlVerificationError(_NativeVerificationError):
@@ -207,7 +209,7 @@ class SecretUrlTriggerResult:
     """
 
     spec: "SecretUrlTriggerSpec"
-    delivery_key: str
+    delivery_key: str | None = None
     challenge: None = None
 
     @property
@@ -308,7 +310,7 @@ class SecretUrlTriggerSpec:
     def verify(self, ctx: SecretUrlTriggerContext) -> None:
         self.verifier(ctx)
 
-    def delivery_key(self, ctx: SecretUrlTriggerContext) -> str:
+    def delivery_key(self, ctx: SecretUrlTriggerContext) -> str | None:
         return secret_url_trigger_delivery_key(
             self.node_type, ctx.headers, ctx.raw_body, ctx.params
         )

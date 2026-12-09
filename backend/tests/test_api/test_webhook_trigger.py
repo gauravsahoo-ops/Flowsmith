@@ -217,3 +217,76 @@ def test_webhook_distinct_idempotency_keys_get_separate_runs(client):
         assert db.query(WebhookDelivery).count() == 2
     finally:
         db.close()
+
+
+def test_webhook_overlap_policy_queue_runs_concurrent_deliveries(client):
+    headers = _setup(client)
+    wf = _webhook_workflow(slow=True)
+    wf["nodes"][0]["parameters"]["overlap_policy"] = "queue"
+    _create_and_activate(client, headers, wf)
+
+    first = client.post("/api/webhooks/hook-test-secure-path-abcdefgh", json={"msg": "first"}).json()["data"]
+    assert first["skipped"] is False
+
+    deadline = time.monotonic() + 10
+    status = "queued"
+    while time.monotonic() < deadline:
+        status = client.get(f"/api/executions/{first['execution_id']}", headers=headers).json()["data"]["status"]
+        if status == "running":
+            break
+        time.sleep(0.05)
+    assert status == "running"
+
+    second_resp = client.post("/api/webhooks/hook-test-secure-path-abcdefgh", json={"msg": "second"})
+    assert second_resp.status_code == 202
+    second = second_resp.json()["data"]
+    assert second["skipped"] is False
+    assert second["execution_id"] is not None
+    assert second["execution_id"] != first["execution_id"]
+
+    res1 = _poll(client, first["execution_id"], headers)
+    res2 = _poll(client, second["execution_id"], headers)
+    assert res1["status"] == "success"
+    assert res2["status"] == "success"
+    assert res1["results"]["outputs"]["echo"]["main"][0]["msg"] == "first"
+    assert res2["results"]["outputs"]["echo"]["main"][0]["msg"] == "second"
+
+
+def test_webhook_query_queue_override_preserves_idempotency(client):
+    headers = _setup(client)
+    _create_and_activate(client, headers, _webhook_workflow(slow=True))
+
+    first = client.post(
+        "/api/webhooks/hook-test-secure-path-abcdefgh?queue=true",
+        json={"msg": "one"},
+        headers={"Idempotency-Key": "idem-q-1"},
+    ).json()["data"]
+    assert first["skipped"] is False
+
+    deadline = time.monotonic() + 10
+    status = "queued"
+    while time.monotonic() < deadline:
+        status = client.get(f"/api/executions/{first['execution_id']}", headers=headers).json()["data"]["status"]
+        if status == "running":
+            break
+        time.sleep(0.05)
+    assert status == "running"
+
+    replay = client.post(
+        "/api/webhooks/hook-test-secure-path-abcdefgh?queue=true",
+        json={"msg": "one"},
+        headers={"Idempotency-Key": "idem-q-1"},
+    ).json()["data"]
+    assert replay["replayed"] is True
+    assert replay["execution_id"] == first["execution_id"]
+
+    second = client.post(
+        "/api/webhooks/hook-test-secure-path-abcdefgh?queue=true",
+        json={"msg": "two"},
+        headers={"Idempotency-Key": "idem-q-2"},
+    ).json()["data"]
+    assert second["skipped"] is False
+    assert second["execution_id"] != first["execution_id"]
+
+    assert _poll(client, first["execution_id"], headers)["status"] == "success"
+    assert _poll(client, second["execution_id"], headers)["status"] == "success"

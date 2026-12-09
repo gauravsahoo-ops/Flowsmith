@@ -583,7 +583,8 @@ def mcp_jsonrpc(
     """MCP JSON-RPC 2.0 handler for Claude Desktop, Cursor, and Antigravity."""
     rpc_id = body.get("id")
     method = str(body.get("method") or "")
-    params = body.get("params") if isinstance(body.get("params"), dict) else {}
+    raw_params = body.get("params")
+    params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
 
     def _rpc_ok(res: Any) -> dict[str, Any]:
         return {"jsonrpc": "2.0", "id": rpc_id, "result": res}
@@ -618,7 +619,8 @@ def mcp_jsonrpc(
         })
     if method == "tools/call":
         name = str(params.get("name") or "")
-        arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+        raw_args = params.get("arguments")
+        arguments: dict[str, Any] = raw_args if isinstance(raw_args, dict) else {}
         try:
             res = _execute_mcp_tool(name, arguments, user, db)
             return _rpc_ok({

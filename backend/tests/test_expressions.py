@@ -417,3 +417,35 @@ class TestOptionalChaining:
     def test_optional_chaining_with_coalesce_default(self):
         ctx = _ctx(**{"$json": {"records": []}})
         assert resolve("{{ $json.records[0]?.Id ?? 'N/A' }}", ctx) == "N/A"
+
+
+class TestRound2Pipes:
+    def test_length_on_collections(self):
+        ctx = _ctx()
+        assert resolve("{{ $json.tags | length }}", ctx) == 2
+        assert resolve("{{ $json.nested | length }}", ctx) == 1
+
+    def test_default_pipe(self):
+        ctx = _ctx(**{"$json": {"empty": None, "blank": "", "val": "ok"}})
+        assert resolve("{{ $json.empty | default('fallback') }}", ctx) == "fallback"
+        assert resolve("{{ $json.blank | default('fallback') }}", ctx) == "fallback"
+        assert resolve("{{ $json.val | default('fallback') }}", ctx) == "ok"
+
+    def test_collection_and_string_pipes(self):
+        ctx = _ctx(**{"$json": {"csv": "b,a,b,c", "title": "Hello, Flowsmith API!", "obj": {"z": 1, "a": 2}}})
+        assert resolve("{{ $json.csv | split(',') | unique | join('|') }}", ctx) == "b|a|c"
+        assert resolve("{{ $json.csv | split(',') | first }}", ctx) == "b"
+        assert resolve("{{ $json.csv | split(',') | last }}", ctx) == "c"
+        assert resolve("{{ $json.csv | split(',') | reverse | first }}", ctx) == "c"
+        assert resolve("{{ $json.title | slugify }}", ctx) == "hello-flowsmith-api"
+        assert resolve("{{ $json.obj | keys | join(',') }}", ctx) == "z,a"
+        assert resolve("{{ $json.obj | json | parse_json }}", ctx) == {"z": 1, "a": 2}
+
+    def test_math_encoding_hash_and_date_pipes(self):
+        ctx = _ctx(**{"$json": {"num": -3.14159, "text": "hello world", "dt": "2026-06-15T14:30:00Z"}})
+        assert resolve("{{ $json.num | abs | round(2) }}", ctx) == pytest.approx(3.14)
+        assert resolve("{{ $json.text | url_encode }}", ctx) == "hello+world"
+        assert resolve("{{ $json.text | base64_encode | base64_decode }}", ctx) == "hello world"
+        digest = resolve("{{ $json.text | sha256 }}", ctx)
+        assert len(digest) == 64
+        assert resolve("{{ $json.dt | format_date('%Y-%m-%d') }}", ctx) == "2026-06-15"

@@ -149,12 +149,7 @@ async function bindCredentialViaUi(page, nodeId, credName) {
   }, nodeId);
   // Wait for the node editor modal to open
   await page.waitForSelector('.node-editor-modal', { timeout: 5000 });
-  // Expand the "Credential" collapsible section — only if not already open
-  // (the modal is reused across nodes, so a previous bind may have left it open
-  //  — in that case clicking the toggle would COLLAPSE it).
-  const credToggle = page.locator('.node-editor-modal button.cfg-section-head', { hasText: 'Credential' });
-  const credSection = page.locator('.node-editor-modal section.cfg-section').filter({ hasText: 'Credential' });
-  // Refresh credential metadata before opening the selector. A page reload
+  // Refresh credential metadata before selecting. A page reload
   // can leave the store empty for a moment, which makes the <option> list
   // briefly incomplete (test B hit this after creating its own credential).
   await page.evaluate(async () => {
@@ -165,14 +160,10 @@ async function bindCredentialViaUi(page, nodeId, credName) {
     () => (window as any).__credentialStore?.getState()?.loaded !== false,
     { timeout: 10000 },
   );
-  const isOpen = await credSection.evaluate((el) => el.classList.contains('open')).catch(() => false);
-  if (!isOpen) {
-    await credToggle.click({ timeout: 5000 });
-  }
-  // Now select the credential from the dropdown
-  const sfLabel = credSection.locator('label', { hasText: 'salesforce' });
-  await expect(sfLabel).toBeVisible({ timeout: 5000 });
-  const sfSelect = sfLabel.locator('select');
+  // NodeEditorModal now renders NodeCredentialBlock above the dynamic form parameters
+  // using data-testid="nem-credential-select-<type>".
+  const sfSelect = page.locator('.node-editor-modal [data-testid="nem-credential-select-salesforce"]');
+  await expect(sfSelect).toBeVisible({ timeout: 5000 });
   // Earlier test runs may have left duplicate-named credentials in the test
   // account. Any of them points at the same stub; select the first.
   const sfOption = sfSelect.locator('option', { hasText: credName }).first();
@@ -248,6 +239,9 @@ async function checkHistoryUi(page, workflowName, _expectedSteps?: number) {
     await page.goto('/executions');
   }
   await page.waitForURL(/\/executions($|\?)/, { timeout: 10000 });
+  const detailedBtn = page.locator('button[title="Detailed execution table"]');
+  await detailedBtn.waitFor({ state: 'visible', timeout: 10000 });
+  await detailedBtn.click();
   await page.waitForSelector('.data-table tbody tr', { timeout: 15000 });
   const row = page
     .locator('.data-table tbody tr', { hasText: workflowName })

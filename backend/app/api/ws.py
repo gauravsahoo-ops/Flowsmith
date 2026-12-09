@@ -223,12 +223,24 @@ async def ws_execution_stream(
                     last_error = ev.get("error")
                 status = TERMINAL_STATUS.get(ev.get("event", ""))
                 if status is not None:
-                    # Small delay to allow the worker's DB commit to propagate
+                    # Confirm DB commit landed without blocking unnecessarily on fast runs.
                     error = exec_error if exec_error is not None else last_error
-                    await asyncio.sleep(0.3)
+                    committed_status = exec_status
+                    if committed_status not in TERMINAL_STATUSES:
+                        for _ in range(30):
+                            with get_session() as poll_db:
+                                row = poll_db.execute(
+                                    select(Execution.status, Execution.error).where(Execution.id == execution_id)
+                                ).first()
+                                if row and row[0] in TERMINAL_STATUSES:
+                                    committed_status = row[0]
+                                    if row[1] is not None:
+                                        error = row[1]
+                                    break
+                            await asyncio.sleep(0.04)
                     terminal: dict[str, Any] = {
                         "type": "execution.terminal",
-                        "status": status,
+                        "status": committed_status if committed_status in TERMINAL_STATUSES else status,
                         "error": error,
                     }
                     await websocket.send_json(terminal)

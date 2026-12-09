@@ -111,8 +111,8 @@ class ErrorBoundary extends Component {
   }
 }
 
-function AuthenticatedRoutes({ onLogout, user }) {
-  const role = user?.role === 'member' ? 'staff' : (user?.role || 'staff')
+function AuthenticatedRoutes({ onLogout, user, userLoaded }) {
+  const role = user?.role || ''
   const isStaff = role === 'staff'
   const isSuperadmin = role === 'superadmin'
   // A legacy personal-organization admin is not a tenant admin. Keep the
@@ -130,8 +130,10 @@ function AuthenticatedRoutes({ onLogout, user }) {
           <Route path="workflows/:id" element={<WorkflowEditorPage />} />
           <Route path="integrations" element={<IntegrationsPage />} />
 
-          {isStaff ? (
+          {userLoaded && isStaff ? (
             <Route path="*" element={<Navigate to="/overview" replace />} />
+          ) : !userLoaded ? (
+            <Route path="*" element={<div className="page"><p className="hint">Loading workspace…</p></div>} />
           ) : (
             <>
               <Route path="credentials" element={<CredentialsPage />} />
@@ -235,6 +237,7 @@ function handleOAuthPopup() {
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
   const [user, setUser] = useState(() => readStoredUser())
+  const [userLoaded, setUserLoaded] = useState(() => Boolean(readStoredUser()?.role) || !getToken())
 
   useEffect(() => {
     // Handle OAuth popup callback even when not authed (popup window has no token)
@@ -243,6 +246,7 @@ export default function App() {
       purgeUserStorage()
       setToken(null)
       setUser(null)
+      setUserLoaded(false)
       setAuthed(false)
     }
     window.addEventListener('auth:expired', onExpired)
@@ -262,17 +266,23 @@ export default function App() {
           const u = data?.data || data
           if (u && (u.email || u.name)) {
             setUser(u)
+            setUserLoaded(true)
             try {
               localStorage.setItem('flowsmith_user', JSON.stringify(u))
               window.dispatchEvent(new CustomEvent('flowsmith_user_updated', { detail: u }))
             } catch (err) { console.error('[flowsmith] App.jsx', err) }
+          } else {
+            setUserLoaded(true)
           }
         })
         .catch((err) => {
           if (getToken() === token && err.status === 401) {
             setToken(null)
             setUser(null)
+            setUserLoaded(false)
             setAuthed(false)
+          } else {
+            setUserLoaded(true)
           }
         })
     }
@@ -303,11 +313,13 @@ export default function App() {
             !authed ? (
               <Login onAuthed={(result) => {
                 setUser(result?.user || readStoredUser())
+                setUserLoaded(true)
                 setAuthed(true)
               }} />
             ) : (
               <AuthenticatedRoutes
                 user={user}
+                userLoaded={userLoaded}
                 onLogout={() => {
                   purgeUserStorage()
                   setToken(null)

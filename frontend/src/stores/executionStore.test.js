@@ -334,4 +334,41 @@ describe('clear', () => {
     expect(s.running).toBe(false)
     expect(s.status).toBeNull()
   })
+
+  it('updates live note on node.progress and fetches trace immediately on execution.terminal', async () => {
+    useExecutionStore.setState({
+      executionId: 'exec_prog',
+      workflowId: 'wf_1',
+      status: 'running',
+      running: true,
+      _loadSeq: 1,
+      runPreview: {},
+      trace: [],
+      nodeStatuses: {},
+      pendingNodeUpdates: {},
+      rafBatchHandle: null,
+    })
+
+    useExecutionStore.getState().onEvent('exec_prog', {
+      data: JSON.stringify({ event: 'node.progress', node_id: 'http_1', processed: 2600, total: 9327 }),
+    })
+    expect(useExecutionStore.getState().runPreview.http_1.note).toBe('Processing 2600/9327 items...')
+    expect(useExecutionStore.getState().runPreview.http_1.status).toBe('running')
+
+    mockApi.getExecution.mockResolvedValue({
+      ...EXEC,
+      id: 'exec_prog',
+      status: 'success',
+      trace: [{ node_id: 'http_1', status: 'success' }],
+      node_statuses: { http_1: 'success' },
+    })
+
+    useExecutionStore.getState().onEvent('exec_prog', {
+      data: JSON.stringify({ type: 'execution.terminal', status: 'success', error: null }),
+    })
+
+    await vi.waitFor(() => expect(mockApi.getExecution).toHaveBeenCalledWith('exec_prog'))
+    expect(useExecutionStore.getState().status).toBe('success')
+    expect(useExecutionStore.getState().trace).toHaveLength(1)
+  })
 })

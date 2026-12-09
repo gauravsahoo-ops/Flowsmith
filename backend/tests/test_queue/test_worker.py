@@ -395,3 +395,54 @@ def test_alive_marker_refreshes_only_when_worker_created_it(tmp_path, monkeypatc
     worker_mod._touch_alive_marker()
     assert marker.read_text() == str(os.getpid())
     assert marker.stat().st_mtime > 1
+
+
+def test_worker_concurrent_slots_do_not_block_behind_slow_job(monkeypatch):
+    """QueueWorker with concurrency > 1 runs interactive jobs without blocking on a slow bulk job."""
+    from unittest.mock import Mock
+
+    from app.queue import QueueBackend, QueueJob
+
+    async def scenario():
+        queue = Mock(spec=QueueBackend)
+        slow_job = QueueJob(id="job_slow", execution_id="exec_slow", payload={})
+        fast_job = QueueJob(id="job_fast", execution_id="exec_fast", payload={})
+        jobs = [slow_job, fast_job]
+        queue.claim.side_effect = lambda: jobs.pop(0) if jobs else None
+        worker = QueueWorker(
+            queue=queue,
+            event_sink=lambda ev: None,
+            poll_interval_s=0.01,
+            heartbeat_s=0.5,
+            concurrency=4,
+        )
+
+        slow_started = asyncio.Event()
+        fast_finished = asyncio.Event()
+        completed: list[str] = []
+
+        async def fake_run_job(job, sink):
+            if job.id == "job_slow":
+                slow_started.set()
+                await asyncio.wait_for(fast_finished.wait(), timeout=2.0)
+                completed.append("job_slow")
+                return "success"
+            await asyncio.wait_for(slow_started.wait(), timeout=2.0)
+            completed.append("job_fast")
+            fast_finished.set()
+            return "success"
+
+        monkeypatch.setattr("app.queue.worker.run_job", fake_run_job)
+
+        runner_task = asyncio.create_task(worker.run_forever(mark_alive=False))
+        await asyncio.wait_for(fast_finished.wait(), timeout=2.0)
+        # Wait until both complete cleanly, then stop
+        deadline = asyncio.get_running_loop().time() + 2.0
+        while len(completed) < 2 and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.01)
+        worker.stop()
+        await asyncio.wait_for(runner_task, timeout=2.0)
+
+        assert completed == ["job_fast", "job_slow"]
+
+    asyncio.run(scenario())

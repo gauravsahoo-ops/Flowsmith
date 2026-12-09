@@ -93,5 +93,5 @@ test('happy path: register, load canvas, add nodes, connect, run, see green', as
 
   await page.locator('button.primary--run, button[aria-label="Run workflow"]').first().click();
 
-  await expect(page.locator('.rf-node.status-success')).toHaveCount(2, { timeout: 30000 });
+  await expect(page.locator('.rf-node.status-success')).toHaveCount(3, { timeout: 30000 });
 });

@@ -330,5 +330,39 @@ def test_deactivate_removes_rules_schedule(client):
         db.close()
 
 
+def test_activate_invalid_cron_returns_422_and_does_not_persist_active(client):
+    """Activating a workflow with invalid cron must fail cleanly with 422, not crash 500 or leave active=True."""
+    headers = _setup(client)
+    wf = _schedule_workflow_rules(
+        workflow_id="wf_bad_cron",
+        rules=[{"id": "bad", "interval": "cron", "cron": "not a cron", "timezone": "UTC"}],
+    )
+    create_resp = client.post("/api/workflows", json=wf, headers=headers)
+    assert create_resp.status_code in (200, 201), create_resp.text
+
+    act_resp = client.patch("/api/workflows/wf_bad_cron/active", json={"active": True}, headers=headers)
+    assert act_resp.status_code == 422, act_resp.text
+
+    get_resp = client.get("/api/workflows/wf_bad_cron", headers=headers)
+    assert get_resp.status_code == 200
+    assert get_resp.json()["data"]["active"] is False
+
+    # Even if a legacy active record already has corrupt cron rules in DB,
+    # global trigger sync must skip the bad rule rather than raising 500.
+    from app.models import WorkflowRecord
+    from app.triggers.registry import sync_webhooks
+
+    db = get_session()
+    try:
+        rec = db.get(WorkflowRecord, "wf_bad_cron")
+        assert rec is not None
+        rec.active = True
+        db.commit()
+        sync_webhooks(db)
+        assert db.query(ScheduleTrigger).filter_by(workflow_id="wf_bad_cron").count() == 0
+    finally:
+        db.close()
+
+
 
 

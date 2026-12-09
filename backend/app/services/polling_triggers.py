@@ -150,7 +150,7 @@ async def _fetch_native(trigger: PollingTrigger, poller_key: str) -> FetchResult
     )
 
 
-async def _fetch(trigger: PollingTrigger) -> FetchResult:
+async def _fetch(trigger: PollingTrigger) -> FetchResult | tuple[Any, Any]:
     poller_key = _native_poller_key(trigger)
     if poller_key:
         return await _fetch_native(trigger, poller_key)

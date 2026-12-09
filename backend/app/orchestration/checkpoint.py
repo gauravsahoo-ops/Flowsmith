@@ -11,6 +11,7 @@ contract can be tested directly.
 
 from __future__ import annotations
 
+import hashlib
 from collections import deque
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Mapping, cast
@@ -19,6 +20,13 @@ from app.engine.graph import descendant_ids
 
 NodeResults = dict[str, dict[str, list[dict[str, Any]]]]
 SeedMode = Literal["fresh", "approval", "node_retry", "run_node", "run_to_node"]
+
+
+def node_output_object_key(execution_id: str, node_id: str) -> str:
+    """Stable ObjectStore key for one completed node's mid-run output."""
+    safe_exec = hashlib.sha256(execution_id.encode("utf-8")).hexdigest()[:24]
+    safe_node = hashlib.sha256(node_id.encode("utf-8")).hexdigest()
+    return f"execution_node_outputs/{safe_exec}/{safe_node}.json"
 
 
 @dataclass(frozen=True)

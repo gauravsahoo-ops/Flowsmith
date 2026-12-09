@@ -96,12 +96,19 @@ def _in(column, values):
     return column.in_(values) if values else None
 
 
+def _any_cond(*conditions):
+    from sqlalchemy import false
+
+    valid = [c for c in conditions if c is not None]
+    return or_(*valid) if valid else false()
+
+
 def _delete(db: Session, model, *conditions) -> int:
-    conditions = [condition for condition in conditions if condition is not None]
+    conditions = tuple(condition for condition in conditions if condition is not None)
     if not conditions:
         return 0
     result = db.execute(delete(model).where(or_(*conditions)))
-    return int(result.rowcount or 0)
+    return int(getattr(result, "rowcount", 0) or 0)
 
 
 def _count(db: Session, model, *conditions) -> int:
@@ -256,7 +263,7 @@ def purge_tenant(
     data_table_ids = list(
         db.scalars(
             select(DataTable.id).where(
-                or_(
+                _any_cond(
                     _in(DataTable.workspace_id, ws_ids),
                     _in(DataTable.user_id, user_ids),
                 )
@@ -264,12 +271,12 @@ def purge_tenant(
         ).all()
     )
     scim_group_ids = list(
-        db.scalars(select(ScimGroup.id).where(_in(ScimGroup.workspace_id, ws_ids))).all()
+        db.scalars(select(ScimGroup.id).where(_any_cond(_in(ScimGroup.workspace_id, ws_ids)))).all()
     )
     file_keys = list(
         db.scalars(
             select(FileRecord.object_key).where(
-                or_(
+                _any_cond(
                     _in(FileRecord.workspace_id, ws_ids),
                     _in(FileRecord.owner_user_id, user_ids),
                 )
@@ -279,7 +286,7 @@ def purge_tenant(
     rag_store_names = list(
         db.scalars(
             select(RagCollection.store_name).where(
-                or_(
+                _any_cond(
                     _in(RagCollection.workspace_id, ws_ids),
                     _in(RagCollection.owner_user_id, user_ids),
                 )
@@ -289,13 +296,13 @@ def purge_tenant(
     pack_keys = list(
         db.scalars(
             select(ConnectorPack.connector_key).where(
-                _in(ConnectorPack.installed_by, user_ids)
+                _any_cond(_in(ConnectorPack.installed_by, user_ids))
             )
         ).all()
     )
     credential_ids = list(
         db.scalars(
-            select(Credential.id).where(_in(Credential.user_id, user_ids))
+            select(Credential.id).where(_any_cond(_in(Credential.user_id, user_ids)))
         ).all()
     )
 
@@ -537,13 +544,11 @@ def purge_tenant(
         _in(WorkspaceMember.workspace_id, ws_ids),
         _in(WorkspaceMember.user_id, user_ids),
     )
+    other_ws_conds = [User.workspace_id.in_(ws_ids)]
+    if user_ids:
+        other_ws_conds.append(~User.id.in_(user_ids))
     other_workspace_users = list(
-        db.scalars(
-            select(User.id).where(
-                _in(User.workspace_id, ws_ids),
-                ~User.id.in_(user_ids) if user_ids else True,
-            )
-        ).all()
+        db.scalars(select(User.id).where(*other_ws_conds)).all()
     ) if ws_ids else []
     if other_workspace_users:
         db.execute(

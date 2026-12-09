@@ -45,7 +45,10 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
+
+if TYPE_CHECKING:
+    from cryptography.hazmat.primitives.asymmetric import rsa
 from urllib.parse import parse_qsl, urlparse
 
 __all__ = [
@@ -67,12 +70,15 @@ __all__ = [
 ]
 
 
-try:  # Keep the exception catchable by the native runtime.
-    from app.triggers.native_providers import (  # type: ignore
-        NativeProviderVerificationError as _NativeVerificationError,
-    )
-except Exception:  # pragma: no cover - defensive during parallel workstreams
-    _NativeVerificationError = ValueError
+if TYPE_CHECKING:
+    from app.triggers.native_providers import NativeProviderVerificationError as _NativeVerificationError
+else:
+    try:  # Keep the exception catchable by the native runtime.
+        from app.triggers.native_providers import (
+            NativeProviderVerificationError as _NativeVerificationError,
+        )
+    except Exception:  # pragma: no cover - defensive during parallel workstreams
+        _NativeVerificationError = ValueError
 
 
 class WebhookPresetVerificationError(_NativeVerificationError):
@@ -296,7 +302,7 @@ class WebhookPresetSpec:
             return None
         return self.challenge(ctx)
 
-    def delivery_key(self, ctx: WebhookPresetContext) -> str:
+    def delivery_key(self, ctx: WebhookPresetContext) -> str | None:
         return webhook_preset_delivery_key(self.node_type, ctx.headers, ctx.raw_body, ctx.params)
 
 
@@ -810,20 +816,26 @@ def _verify_netlify(ctx: WebhookPresetContext) -> None:
         raise WebhookPresetVerificationError("Netlify webhook body hash does not match its JWS claim.")
 
 
-def _load_public_key(pem: str):
+def _load_public_key(pem: str) -> rsa.RSAPublicKey:
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
 
     raw = pem.encode("utf-8")
+    key: Any = None
     try:
         certificate = x509.load_pem_x509_certificate(raw)
-        return certificate.public_key()
+        key = certificate.public_key()
     except ValueError:
         pass
-    try:
-        return serialization.load_pem_public_key(raw)
-    except ValueError as exc:
-        raise WebhookPresetVerificationError("Configured certificate/public key is not valid PEM.") from exc
+    if key is None:
+        try:
+            key = serialization.load_pem_public_key(raw)
+        except ValueError as exc:
+            raise WebhookPresetVerificationError("Configured certificate/public key is not valid PEM.") from exc
+    if not isinstance(key, rsa.RSAPublicKey):
+        raise WebhookPresetVerificationError("Configured certificate/public key must be an RSA key.")
+    return key
 
 
 _CERT_CACHE: dict[str, str] = {}

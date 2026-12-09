@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.api.access import workspace_can_view
+from app.services.workspace_access import workspace_can_view
 from app.engine.errors import NodeExecutionError
 from app.models import FileRecord
 

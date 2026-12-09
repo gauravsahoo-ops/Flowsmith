@@ -724,10 +724,28 @@ def set_pinned(
     return ok({"id": rec.id, "pinned": pinned})
 
 
+def _validate_activation_triggers(workflow: Workflow) -> None:
+    """Validate trigger parameters before persisting active=True."""
+    from pydantic import ValidationError
+    from app.nodes.schedule import ScheduleTriggerParams
+
+    for node in workflow.nodes:
+        if node.type == "schedule":
+            try:
+                ScheduleTriggerParams.model_validate(node.parameters or {})
+            except (ValidationError, ValueError) as exc:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Invalid schedule trigger configuration on node '{node.id}': {exc}",
+                ) from exc
+
+
 def _set_active_impl(db: Session, rec: WorkflowRecord, user: User, active: bool) -> dict:
     """Shared activation logic (route + MCP tool)."""
     if active:
-        _validate_webhook_paths(Workflow.model_validate(rec.data), db, exclude_id=rec.id)
+        wf = Workflow.model_validate(rec.data)
+        _validate_webhook_paths(wf, db, exclude_id=rec.id)
+        _validate_activation_triggers(wf)
     rec.active = active
     db.commit()
     db.refresh(rec)
@@ -954,7 +972,9 @@ def preview_expression(
     # then nearest ancestor with non-empty data, then any upstream item.
     ordered_candidates = direct_parents + [n for n in reversed(uf["upstream_nodes"]) if n not in direct_set]
     for nid in ordered_candidates:
-        item = (node_ctx.get(nid) or {}).get("json")
+        if not nid:
+            continue
+        item = (node_ctx.get(str(nid)) or {}).get("json")
         if item is None:
             continue
         if json_first is None:

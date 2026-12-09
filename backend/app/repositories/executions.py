@@ -11,10 +11,12 @@ import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, cast as _typing_cast
 
 from sqlalchemy import Select, String, and_, cast, func, or_, select, text
 from sqlalchemy.orm import Session, defer
+from sqlalchemy.sql.base import Executable
+from sqlalchemy.sql.selectable import SelectBase
 
 from app.models import Execution, User
 from app.models.monitoring_telemetry import (
@@ -305,7 +307,7 @@ class ExecutionRepository:
 
     def list_page(
         self,
-        workflow_ids: Iterable[str],
+        workflow_ids: Iterable[str] | SelectBase,
         *,
         filters: ExecutionFilters | None = None,
         sort_by: str = "started_at",
@@ -314,11 +316,13 @@ class ExecutionRepository:
         page_size: int = 50,
     ) -> tuple[list[Execution], int]:
         """Return one page plus the unpaginated total for the same filters."""
-        source = workflow_ids
-        if not hasattr(source, "subquery"):
-            source = list(source)
-            if not source:
+        if isinstance(workflow_ids, SelectBase):
+            source: Sequence[str] | SelectBase = workflow_ids
+        else:
+            seq = list(workflow_ids)
+            if not seq:
                 return [], 0
+            source = seq
 
         active_filters = filters or ExecutionFilters()
         stmt = self._filtered_statement(source, active_filters)
@@ -338,17 +342,19 @@ class ExecutionRepository:
 
     def list_for_export(
         self,
-        workflow_ids: Iterable[str],
+        workflow_ids: Iterable[str] | SelectBase,
         *,
         filters: ExecutionFilters | None = None,
         limit: int,
     ) -> list[Execution]:
         """Newest matching rows for CSV export, without the count query."""
-        source = workflow_ids
-        if not hasattr(source, "subquery"):
-            source = list(source)
-            if not source:
+        if isinstance(workflow_ids, SelectBase):
+            source: Sequence[str] | SelectBase = workflow_ids
+        else:
+            seq = list(workflow_ids)
+            if not seq:
                 return []
+            source = seq
 
         active_filters = filters or ExecutionFilters()
         stmt = self._filtered_statement(source, active_filters)
@@ -361,14 +367,14 @@ class ExecutionRepository:
 
     def _filtered_statement(
         self,
-        workflow_ids: Sequence[str] | Select,
+        workflow_ids: Sequence[str] | SelectBase,
         filters: ExecutionFilters,
     ) -> Select[tuple[Execution]]:
         stmt = self._apply_filters(self._base_statement(workflow_ids), filters)
         return self._apply_search(stmt, workflow_ids, filters)
 
     def _base_statement(
-        self, workflow_ids: Sequence[str] | Select
+        self, workflow_ids: Sequence[str] | SelectBase
     ) -> Select[tuple[Execution]]:
         """Execution rows scoped to accessible workflows, without heavy JSON."""
         return (
@@ -436,32 +442,36 @@ class ExecutionRepository:
     def _apply_search(
         self,
         stmt: Select[tuple[Execution]],
-        workflow_ids: Sequence[str] | Select,
+        workflow_ids: Sequence[str] | SelectBase,
         filters: ExecutionFilters,
     ) -> Select[tuple[Execution]]:
         if not (filters.search and filters.search.strip()):
             return stmt
 
-        if hasattr(workflow_ids, "subquery"):
-            workflow_ids = list(self._db.scalars(workflow_ids).all())
+        if isinstance(workflow_ids, SelectBase):
+            wf_id_list: Sequence[str] = list(
+                self._db.scalars(_typing_cast(Executable, workflow_ids)).all()
+            )
+        else:
+            wf_id_list = workflow_ids
         term = filters.search.strip()
         parsed_dt = parse_datetime_query(term)
         date_win = parsed_dt.get("window") if parsed_dt else None
         dt_start, dt_end = date_win if date_win else (None, None)
 
-        matching_wf_ids = self._matching_workflow_ids(workflow_ids, term)
-        matching_user_ids = self._matching_user_ids(workflow_ids, term)
+        matching_wf_ids = self._matching_workflow_ids(wf_id_list, term)
+        matching_user_ids = self._matching_user_ids(wf_id_list, term)
         matching_step_exec_ids = self._matching_step_execution_ids(
-            workflow_ids, term, dt_start, dt_end
+            wf_id_list, term, dt_start, dt_end
         )
         matching_req_exec_ids = self._matching_api_execution_ids(
-            workflow_ids, term, dt_start, dt_end
+            wf_id_list, term, dt_start, dt_end
         )
         matching_staged_exec_ids = self._matching_staged_execution_ids(
-            workflow_ids, term, dt_start, dt_end
+            wf_id_list, term, dt_start, dt_end
         )
         matching_err_exec_ids = self._matching_error_execution_ids(
-            workflow_ids, term, dt_start, dt_end
+            wf_id_list, term, dt_start, dt_end
         )
 
         predicates: list[Any] = [

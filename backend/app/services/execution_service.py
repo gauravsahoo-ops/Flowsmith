@@ -246,7 +246,14 @@ class ExecutionService:
 
         inject_trace_context(payload)
         queue = self._queue or get_queue()
-        if not queue.enqueue(job_id, execution_id, payload):
+        is_interactive = bool(extra_payload and (extra_payload.get("_run_node") or extra_payload.get("_run_to_node")))
+        priority_enqueue = getattr(queue, "enqueue_priority", None) if is_interactive else None
+        queued_ok = (
+            priority_enqueue(job_id, execution_id, payload)
+            if callable(priority_enqueue)
+            else queue.enqueue(job_id, execution_id, payload)
+        )
+        if not queued_ok:
             # Duplicate delivery guard: another execution for this id already
             # queued (should not happen with fresh ids; keep the row accurate).
             rec = db.get(Execution, execution_id)
@@ -721,6 +728,10 @@ class ExecutionService:
                 "EXECUTION_NOT_QUEUED", "Execution is no longer queued."
             )
         self._db.commit()
+        try:
+            (self._queue or get_queue()).cancel_queued(execution_id)
+        except Exception:
+            logger.debug("cancel_queued skipped for %s", execution_id, exc_info=True)
         self._publish_cancelled(rec, execution_id)
         self._record_audit(execution_id, user_id=user_id)
         return "cancelled"

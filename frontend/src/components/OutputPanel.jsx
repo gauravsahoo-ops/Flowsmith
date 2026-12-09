@@ -391,6 +391,11 @@ export default function OutputPanel({
     autoLoadKeyRef.current = null
   }, [nodeId, executionId])
 
+  // Clear a transient Load-all error when fresh trace/results arrive.
+  useEffect(() => {
+    setFullOutputError(null)
+  }, [data])
+
   const binaryEntries = useMemo(() => {
     const rawList = Array.isArray(data)
       ? (Array.isArray(data[0]) ? data[0] : data)

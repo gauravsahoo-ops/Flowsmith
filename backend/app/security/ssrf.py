@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import socket
+import time
 from urllib.parse import urlparse
 
 from app.engine.errors import NodeExecutionError
@@ -25,10 +26,13 @@ from app.security.safe_http_client import (
 )
 
 _DNS_TIMEOUT_S = 5.0
+_DNS_CACHE_TTL_S = 15.0
+_DNS_CACHE_MAX_ENTRIES = 256
 
 _LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "::1"})
 
 _AnyIP = ipaddress.IPv4Address | ipaddress.IPv6Address
+_dns_cache: dict[str, tuple[float, list[_AnyIP]]] = {}
 
 
 def _ip_restricted(ip: ipaddress._BaseAddress) -> bool:
@@ -41,6 +45,10 @@ def _ip_restricted(ip: ipaddress._BaseAddress) -> bool:
 
 async def _resolve_ips(host: str) -> list[_AnyIP]:
     """Resolve *host*; returns [] on timeout/failure (request will fail itself)."""
+    now = time.monotonic()
+    cached = _dns_cache.get(host)
+    if cached is not None and cached[0] > now:
+        return list(cached[1])
     loop = asyncio.get_running_loop()
     try:
         infos = await asyncio.wait_for(
@@ -55,6 +63,10 @@ async def _resolve_ips(host: str) -> list[_AnyIP]:
             resolved.append(ipaddress.ip_address(str(info[4][0]).split("%")[0]))
         except ValueError:
             continue
+    if resolved:
+        if len(_dns_cache) >= _DNS_CACHE_MAX_ENTRIES:
+            _dns_cache.clear()
+        _dns_cache[host] = (now + _DNS_CACHE_TTL_S, list(resolved))
     return resolved
 
 

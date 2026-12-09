@@ -28,7 +28,7 @@ import secrets
 import struct
 import time
 from html import escape as html_escape
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -40,7 +40,7 @@ _MAX_TABLE_ROWS = 10_000
 _JWT_ALLOWED = ("HS256", "HS384", "HS512")
 
 
-def _fail(node_id: str, code: str, message: str) -> None:
+def _fail(node_id: str, code: str, message: str) -> NoReturn:
     raise NodeExecutionError(message, code=code, node_id=node_id, retryable=False)
 
 
@@ -271,7 +271,7 @@ def _xpath_literal(value: str) -> str:
     raise AssertionError("unreachable")
 
 
-def _css_fail(message: str) -> None:
+def _css_fail(message: str) -> NoReturn:
     _fail("html", "HTML_INVALID_SELECTOR", message)
 
 

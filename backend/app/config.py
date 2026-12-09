@@ -382,6 +382,7 @@ class Settings(BaseSettings):
     # Idle poll interval for the DB queue. Redis queues wake immediately;
     # this only bounds pickup latency when the DB backend is used.
     worker_poll_interval_s: float = 0.1
+    worker_concurrency: int = 4
     worker_heartbeat_s: float = 10.0
     worker_stale_seconds: float = 60.0
     worker_stale_sweep_s: float = 30.0

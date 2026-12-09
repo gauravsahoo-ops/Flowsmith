@@ -447,13 +447,22 @@ print(response.status_code, response.json())`
               </label>
             </div>
 
-            <label style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 14, cursor: 'pointer' }}>
+            <label style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 10, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={respond}
                 onChange={(e) => onParamsChange({ ...params, respond: e.target.checked })}
               />
               <span>Wait for execution and return synchronous response</span>
+            </label>
+
+            <label style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 12, marginBottom: 14, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={params.overlap_policy === 'queue' || Boolean(params.queue_concurrent)}
+                onChange={(e) => onParamsChange({ ...params, overlap_policy: e.target.checked ? 'queue' : 'skip' })}
+              />
+              <span>Queue concurrent deliveries instead of skipping while a run is active</span>
             </label>
 
             <div className="we-url-box">
