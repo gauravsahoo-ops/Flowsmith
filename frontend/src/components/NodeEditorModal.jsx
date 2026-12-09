@@ -994,31 +994,60 @@ export function NodeEditorModalDialog({ onClosed }) {
                   <>
                     <CollapsibleSection title="Appearance" defaultOpen={false}>
                       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                        <label style={{ width: 80 }}>
+                        <label
+                          style={{
+                            width: 80,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 4,
+                          }}
+                        >
                           Icon
                           <input
                             value={node.settings?.icon || ''}
                             placeholder={meta?.icon || ''}
                             maxLength={6}
                             onChange={(e) => setSetting('icon', e.target.value)}
-                            style={{ textAlign: 'center', fontSize: 18 }}
+                            style={{
+                              width: '100%',
+                              boxSizing: 'border-box',
+                              textAlign: 'center',
+                              fontSize: 18,
+                            }}
                             title="Custom icon for this node"
                           />
                         </label>
-                        <label style={{ flex: 1 }}>
+                        <label
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 4,
+                          }}
+                        >
                           Custom label
                           <input
                             value={node.settings?.label || ''}
                             placeholder={meta?.display_name || node.type}
                             onChange={(e) => setSetting('label', e.target.value)}
+                            style={{ width: '100%', boxSizing: 'border-box' }}
                           />
                         </label>
                       </div>
-                      <label>
+                      <label
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          marginTop: 10,
+                        }}
+                      >
                         Colour
                         <select
                           value={node.settings?.color || ''}
                           onChange={(e) => setSetting('color', e.target.value)}
+                          style={{ width: '100%', boxSizing: 'border-box' }}
                         >
                           {NODE_COLORS.map((c) => (
                             <option key={c.value} value={c.value}>{c.label}</option>
