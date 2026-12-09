@@ -89,7 +89,7 @@
   {
     "integration_id": "activecampaign",
     "display_name": "ActiveCampaign",
-    "category": "marketing",
+    "category": "Marketing",
     "trigger_or_action": "action",
     "operations": [
       "list_contacts",
@@ -529,7 +529,7 @@
   {
     "integration_id": "anthropic",
     "display_name": "Anthropic Claude",
-    "category": "ai",
+    "category": "AI",
     "trigger_or_action": "action",
     "operations": [
       "generate_message",
@@ -1401,7 +1401,7 @@
   {
     "integration_id": "bigquery",
     "display_name": "Google BigQuery",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -1434,7 +1434,7 @@
   {
     "integration_id": "bitbucket",
     "display_name": "Bitbucket",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "list_repos",
@@ -1778,7 +1778,7 @@
   {
     "integration_id": "calendly",
     "display_name": "Calendly",
-    "category": "productivity",
+    "category": "Productivity",
     "trigger_or_action": "action",
     "operations": [
       "list_event_types",
@@ -2113,7 +2113,7 @@
   {
     "integration_id": "clickup",
     "display_name": "ClickUp",
-    "category": "productivity",
+    "category": "Productivity",
     "trigger_or_action": "action",
     "operations": [
       "list_tasks",
@@ -3259,7 +3259,7 @@
   {
     "integration_id": "docusign",
     "display_name": "DocuSign",
-    "category": "productivity",
+    "category": "Productivity",
     "trigger_or_action": "action",
     "operations": [
       "create_envelope",
@@ -3387,7 +3387,7 @@
   {
     "integration_id": "dummy_json",
     "display_name": "DummyJSON",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "getcart",
@@ -3425,7 +3425,7 @@
   {
     "integration_id": "dynamics_crm",
     "display_name": "Microsoft Dynamics 365",
-    "category": "crm",
+    "category": "CRM",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -4454,7 +4454,7 @@
   {
     "integration_id": "frankfurter",
     "display_name": "Frankfurter FX",
-    "category": "finance",
+    "category": "Finance & Accounting",
     "trigger_or_action": "action",
     "operations": [
       "get_currencies",
@@ -4528,7 +4528,7 @@
   {
     "integration_id": "freshsales",
     "display_name": "Freshsales",
-    "category": "crm",
+    "category": "CRM",
     "trigger_or_action": "action",
     "operations": [
       "list_contacts",
@@ -4741,7 +4741,7 @@
   {
     "integration_id": "gemini",
     "display_name": "Google Gemini",
-    "category": "ai",
+    "category": "AI",
     "trigger_or_action": "action",
     "operations": [
       "generate_content",
@@ -5522,7 +5522,7 @@
   {
     "integration_id": "google_contacts",
     "display_name": "Google Contacts",
-    "category": "Miscellaneous ",
+    "category": "Miscellaneous",
     "trigger_or_action": "action",
     "operations": [
       "execute"
@@ -6362,7 +6362,7 @@
   {
     "integration_id": "http",
     "display_name": "Universal HTTP Connector",
-    "category": "api",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -6464,7 +6464,7 @@
   {
     "integration_id": "httpbin",
     "display_name": "httpbin",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_absolute_redirect_n",
@@ -7111,7 +7111,7 @@
   {
     "integration_id": "json_placeholder",
     "display_name": "JSONPlaceholder",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "createpost",
@@ -7178,7 +7178,7 @@
   {
     "integration_id": "kafka",
     "display_name": "Apache Kafka",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "produce",
@@ -9129,7 +9129,7 @@
   {
     "integration_id": "monday",
     "display_name": "Monday.com",
-    "category": "productivity",
+    "category": "Productivity",
     "trigger_or_action": "action",
     "operations": [
       "list_boards",
@@ -9220,7 +9220,7 @@
   {
     "integration_id": "mongodb",
     "display_name": "MongoDB",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "find",
@@ -9310,7 +9310,7 @@
   {
     "integration_id": "mqtt",
     "display_name": "MQTT",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "publish",
@@ -9401,7 +9401,7 @@
   {
     "integration_id": "mssql",
     "display_name": "Microsoft SQL Server",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -9434,7 +9434,7 @@
   {
     "integration_id": "msteams",
     "display_name": "Microsoft Teams",
-    "category": "communication",
+    "category": "Communication",
     "trigger_or_action": "action",
     "operations": [
       "send_message",
@@ -9494,7 +9494,7 @@
   {
     "integration_id": "mysql",
     "display_name": "MySQL",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -9645,7 +9645,7 @@
   {
     "integration_id": "netsuite",
     "display_name": "Oracle NetSuite ERP",
-    "category": "finance",
+    "category": "Finance & Accounting",
     "trigger_or_action": "action",
     "operations": [
       "query_suiteql",
@@ -10092,7 +10092,7 @@
   {
     "integration_id": "open_meteo",
     "display_name": "Open-Meteo",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_forecast"
@@ -10121,7 +10121,7 @@
   {
     "integration_id": "open_meteo_air",
     "display_name": "Open-Meteo Air Quality",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_air_quality"
@@ -10150,7 +10150,7 @@
   {
     "integration_id": "open_meteo_climate",
     "display_name": "Open-Meteo climate",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_climate"
@@ -10179,7 +10179,7 @@
   {
     "integration_id": "open_meteo_elevation",
     "display_name": "Open-Meteo Elevation",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_elevation"
@@ -10208,7 +10208,7 @@
   {
     "integration_id": "open_meteo_ensemble",
     "display_name": "Open-Meteo ensemble",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_ensemble"
@@ -10237,7 +10237,7 @@
   {
     "integration_id": "open_meteo_flood",
     "display_name": "Open-Meteo flood",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_flood"
@@ -10266,7 +10266,7 @@
   {
     "integration_id": "open_meteo_historical_weather",
     "display_name": "Open-Meteo historical-weather",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_archive"
@@ -10295,7 +10295,7 @@
   {
     "integration_id": "open_meteo_marine",
     "display_name": "Open-Meteo marine",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_marine"
@@ -10324,7 +10324,7 @@
   {
     "integration_id": "open_meteo_seasonal",
     "display_name": "Open-Meteo seasonal",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "get_v1_seasonal"
@@ -10353,7 +10353,7 @@
   {
     "integration_id": "open_notify",
     "display_name": "Open Notify",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "astros",
@@ -10383,7 +10383,7 @@
   {
     "integration_id": "open_router",
     "display_name": "OpenRouter",
-    "category": "ai",
+    "category": "AI",
     "trigger_or_action": "action",
     "operations": [
       "chatcompletion",
@@ -10479,7 +10479,7 @@
   {
     "integration_id": "openai",
     "display_name": "OpenAI",
-    "category": "ai",
+    "category": "AI",
     "trigger_or_action": "action",
     "operations": [
       "list_models",
@@ -10510,7 +10510,7 @@
   {
     "integration_id": "oracle",
     "display_name": "Oracle Database",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -10603,7 +10603,7 @@
   {
     "integration_id": "outlook",
     "display_name": "Microsoft Outlook",
-    "category": "communication",
+    "category": "Communication",
     "trigger_or_action": "action",
     "operations": [
       "send",
@@ -10712,7 +10712,7 @@
   {
     "integration_id": "pagerduty",
     "display_name": "PagerDuty",
-    "category": "devops",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "list_incidents",
@@ -10939,7 +10939,7 @@
   {
     "integration_id": "pinecone",
     "display_name": "Pinecone",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "upsert_vectors",
@@ -11065,7 +11065,7 @@
   {
     "integration_id": "poke_api",
     "display_name": "PokeAPI",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "pokemon_color_list",
@@ -11536,7 +11536,7 @@
   {
     "integration_id": "quickbooks",
     "display_name": "QuickBooks",
-    "category": "finance",
+    "category": "Finance & Accounting",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -11630,7 +11630,7 @@
   {
     "integration_id": "rabbitmq",
     "display_name": "RabbitMQ",
-    "category": "api",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "publish",
@@ -12003,7 +12003,7 @@
   {
     "integration_id": "resend",
     "display_name": "Resend",
-    "category": "communication",
+    "category": "Communication",
     "trigger_or_action": "action",
     "operations": [
       "send_email",
@@ -12372,7 +12372,7 @@
   {
     "integration_id": "sap",
     "display_name": "SAP S/4HANA",
-    "category": "finance",
+    "category": "Finance & Accounting",
     "trigger_or_action": "action",
     "operations": [
       "query_odata",
@@ -12406,7 +12406,7 @@
   {
     "integration_id": "schedule",
     "display_name": "Schedule Connector",
-    "category": "schedule",
+    "category": "Triggers",
     "trigger_or_action": "trigger",
     "operations": [
       "execute"
@@ -12659,7 +12659,7 @@
   {
     "integration_id": "sendgrid",
     "display_name": "Twilio SendGrid",
-    "category": "marketing",
+    "category": "Marketing",
     "trigger_or_action": "action",
     "operations": [
       "send_mail",
@@ -12719,7 +12719,7 @@
   {
     "integration_id": "sentry",
     "display_name": "Sentry",
-    "category": "developer",
+    "category": "Development",
     "trigger_or_action": "action",
     "operations": [
       "list_issues",
@@ -12812,7 +12812,7 @@
   {
     "integration_id": "servicenow",
     "display_name": "ServiceNow",
-    "category": "productivity",
+    "category": "Productivity",
     "trigger_or_action": "action",
     "operations": [
       "list_records",
@@ -13459,7 +13459,7 @@
   {
     "integration_id": "sqlite",
     "display_name": "SQLite",
-    "category": "database",
+    "category": "Database",
     "trigger_or_action": "action",
     "operations": [
       "query",
@@ -14808,7 +14808,7 @@
   {
     "integration_id": "typeform",
     "display_name": "Typeform",
-    "category": "marketing",
+    "category": "Marketing",
     "trigger_or_action": "action",
     "operations": [
       "list_forms",
@@ -15385,7 +15385,7 @@
   {
     "integration_id": "whatsapp",
     "display_name": "WhatsApp",
-    "category": "communication",
+    "category": "Communication",
     "trigger_or_action": "action",
     "operations": [
       "send_text",
@@ -15592,7 +15592,7 @@
   {
     "integration_id": "workday",
     "display_name": "Workday",
-    "category": "crm",
+    "category": "CRM",
     "trigger_or_action": "action",
     "operations": [
       "query_wql",

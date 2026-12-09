@@ -299,11 +299,12 @@ class GoogleDrivePoller(NativePoller):
             return _key("drive:change", item)
         if item.get("removed"):
             return f"drive:deleted:{file_id}"
-        file = item.get("file") if isinstance(item.get("file"), dict) else {}
+        raw_file = item.get("file")
+        file_info: dict[str, Any] = raw_file if isinstance(raw_file, dict) else {}
         version = str(
-            file.get("modifiedTime")
+            file_info.get("modifiedTime")
             or item.get("time")
-            or file.get("md5Checksum")
+            or file_info.get("md5Checksum")
             or ""
         ).strip()
         if version:
@@ -2112,7 +2113,7 @@ def unregister_extra_native_pollers() -> None:
 __all__ = [
     "EXTRA_NATIVE_POLLER_NODE_TYPES",
     "EXTRA_NATIVE_POLLERS",
-    "EXTRA_NATIVE_POLLING_NODE_CLASSES",
+    "EXTRA_NATIVE_POLLING_NODE_CLASSES",  # noqa: F822 (lazy __getattr__)
     "EXTRA_NATIVE_POLLING_NODE_TYPES",
     "EXTRA_NODE_OPTION_FIELDS",
     "EXTRA_POLLERS",

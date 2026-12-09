@@ -328,6 +328,10 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
     autoLoadKeyRef.current = null
   }, [executionId, activeStep?.node_id, activeTab])
 
+  useEffect(() => {
+    setFullDataError(null)
+  }, [sourceRaw])
+
   const loadFullData = useCallback(async () => {
     if (!executionId || !activeStep?.node_id || activeTab !== 'output' || loadingFullData) return
     const requestId = ++loadRequestRef.current

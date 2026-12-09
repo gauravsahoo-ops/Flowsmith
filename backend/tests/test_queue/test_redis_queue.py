@@ -194,3 +194,26 @@ def test_concurrent_sweeps_requeue_only_once(redis_queue, monkeypatch):
     monkeypatch.setattr(pipe_type, "execute", sweep_before_commit)
     assert redis_queue.recover_stale(10) == 0
     assert conn.lrange(rq.QUEUE_KEY, 0, -1) == ["stale_job"]
+
+
+def test_priority_enqueue_places_interactive_jobs_ahead_of_backlog(redis_queue):
+    assert redis_queue.enqueue("job_bulk_1", "exec_bulk_1", _payload(name="bulk1"))
+    assert redis_queue.enqueue("job_bulk_2", "exec_bulk_2", _payload(name="bulk2"))
+    assert redis_queue.enqueue_priority("job_step", "exec_step", _payload(name="step"))
+
+    assert redis_queue.claim().id == "job_step"
+    assert redis_queue.claim().id == "job_bulk_1"
+    assert redis_queue.claim().id == "job_bulk_2"
+
+
+def test_cancel_queued_removes_unclaimed_job_from_backlog(redis_queue):
+    assert redis_queue.enqueue("job_1", "exec_1", _payload())
+    assert redis_queue.enqueue("job_2", "exec_2", _payload())
+    assert redis_queue.cancel_queued("exec_1") is True
+    assert redis_queue.cancel_queued("exec_1") is False
+
+    claimed = redis_queue.claim()
+    assert claimed is not None and claimed.id == "job_2"
+    assert redis_queue.claim() is None
+    # Cancelled execution id is cleared from EXECS_KEY so future retries aren't blocked.
+    assert not redis_queue._conn.sismember(rq.EXECS_KEY, "exec_1")

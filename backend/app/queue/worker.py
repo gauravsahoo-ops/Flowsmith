@@ -18,6 +18,7 @@ difference is the event sink and where the loop lives.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import signal
 import sys
@@ -182,19 +183,20 @@ class _DbEventSink:
                 error=event.get("error"),
                 payload=event.get("step"),
             ))
-            is_immediate = event_name in _IMMEDIATE_FLUSH_EVENTS or self._loop is None
+            loop = self._loop
+            is_immediate = event_name in _IMMEDIATE_FLUSH_EVENTS or loop is None
             if (
                 is_immediate
                 or len(self._pending) >= self._batch_size
                 or time.monotonic() - self._last_flush >= self._flush_interval_s
             ):
                 self._flush()
-            elif self._flush_handle is None and not self._loop.is_closed():
+            elif loop is not None and self._flush_handle is None and not loop.is_closed():
                 if self._loop_thread_id == threading.get_ident():
                     self._arm_timer()
                 else:
                     try:
-                        self._loop.call_soon_threadsafe(self._arm_timer)
+                        loop.call_soon_threadsafe(self._arm_timer)
                     except RuntimeError:
                         self._flush()
 
@@ -224,6 +226,7 @@ class QueueWorker:
         stale_seconds: float | None = None,
         sweep_s: float | None = None,
         orphan_sweep_s: float | None = None,
+        concurrency: int | None = None,
     ) -> None:
         settings = get_settings()
         self.queue = queue or get_queue()
@@ -235,6 +238,7 @@ class QueueWorker:
         self.orphan_sweep_s = (
             orphan_sweep_s if orphan_sweep_s is not None else settings.orphan_sweep_interval_s
         )
+        self.concurrency = max(1, int(concurrency if concurrency is not None else 1))
         self._stop = asyncio.Event()
         self._last_sweep = 0.0
         self._last_orphan_sweep = 0.0
@@ -248,42 +252,42 @@ class QueueWorker:
             stale_seconds if stale_seconds is not None else self.stale_seconds
         )
 
-    async def consume_once(self) -> bool:
-        """Claim and run one job (or recover stale claims when idle).
-        Returns True when a job was processed."""
-        job: QueueJob | None = None
+    def _run_sweeps_if_due(self) -> None:
+        if time.monotonic() - self._last_sweep >= self.sweep_s:
+            self._last_sweep = time.monotonic()
+            try:
+                self.queue.recover_stale(self.stale_seconds)
+            except Exception:
+                logger.exception("stale recovery sweep failed")
+        # Orphan reconciliation (audit phase 11): executions whose
+        # authoritative row says queued but whose transport job is gone
+        # (Redis flush / data loss). Runs only while idle; enqueue
+        # idempotency keeps concurrent sweeps safe.
+        if time.monotonic() - self._last_orphan_sweep >= self.orphan_sweep_s:
+            self._last_orphan_sweep = time.monotonic()
+            try:
+                from app.config import get_settings as _gs
+                from app.maintenance import recover_orphaned_executions
+
+                recovered = recover_orphaned_executions(
+                    _gs().execution_queued_grace_s
+                )
+                if recovered:
+                    logger.info("orphan sweep re-enqueued %d execution(s)", recovered)
+            except Exception:
+                logger.exception("orphan reconciliation sweep failed")
+
+    def _claim_job(self, *, allow_sweeps: bool = True) -> QueueJob | None:
         try:
             job = self.queue.claim()
         except Exception:
             logger.exception("queue claim failed")
-            return False
+            return None
+        if job is None and allow_sweeps:
+            self._run_sweeps_if_due()
+        return job
 
-        if job is None:
-            if time.monotonic() - self._last_sweep >= self.sweep_s:
-                self._last_sweep = time.monotonic()
-                try:
-                    self.queue.recover_stale(self.stale_seconds)
-                except Exception:
-                    logger.exception("stale recovery sweep failed")
-            # Orphan reconciliation (audit phase 11): executions whose
-            # authoritative row says queued but whose transport job is gone
-            # (Redis flush / data loss). Runs only while idle; enqueue
-            # idempotency keeps concurrent sweeps safe.
-            if time.monotonic() - self._last_orphan_sweep >= self.orphan_sweep_s:
-                self._last_orphan_sweep = time.monotonic()
-                try:
-                    from app.config import get_settings as _gs
-                    from app.maintenance import recover_orphaned_executions
-
-                    recovered = recover_orphaned_executions(
-                        _gs().execution_queued_grace_s
-                    )
-                    if recovered:
-                        logger.info("orphan sweep re-enqueued %d execution(s)", recovered)
-                except Exception:
-                    logger.exception("orphan reconciliation sweep failed")
-            return False
-
+    async def _run_claimed_job(self, job: QueueJob) -> None:
         sink = self.event_sink
         if sink is None:
             sink = _event_sink_to_db(job.execution_id)
@@ -297,7 +301,7 @@ class QueueWorker:
         except Exception as exc:
             logger.exception("job %s crashed in the worker", job.id)
             self.queue.complete(job.id, FAILED, {"code": "WORKER_ERROR", "message": str(exc)})
-            return True
+            return
         finally:
             heartbeat.cancel()
             close_sink = getattr(sink, "close", None)
@@ -320,6 +324,14 @@ class QueueWorker:
                 job.execution_id,
             )
         self.queue.complete(job.id, DONE if status in done_statuses else FAILED)
+
+    async def consume_once(self) -> bool:
+        """Claim and run one job (or recover stale claims when idle).
+        Returns True when a job was processed."""
+        job = self._claim_job(allow_sweeps=True)
+        if job is None:
+            return False
+        await self._run_claimed_job(job)
         return True
 
     async def _heartbeat(self, job_id: str) -> None:
@@ -333,36 +345,85 @@ class QueueWorker:
                 logger.exception("heartbeat failed for %s", job_id)
             await asyncio.sleep(self.heartbeat_s)
 
-    async def run_forever(self) -> None:
-        """Main loop for a standalone worker process."""
+    async def run_forever(self, *, mark_alive: bool = True) -> None:
+        """Main loop for a standalone (or concurrent embedded) worker."""
         import os
 
         hb = _alive_marker_path()
-        hb.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            hb.write_text(str(os.getpid()))
-        except Exception:
-            pass
-        last_hb_write = time.monotonic()
-        while not self._stop.is_set():
-            had_job = False
+        if mark_alive:
+            hb.parent.mkdir(parents=True, exist_ok=True)
             try:
+                hb.write_text(str(os.getpid()))
+            except Exception:
+                pass
+        last_hb_write = time.monotonic()
+        active: set[asyncio.Task[None]] = set()
+        try:
+            while not self._stop.is_set():
                 now = time.monotonic()
-                if now - last_hb_write >= 15.0:
+                if mark_alive and now - last_hb_write >= 15.0:
                     hb.write_text(str(os.getpid()))
                     last_hb_write = now
-                had_job = await self.consume_once()
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                logger.exception("worker iteration failed")
-            if not had_job and not self._stop.is_set():
-                try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=self.poll_interval_s)
-                except asyncio.TimeoutError:
-                    pass
-        hb.unlink(missing_ok=True)
-        logger.info("worker: stopping cleanly")
+
+                if self.concurrency <= 1:
+                    had_job = False
+                    try:
+                        had_job = await self.consume_once()
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception:
+                        logger.exception("worker iteration failed")
+                    if not had_job and not self._stop.is_set():
+                        try:
+                            await asyncio.wait_for(self._stop.wait(), timeout=self.poll_interval_s)
+                        except asyncio.TimeoutError:
+                            pass
+                    continue
+
+                claimed_any = False
+                while len(active) < self.concurrency and not self._stop.is_set():
+                    job = self._claim_job(allow_sweeps=not active)
+                    if job is None:
+                        break
+                    claimed_any = True
+                    task = asyncio.create_task(self._run_claimed_job(job))
+                    active.add(task)
+                    task.add_done_callback(active.discard)
+                    await asyncio.sleep(0)
+
+                if self._stop.is_set():
+                    break
+                if active:
+                    stop_task = asyncio.create_task(self._stop.wait())
+                    wait_set: set[asyncio.Task[Any]] = set(active) | {stop_task}
+                    timeout = self.poll_interval_s if (len(active) < self.concurrency and not claimed_any) else None
+                    done, _ = await asyncio.wait(wait_set, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+                    if not stop_task.done():
+                        stop_task.cancel()
+                        with contextlib.suppress(asyncio.CancelledError):
+                            await stop_task
+                    for t in done:
+                        if t is not stop_task and not t.cancelled():
+                            exc = t.exception()
+                            if exc is not None:
+                                logger.exception("worker task failed", exc_info=exc)
+                else:
+                    try:
+                        await asyncio.wait_for(self._stop.wait(), timeout=self.poll_interval_s)
+                    except asyncio.TimeoutError:
+                        pass
+            if active:
+                await asyncio.gather(*active, return_exceptions=True)
+        except asyncio.CancelledError:
+            for t in list(active):
+                t.cancel()
+            if active:
+                await asyncio.gather(*active, return_exceptions=True)
+            raise
+        finally:
+            if mark_alive:
+                hb.unlink(missing_ok=True)
+            logger.info("worker: stopping cleanly")
 
 
 async def consume_until_idle(worker: Any) -> int:
@@ -396,22 +457,16 @@ def ensure_embedded_consumer() -> None:
 
     from app.eventbus import bus
 
-    worker = QueueWorker(event_sink=lambda ev: bus.publish(ev.get("execution_id", ""), ev))
+    settings = get_settings()
+    worker = QueueWorker(
+        event_sink=lambda ev: bus.publish(ev.get("execution_id", ""), ev),
+        concurrency=settings.worker_concurrency,
+    )
 
     async def _loop() -> None:
         global _consumer_started
         try:
-            while True:
-                try:
-                    await consume_until_idle(worker)
-                except asyncio.CancelledError:
-                    break
-                except Exception:
-                    logger.exception("embedded consumer iteration failed")
-                try:
-                    await asyncio.sleep(worker.poll_interval_s)
-                except asyncio.CancelledError:
-                    break
+            await worker.run_forever(mark_alive=False)
         finally:
             _consumer_started = False
 
@@ -531,7 +586,7 @@ def main() -> None:
     except Exception:
         logger.exception("worker: installed connector packs could not be loaded")
 
-    worker = QueueWorker()
+    worker = QueueWorker(concurrency=settings.worker_concurrency)
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)

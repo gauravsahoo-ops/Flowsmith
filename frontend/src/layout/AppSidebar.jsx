@@ -141,8 +141,8 @@ function NavIcon({ name, size = 18 }) {
   }
 }
 
-const ADMIN_OR_SUPER = ['admin', 'superadmin']
-const ALL_ROLES = ['admin', 'superadmin', 'staff']
+const BUILDER_ROLES = ['admin', 'superadmin', 'member']
+const ALL_ROLES = ['admin', 'superadmin', 'member', 'staff']
 
 const NAV = [
   {
@@ -151,25 +151,25 @@ const NAV = [
       { id: 'overview', label: 'Overview', path: '/overview', desc: 'Dashboard', roles: ALL_ROLES },
       { id: 'workflows', label: 'Workflows', path: '/workflows', desc: 'Your workflows', roles: ALL_ROLES },
       { id: 'integrations', label: 'Integrations', path: '/integrations', desc: 'Marketplace', roles: ALL_ROLES },
-      { id: 'shared', label: 'Shared with you', path: '/shared', desc: 'Shared workflows', roles: ADMIN_OR_SUPER },
+      { id: 'shared', label: 'Shared with you', path: '/shared', desc: 'Shared workflows', roles: BUILDER_ROLES },
     ],
   },
   {
     section: 'Workspace',
     items: [
-      { id: 'credentials', label: 'Credentials', path: '/credentials', desc: 'Connections', roles: ADMIN_OR_SUPER },
-      { id: 'executions', label: 'Executions', path: '/executions', desc: 'Run history', roles: ADMIN_OR_SUPER },
-      { id: 'variables', label: 'Variables', path: '/variables', desc: 'Environment', roles: ADMIN_OR_SUPER },
-      { id: 'data-tables', label: 'Data Tables', path: '/data-tables', desc: 'Structured data', roles: ADMIN_OR_SUPER },
-      { id: 'knowledge', label: 'Knowledge', path: '/knowledge', desc: 'RAG collections', roles: ADMIN_OR_SUPER },
+      { id: 'credentials', label: 'Credentials', path: '/credentials', desc: 'Connections', roles: BUILDER_ROLES },
+      { id: 'executions', label: 'Executions', path: '/executions', desc: 'Run history', roles: BUILDER_ROLES },
+      { id: 'variables', label: 'Variables', path: '/variables', desc: 'Environment', roles: BUILDER_ROLES },
+      { id: 'data-tables', label: 'Data Tables', path: '/data-tables', desc: 'Structured data', roles: BUILDER_ROLES },
+      { id: 'knowledge', label: 'Knowledge', path: '/knowledge', desc: 'RAG collections', roles: BUILDER_ROLES },
     ],
   },
   {
     section: 'Automate & AI',
     items: [
-      { id: 'ai', label: 'AI Studio', path: '/ai', desc: 'Generative workflows', roles: ADMIN_OR_SUPER },
-      { id: 'approvals', label: 'Approvals', path: '/approvals', desc: 'Awaiting decision', roles: ADMIN_OR_SUPER },
-      { id: 'templates', label: 'Templates', path: '/templates', desc: 'Gallery', roles: ADMIN_OR_SUPER },
+      { id: 'ai', label: 'AI Studio', path: '/ai', desc: 'Generative workflows', roles: BUILDER_ROLES },
+      { id: 'approvals', label: 'Approvals', path: '/approvals', desc: 'Awaiting decision', roles: BUILDER_ROLES },
+      { id: 'templates', label: 'Templates', path: '/templates', desc: 'Gallery', roles: BUILDER_ROLES },
     ],
   },
   {
@@ -177,9 +177,9 @@ const NAV = [
     items: [
       { id: 'staff', label: 'Staff', path: '/staff', desc: 'Tenant users', roles: ['admin'] },
       { id: 'tenants', label: 'Tenants', path: '/tenants', desc: 'All customers', roles: ['superadmin'] },
-      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: ADMIN_OR_SUPER },
-      { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: ADMIN_OR_SUPER },
-      { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: ADMIN_OR_SUPER },
+      { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: BUILDER_ROLES },
+      { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: BUILDER_ROLES },
+      { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: BUILDER_ROLES },
     ],
   },
 ]
@@ -224,7 +224,7 @@ export default function AppSidebar({ collapsed, onToggle, isMobile, mobileOpen, 
     return () => window.removeEventListener('flowsmith_user_updated', onUserUpdate)
   }, [])
 
-  const role = user.role === 'member' ? 'staff' : (user.role || 'staff')
+  const role = user?.role || 'member'
   const visibleNav = NAV
     .map((group) => ({
       ...group,

@@ -501,13 +501,13 @@ class PostgresStreamTriggerAdapter(StreamTriggerAdapter):
         dsn = _require_pg_dsn(credentials)
         channel = _pg_channel(config)
         try:
-            import psycopg
+            from psycopg import sql
         except ImportError as exc:  # pragma: no cover - packaging guard
             raise _dependency_error(self, "psycopg") from exc
         try:
             connection = await self._connector(dsn)
             await connection.execute(
-                psycopg.sql.SQL("LISTEN {}").format(psycopg.sql.Identifier(channel))
+                sql.SQL("LISTEN {}").format(sql.Identifier(channel))
             )
         except ConnectorError:
             raise
@@ -521,7 +521,9 @@ class PostgresStreamTriggerAdapter(StreamTriggerAdapter):
     async def receive(self, timeout: float = 30.0) -> StreamTriggerEvent | None:
         self._require_connected()
         timeout = _validate_timeout(timeout)
-        generator = self._connection.notifies(timeout=timeout)
+        connection = self._connection
+        assert connection is not None
+        generator = connection.notifies(timeout=timeout)
         try:
             notify = await asyncio.wait_for(
                 anext(generator),
@@ -736,10 +738,12 @@ class RedisStreamTriggerAdapter(StreamTriggerAdapter):
     async def receive(self, timeout: float = 30.0) -> StreamTriggerEvent | None:
         self._require_connected()
         timeout = _validate_timeout(timeout)
+        pubsub = self._pubsub
+        assert pubsub is not None
         try:
             message = await asyncio.wait_for(
                 _maybe_await(
-                    self._pubsub.get_message(
+                    pubsub.get_message(
                         ignore_subscribe_messages=True,
                         timeout=timeout,
                     )
@@ -1370,8 +1374,10 @@ class MqttStreamTriggerAdapter(StreamTriggerAdapter):
     async def receive(self, timeout: float = 30.0) -> StreamTriggerEvent | None:
         self._require_connected()
         timeout = _validate_timeout(timeout)
+        messages = self._messages
+        assert messages is not None
         try:
-            message = await asyncio.wait_for(anext(self._messages), timeout=timeout)
+            message = await asyncio.wait_for(anext(messages), timeout=timeout)
         except asyncio.TimeoutError:
             return None
         except StopAsyncIteration as exc:
@@ -1667,10 +1673,12 @@ class KafkaStreamTriggerAdapter(StreamTriggerAdapter):
     async def receive(self, timeout: float = 30.0) -> StreamTriggerEvent | None:
         self._require_connected()
         timeout = _validate_timeout(timeout)
+        consumer = self._consumer
+        assert consumer is not None
         try:
             batches = await asyncio.wait_for(
                 _maybe_await(
-                    self._consumer.getmany(
+                    consumer.getmany(
                         timeout_ms=int(timeout * 1000),
                         max_records=1,
                     )
@@ -1748,9 +1756,11 @@ class KafkaStreamTriggerAdapter(StreamTriggerAdapter):
         topic = str(_record_get(record, "topic", event.stream))
         partition = int(_record_get(record, "partition", 0) or 0)
         offset = int(_record_get(record, "offset", 0) or 0)
+        consumer = self._consumer
+        assert consumer is not None
         try:
             await _maybe_await(
-                self._consumer.commit(
+                consumer.commit(
                     {
                         TopicPartition(topic, partition): OffsetAndMetadata(
                             offset + 1,

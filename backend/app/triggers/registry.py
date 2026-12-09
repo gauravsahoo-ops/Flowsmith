@@ -365,12 +365,24 @@ def sync_webhooks(db: Session) -> None:
                         tr = TriggerRule.model_validate(r)
                         normalized.append(tr)
                     except Exception:
-                        # Fallback: treat as cron
+                        # Fallback: treat legacy dict rule as cron, but never crash sync on corrupt input
+                        if not isinstance(r, dict):
+                            continue
                         val = r.get("value")
                         cron_str = str(r.get("cron") or (f"*/{val} * * * *" if val else "*/5 * * * *"))
                         tz_str = str(r.get("timezone") or "UTC")
                         rule_id_str = str(r.get("id") or f"rule{idx}")
-                        normalized.append(TriggerRule(id=rule_id_str, interval="cron", cron=cron_str, timezone=tz_str))
+                        try:
+                            normalized.append(
+                                TriggerRule(id=rule_id_str, interval="cron", cron=cron_str, timezone=tz_str)
+                            )
+                        except Exception as exc:
+                            logging.getLogger("triggers").warning(
+                                "Skipping invalid schedule trigger rule on workflow %s rule=%r: %s",
+                                rec.id,
+                                r,
+                                exc,
+                            )
                 for rule in normalized:
                     cron = rule.to_cron()
                     timezone = rule.timezone

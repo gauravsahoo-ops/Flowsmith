@@ -384,13 +384,14 @@ def list_tables(
             .order_by(DataTableColumn.table_id, DataTableColumn.position)
         ).all():
             columns_by_table.setdefault(col.table_id, []).append(col)
-        counts_by_table = dict(
-            db.execute(
+        counts_by_table = {
+            str(tid): int(cnt)
+            for tid, cnt in db.execute(
                 select(DataTableRow.table_id, func.count(DataTableRow.id))
                 .where(DataTableRow.table_id.in_(ids))
                 .group_by(DataTableRow.table_id)
             ).all()
-        )
+        }
     data = [
         _table_to_dict(
             tbl,

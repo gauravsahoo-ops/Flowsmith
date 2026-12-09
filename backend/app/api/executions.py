@@ -1116,6 +1116,42 @@ def get_execution_items(
     )
 
 
+def _has_truncation_marker(value: Any, _depth: int = 0) -> bool:
+    """Return True when a payload contains preview/_cap truncation markers."""
+    if _depth > 25:
+        return False
+    if isinstance(value, str):
+        return (
+            (value.startswith("[") and value.endswith(" more items truncated]"))
+            or value.startswith("[truncated] (")
+        )
+    if isinstance(value, dict):
+        if value.get("_truncated") is True or "[truncated]" in value:
+            return True
+        return any(_has_truncation_marker(v, _depth + 1) for v in value.values())
+    if isinstance(value, list):
+        return any(_has_truncation_marker(v, _depth + 1) for v in value)
+    return False
+
+
+def _reconstruct_untruncated_step_output(step_payloads: list[Any]) -> Any | None:
+    """Recover untruncated node output from step records/events when complete."""
+    valid = [p for p in step_payloads if p is not None]
+    if not valid or any(_has_truncation_marker(p) for p in valid):
+        return None
+    if len(valid) == 1:
+        return valid[0]
+    merged_main: list[Any] = []
+    for entry in valid:
+        if isinstance(entry, dict) and isinstance(entry.get("main"), list):
+            merged_main.extend(entry["main"])
+        elif isinstance(entry, list):
+            merged_main.extend(entry)
+        else:
+            merged_main.append(entry)
+    return {"main": merged_main}
+
+
 @router.get("/api/executions/{execution_id}/nodes/{node_id}/output")
 def get_execution_node_output(
     execution_id: str,
@@ -1133,12 +1169,91 @@ def get_execution_node_output(
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     outputs = (rec.results or {}).get("outputs", {}) if isinstance(rec.results, dict) else {}
-    if node_id not in outputs:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
-    return ok({
-        "node_id": node_id,
-        "output": redact_sensitive(outputs[node_id]),
-    })
+    if node_id in outputs:
+        return ok({
+            "node_id": node_id,
+            "output": redact_sensitive(outputs[node_id]),
+        })
+
+    try:
+        import json
+
+        from app.objectstore.factory import get_object_store
+        from app.orchestration.checkpoint import node_output_object_key
+
+        raw_bytes = get_object_store().get(node_output_object_key(execution_id, node_id))
+        cached_output = json.loads(raw_bytes.decode("utf-8"))
+        return ok({
+            "node_id": node_id,
+            "output": redact_sensitive(cached_output),
+        })
+    except FileNotFoundError:
+        pass
+    except Exception:
+        logger.warning(
+            "failed to read ObjectStore node output for execution=%s node=%s",
+            execution_id,
+            node_id,
+            exc_info=True,
+        )
+
+    step_rows = db.scalars(
+        select(ExecutionStep.outputs)
+        .where(
+            ExecutionStep.execution_id == execution_id,
+            ExecutionStep.node_id == node_id,
+            ExecutionStep.outputs.is_not(None),
+        )
+        .order_by(ExecutionStep.sequence_number.asc())
+    ).all()
+    recovered = _reconstruct_untruncated_step_output(list(step_rows))
+    if recovered is not None:
+        return ok({
+            "node_id": node_id,
+            "output": redact_sensitive(recovered),
+        })
+
+    from app.eventbus import bus
+    from app.models import ExecutionEvent
+
+    event_rows = db.scalars(
+        select(ExecutionEvent)
+        .where(
+            ExecutionEvent.execution_id == execution_id,
+            ExecutionEvent.node_id == node_id,
+            ExecutionEvent.event.in_(("node.step", "node.completed")),
+        )
+        .order_by(ExecutionEvent.seq.asc())
+    ).all()
+    event_outputs: list[Any] = []
+    saw_node_event = bool(event_rows)
+    for row in event_rows:
+        if row.event == "node.step" and isinstance(row.payload, dict) and row.payload.get("outputs") is not None:
+            event_outputs.append(row.payload["outputs"])
+    if not saw_node_event:
+        for ev in bus.drain(execution_id, 0):
+            if ev.get("node_id") != node_id:
+                continue
+            ev_name = ev.get("event")
+            if ev_name in ("node.step", "node.completed"):
+                saw_node_event = True
+            step = ev.get("step")
+            if ev_name == "node.step" and isinstance(step, dict) and step.get("outputs") is not None:
+                event_outputs.append(step["outputs"])
+
+    recovered_from_events = _reconstruct_untruncated_step_output(event_outputs)
+    if recovered_from_events is not None:
+        return ok({
+            "node_id": node_id,
+            "output": redact_sensitive(recovered_from_events),
+        })
+
+    if saw_node_event and rec.status in ("queued", "running", "cancelling"):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "Full node output is not available yet while execution is still running.",
+        )
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
 
 
 @router.get("/api/executions/{execution_id}/trace")
@@ -1342,18 +1457,22 @@ def get_execution_transaction(
                 ApiRequestTelemetry.created_at.asc(),
             )
         ).all():
+            if not req.node_id:
+                continue
             bucket = request_rows_by_node.setdefault(req.node_id, [])
             if len(bucket) < 10:
                 bucket.append(req)
 
+    safe_inputs = result_inputs if isinstance(result_inputs, dict) else {}
+    safe_outputs = result_outputs if isinstance(result_outputs, dict) else {}
     for node_id in recent_node_ids:
         entry = grouped[node_id]
         node_snapshot = nodes.get(node_id) or {}
         request_rows = request_rows_by_node.get(node_id, [])
         entry["request_count"] = request_counts.get(node_id, 0)
         entry["parameters"] = safe(node_snapshot.get("parameters")) if can_edit else None
-        entry["inputs"] = safe(result_inputs.get(node_id)) if can_edit else None
-        entry["outputs"] = safe(result_outputs.get(node_id)) if can_edit else None
+        entry["inputs"] = safe(safe_inputs.get(node_id)) if can_edit else None
+        entry["outputs"] = safe(safe_outputs.get(node_id)) if can_edit else None
         entry["requests"] = [
             {
                 "id": req.id,

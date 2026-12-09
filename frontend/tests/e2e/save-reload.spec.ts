@@ -48,7 +48,9 @@ test('save button persists the workflow across a browser refresh', async ({ page
   await page.evaluate(() => {
     const store = window.__wfStore.getState();
     store.setName('Saved on Refresh');
-    store.addNode('manual_trigger', { x: 100, y: 100 });
+    if (!store.nodes.some((n) => n.data?.node?.type === 'manual_trigger')) {
+      store.addNode('manual_trigger', { x: 100, y: 100 });
+    }
     store.addNode('set_data', { x: 300, y: 100 });
   });
 

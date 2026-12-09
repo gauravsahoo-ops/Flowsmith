@@ -169,3 +169,63 @@ def test_create_salesforce_credential_roundtrip(client):
     plaintext = decrypt_text(rec.data)
     assert '"client_secret": "secret"' in plaintext
     db.close()
+
+
+def test_list_surfaces_expired_access_token_state(client):
+    """Expired OAuth tokens must surface EXPIRING_SOON (with refresh_token) or expired=True (without refresh)."""
+    import json
+    import time
+
+    from app.security.crypto import encrypt_text
+
+    headers = _setup(client)
+    sf_seed = {
+        "instance_url": "https://login.salesforce.com",
+        "client_id": "cid",
+        "client_secret": "secret",
+        "username": "u@example.com",
+        "password": "pw",
+    }
+    with_refresh = _create(
+        client,
+        headers,
+        name="Salesforce With Refresh",
+        type_="salesforce",
+        data=sf_seed,
+    )
+    without_refresh = _create(
+        client,
+        headers,
+        name="Salesforce No Refresh",
+        type_="salesforce",
+        data=sf_seed,
+    )
+
+    # Also ensure raw expires_at timestamp is persisted encrypted for _auth_metadata
+    db = get_session()
+    try:
+        for cid, has_ref in ((with_refresh["id"], True), (without_refresh["id"], False)):
+            rec = db.get(Credential, cid)
+            assert rec is not None
+            payload = {
+                "oauth": True,
+                "access_token": "old_access",
+                "expires_at": time.time() - 3600,
+            }
+            if has_ref:
+                payload["refresh_token"] = "valid_refresh"
+            rec.data = encrypt_text(json.dumps(payload))
+        db.commit()
+    finally:
+        db.close()
+
+    listed = {item["id"]: item for item in client.get("/api/credentials", headers=headers).json()["data"]}
+    ref_meta = listed[with_refresh["id"]]
+    assert ref_meta["token_expired"] is True
+    assert ref_meta["reauth_required"] is False
+    assert ref_meta["state"] == "EXPIRING_SOON"
+
+    no_ref_meta = listed[without_refresh["id"]]
+    assert no_ref_meta["token_expired"] is True
+    assert no_ref_meta["reauth_required"] is True
+    assert no_ref_meta["expired"] is True

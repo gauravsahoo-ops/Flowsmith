@@ -42,7 +42,7 @@ from datetime import UTC, datetime, timedelta
 from email import message_from_bytes
 from email import policy as email_policy
 from email.utils import parsedate_to_datetime
-from typing import Any, Mapping
+from typing import Any, Mapping, cast
 from urllib.parse import quote, urlencode, urlparse
 
 import httpx
@@ -1601,7 +1601,7 @@ def _fetch_imap_sync(
         if reset:
             last_uid = 0
 
-        status, data = client.uid("SEARCH", None, criteria)
+        status, data = client.uid("SEARCH", cast(str, None), criteria)
         if status != "OK":
             raise PollingError(
                 ConnectorErrorCode.UNAVAILABLE,

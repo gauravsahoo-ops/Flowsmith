@@ -72,3 +72,19 @@ def test_generated_and_trigger_operation_labels_are_readable_and_unique():
     assert registry.get_definition("databricks_trigger").operations["execute"].display_name == "Execute"
     assert registry.get_definition("frankfurter").operations["get_start_date"].display_name == "Get rates for a start date"
     assert registry.get_definition("httpbin").operations["get_json"].display_name == "JSON"
+
+
+def test_inventory_json_categories_are_normalized():
+    import json
+    from pathlib import Path
+
+    inventory_path = Path(__file__).resolve().parents[1] / "app" / "connectors" / "inventory.json"
+    entries = json.loads(inventory_path.read_text(encoding="utf-8"))
+    dirty = []
+    for entry in entries:
+        cat = entry.get("category")
+        if not cat:
+            continue
+        if cat != cat.strip() or cat[0].islower():
+            dirty.append((entry.get("key"), cat))
+    assert dirty == [], f"Unnormalized inventory categories found: {dirty[:10]}"

@@ -374,39 +374,39 @@ export const useExecutionStore = create((set, get) => ({
     get().close()
     const seq = (get()._connectSeq || 0) + 1
     set({ _connectSeq: seq, executionId: id })
-    ;(async () => {
-      const ticket = await fetchWsTicket()
-      if (get()._connectSeq !== seq) return // superseded by close()/newer connect
-      if (!ticket) {
-        // No WS ticket available — degrade to HTTP polling rather than
-        // putting a token in the URL.
-        get().schedulePoll(id)
-        return
-      }
-      let socket
-      try {
-        socket = new WebSocket(wsUrl(id, ticket))
-      } catch {
-        get().schedulePoll(id)
-        return
-      }
-      socket.onmessage = (msg) => get().onEvent(id, msg)
-      socket.onerror = () => get().fallback(id)
-      socket.onclose = (e) => {
-        if (get().running || (e.code !== 1000 && e.code !== 1005)) {
-          get().fallback(id)
+      ; (async () => {
+        const ticket = await fetchWsTicket()
+        if (get()._connectSeq !== seq) return // superseded by close()/newer connect
+        if (!ticket) {
+          // No WS ticket available — degrade to HTTP polling rather than
+          // putting a token in the URL.
+          get().schedulePoll(id)
+          return
         }
-      }
-      if (get()._connectSeq !== seq) {
+        let socket
         try {
-          socket.close()
+          socket = new WebSocket(wsUrl(id, ticket))
         } catch {
-          /* noop */
+          get().schedulePoll(id)
+          return
         }
-        return
-      }
-      set({ socket })
-    })()
+        socket.onmessage = (msg) => get().onEvent(id, msg)
+        socket.onerror = () => get().fallback(id)
+        socket.onclose = (e) => {
+          if (get().running || (e.code !== 1000 && e.code !== 1005)) {
+            get().fallback(id)
+          }
+        }
+        if (get()._connectSeq !== seq) {
+          try {
+            socket.close()
+          } catch {
+            /* noop */
+          }
+          return
+        }
+        set({ socket })
+      })()
   },
 
   fallback(id) {
@@ -441,11 +441,25 @@ export const useExecutionStore = create((set, get) => ({
       if (useUiStore.getState().soundEffects) {
         playChime(ev.status === 'success' ? 'success' : 'error')
       }
-      // Delay loadTrace to allow DB commit to finish after the execution
-      // completes. Large node results can take several seconds to persist.
-      setTimeout(() => {
-        if (get().executionId === id && get()._loadSeq === seq) get().loadTrace(id, 30, seq)
-      }, 1000)
+      // Fetch authoritative trace immediately once terminal commit has landed.
+      if (get().executionId === id && get()._loadSeq === seq) get().loadTrace(id, 30, seq)
+      return
+    }
+    if (ev.event === 'node.progress' && ev.node_id) {
+      const processed = Number(ev.processed || 0)
+      const total = Number(ev.total || 0)
+      const currentPreview = get().runPreview[ev.node_id] || {}
+      const progressNote = total > 0 ? `Processing ${processed}/${total} items...` : (ev.note || currentPreview.note || null)
+      set({
+        runPreview: {
+          ...get().runPreview,
+          [ev.node_id]: {
+            ...currentPreview,
+            status: 'running',
+            note: progressNote,
+          },
+        },
+      })
       return
     }
     // Live step stream: append the full step payload as soon as the engine
@@ -510,7 +524,7 @@ export const useExecutionStore = create((set, get) => ({
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
         if (retries > 0) {
-          await new Promise((r) => setTimeout(r, 500))
+          await new Promise((r) => setTimeout(r, 150))
           return get().loadTrace(id, retries - 1, seq)
         }
         set({ traceLoading: false })
@@ -522,7 +536,7 @@ export const useExecutionStore = create((set, get) => ({
       if (!hasTrace && (get().trace || []).length > 0) return
       const isTerminal = data.status === 'success' || data.status === 'failed' || data.status === 'cancelled' || data.status === 'timeout'
       if (!hasTrace && isTerminal && retries > 0) {
-        await new Promise((r) => setTimeout(r, 750))
+        await new Promise((r) => setTimeout(r, 200))
         return get().loadTrace(id, retries - 1, seq)
       }
       set({
@@ -571,22 +585,39 @@ export const useExecutionStore = create((set, get) => ({
     const seq = expectedSeq ?? get()._loadSeq
     if (get().executionId !== id || get()._loadSeq !== seq) return
     try {
-      // Status-only poll: the full detail endpoint carries the complete
-      // results/trace payload (tens of MB for large loops) and must not be
-      // fetched every 500 ms. loadTrace() fetches it once at terminal.
-      const data = await api.getExecutionStatus(id)
+      const data = await api.getExecution(id)
       if (get().executionId !== id || get()._loadSeq !== seq) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
         return
       }
       const live = data.status === 'running' || data.status === 'cancelling' || data.status === 'queued'
+      const existingTrace = get().trace || []
+      const nextTrace = (Array.isArray(data.trace) && data.trace.length > 0)
+        ? data.trace
+        : (live ? existingTrace : (data.trace || []))
+      const existingStatuses = get().nodeStatuses || {}
+      const incomingStatuses = data.node_statuses || {}
+      const nextStatuses = (live && Object.keys(incomingStatuses).length === 0)
+        ? existingStatuses
+        : (live ? { ...existingStatuses, ...incomingStatuses } : incomingStatuses)
+      const nextPreview = nextTrace.length > 0
+        ? deriveRunPreview(nextTrace)
+        : (live ? get().runPreview : {})
+
       set({
+        workflowId: data.workflow_id || get().workflowId || null,
         status: data.status,
+        nodeStatuses: nextStatuses,
+        trace: nextTrace,
+        runPreview: nextPreview,
+        startedAt: data.started_at,
         finishedAt: data.finished_at,
-        error: data.error_summary
-          ? { code: 'EXECUTION_FAILED', message: data.error_summary }
-          : null,
+        version: data.workflow_version,
+        error: data.error,
+        pauseState: data.pause_state || null,
+        approval: data.results?.approval || null,
+        results: data.results || null,
         running: live,
         _pollRetryCount: 0,
       })
@@ -599,7 +630,8 @@ export const useExecutionStore = create((set, get) => ({
           playChime(data.status === 'success' ? 'success' : 'error')
         }
         // The terminal row may have been read before the final commit
-        // landed; loadTrace retries like the WS path, then stops.
+        // landed (trace/node_statuses empty for one tick). loadTrace
+        // retries exactly like the WS path, then stops.
         get().loadTrace(id, 30, seq)
       }
     } catch (err) {

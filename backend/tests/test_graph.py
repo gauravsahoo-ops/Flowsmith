@@ -210,3 +210,70 @@ def test_loop_back_edge_is_visual_only():
     assert "save" not in graph["split"].input_node_ids
     assert "split" not in graph["save"].output_node_ids
     assert graph["save"].back_edges == ["split"]
+
+
+def test_switch_dynamic_fallback_and_renamed_handles_validated():
+    """Switch nodes support fallback, custom output_name, >3 rules, and expression outputs."""
+    wf = make_workflow(
+        [
+            make_node(
+                "sw",
+                "switch",
+                parameters={
+                    "mode": "rules",
+                    "rules": [
+                        {"id": "r0", "rename_output": True, "output_name": "vip_tier"},
+                        {"id": "r1"},
+                        {"id": "r2"},
+                        {"id": "r3"},
+                    ],
+                    "options": {"fallbackOutput": True},
+                },
+            ),
+            make_node("vip_out", "noop"),
+            make_node("r3_out", "noop"),
+            make_node("fb_out", "noop"),
+        ],
+        [
+            conn("sw", "vip_out", source_handle="vip_tier"),
+            conn("sw", "r3_out", source_handle="route_3"),
+            conn("sw", "fb_out", source_handle="fallback"),
+        ],
+    )
+    validate_graph(wf)
+
+    # Expression mode with 5 outputs must accept route_4
+    wf_expr = make_workflow(
+        [
+            make_node("sw", "switch", parameters={"mode": "expression", "expression": "{{ $json.idx }}", "number_outputs": 5}),
+            make_node("out4", "noop"),
+        ],
+        [conn("sw", "out4", source_handle="route_4")],
+    )
+    validate_graph(wf_expr)
+
+    # Unconfigured handle must still be rejected
+    wf_bad = make_workflow(
+        [make_node("sw", "switch"), make_node("out", "noop")],
+        [conn("sw", "out", source_handle="missing_branch")],
+    )
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_graph(wf_bad)
+    assert exc.value.issues[0]["code"] == "INVALID_OUTPUT_HANDLE"
+
+
+def test_router_dynamic_route_handles_validated():
+    """Router nodes accept route_0..route_{N-1} matching configured routes and reject out-of-range."""
+    wf_ok = make_workflow(
+        [make_node("r", "router", parameters={"routes": ["a", "b", "c", "d"]}), make_node("out3", "noop")],
+        [conn("r", "out3", source_handle="route_3")],
+    )
+    validate_graph(wf_ok)
+
+    wf_bad = make_workflow(
+        [make_node("r", "router", parameters={"routes": ["a", "b"]}), make_node("out4", "noop")],
+        [conn("r", "out4", source_handle="route_4")],
+    )
+    with pytest.raises(WorkflowValidationError) as exc:
+        validate_graph(wf_bad)
+    assert exc.value.issues[0]["code"] == "INVALID_OUTPUT_HANDLE"

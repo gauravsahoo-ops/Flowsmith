@@ -24,7 +24,7 @@ async function setupUser(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token);
   await page.reload();
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForLoadState('networkidle').catch(() => { });
   try {
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 5000 });
   } catch {
@@ -43,7 +43,7 @@ async function setupUser(page: import('@playwright/test').Page) {
     }
     if (wfId) {
       await page.goto(`/workflows/${wfId}`);
-      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForLoadState('networkidle').catch(() => { });
     }
     await page.waitForSelector('.canvas', { state: 'attached', timeout: 30000 });
   }
@@ -73,25 +73,28 @@ test('connector nodes: add + click + run do not crash', async ({ page }) => {
   await setupUser(page);
 
   const nodeIds: string[] = [];
-  for (const type of CONNECTORS) {
-    const nodeId = await page.evaluate((t) => {
+  for (let idx = 0; idx < CONNECTORS.length; idx++) {
+    const type = CONNECTORS[idx];
+    const nodeId = await page.evaluate(({ t, i }) => {
       const store = window.__wfStore.getState();
       const trigger = store.nodes.find((n) => n.data?.node?.type === 'manual_trigger');
       const baseX = trigger?.position?.x ?? 0;
       const baseY = trigger?.position?.y ?? 0;
-      const id = store.addNode(t, { x: baseX + 250, y: baseY + 50 });
+      const id = store.addNode(t, { x: baseX + 240 + (i % 4) * 210, y: baseY + Math.floor(i / 4) * 110 });
       return id;
-    }, type);
+    }, { t: type, i: idx });
 
     expect(nodeId, `${type} node was added to store`).toBeTruthy();
     nodeIds.push(nodeId!);
 
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(200);
 
     const domCount = await page.evaluate(() => document.querySelectorAll('.rf-node').length);
     console.log(`[${type}] storeNodeId=${nodeId} domNodes=${domCount}`);
 
-    await page.locator('.rf-node').last().click();
+    await page.locator(`.react-flow__node[data-id="${nodeId}"] .rf-node`).click({ force: true });
     await page.waitForTimeout(150);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(100);
@@ -131,22 +134,25 @@ test('productivity, devops, database, and logic nodes: add + click do not crash'
 
   await setupUser(page);
 
-  for (const type of SECONDARY_CONNECTORS) {
-    const nodeId = await page.evaluate((t) => {
+  for (let idx = 0; idx < SECONDARY_CONNECTORS.length; idx++) {
+    const type = SECONDARY_CONNECTORS[idx];
+    const nodeId = await page.evaluate(({ t, i }) => {
       const store = window.__wfStore.getState();
       const trigger = store.nodes.find((n) => n.data?.node?.type === 'manual_trigger');
       const baseX = trigger?.position?.x ?? 0;
       const baseY = trigger?.position?.y ?? 0;
-      return store.addNode(t, { x: baseX + 250, y: baseY + 50 });
-    }, type);
+      return store.addNode(t, { x: baseX + 240 + (i % 4) * 210, y: baseY + Math.floor(i / 4) * 110 });
+    }, { t: type, i: idx });
 
     expect(nodeId, `${type} node was added to store`).toBeTruthy();
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(80);
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(180);
 
     const domCount = await page.evaluate(() => document.querySelectorAll('.rf-node').length);
     console.log(`[${type}] storeNodeId=${nodeId} domNodes=${domCount}`);
 
-    await page.locator('.rf-node').last().click();
+    await page.locator(`.react-flow__node[data-id="${nodeId}"] .rf-node`).click({ force: true });
     await page.waitForTimeout(100);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(50);

@@ -8,7 +8,7 @@ definitions and the batch builder used by the connector registry.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from app.connectors import (
     ConnectorDefinitionV1,
@@ -78,7 +78,7 @@ UNSUPPORTED_BATCH33_OPERATIONS: dict[str, dict[str, str]] = {
 
 VENDOR_SPECS: dict[str, FirebaseConnectorSpec] = dict(FIREBASE_SPECS)
 
-_CONNECTOR_CLASSES: dict[str, type[FirebaseConnectorBase]] = {
+_CONNECTOR_CLASSES: dict[str, Callable[[], FirebaseConnectorBase]] = {
     FIRESTORE_SPEC.key: FirestoreConnector,
     REALTIME_DATABASE_SPEC.key: RealtimeDatabaseConnector,
 }

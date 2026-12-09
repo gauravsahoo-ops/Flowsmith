@@ -89,7 +89,66 @@ function NodeCredentialBlock({ node, credTypes, credentials, onChange }) {
   )
 }
 
-export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
+export function NodeExecutionSettings({ node, meta, setSetting }) {
+  const retries = Number(node.settings?.retry_max_attempts ?? 0)
+  const idem = meta?.idempotency ? String(meta.idempotency).replace(/-/g, '_') : ''
+  return (
+    <>
+      <CollapsibleSection title="Execution" defaultOpen={true}>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={Boolean(node.settings?.continue_on_error)}
+            onChange={(e) => setSetting('continue_on_error', e.target.checked)}
+          />
+          Continue on error
+        </label>
+        <label>
+          Timeout (seconds)
+          <input
+            type="number"
+            min={0}
+            value={node.settings?.timeout_seconds ?? 0}
+            onChange={(e) => setSetting('timeout_seconds', Number(e.target.value))}
+          />
+        </label>
+        <label>
+          Retries (extra attempts after a transient failure)
+          <input
+            type="number"
+            min={0}
+            max={10}
+            value={node.settings?.retry_max_attempts ?? 0}
+            onChange={(e) => setSetting('retry_max_attempts', Number(e.target.value) || 0)}
+          />
+        </label>
+        <label>
+          Retry backoff (seconds, doubles each attempt)
+          <input
+            type="number"
+            min={0}
+            value={node.settings?.retry_backoff_seconds ?? 2}
+            onChange={(e) => setSetting('retry_backoff_seconds', Number(e.target.value) || 0)}
+          />
+        </label>
+        {retries > 0 && idem && (
+          <p className={`hint ${idem === 'idempotent' ? '' : 'retry-risky'}`}>
+            {idem === 'idempotent' &&
+              'Retries are safe: this node is idempotent. Only transient errors (network, timeouts) retry — never invalid params or credentials.'}
+            {idem === 'conditionally_idempotent' &&
+              'Retries only duplicate side effects for non-read-only runs (POST/PATCH, INSERT/UPDATE/DELETE).'}
+            {idem === 'non_idempotent' &&
+              'This node is not idempotent — retries may duplicate side effects (emails sent, model calls billed, rows written).'}
+          </p>
+        )}
+      </CollapsibleSection>
+      <p className="hint">Only settings mapped to the execution engine are persisted.</p>
+    </>
+  )
+}
+
+export function NodeEditorModalDialog({ onClosed }) {
+  const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
   const activeTab = useUiStore((s) => s.nodeEditorTab)
   const setNodeEditorTab = useUiStore((s) => s.setNodeEditorTab)
   const close = useUiStore((s) => s.closeNodeEditor)
@@ -152,7 +211,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
       .then((data) => {
         if (active && data) setFullMetaState({ type: node.type, data })
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => { active = false }
   }, [node?.type, needsFullMeta])
   const fullMeta = fullMetaState.type === node?.type ? fullMetaState.data : null
@@ -273,7 +332,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
         if (!alive) return
         setMapping(data.fields || [])
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => { alive = false }
   }, [workflow?.id, selectedId, nodeEditorOpen])
 
@@ -659,7 +718,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
               {executing ? (
                 '…'
               ) : (
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
               )}
               <span>Previous</span>
             </Button>
@@ -673,12 +732,12 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
               {executing ? (
                 '…'
               ) : (
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
               )}
               <span>Execute Step</span>
             </Button>
             <Button variant="ghost" className="nem-close" onClick={handleClose} title="Close (Esc)" aria-label="Close" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
             </Button>
           </div>
         </header>
@@ -743,7 +802,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                 onClick={() => setShowAutoRepair(true)}
                 title="Diagnose root cause with Flowsmith AI"
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
                 <span>Flowsmith AI Self-Healing Diagnostic</span>
               </button>
               <button
@@ -753,7 +812,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                 title="Open Output tab to see response body, headers, and trace"
               >
                 <span>View Output</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
               </button>
               <button
                 type="button"
@@ -765,7 +824,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                 title="Dismiss error notice"
                 aria-label="Dismiss error notice"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
               </button>
             </div>
           </div>
@@ -813,7 +872,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
         {status === 'success' && preview?.outputCount === 0 && (
           <div className="nem-stop-notice nem-stop-zero">
             <span className="nem-stop-icon" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="14" height="14" x="5" y="5" rx="2" /></svg>
             </span>
             <div className="nem-stop-content">
               <strong>Workflow Stopped Here: 0 Output Items</strong>
@@ -889,36 +948,36 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                   )}
 
                   <Suspense fallback={<div className="panel-loading" style={{ padding: '24px', textAlign: 'center', opacity: 0.7 }}><p className="hint">Loading editor…</p></div>}>
-                  {(() => {
-                    const Editor = EditorComponent
-                    if (!Editor) {
-                      return (
-                        <div className="nem-empty">
-                          <p className="hint">Loading editor…</p>
-                        </div>
-                      )
-                    }
-                    if (editorKind === 'dedicated') {
-                      return <Editor {...dedicatedEditorProps} />
-                    }
-                    // Schema-driven panel: rendered for every node type, with the
-                    // discovery helper above it where the node declares one.
-                    return (
-                      <>
-                        {PrePanel && <PrePanel node={node} onParamsChange={handleParamsChange} />}
-                        {schema || meta?.operations || meta?.fields ? (
-                          <Editor {...dynamicPanelProps} />
-                        ) : (
+                    {(() => {
+                      const Editor = EditorComponent
+                      if (!Editor) {
+                        return (
                           <div className="nem-empty">
-                            <div className="nem-empty-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-                            </div>
-                            <p className="hint">No parameters defined for this node.</p>
+                            <p className="hint">Loading editor…</p>
                           </div>
-                        )}
-                      </>
-                    )
-                  })()}
+                        )
+                      }
+                      if (editorKind === 'dedicated') {
+                        return <Editor {...dedicatedEditorProps} />
+                      }
+                      // Schema-driven panel: rendered for every node type, with the
+                      // discovery helper above it where the node declares one.
+                      return (
+                        <>
+                          {PrePanel && <PrePanel node={node} onParamsChange={handleParamsChange} />}
+                          {schema || meta?.operations || meta?.fields ? (
+                            <Editor {...dynamicPanelProps} />
+                          ) : (
+                            <div className="nem-empty">
+                              <div className="nem-empty-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></svg>
+                              </div>
+                              <p className="hint">No parameters defined for this node.</p>
+                            </div>
+                          )}
+                        </>
+                      )
+                    })()}
                   </Suspense>
 
                   {node.type === 'webhook' && (
@@ -932,43 +991,43 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                     </CollapsibleSection>
                   )}
 
-                  <> 
-                      <CollapsibleSection title="Appearance" defaultOpen={false}>
-                        <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                          <label style={{ width: 80 }}>
-                            Icon
-                            <input
-                              value={node.settings?.icon || ''}
-                              placeholder={meta?.icon || ''}
-                              maxLength={6}
-                              onChange={(e) => setSetting('icon', e.target.value)}
-                              style={{ textAlign: 'center', fontSize: 18 }}
-                              title="Custom icon for this node"
-                            />
-                          </label>
-                          <label style={{ flex: 1 }}>
-                            Custom label
-                            <input
-                              value={node.settings?.label || ''}
-                              placeholder={meta?.display_name || node.type}
-                              onChange={(e) => setSetting('label', e.target.value)}
-                            />
-                          </label>
-                        </div>
-                        <label>
-                          Colour
-                          <select
-                            value={node.settings?.color || ''}
-                            onChange={(e) => setSetting('color', e.target.value)}
-                          >
-                            {NODE_COLORS.map((c) => (
-                              <option key={c.value} value={c.value}>{c.label}</option>
-                            ))}
-                          </select>
+                  <>
+                    <CollapsibleSection title="Appearance" defaultOpen={false}>
+                      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                        <label style={{ width: 80 }}>
+                          Icon
+                          <input
+                            value={node.settings?.icon || ''}
+                            placeholder={meta?.icon || ''}
+                            maxLength={6}
+                            onChange={(e) => setSetting('icon', e.target.value)}
+                            style={{ textAlign: 'center', fontSize: 18 }}
+                            title="Custom icon for this node"
+                          />
                         </label>
-                      </CollapsibleSection>
+                        <label style={{ flex: 1 }}>
+                          Custom label
+                          <input
+                            value={node.settings?.label || ''}
+                            placeholder={meta?.display_name || node.type}
+                            onChange={(e) => setSetting('label', e.target.value)}
+                          />
+                        </label>
+                      </div>
+                      <label>
+                        Colour
+                        <select
+                          value={node.settings?.color || ''}
+                          onChange={(e) => setSetting('color', e.target.value)}
+                        >
+                          {NODE_COLORS.map((c) => (
+                            <option key={c.value} value={c.value}>{c.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </CollapsibleSection>
 
-                    </>
+                  </>
 
                   <div className="panel-actions">
                     <button className="ghost" onClick={() => duplicateNodes([node.id])} title="Duplicate this node (Ctrl+D)">
@@ -992,99 +1051,7 @@ export function NodeEditorModalDialog({ onClosed }) {  const nodeEditorOpen = us
                   </div>
                 </>
               ) : (
-                <>
-                  <CollapsibleSection title="General" defaultOpen={true}>
-                    <label className="check">
-                      <input type="checkbox" checked={Boolean(node.settings?.alwaysOutputData)} onChange={e => setSetting('alwaysOutputData', e.target.checked)} />
-                      Always Output Data
-                    </label>
-                    <p className="hint">If no items, still output an empty item.</p>
-                    <label className="check">
-                      <input type="checkbox" checked={Boolean(node.settings?.executeOnce)} onChange={e => setSetting('executeOnce', e.target.checked)} />
-                      Execute Once
-                    </label>
-                    <p className="hint">Only execute once per workflow run.</p>
-                  </CollapsibleSection>
-                  <CollapsibleSection title="Retry" defaultOpen={true}>
-                    <label className="check">
-                      <input type="checkbox" checked={Boolean(node.settings?.retryOnFail)} onChange={e => setSetting('retryOnFail', e.target.checked)} />
-                      Retry On Fail
-                    </label>
-                    {node.settings?.retryOnFail && (
-                      <>
-                        <label>
-                          Max Tries
-                          <input type="number" min={1} max={10} value={node.settings?.maxTries ?? 3} onChange={e => setSetting('maxTries', Number(e.target.value))} />
-                        </label>
-                        <label>
-                          Wait Between Tries (ms)
-                          <input type="number" min={0} value={node.settings?.waitBetweenTries ?? 1000} onChange={e => setSetting('waitBetweenTries', Number(e.target.value))} />
-                        </label>
-                      </>
-                    )}
-                  </CollapsibleSection>
-                  <CollapsibleSection title="On Error" defaultOpen={true}>
-                    <select value={node.settings?.onError || 'stop'} onChange={e => setSetting('onError', e.target.value)}>
-                      <option value="stop">Stop Workflow</option>
-                      <option value="continue">Continue</option>
-                      <option value="continueWithError">Continue using error output</option>
-                    </select>
-                    <p className="hint">
-                      {node.settings?.onError === 'stop' && 'Stop execution on error.'}
-                      {node.settings?.onError === 'continue' && 'Ignore error and continue.'}
-                      {node.settings?.onError === 'continueWithError' && 'Continue and output error data.'}
-                    </p>
-                  </CollapsibleSection>
-                  <CollapsibleSection title="Execution" defaultOpen={false}>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(node.settings?.continue_on_error)}
-                        onChange={(e) => setSetting('continue_on_error', e.target.checked)}
-                      />
-                      Continue on error
-                    </label>
-                    <label>
-                      Timeout (seconds)
-                      <input
-                        type="number"
-                        min={0}
-                        value={node.settings?.timeout_seconds ?? 0}
-                        onChange={(e) => setSetting('timeout_seconds', Number(e.target.value))}
-                      />
-                    </label>
-                    <label>
-                      Retries (extra attempts after a transient failure)
-                      <input
-                        type="number"
-                        min={0}
-                        max={10}
-                        value={node.settings?.retry_max_attempts ?? 0}
-                        onChange={(e) => setSetting('retry_max_attempts', Number(e.target.value) || 0)}
-                      />
-                    </label>
-                    <label>
-                      Retry backoff (seconds, doubles each attempt)
-                      <input
-                        type="number"
-                        min={0}
-                        value={node.settings?.retry_backoff_seconds ?? 2}
-                        onChange={(e) => setSetting('retry_backoff_seconds', Number(e.target.value) || 0)}
-                      />
-                    </label>
-                    {Number(node.settings?.retry_max_attempts ?? 0) > 0 && meta?.idempotency && (
-                      <p className={`hint ${meta.idempotency === 'idempotent' ? '' : 'retry-risky'}`}>
-                        {meta.idempotency === 'idempotent' &&
-                          'Retries are safe: this node is idempotent. Only transient errors (network, timeouts) retry — never invalid params or credentials.'}
-                        {meta.idempotency === 'conditionally_idempotent' &&
-                          'Retries only duplicate side effects for non-read-only runs (POST/PATCH, INSERT/UPDATE/DELETE).'}
-                        {meta.idempotency === 'non_idempotent' &&
-                          'This node is not idempotent — retries may duplicate side effects (emails sent, model calls billed, rows written).'}
-                      </p>
-                    )}
-                  </CollapsibleSection>
-                  <p className="hint">Only settings mapped to the execution engine are persisted.</p>
-                </>
+                <NodeExecutionSettings node={node} meta={meta} setSetting={setSetting} />
               )}
             </div>
           </div>

@@ -10,7 +10,22 @@ const INTERVAL_OPTIONS = [
   { value: 'cron', label: 'Custom (Cron)', hint: 'Cron Expression', min: 1, max: 59 },
 ]
 
-const TIMEZONES = ['UTC','America/New_York','America/Chicago','America/Los_Angeles','Europe/London','Europe/Berlin','Asia/Tokyo','Australia/Sydney']
+const TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Sao_Paulo',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+]
 
 function newRule(interval='minutes', value=5) {
   return { id: Math.random().toString(36).slice(2,10), interval, value, cron: interval==='cron' ? '*/5 * * * *' : undefined, timezone: 'UTC', collapsed: false }
@@ -130,28 +145,18 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
                       {error && <span className="field-error">{error}</span>}
                     </label>
                   ) : (
-                    <>
-                      <label>
-                        <span>Cron Expression <span className="required-badge">*</span></span>
-                        <input type="text" value={rule.cron||''} onChange={e=>updateRule(rule.id, {cron: e.target.value})} placeholder="*/5 * * * *" />
-                        {error && <span className="field-error">{error}</span>}
-                      </label>
-                      <label>
-                        <span>Timezone <span className="required-badge">*</span></span>
-                        <select value={rule.timezone||'UTC'} onChange={e=>updateRule(rule.id, {timezone: e.target.value})}>
-                          {TIMEZONES.map(t=> <option key={t} value={t}>{t}</option>)}
-                        </select>
-                      </label>
-                    </>
-                  )}
-                  {isCron && (
                     <label>
-                      <span>Timezone</span>
-                      <select value={rule.timezone||'UTC'} onChange={e=>updateRule(rule.id, {timezone: e.target.value})}>
-                        {TIMEZONES.map(t=> <option key={t} value={t}>{t}</option>)}
-                      </select>
+                      <span>Cron Expression <span className="required-badge">*</span></span>
+                      <input type="text" value={rule.cron||''} onChange={e=>updateRule(rule.id, {cron: e.target.value})} placeholder="*/5 * * * *" />
+                      {error && <span className="field-error">{error}</span>}
                     </label>
                   )}
+                  <label>
+                    <span>Timezone{isCron ? <> <span className="required-badge">*</span></> : null}</span>
+                    <select value={rule.timezone||'UTC'} onChange={e=>updateRule(rule.id, {timezone: e.target.value})}>
+                      {(rule.timezone && !TIMEZONES.includes(rule.timezone) ? [rule.timezone, ...TIMEZONES] : TIMEZONES).map(t=> <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </label>
                 </div>
               )}
             </div>

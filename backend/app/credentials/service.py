@@ -133,6 +133,10 @@ def list_for_user(db: Session, user_id: int) -> list[dict[str, Any]]:
         meta = {**to_meta(rec, policies.get(rec.id)), **_auth_metadata(rec)}
         if meta.get("reauth_required"):
             meta["expired"] = True
+        elif meta.get("token_expired") and meta.get("state") == "CONNECTED":
+            # Access token has expired while a refresh token or recovery policy is present:
+            # surface EXPIRING_SOON so users and UI see non-fresh token health accurately.
+            meta["state"] = "EXPIRING_SOON"
         result.append(meta)
     return result
 

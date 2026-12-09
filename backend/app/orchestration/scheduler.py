@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
@@ -139,6 +140,257 @@ async def _drain_active(active: set[asyncio.Task[None]]) -> None:
             await asyncio.wait(tuple(active), timeout=2.0)
 
 
+def _reachable_forward(
+    graph: dict[str, Any],
+    starts: list[str],
+    *,
+    stop_at: set[str] | None = None,
+    ignore_back_to: str | None = None,
+) -> set[str]:
+    """Forward reachability excluding back-edges and optional stop barrier."""
+    visited: set[str] = set()
+    stack = [s for s in starts if not stop_at or s not in stop_at]
+    while stack:
+        curr = stack.pop()
+        if curr in visited or curr not in graph:
+            continue
+        if stop_at and curr in stop_at:
+            continue
+        visited.add(curr)
+        gnode = graph[curr]
+        for child in gnode.output_node_ids:
+            if ignore_back_to and child in gnode.back_edges and child == ignore_back_to:
+                continue
+            if child in gnode.back_edges or (stop_at and child in stop_at):
+                continue
+            stack.append(child)
+    return visited
+
+
+def _detect_iterative_loops(graph: dict[str, Any]) -> dict[str, dict[str, set[str]]]:
+    """Identify ``loop`` / ``loop_over_items`` nodes with an iterative body + done/back-edge."""
+    configs: dict[str, dict[str, set[str]]] = {}
+    for lid, lgn in graph.items():
+        if lgn.node.type not in ("loop", "loop_over_items"):
+            continue
+        loop_children = [
+            child
+            for child in lgn.output_node_ids
+            if (lid, "loop") in graph[child].input_connections
+        ]
+        done_children = [
+            child
+            for child in lgn.output_node_ids
+            if (lid, "done") in graph[child].input_connections and child not in loop_children
+        ]
+        back_nodes = {gid for gid, gn in graph.items() if lid in gn.back_edges}
+        if not loop_children or (not back_nodes and not done_children):
+            continue
+        done_reach = _reachable_forward(graph, done_children, ignore_back_to=lid) if done_children else set()
+        body_ids = _reachable_forward(graph, loop_children, stop_at=done_reach, ignore_back_to=lid)
+        body_ids.discard(lid)
+        if not body_ids:
+            continue
+        configs[lid] = {
+            "body_ids": body_ids,
+            "back_nodes": back_nodes & body_ids,
+            "done_children": set(done_children),
+        }
+    return configs
+
+
+async def _run_loop_sub_dag(
+    *,
+    loop_id: str,
+    cfg: dict[str, set[str]],
+    graph: dict[str, Any],
+    ctx: NodeContext,
+    result: ExecutionResult,
+    results: NodeResults,
+    emit: Callable[..., Any],
+    cancelled: asyncio.Event,
+    execute_node: Callable[..., Awaitable[None]],
+    max_parallelism: int,
+) -> None:
+    """Execute one iterative loop node batch-by-batch, then materialize accumulated outputs."""
+    from app.engine.executor import ExecutionResult as _ExecutionResult
+
+    body_ids = cfg["body_ids"]
+    back_nodes = cfg["back_nodes"]
+    done_children = cfg["done_children"]
+    loop_gnode = graph[loop_id]
+    loop_out = results.get(loop_id, {})
+    items = list(loop_out.get("loop") or loop_out.get("main") or [])
+
+    if not items:
+        now = datetime.now(UTC).isoformat()
+        for bid in sorted(body_ids):
+            if bid not in result.skipped:
+                result.skipped.append(bid)
+                _add_trace_step(
+                    result,
+                    node_id=bid,
+                    node_type=graph[bid].node.type,
+                    status="skipped",
+                    started_at=now,
+                    duration_ms=0,
+                    note="Loop received 0 items; step was not executed.",
+                )
+        results[loop_id] = {"loop": [], "done": [], "main": []}
+        return
+
+    raw_batch = (loop_gnode.node.parameters or {}).get("batch_size", 0)
+    try:
+        batch_size = int(raw_batch or 0)
+    except (TypeError, ValueError):
+        batch_size = 0
+    step_size = batch_size if batch_size > 0 else 1
+    batches = [items[i:i + step_size] for i in range(0, len(items), step_size)]
+
+    terminal_body = back_nodes or {
+        bid
+        for bid in body_ids
+        if not any(c in body_ids for c in graph[bid].output_node_ids if c not in graph[bid].back_edges)
+    }
+
+    accumulated_done: list[dict[str, Any]] = []
+    body_accumulated: dict[str, dict[str, list[dict[str, Any]]]] = {bid: {} for bid in body_ids}
+
+    for b_idx, batch in enumerate(batches):
+        if cancelled.is_set() or ctx.is_cancelled():
+            break
+
+        iter_results: NodeResults = {k: v for k, v in results.items() if k not in body_ids}
+        iter_results[loop_id] = {"loop": batch, "main": batch, "done": []}
+
+        sub_result = _ExecutionResult()
+        sub_result.emit_event = result.emit_event
+
+        sub_scheduled: set[str] = {k for k in iter_results if k not in body_ids}
+        sub_pending: dict[str, set[str]] = {
+            bid: {p for p in graph[bid].input_node_ids if p in body_ids}
+            for bid in body_ids
+        }
+        sub_sem = asyncio.Semaphore(max_parallelism)
+        sub_active: set[asyncio.Task[None]] = set()
+
+        async def _run_sub_node(bid: str) -> None:
+            try:
+                async with sub_sem:
+                    try:
+                        await execute_node(bid, None, results_override=iter_results, result_override=sub_result)
+                    except TypeError:
+                        await execute_node(bid, None)
+            except asyncio.CancelledError:
+                cancelled.set()
+                ctx._cancelled = True
+                emit("node.failed", node_id=bid, status="cancelled")
+                _add_trace_step(
+                    sub_result,
+                    node_id=bid,
+                    node_type=graph[bid].node.type,
+                    status="cancelled",
+                    started_at=datetime.now(UTC).isoformat(),
+                    duration_ms=0,
+                    note="Cancelled during loop iteration.",
+                )
+                return
+
+            if sub_result.paused or bid in sub_result.node_errors or cancelled.is_set() or ctx.is_cancelled():
+                return
+            for child in graph[bid].output_node_ids:
+                if child in graph[bid].back_edges or child not in body_ids:
+                    continue
+                if _merge_mode(graph[child].node) == "wait_for_one":
+                    _schedule_sub(child)
+                else:
+                    sub_pending[child].discard(bid)
+                    if not sub_pending[child]:
+                        _schedule_sub(child)
+
+        def _schedule_sub(bid: str) -> None:
+            if (
+                sub_result.paused
+                or bid in sub_scheduled
+                or bid not in body_ids
+                or cancelled.is_set()
+                or ctx.is_cancelled()
+            ):
+                return
+            sub_scheduled.add(bid)
+            task = asyncio.create_task(_run_sub_node(bid))
+            sub_active.add(task)
+            task.add_done_callback(sub_active.discard)
+
+        for bid in body_ids:
+            if not sub_pending[bid]:
+                _schedule_sub(bid)
+
+        while sub_active:
+            done_tasks, _ = await asyncio.wait(tuple(sub_active), return_when=asyncio.FIRST_COMPLETED)
+            sub_active.difference_update(done_tasks)
+            if cancelled.is_set() or ctx.is_cancelled():
+                await _drain_active(sub_active)
+                break
+
+        for st in sub_result.trace:
+            step_copy = dict(st)
+            step_copy["step_id"] = f"stp_{len(result.trace) + 1}_{step_copy['node_id']}"
+            if step_copy.get("item_index") is None:
+                step_copy["item_index"] = b_idx + 1
+                step_copy["item_total"] = len(batches)
+            result.trace.append(step_copy)
+
+        for bid in body_ids:
+            out_map = iter_results.get(bid)
+            if isinstance(out_map, dict):
+                for handle, hitems in out_map.items():
+                    if isinstance(hitems, list):
+                        body_accumulated[bid].setdefault(handle, []).extend(hitems)
+            if bid in terminal_body and isinstance(out_map, dict):
+                term_items = out_map.get("main")
+                if not term_items:
+                    for vals in out_map.values():
+                        if isinstance(vals, list) and vals:
+                            term_items = vals
+                            break
+                if term_items:
+                    accumulated_done.extend(term_items)
+
+        if sub_result.paused:
+            results.update({bid: outs for bid, outs in body_accumulated.items() if outs})
+            result.paused = True
+            result.paused_node_id = sub_result.paused_node_id
+            result.pause_info = sub_result.pause_info
+            return
+        if sub_result.error is not None:
+            result.node_errors.update(sub_result.node_errors)
+            result.error = sub_result.error
+            now = datetime.now(UTC).isoformat()
+            for dc in sorted(done_children):
+                if dc not in result.skipped:
+                    result.skipped.append(dc)
+                    _add_trace_step(
+                        result,
+                        node_id=dc,
+                        node_type=graph[dc].node.type,
+                        status="skipped",
+                        started_at=now,
+                        duration_ms=0,
+                        note="Loop body failed; step was not executed.",
+                    )
+            return
+
+    for bid, outs in body_accumulated.items():
+        if outs:
+            results[bid] = outs
+    results[loop_id] = {
+        "loop": items,
+        "done": accumulated_done,
+        "main": accumulated_done,
+    }
+
+
 async def schedule_graph(
     *,
     graph: dict[str, Any],
@@ -147,9 +399,10 @@ async def schedule_graph(
     result: ExecutionResult,
     emit: Callable[..., Any],
     cancelled: asyncio.Event,
-    execute_node: Callable[[str, list[dict[str, Any]] | None], Awaitable[None]],
+    execute_node: Callable[..., Awaitable[None]],
     max_parallelism: int = DEFAULT_MAX_PARALLELISM,
     initial_results: NodeResults | None = None,
+    on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
 ) -> None:
     """Run the graph's ready-set scheduler.
 
@@ -167,6 +420,11 @@ async def schedule_graph(
     active: set[asyncio.Task[None]] = set()
     scheduled: set[str] = set(results)
     pending = _pending_map(graph, scheduled)
+    iterative_loops = _detect_iterative_loops(graph)
+    managed_loop_bodies: set[str] = set()
+    for lid, cfg in iterative_loops.items():
+        if lid not in scheduled:
+            managed_loop_bodies.update(cfg["body_ids"])
 
     async def _run_node(nid: str) -> None:
         gnode = graph[nid]
@@ -197,9 +455,52 @@ async def schedule_graph(
             return  # _fail already handled this branch's descendants
         if cancelled.is_set() or ctx.is_cancelled():
             return
+        if nid in iterative_loops and nid not in results and nid in result.skipped:
+            for bid in sorted(iterative_loops[nid]["body_ids"]):
+                scheduled.add(bid)
+                if bid not in result.skipped:
+                    result.skipped.append(bid)
+                    _add_trace_step(
+                        result,
+                        node_id=bid,
+                        node_type=graph[bid].node.type,
+                        status="skipped",
+                        started_at=datetime.now(UTC).isoformat(),
+                        duration_ms=0,
+                        note="No input items arrived; step was not executed.",
+                    )
+        elif nid in iterative_loops:
+            cfg = iterative_loops[nid]
+            scheduled.update(cfg["body_ids"])
+            await _run_loop_sub_dag(
+                loop_id=nid,
+                cfg=cfg,
+                graph=graph,
+                ctx=ctx,
+                result=result,
+                results=results,
+                emit=emit,
+                cancelled=cancelled,
+                execute_node=execute_node,
+                max_parallelism=max_parallelism,
+            )
+            if on_node_output is not None:
+                for updated_id in [nid, *cfg["body_ids"]]:
+                    if updated_id in results:
+                        try:
+                            maybe_coro = on_node_output(updated_id, results[updated_id])
+                            if inspect.isawaitable(maybe_coro):
+                                await maybe_coro
+                        except Exception:
+                            pass
+            if result.paused or result.error is not None or cancelled.is_set() or ctx.is_cancelled():
+                return
+
         for child in gnode.output_node_ids:
-            # Skip back-edge scheduling (visual loop connections)
+            # Skip back-edge scheduling (visual loop connections) and managed loop bodies
             if child in gnode.back_edges:
+                continue
+            if nid in iterative_loops and child in iterative_loops[nid]["body_ids"]:
                 continue
             gchild = graph[child]
             if _merge_mode(gchild.node) == "wait_for_one":
@@ -213,6 +514,7 @@ async def schedule_graph(
         if (
             result.paused
             or nid in scheduled
+            or nid in managed_loop_bodies
             or cancelled.is_set()
             or ctx.is_cancelled()
         ):
@@ -223,6 +525,8 @@ async def schedule_graph(
         task.add_done_callback(active.discard)
 
     for nid in graph:
+        if nid in managed_loop_bodies:
+            continue
         if not graph[nid].input_connections:
             _schedule(nid)
         elif not pending[nid]:
@@ -246,7 +550,7 @@ async def schedule_graph(
             if result.paused:
                 break
 
-            candidate = _cycle_candidate(graph, scheduled, results, result, cancelled, ctx)
+            candidate = _cycle_candidate(graph, scheduled | managed_loop_bodies, results, result, cancelled, ctx)
             if candidate is None:
                 break
             _schedule(candidate)

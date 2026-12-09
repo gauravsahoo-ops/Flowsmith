@@ -595,8 +595,17 @@ export default function TopBar({
                 <label className="topbar-menu-check">
                   <input
                     type="checkbox"
-                    checked={Boolean(workflow?.settings?.error_workflow_id)}
-                    onChange={(e) => setWorkflowSettings({ error_workflow_id: e.target.checked ? 'default' : null })}
+                    checked={Boolean(workflow?.settings?.on_error_workflow_id)}
+                    onChange={(e) => {
+                      if (!e.target.checked) {
+                        setWorkflowSettings({ on_error_workflow_id: null, error_workflow_id: null })
+                      } else if (!workflow?.settings?.on_error_workflow_id) {
+                        const firstOther = (workflows || []).find((w) => w.id !== workflow?.id)
+                        if (firstOther) {
+                          setWorkflowSettings({ on_error_workflow_id: firstOther.id })
+                        }
+                      }
+                    }}
                   />
                   <span>Route failure to error workflow</span>
                 </label>

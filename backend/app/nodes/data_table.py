@@ -70,16 +70,13 @@ class DataTableNode(BaseNode[DataTableParams]):
             if table is None:
                 raise NodeExecutionError(f"Data Table not found (id={params.table_id or params.table_name})", code="TABLE_NOT_FOUND")
 
-            # Workspace access check: user must be member of table's workspace
-            # Use the same logic as API: check workspace membership via _require_ws_member
-            # For execution, we use ctx.user_id and ctx.workspace_id? But table's workspace may differ from workflow's workspace
-            # We check if user is member of table's workspace (or owner)
+            # Workspace access check: user must be allowed to access the table's workspace.
             if ctx.user_id is not None:
-                from app.api.workspaces import _require_ws_member
                 from app.models import User
+                from app.services.workspace_access import workspace_can_view
                 user = db.get(User, ctx.user_id)
                 if user is not None:
-                    allowed = _require_ws_member(db, table.workspace_id, user)
+                    allowed = workspace_can_view(db, table.workspace_id, user.id)
                     if not allowed:
                         raise NodeExecutionError(f"Access denied to table '{table.name}'", code="FORBIDDEN")
 

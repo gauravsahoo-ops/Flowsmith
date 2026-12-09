@@ -23,7 +23,7 @@ test('system browser audit: login, overview, integrations marketplace, ai copilo
   // 2. Log in with the account created for this audit.
   // The login field accepts a username or an email, so it renders as
   // type="text" in login mode; target its placeholder instead.
-  const emailInput = page.getByPlaceholder('name@company.com or username');
+  const emailInput = page.getByPlaceholder(/name@company\.com/);
   const passwordInput = page.locator('input[autocomplete="current-password"]');
 
   await expect(emailInput).toBeVisible();

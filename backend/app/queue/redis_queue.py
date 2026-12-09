@@ -118,6 +118,14 @@ class RedisJobQueue(QueueBackend):
         return result
 
     def enqueue(self, job_id: str, execution_id: str, payload: dict[str, Any]) -> bool:
+        return self._enqueue_side(job_id, execution_id, payload, front=False)
+
+    def enqueue_priority(self, job_id: str, execution_id: str, payload: dict[str, Any]) -> bool:
+        return self._enqueue_side(job_id, execution_id, payload, front=True)
+
+    def _enqueue_side(
+        self, job_id: str, execution_id: str, payload: dict[str, Any], *, front: bool = False
+    ) -> bool:
         from app.telemetry.tracer import inject_trace_context
         payload_to_store = dict(payload)
         inject_trace_context(payload_to_store)
@@ -138,7 +146,10 @@ class RedisJobQueue(QueueBackend):
             pipe.sadd(EXECS_KEY, execution_id)
             pipe.hset(_meta_key(job_id), mapping=meta)
             pipe.hset(f"{META_PREFIX}exec_to_job", execution_id, job_id)
-            pipe.lpush(QUEUE_KEY, job_id)
+            if front:
+                pipe.rpush(QUEUE_KEY, job_id)
+            else:
+                pipe.lpush(QUEUE_KEY, job_id)
             return True
 
         try:
@@ -147,6 +158,36 @@ class RedisJobQueue(QueueBackend):
             # EXEC may have succeeded before its reply was lost. Removing the
             # guard here would allow a retry to publish a duplicate delivery.
             logger.exception("queue.redis: enqueue was not confirmed for %s", execution_id)
+            return False
+
+    def cancel_queued(self, execution_id: str) -> bool:
+        mapping = f"{META_PREFIX}exec_to_job"
+
+        def remove_if_queued(pipe: Any) -> bool:
+            job_id = pipe.hget(mapping, execution_id)
+            if not job_id:
+                return False
+            key = _meta_key(job_id)
+            pipe.watch(key)
+            if pipe.hget(key, "status") != _QUEUED:
+                return False
+            pipe.multi()
+            pipe.lrem(QUEUE_KEY, 0, job_id)
+            pipe.zrem(SCHEDULED_KEY, job_id)
+            pipe.hset(key, mapping={
+                "status": _FAILED,
+                "finished_at": _now(),
+                "error": json.dumps({"code": "CANCELLED_IN_QUEUE", "message": "Execution cancelled before starting."}),
+            })
+            pipe.expire(key, max(int(get_settings().redis_job_meta_ttl_s), 1))
+            pipe.srem(EXECS_KEY, execution_id)
+            pipe.hdel(mapping, execution_id)
+            return True
+
+        try:
+            return bool(self._run_transaction(remove_if_queued, mapping))
+        except Exception:
+            logger.debug("queue.redis: cancel_queued failed for %s", execution_id, exc_info=True)
             return False
 
     def _run_transaction(

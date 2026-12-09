@@ -615,12 +615,34 @@ def _verify_webhook_signature(wh: Any, request: Request, raw: bytes) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid webhook HMAC signature.")
 
 
+def _webhook_allows_queue(wh: Any, workflow_data: dict[str, Any] | None, queue_override: bool | None) -> bool:
+    """Determine whether concurrent distinct deliveries should queue FIFO instead of skipping."""
+    if queue_override is not None:
+        return bool(queue_override)
+    node = _matching_trigger_node(wh)
+    if isinstance(node, dict):
+        params = node.get("parameters") or {}
+        if isinstance(params, dict):
+            policy = str(params.get("overlap_policy") or "").strip().lower()
+            if policy == "queue" or bool(params.get("queue_concurrent")):
+                return True
+            if policy == "skip":
+                return False
+    settings = (workflow_data or {}).get("settings") or {}
+    if isinstance(settings, dict):
+        wf_policy = str(settings.get("webhook_overlap_policy") or "").strip().lower()
+        if wf_policy == "queue" or bool(settings.get("allow_concurrent_webhooks")):
+            return True
+    return False
+
+
 @router.post("/{path}", status_code=status.HTTP_202_ACCEPTED)
 async def webhook_receive(
     path: str,
     request: Request,
     respond: bool = False,
     wait_seconds: float = 30.0,
+    queue: bool | None = None,
 ) -> Any:
     wait_seconds = max(1.0, min(float(wait_seconds or 30.0), 120.0))
     db = get_session()
@@ -637,6 +659,7 @@ async def webhook_receive(
         workflow_id = wh.workflow_id
         owner_id = wh.user_id
         workflow_data = wh.workflow_data
+        allow_queue = _webhook_allows_queue(wh, workflow_data, queue)
 
         idempotency_key = request.headers.get("idempotency-key")
         allowed, retry_after = _limiter.allow(f"webhook:{path}")
@@ -733,7 +756,7 @@ async def webhook_receive(
 
         from app.api.executions import has_running_execution, start_execution, workflow_workspace
 
-        if await asyncio.to_thread(has_running_execution, db, workflow_id):
+        if not allow_queue and await asyncio.to_thread(has_running_execution, db, workflow_id):
             webhook_deliveries.inc(("skipped",))
             db.add(WebhookDelivery(
                 id=delivery_id,

@@ -231,7 +231,7 @@ def test_redis_queue_concurrent_job_dispatch(monkeypatch):
     from app.queue import redis_queue as redis_queue_module
 
     base_url = get_settings().redis_url.rsplit("/", 1)[0]
-    isolated_url = f"{base_url}/13"
+    isolated_url = f"{base_url}/7"
     isolated = redis.Redis.from_url(isolated_url, decode_responses=True)
     isolated.flushdb()
     monkeypatch.setattr(

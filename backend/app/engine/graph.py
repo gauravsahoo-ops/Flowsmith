@@ -193,10 +193,42 @@ def validate_graph(
                 pass
             else:
                 node_cls = NODE_REGISTRY.get(src_type)
-                if node_cls is not None and conn.sourceHandle not in node_cls().output_handles:
-                    issues.append({"code": "INVALID_OUTPUT_HANDLE", "node_id": conn.source,
-                                   "field": "sourceHandle",
-                                   "message": f"Node '{conn.source}' has no output handle '{conn.sourceHandle}'."})
+                if node_cls is not None:
+                    valid_handles = set(node_cls().output_handles)
+                    if src_type == "switch":
+                        src_node = next((n for n in workflow.nodes if n.id == conn.source), None)
+                        params = src_node.parameters if src_node else {}
+                        if isinstance(params, dict):
+                            if str(params.get("mode") or "rules") == "expression":
+                                try:
+                                    n_out = int(params.get("number_outputs") or 4)
+                                except (TypeError, ValueError):
+                                    n_out = 4
+                                valid_handles.update(f"route_{i}" for i in range(max(n_out, 1)))
+                            rules = params.get("rules") or []
+                            if isinstance(rules, list):
+                                for idx, r in enumerate(rules):
+                                    if isinstance(r, dict):
+                                        if r.get("rename_output") and r.get("output_name"):
+                                            valid_handles.add(str(r["output_name"]).strip())
+                                        elif r.get("output"):
+                                            valid_handles.add(str(r["output"]))
+                                        else:
+                                            valid_handles.add(f"route_{idx}")
+                            opts = params.get("options") or {}
+                            if isinstance(opts, dict) and (opts.get("fallbackOutput") or opts.get("fallback_output")):
+                                valid_handles.add("fallback")
+                    elif src_type == "router":
+                        src_node = next((n for n in workflow.nodes if n.id == conn.source), None)
+                        params = src_node.parameters if src_node else {}
+                        if isinstance(params, dict):
+                            routes = params.get("routes") or []
+                            if isinstance(routes, list):
+                                valid_handles.update(f"route_{idx}" for idx in range(len(routes)))
+                    if conn.sourceHandle not in valid_handles:
+                        issues.append({"code": "INVALID_OUTPUT_HANDLE", "node_id": conn.source,
+                                       "field": "sourceHandle",
+                                       "message": f"Node '{conn.source}' has no output handle '{conn.sourceHandle}'."})
         if conn.target not in node_ids:
             issues.append({"code": "INVALID_CONNECTION", "node_id": conn.target,
                            "field": "target", "message": f"Connection references unknown target node '{conn.target}'."})

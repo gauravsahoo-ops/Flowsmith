@@ -121,10 +121,11 @@ export const useStepDataStore = create((set, get) => ({
       await useExecutionStore.getState().load(executionId)
 
       const deadline = Date.now() + 120_000
+      const pollStatus = api.getExecutionStatus || api.getExecution
       let status = useExecutionStore.getState().status
       while (!TERMINAL_STATUSES.has(status) && Date.now() < deadline) {
-        await sleep(750)
-        const current = await api.getExecution(executionId).catch(() => null)
+        await sleep(250)
+        const current = await pollStatus(executionId).catch(() => null)
         status = current?.status || status
       }
       if (!TERMINAL_STATUSES.has(status)) {
@@ -132,14 +133,11 @@ export const useStepDataStore = create((set, get) => ({
       }
 
       await useExecutionStore.getState().load(executionId)
-      // Telemetry rows are persisted just after the terminal execution
-      // commit; give the finalizer a moment so the new run appears first.
-      await sleep(600)
       await get().loadAvailability(workflowId)
       await get().open(nodeId, nodeName, nodeType)
       for (let attempt = 0; attempt < 3; attempt += 1) {
         if (get().runs.some((run) => run.execution_id === executionId)) break
-        await sleep(700)
+        await sleep(250)
         await get().open(nodeId, nodeName, nodeType)
       }
       return true

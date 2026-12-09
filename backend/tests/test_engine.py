@@ -286,3 +286,174 @@ async def test_split_out_always_output_data_flows_downstream():
     assert "action" in result.results
     assert result.results["action"]["main"] == [{"executed": True}]
 
+
+async def test_loop_over_items_iterative_batches_and_done_branch():
+    """Loop Over Items with loop + back-edge + done executes batch-by-batch sequentially."""
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("loop", "loop_over_items", parameters={"batch_size": 2}),
+            make_node("calc", "set_data", parameters={"fields": {"scaled": "{{ $json.id * 10 }}"}}),
+            make_node("summary", "set_data", parameters={"fields": {"completed": True}}),
+        ],
+        [
+            conn("trigger", "loop"),
+            conn("loop", "calc", source_handle="loop"),
+            conn("calc", "loop"),
+            conn("loop", "summary", source_handle="done"),
+        ],
+    )
+    items = [{"id": 1}, {"id": 2}, {"id": 3}, {"id": 4}, {"id": 5}]
+    result = await execute_workflow(wf, items)
+    assert result.status == "success"
+    calc_out = result.results["calc"]["main"]
+    assert [row["scaled"] for row in calc_out] == [10, 20, 30, 40, 50]
+    done_out = result.results["loop"]["done"]
+    assert [row["scaled"] for row in done_out] == [10, 20, 30, 40, 50]
+    summary_out = result.results["summary"]["main"]
+    assert len(summary_out) == 5
+    assert all(row["completed"] is True for row in summary_out)
+    calc_steps = [s for s in result.trace if s["node_id"] == "calc" and s["status"] == "success"]
+    assert len(calc_steps) == 5
+    assert [(s.get("item_index"), s.get("item_total")) for s in calc_steps] == [(1, 2), (2, 2), (1, 2), (2, 2), (3, 3)]
+
+
+async def test_loop_over_items_empty_input_skips_body_and_done():
+    """When Loop Over Items receives no items, both loop body and done branch are skipped."""
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("split", "split", parameters={"fieldToSplitOut": "items"}),
+            make_node("loop", "loop_over_items", parameters={"batch_size": 2}),
+            make_node("body", "set_data", parameters={"fields": {"ran": True}}),
+            make_node("done_node", "set_data", parameters={"fields": {"finished": True}}),
+        ],
+        [
+            conn("trigger", "split"),
+            conn("split", "loop"),
+            conn("loop", "body", source_handle="loop"),
+            conn("body", "loop"),
+            conn("loop", "done_node", source_handle="done"),
+        ],
+    )
+    result = await execute_workflow(wf, [{"items": []}])
+    assert result.status == "success"
+    assert "loop" in result.skipped
+    assert "body" in result.skipped
+    assert "done_node" in result.skipped
+    assert "body" not in result.results
+    assert "done_node" not in result.results
+
+
+async def test_loop_over_items_body_failure_stops_and_skips_done():
+    """Failure inside an iterative loop aborts remaining batches and skips the done branch."""
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("loop", "loop_over_items", parameters={"batch_size": 1}),
+            make_node("boom", "boom"),
+            make_node("done_node", "set_data", parameters={"fields": {"finished": True}}),
+        ],
+        [
+            conn("trigger", "loop"),
+            conn("loop", "boom", source_handle="loop"),
+            conn("boom", "loop"),
+            conn("loop", "done_node", source_handle="done"),
+        ],
+    )
+    result = await execute_workflow(wf, [{"id": 1}, {"id": 2}])
+    assert result.status == "failed"
+    assert result.error is not None
+    assert "done_node" in result.skipped
+    assert "done_node" not in result.results
+
+
+async def test_http_request_bounded_item_concurrency_preserves_order(monkeypatch):
+    """Multi-item http_request runs items concurrently (up to 5) while preserving output order."""
+    from app.nodes.http_request import HTTPRequestNode
+
+    in_flight = 0
+    peak = 0
+
+    async def fake_run(self, ctx, params, input_items):
+        nonlocal in_flight, peak
+        from app.engine.node_base import NodeResult
+
+        in_flight += 1
+        peak = max(peak, in_flight)
+        try:
+            await asyncio.sleep(0.05)
+            idx = input_items[0]["idx"]
+            return NodeResult(output_items=[{"idx": idx, "status": 200, "ok": True}])
+        finally:
+            in_flight -= 1
+
+    monkeypatch.setattr(HTTPRequestNode, "run", fake_run)
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("http", "http_request", parameters={"method": "GET", "url": "https://api.example.com/item"}),
+        ],
+        [conn("trigger", "http")],
+    )
+    items = [{"idx": i} for i in range(6)]
+    result = await execute_workflow(wf, items)
+    assert result.status == "success"
+    assert peak >= 2
+    assert [row["idx"] for row in result.results["http"]["main"]] == [0, 1, 2, 3, 4, 5]
+
+
+async def test_multi_item_progress_emitted_past_trace_cap(monkeypatch):
+    """Batches larger than MAX_INDIVIDUAL_TRACE_ITEMS emit node.progress events instead of going silent."""
+    import app.engine.executor as exec_mod
+
+    monkeypatch.setattr(exec_mod, "MAX_INDIVIDUAL_TRACE_ITEMS", 3)
+    events: list[dict] = []
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("set", "set_data", parameters={"fields": {"ok": True}}),
+        ],
+        [conn("trigger", "set")],
+    )
+    items = [{"n": i} for i in range(105)]
+    result = await execute_workflow(wf, items, event_sink=events.append)
+    assert result.status == "success"
+    assert len(result.results["set"]["main"]) == 105
+    prog = [ev for ev in events if ev.get("event") == "node.progress" and ev.get("node_id") == "set"]
+    assert [(ev["processed"], ev["total"]) for ev in prog] == [(100, 105), (105, 105)]
+
+
+async def test_on_node_output_checkpoints_upstream_before_downstream_finishes(monkeypatch):
+    """Completed upstream nodes emit on_node_output before downstream nodes finish."""
+    from app.nodes.set_data import SetDataNode
+
+    checkpointed: list[tuple[str, object]] = []
+    seen_upstream_when_downstream_started: list[str] = []
+
+    orig_run = SetDataNode.run
+
+    async def tracked_run(self, ctx, params, input_items):
+        if params.fields.get("stage") == "downstream":
+            seen_upstream_when_downstream_started.extend(nid for nid, _ in checkpointed)
+        return await orig_run(self, ctx, params, input_items)
+
+    monkeypatch.setattr(SetDataNode, "run", tracked_run)
+
+    async def on_out(node_id: str, output: object) -> None:
+        checkpointed.append((node_id, output))
+
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("upstream", "set_data", parameters={"fields": {"stage": "upstream"}}),
+            make_node("downstream", "set_data", parameters={"fields": {"stage": "downstream"}}),
+        ],
+        [conn("trigger", "upstream"), conn("upstream", "downstream")],
+    )
+    result = await execute_workflow(wf, [{"k": 1}], on_node_output=on_out)
+    assert result.status == "success"
+    assert "upstream" in seen_upstream_when_downstream_started
+    assert [nid for nid, _ in checkpointed] == ["trigger", "upstream", "downstream"]
+
+

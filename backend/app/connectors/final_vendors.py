@@ -825,7 +825,7 @@ def _raise_hue_error(
     first = entries[0]
     raw_type = first.get("type")
     try:
-        error_type = int(raw_type)
+        error_type = int(raw_type) if raw_type is not None else 0
     except (TypeError, ValueError, OverflowError):
         error_type = 0
     if error_type == 1:

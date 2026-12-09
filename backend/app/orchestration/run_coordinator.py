@@ -19,6 +19,8 @@ architecture boundary stays intact.
 from __future__ import annotations
 
 import asyncio
+import inspect
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any, Awaitable, Callable
@@ -32,8 +34,9 @@ from app.engine.errors import NodeExecutionError, WorkflowValidationError
 from app.engine.redact import preview_sanitize
 from app.metrics import execution_finished
 from app.models import Execution as ExecutionModel
+from app.objectstore.factory import get_object_store
 from app.orchestration.cancellation import register, unregister, watch_durable_cancel
-from app.orchestration.checkpoint import plan_seed
+from app.orchestration.checkpoint import node_output_object_key, plan_seed
 from app.orchestration.finalizer import (
     CANCELLED_ERROR,
     build_auth_pause_plan,
@@ -44,6 +47,83 @@ from app.orchestration.finalizer import (
     mark_deliveries as _mark_deliveries,
     node_statuses as _node_statuses,
 )
+
+
+_DB_CHECKPOINT_NODE_MAX_BYTES = 2_000_000
+_DB_CHECKPOINT_TOTAL_MAX_BYTES = 8_000_000
+
+
+def _json_safe(value: Any) -> Any:
+    """Normalize arbitrary Python values (datetimes, Decimals) for JSON columns."""
+    return json.loads(json.dumps(value, default=str))
+
+
+def _persist_node_output(
+    bind: Any,
+    execution_id: str,
+    node_id: str,
+    output: Any,
+) -> None:
+    """Incrementally persist one completed node's output mid-execution.
+
+    Always spills the serialized payload to ObjectStore (O(1) DB memory even
+    for hundred-MB data_load / loop batches so PostgreSQL never OOMs on
+    jsonb_set), and also mirrors compact node outputs directly into
+    ``executions.results['outputs'][node_id]``.
+    """
+    encoded_str = json.dumps(output, default=str, ensure_ascii=False)
+    try:
+        get_object_store().put(
+            node_output_object_key(execution_id, node_id),
+            encoded_str.encode("utf-8"),
+            mime_type="application/json",
+        )
+    except Exception:
+        logger.warning(
+            "failed to store ObjectStore node output for execution=%s node=%s",
+            execution_id,
+            node_id,
+            exc_info=True,
+        )
+
+    if len(encoded_str) > _DB_CHECKPOINT_NODE_MAX_BYTES:
+        return
+
+    safe_output = json.loads(encoded_str)
+    with Session(bind) as cdb:
+        try:
+            row = cdb.get(ExecutionModel, execution_id)
+            if row is None:
+                return
+            current: dict[str, Any] = dict(row.results) if isinstance(row.results, dict) else {}
+            if len(json.dumps(current, default=str, ensure_ascii=False)) + len(encoded_str) > _DB_CHECKPOINT_TOTAL_MAX_BYTES:
+                return
+            raw_outputs = current.get("outputs")
+            outputs: dict[str, Any] = dict(raw_outputs) if isinstance(raw_outputs, dict) else {}
+            outputs[node_id] = safe_output
+            current["outputs"] = outputs
+            row.results = current
+            cdb.commit()
+        except Exception:
+            cdb.rollback()
+            logger.warning(
+                "failed to checkpoint node output for execution=%s node=%s",
+                execution_id,
+                node_id,
+                exc_info=True,
+            )
+
+
+def _cleanup_node_output_cache(execution_id: str, node_ids: set[str]) -> None:
+    """Remove temporary mid-run ObjectStore checkpoints once final DB results land."""
+    if not node_ids:
+        return
+    store = get_object_store()
+    for nid in node_ids:
+        try:
+            store.delete(node_output_object_key(execution_id, nid))
+        except Exception:
+            pass
 
 
 def _queue_wait_ms(started_at: datetime, now_utc: datetime) -> float:
@@ -226,6 +306,9 @@ class RunCoordinator:
                         if ctype in resolved_map and isinstance(resolved_map[ctype], dict):
                             resolved_map[ctype]["_credential_id"] = cid
                         credential_cache[cache_key] = resolved_map
+                        # Close read-only DB snapshot immediately so long runs don't stay idle in transaction.
+                        if not db.new and not db.dirty and not db.deleted:
+                            db.rollback()
                     out[ctype] = credential_cache[cache_key][ctype]
                 return out
             except (credential_service.CredentialError, ValueError) as exc:
@@ -360,6 +443,55 @@ class RunCoordinator:
                     job.workflow_data or {},
                     skip_nodes=set((initial_results or {}).keys()) or None,
                 )
+                if initial_results and rec is not None and not rec.results:
+                    encoded_init = json.dumps({"outputs": initial_results}, default=str, ensure_ascii=False)
+                    if len(encoded_init) <= _DB_CHECKPOINT_TOTAL_MAX_BYTES:
+                        rec.results = json.loads(encoded_init)
+                        await _commit(db)
+                # End the initial read transaction before running external I/O so Postgres
+                # sessions do not sit "idle in transaction" across long-running workflows.
+                if not db.new and not db.dirty and not db.deleted:
+                    await asyncio.to_thread(db.rollback)
+                checkpoint_lock = asyncio.Lock()
+                db_bind = db.get_bind()
+                checkpointed_nodes: set[str] = set()
+
+                async def _checkpoint_node_output(node_id: str, node_output: Any) -> None:
+                    checkpointed_nodes.add(node_id)
+                    async with checkpoint_lock:
+                        await asyncio.to_thread(
+                            _persist_node_output,
+                            db_bind,
+                            execution_id,
+                            node_id,
+                            node_output,
+                        )
+
+                exec_kwargs: dict[str, Any] = {
+                    "execution_id": execution_id,
+                    "cancel_event": cancel_event,
+                    "http_client": self.http_client(mocked=test_spec is not None),
+                    "event_sink": event_sink,
+                    "credential_resolver": resolve_credentials,
+                    "env_vars": env_vars,
+                    "initial_results": initial_results,
+                    "storage_seed": storage_seed,
+                    "workspace_id": job.workspace_id,
+                    "user_id": job.user_id,
+                }
+                try:
+                    sig = inspect.signature(self.execute_workflow)
+                    if (
+                        "on_node_output" in sig.parameters
+                        or any(
+                            p.kind == inspect.Parameter.VAR_KEYWORD
+                            for p in sig.parameters.values()
+                        )
+                    ):
+                        exec_kwargs["on_node_output"] = _checkpoint_node_output
+                except (TypeError, ValueError):
+                    pass
+
                 mock_token = None
                 if test_spec is not None:
                     from app.security import http_mocks
@@ -385,19 +517,12 @@ class RunCoordinator:
                         result = await self.execute_workflow(
                             workflow,
                             job.trigger_items,
-                            execution_id=execution_id,
-                            cancel_event=cancel_event,
-                            http_client=self.http_client(mocked=test_spec is not None),
-                            event_sink=event_sink,
-                            credential_resolver=resolve_credentials,
-                            env_vars=env_vars,
-                            initial_results=initial_results,
-                            storage_seed=storage_seed,
-                            workspace_id=job.workspace_id,
-                            user_id=job.user_id,
+                            **exec_kwargs,
                         )
                         exec_span.set_attribute("execution.status", result.status)
                     finally:
+                        async with checkpoint_lock:
+                            pass
                         if mock_token is not None:
                             from app.security import http_mocks
 
@@ -549,6 +674,7 @@ class RunCoordinator:
                     # "success" cannot still see a stale "queued" delivery.
                     await asyncio.to_thread(_mark_deliveries, db, execution_id, result.status)
                     await _commit(db)
+                    await asyncio.to_thread(_cleanup_node_output_cache, execution_id, checkpointed_nodes)
 
                     try:
                         from app.services.telemetry_service import finalize_execution_telemetry

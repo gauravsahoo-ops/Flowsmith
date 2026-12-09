@@ -75,4 +75,39 @@ describe('WebhookNodeEditor Component', () => {
     expect(html).toContain('JavaScript (Fetch)')
     expect(html).toContain('Python (Requests)')
   })
+
+  it('renders concurrent webhook queueing option for overlap_policy', () => {
+    const baseHtml = renderToStaticMarkup(
+      React.createElement(WebhookNodeEditor, {
+        node: {
+          id: 'webhook_3',
+          parameters: {
+            path: 'queue-hook',
+            method: 'POST',
+            overlap_policy: 'skip',
+          },
+        },
+        onParamsChange: () => {},
+        workflowId: 'wf-q1',
+      })
+    )
+    expect(baseHtml).toContain('Queue concurrent deliveries instead of skipping while a run is active')
+
+    const queuedHtml = renderToStaticMarkup(
+      React.createElement(WebhookNodeEditor, {
+        node: {
+          id: 'webhook_4',
+          parameters: {
+            path: 'queue-hook',
+            method: 'POST',
+            overlap_policy: 'queue',
+          },
+        },
+        onParamsChange: () => {},
+        workflowId: 'wf-q2',
+      })
+    )
+    expect(queuedHtml).toContain('Queue concurrent deliveries instead of skipping while a run is active')
+    expect(queuedHtml).toContain('checked=""')
+  })
 })

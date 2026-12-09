@@ -87,6 +87,20 @@ class QueueBackend(ABC):
         """Queue a job. Returns False when an execution is already queued
         (idempotency guard for retried webhook/scheduler deliveries)."""
 
+    def enqueue_priority(self, job_id: str, execution_id: str, payload: dict[str, Any]) -> bool:
+        """Queue an interactive high-priority job (e.g. Execute Step).
+
+        Backends that support priority place it ahead of bulk backlog; others
+        fall back to normal FIFO enqueue."""
+        return self.enqueue(job_id, execution_id, payload)
+
+    def cancel_queued(self, execution_id: str) -> bool:
+        """Remove an unclaimed queued job after user cancellation.
+
+        Returns True when the queued entry was removed/cancelled in place so
+        workers skip dead backlog; returns False when already claimed/absent."""
+        return False
+
     def requeue(self, execution_id: str, payload: dict[str, Any]) -> bool:
         """Reset a finished job for the same execution back to queued with
         new payload (durable pause/resume, Phase 32). Returns False when

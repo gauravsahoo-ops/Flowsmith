@@ -40,7 +40,7 @@ test('product walkthrough video', async ({ page }) => {
   ];
   for (const path of surfaces) {
     await page.goto(path);
-    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForLoadState('networkidle').catch(() => { });
     await page.waitForTimeout(900);
   }
 

@@ -28,6 +28,10 @@ _HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 class WebhookTriggerParams(BaseModel):
     path: str = Field(min_length=1, description="URL suffix, e.g. 'incoming-email' (letters, digits, - and _).")
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "POST"
+    overlap_policy: Literal["skip", "queue"] = Field(
+        default="skip",
+        description="Behavior when a delivery arrives while another run is active: 'skip' or 'queue'.",
+    )
     secret: str | None = Field(
         default=None,
         max_length=256,
