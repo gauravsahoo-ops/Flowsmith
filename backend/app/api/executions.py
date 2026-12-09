@@ -51,6 +51,7 @@ from app.models.monitoring_telemetry import (
     ExecutionStep,
 )
 from app.models.workflow import WorkflowRecord
+from app.orchestration.checkpoint import ancestor_ids
 from app.queue.worker import ensure_embedded_consumer
 from app.repositories import ExecutionFilters, ExecutionRepository
 from app.services.execution_service import ExecutionService, ExecutionServiceError
@@ -2027,6 +2028,189 @@ class RunToNodeRequest(BaseModel):
     node_id: str
 
 
+_RUN_SOURCE_SCAN_LIMIT = 25
+
+
+def _node_output_has_data(value: Any) -> bool:
+    """Best-effort check that a persisted node output contains real items.
+
+    Node outputs are branch maps (``{"main": [...]}``). Replayed run-node
+    executions also carry empty placeholders for nodes that were never
+    produced (``{"main": []}`` or ``{"main": [{}]}``); those must not make a
+    source execution look complete.
+    """
+    if value is None:
+        return False
+    if isinstance(value, dict):
+        if value.get("_spilled_to_object_store"):
+            return True
+        if not value:
+            return False
+        return any(_node_output_has_data(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            if isinstance(item, dict):
+                if item:
+                    return True
+            elif item not in (None, ""):
+                return True
+        return False
+    return True
+
+
+def _execution_started_ts(row: Any) -> float:
+    started = getattr(row, "started_at", None)
+    if started is None:
+        return 0.0
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    return started.timestamp()
+
+
+def _select_run_source(
+    db: Session,
+    *,
+    workflow_id: str,
+    workflow_data: dict,
+    node_id: str,
+    requested_id: str | None,
+    workflow_version: int,
+) -> Any:
+    """Pick the most complete recent execution to seed a single-node run.
+
+    The UI may pass the execution it is currently viewing, but that can be a
+    previous run-node execution with only part of the graph populated. Prefer
+    the newest execution that has real output for the target's ancestors so
+    Execute Step reuses previous data instead of sending empty placeholders.
+    """
+    connections = (workflow_data or {}).get("connections") or []
+    ancestors = ancestor_ids(connections, node_id)
+    all_nodes = {
+        str(node.get("id"))
+        for node in (workflow_data or {}).get("nodes", [])
+        if node.get("id")
+    }
+    parents = {
+        str(conn.get("source"))
+        for conn in connections
+        if conn.get("target") == node_id and conn.get("source")
+    }
+
+    rows = list(
+        db.execute(
+            select(
+                Execution.id,
+                Execution.trigger_data,
+                Execution.node_statuses,
+                Execution.workflow_version,
+                Execution.started_at,
+            )
+            .where(Execution.workflow_id == workflow_id)
+            .order_by(Execution.started_at.desc(), Execution.id.desc())
+            .limit(_RUN_SOURCE_SCAN_LIMIT)
+        ).all()
+    )
+    if requested_id and all(row.id != requested_id for row in rows):
+        requested = db.execute(
+            select(
+                Execution.id,
+                Execution.trigger_data,
+                Execution.node_statuses,
+                Execution.workflow_version,
+                Execution.started_at,
+            ).where(
+                Execution.id == requested_id,
+                Execution.workflow_id == workflow_id,
+            )
+        ).first()
+        if requested is not None:
+            rows.append(requested)
+    if not rows:
+        return None
+
+    score_nodes = ancestors | parents
+    if not score_nodes:
+        # A trigger/root node has no upstream data to replay; reuse the
+        # requested execution when possible, otherwise the newest one.
+        return next(
+            (row for row in rows if row.id == requested_id),
+            rows[0],
+        )
+
+    # Step rows are already capped by the executor and are much smaller than
+    # the full results envelope. Use them to score completeness; only fall
+    # back to the compact results for executions with no step telemetry.
+    step_rows = db.execute(
+        select(
+            ExecutionStep.execution_id,
+            ExecutionStep.node_id,
+            ExecutionStep.outputs,
+        ).where(
+            ExecutionStep.execution_id.in_([row.id for row in rows]),
+            ExecutionStep.node_id.in_(sorted(score_nodes)),
+        )
+    ).all()
+    step_outputs_by_exec: dict[str, dict[str, Any]] = {}
+    for step in step_rows:
+        step_outputs_by_exec.setdefault(str(step.execution_id), {})[
+            str(step.node_id)
+        ] = step.outputs
+
+    # Older executions may predate step telemetry. If none of the candidates
+    # have step rows, inspect their compact results; otherwise cap the lazy
+    # fallback so a busy workflow cannot make Execute Step read 25 payloads.
+    results_fallback_limit = len(rows) if not step_outputs_by_exec else 5
+    results_cache: dict[str, dict] = {}
+
+    def outputs_for(row: Any) -> dict:
+        if row.id in step_outputs_by_exec:
+            row_outputs = step_outputs_by_exec[row.id]
+            return {node_id: row_outputs.get(node_id) for node_id in score_nodes}
+        if row.id not in results_cache:
+            if len(results_cache) >= results_fallback_limit:
+                return {}
+            results = db.execute(
+                select(Execution.results).where(Execution.id == row.id)
+            ).scalar_one_or_none()
+            outputs = results.get("outputs") if isinstance(results, dict) else None
+            results_cache[row.id] = outputs if isinstance(outputs, dict) else {}
+        return results_cache[row.id]
+
+    def has_data(row: Any, ancestor: str) -> bool:
+        return _node_output_has_data(outputs_for(row).get(ancestor))
+
+    def rank(row: Any) -> tuple:
+        parent_ok = all(has_data(row, parent) for parent in parents)
+        ancestor_hits = sum(1 for ancestor in ancestors if has_data(row, ancestor))
+        complete = parent_ok and ancestor_hits == len(ancestors)
+        requested_complete = bool(requested_id and row.id == requested_id and complete)
+        statuses = row.node_statuses if isinstance(row.node_statuses, dict) else {}
+        full_run = bool(all_nodes) and all(node in statuses for node in all_nodes)
+        return (
+            1 if complete else 0,
+            1 if parent_ok else 0,
+            1 if row.workflow_version == workflow_version else 0,
+            1 if full_run else 0,
+            ancestor_hits,
+            1 if requested_complete else 0,
+            _execution_started_ts(row),
+            row.id,
+        )
+
+    selected = max(rows, key=rank)
+    logger.info(
+        "run-node source selected workflow=%s node=%s requested=%s selected=%s "
+        "parents=%s ancestors=%s",
+        workflow_id,
+        node_id,
+        requested_id or "-",
+        selected.id,
+        len(parents),
+        len(ancestors),
+    )
+    return selected
+
+
 @router.get("/api/workflows/{workflow_id}/step-data")
 def get_workflow_step_data(
     workflow_id: str,
@@ -2334,28 +2518,15 @@ async def run_single_node(
         body.source_execution_id or "-",
     )
 
-    source_exec_id = body.source_execution_id
-    source_row = None
-    if source_exec_id:
-        # Scope to this workflow: never reuse trigger data from another
-        # tenant's execution (arbitrary-ID IDOR). Only trigger_data is needed;
-        # loading the full execution row would pull multi-MB results/trace.
-        source_row = db.execute(
-            select(Execution.id, Execution.trigger_data).where(
-                Execution.id == source_exec_id,
-                Execution.workflow_id == workflow_id,
-            )
-        ).first()
-    if source_row is None:
-        source_row = db.execute(
-            select(Execution.id, Execution.trigger_data)
-            .where(Execution.workflow_id == workflow_id)
-            .order_by(Execution.started_at.desc(), Execution.id.desc())
-            .limit(1)
-        ).first()
-        if source_row:
-            source_exec_id = source_row.id
-
+    source_row = _select_run_source(
+        db,
+        workflow_id=workflow_id,
+        workflow_data=rec.data or {},
+        node_id=body.node_id,
+        requested_id=body.source_execution_id,
+        workflow_version=rec.version,
+    )
+    source_exec_id = source_row.id if source_row is not None else None
     trigger_items = (source_row.trigger_data if source_row and source_row.trigger_data else None) or [{}]
 
     try:
