@@ -449,3 +449,35 @@ class TestRound2Pipes:
         digest = resolve("{{ $json.text | sha256 }}", ctx)
         assert len(digest) == 64
         assert resolve("{{ $json.dt | format_date('%Y-%m-%d') }}", ctx) == "2026-06-15"
+
+
+class TestRound3ParserPrecedenceAndLiterals:
+    def test_associativity_precedence_and_parentheses(self):
+        ctx = _ctx(**{"$json": {"a": 2, "b": 3, "c": 4, "active": True}})
+        assert resolve("{{ 10 - 3 - 2 }}", ctx) == 5
+        assert resolve("{{ 8 / 2 / 2 }}", ctx) == 2
+        assert resolve("{{ $json.a * $json.b + $json.c }}", ctx) == 10
+        assert resolve("{{ ($json.a + $json.b) * $json.c }}", ctx) == 20
+        assert resolve("{{ 1e-2 * 100 }}", ctx) == 1
+        assert resolve("{{ $json.active + 1 }}", ctx) == "{{ $json.active + 1 }}"
+
+    def test_quote_aware_pipes_and_ternary_urls(self):
+        ctx = _ctx(**{"$json": {"a": 2, "b": 3, "s": "a-b", "dt": "2026-06-15T14:30:00Z"}})
+        assert resolve("{{ $json.s | split('-') }}", ctx) == ["a", "b"]
+        assert resolve("{{ $json.s | split('-') | length }}", ctx) == 2
+        assert resolve("{{ 'hi)' | replace(')', '!') }}", ctx) == "hi!"
+        assert resolve("{{ $json.dt | format_date('%Y/%m/%d') }}", ctx) == "2026/06/15"
+        assert resolve("{{ $json.a == 2 ? 'https://ok.com' : 'no' }}", ctx) == "https://ok.com"
+        assert resolve("{{ $json.a == 1 ? 'x' : $json.b == 3 ? 'y' : 'z' }}", ctx) == "y"
+
+    def test_literals_leading_zeros_negative_index_and_prose_preservation(self):
+        ctx = _ctx(**{
+            "$json": {"zip": "00123", "tags": ["admin", "user"], "a": 7},
+            "_node_name_map": {"Slack": "slack_1"},
+        })
+        assert resolve("{{ 'hello' }}", ctx) == "hello"
+        assert resolve("{{ 42 }}", ctx) == 42
+        assert resolve("{{ null }}", ctx) is None
+        assert resolve("{{ $json.zip }}", ctx) == "00123"
+        assert resolve("{{ $json.tags[-1] }}", ctx) == "user"
+        assert resolve("Call $('Slack').foo {{ $json.a }}", ctx) == "Call $('Slack').foo 7"

@@ -90,3 +90,29 @@ def test_workspace_access_services_and_nodes_do_not_import_api() -> None:
     assert offenders == [], "workspace_access/file_access/data_table must not import app.api:\n" + "\n".join(
         offenders
     )
+
+
+def test_standalone_type_registry_import_has_no_circular_errors() -> None:
+    import subprocess
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from app.credentials.type_registry import get_credential_type_registry; "
+                "from app.nodes.registry import NODE_REGISTRY; "
+                "reg = get_credential_type_registry(); "
+                "assert len(reg.list()) > 0 and len(NODE_REGISTRY) > 0"
+            ),
+        ],
+        cwd=str(BACKEND_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    combined = proc.stdout + proc.stderr
+    assert "native alias registration failed" not in combined
+    assert "native trigger alias registration failed" not in combined
+    assert "ImportError" not in combined

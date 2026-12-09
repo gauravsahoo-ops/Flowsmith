@@ -779,9 +779,11 @@ async def _run_one(
             return
 
     input_items = _gather_input(gnode, results) if gnode.input_connections else (seed_items or [])
-    # Inactive-workflow manual runs are previews: only the first item from
-    # the upstream array is processed. Active runs keep the full batch.
-    if single_item_mode and len(input_items) > 1:
+    # Inactive-workflow manual runs are previews: cap only the root entry
+    # node's seed array (`not gnode.input_connections`), so downstream fan-outs
+    # (`split`) and multi-branch merges keep every item they produce. Active
+    # runs keep the full batch everywhere.
+    if single_item_mode and not gnode.input_connections and len(input_items) > 1:
         input_items = input_items[:1]
     if hasattr(result, "inputs"):
         result.inputs[node.id] = input_items

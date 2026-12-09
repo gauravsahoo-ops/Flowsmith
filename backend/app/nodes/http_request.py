@@ -32,9 +32,6 @@ from app.engine.errors import NodeExecutionError
 from app.engine.node_base import CONDITIONALLY_IDEMPOTENT, BaseNode, NodeContext, NodeResult, request_with_size_cap
 from app.nodes.registry import register
 from app.engine import expressions
-from app.credentials.http_auth_builder import get_http_auth_builder
-from app.credentials.type_registry import get_credential_type_registry
-from app.credentials.provider_registry import get_provider_registry
 
 
 # ------------------------------------------------------------------
@@ -1141,6 +1138,10 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
         # We delegate to provider if a credential is present; otherwise fallback to inline legacy.
         applied = False
         if ctx and ctx.credentials and isinstance(ctx.credentials, dict):
+            from app.credentials.http_auth_builder import get_http_auth_builder
+            from app.credentials.provider_registry import get_provider_registry
+            from app.credentials.type_registry import get_credential_type_registry
+
             type_reg = get_credential_type_registry()
             builder = get_http_auth_builder()
             prov_reg = get_provider_registry()
@@ -1347,6 +1348,8 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
                 raise NodeExecutionError("auth_type=query requires auth_token (query value).", code="BAD_REQUEST", node_id=self.node_type, retryable=False)
             query.setdefault(name, token)
         elif p.auth_type == "digest":
+            from app.credentials.provider_registry import get_provider_registry
+
             # Digest inline uses username/password via provider for header generation
             prov = get_provider_registry().get("digest")
             if prov is None or not getattr(prov, "implemented", True):

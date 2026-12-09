@@ -1101,8 +1101,15 @@ def expression_context(
         "env_keys": env_keys,
         "env_example": '{{ $env.KEY }}',
         "nodes": nodes,
-        "pipes": ["upper", "lower", "trim", "length", "int", "float", "bool",
-                  "typeof", "contains(x)", "replace(a,b)"],
+        "pipes": [
+            "upper", "lower", "trim", "length", "default(fallback)",
+            "int", "float", "bool", "round(n)", "abs",
+            "json", "parse_json", "split(sep)", "join(sep)",
+            "first", "last", "reverse", "unique", "keys", "values",
+            "typeof", "contains(x)", "replace(a,b)",
+            "slugify", "url_encode", "base64_encode", "base64_decode",
+            "sha256", "format_date(fmt)",
+        ],
     })
 
 
