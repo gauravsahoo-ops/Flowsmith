@@ -240,6 +240,7 @@ async def execute_workflow(
     user_id: int | None = None,
     approval_owner: dict[str, Any] | None = None,
     on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item: bool = False,
 ) -> ExecutionResult:
     """Run the workflow and return per-node results (spec 8.5).
 
@@ -340,6 +341,7 @@ async def execute_workflow(
             execute_node=_make_execute_node(
                 graph, ctx, result, emit_all, cancelled, credential_resolver, results_store,
                 on_node_output=on_node_output,
+                single_item_mode=single_item,
             ),
             max_parallelism=max_parallelism,
             initial_results=results_store,
@@ -410,6 +412,7 @@ def _make_execute_node(
     credential_resolver: Callable[[dict[str, str]], dict[str, Any]] | None,
     results: NodeResults,
     on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item_mode: bool = False,
 ) -> Callable[[str, list[dict[str, Any]] | None], Awaitable[None]]:
     """Build the scheduler's node executor.
 
@@ -445,7 +448,7 @@ def _make_execute_node(
             ):
                 await _run_one(
                     graph, gnode.node, gnode, seed_items, active_results, ctx, active_result, emit, cancelled,
-                    credential_resolver,
+                    credential_resolver, single_item_mode=single_item_mode,
                 )
         except (asyncio.CancelledError, NodeCancelledError):
             cancelled.set()
@@ -506,6 +509,7 @@ async def _run_nodes(
     max_parallelism: int = DEFAULT_MAX_PARALLELISM,
     initial_results: NodeResults | None = None,
     on_node_output: Callable[[str, Any], Awaitable[None] | None] | None = None,
+    single_item_mode: bool = False,
 ) -> None:
     """Compatibility wrapper around :func:`schedule_graph`.
 
@@ -524,6 +528,7 @@ async def _run_nodes(
         execute_node=_make_execute_node(
             graph, ctx, result, emit, cancelled, credential_resolver, results,
             on_node_output=on_node_output,
+            single_item_mode=single_item_mode,
         ),
         max_parallelism=max_parallelism,
         initial_results=results,
@@ -708,6 +713,8 @@ async def _run_one(
     emit: Callable[..., Any],
     cancelled: asyncio.Event,
     credential_resolver: Callable[[dict[str, str]], dict[str, Any]] | None = None,
+    *,
+    single_item_mode: bool = False,
 ) -> None:
     # Per-node context copy: node_id, credentials and expression_context
     # are mutated below while sibling nodes run concurrently (task-per-
@@ -772,6 +779,10 @@ async def _run_one(
             return
 
     input_items = _gather_input(gnode, results) if gnode.input_connections else (seed_items or [])
+    # Inactive-workflow manual runs are previews: only the first item from
+    # the upstream array is processed. Active runs keep the full batch.
+    if single_item_mode and len(input_items) > 1:
+        input_items = input_items[:1]
     if hasattr(result, "inputs"):
         result.inputs[node.id] = input_items
 

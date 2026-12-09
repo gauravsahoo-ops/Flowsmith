@@ -59,6 +59,26 @@ def test_run_workflow_succeeds(client):
     assert outputs == [{"greeting": "hi", "name": "Ada"}]
 
 
+def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+    captured = {}
+
+    def fake_start(*args, **kwargs):
+        captured.update(kwargs)
+        return "exec_preview"
+
+    monkeypatch.setattr("app.api.executions.start_execution", fake_start)
+    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+    assert resp.status_code == 202
+    assert captured["extra_payload"] == {"_single_item": True}
+
+    client.patch("/api/workflows/wf_1/active", json={"active": True}, headers=headers)
+    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+    assert resp.status_code == 202
+    assert captured["extra_payload"] == {"_single_item": False}
+
+
 def test_run_without_token_rejected(client):
     assert client.post("/api/workflows/wf_1/run", json={}).status_code == 401
 

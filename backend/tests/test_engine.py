@@ -318,6 +318,36 @@ async def test_loop_over_items_iterative_batches_and_done_branch():
     assert [(s.get("item_index"), s.get("item_total")) for s in calc_steps] == [(1, 2), (2, 2), (1, 2), (2, 2), (3, 3)]
 
 
+async def test_single_item_preview_processes_only_first_loop_item():
+    """Inactive-workflow previews process only the first item from the source array."""
+    wf = make_workflow(
+        [
+            make_node("trigger", "manual_trigger"),
+            make_node("loop", "loop_over_items", parameters={"batch_size": 1}),
+            make_node("calc", "set_data", parameters={"fields": {"scaled": "{{ $json.id * 10 }}"}}),
+            make_node("summary", "set_data", parameters={"fields": {"completed": True}}),
+        ],
+        [
+            conn("trigger", "loop"),
+            conn("loop", "calc", source_handle="loop"),
+            conn("calc", "loop"),
+            conn("loop", "summary", source_handle="done"),
+        ],
+    )
+    items = [{"id": 1}, {"id": 2}, {"id": 3}]
+    result = await execute_workflow(wf, items, single_item=True)
+    assert result.status == "success"
+    assert result.results["calc"]["main"] == [{"id": 1, "scaled": 10}]
+    assert result.results["summary"]["main"] == [
+        {"id": 1, "scaled": 10, "completed": True}
+    ]
+    calc_steps = [
+        s for s in result.trace
+        if s["node_id"] == "calc" and s["status"] == "success"
+    ]
+    assert len(calc_steps) == 1
+
+
 async def test_loop_over_items_empty_input_skips_body_and_done():
     """When Loop Over Items receives no items, both loop body and done branch are skipped."""
     wf = make_workflow(

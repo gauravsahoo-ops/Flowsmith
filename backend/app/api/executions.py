@@ -407,6 +407,9 @@ def run_workflow(
             trigger="manual",
             trigger_items=trigger_items,
             workspace_id=rec.workspace_id,
+            # Inactive workflows are previews: process only the first item
+            # from the first node's array. Active workflows run the full data.
+            extra_payload={"_single_item": not rec.active},
         )
     except WorkflowValidationError as ve:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ve.to_dict())
@@ -2368,6 +2371,7 @@ async def run_single_node(
             extra_payload={
                 "_run_node": body.node_id,
                 "_source_execution": source_exec_id,
+                "_single_item": not rec.active,
             },
         )
     except WorkflowValidationError as ve:
@@ -2416,7 +2420,10 @@ async def run_to_node(
             trigger="manual",
             trigger_items=[{}],
             workspace_id=rec.workspace_id,
-            extra_payload={"_run_to_node": body.node_id},
+            extra_payload={
+                "_run_to_node": body.node_id,
+                "_single_item": not rec.active,
+            },
         )
     except WorkflowValidationError as ve:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ve.to_dict())

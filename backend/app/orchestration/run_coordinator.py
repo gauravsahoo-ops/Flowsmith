@@ -601,6 +601,16 @@ class RunCoordinator:
                         )
                     ):
                         exec_kwargs["on_node_output"] = _checkpoint_node_output
+                    if (
+                        "single_item" in sig.parameters
+                        or any(
+                            p.kind == inspect.Parameter.VAR_KEYWORD
+                            for p in sig.parameters.values()
+                        )
+                    ):
+                        exec_kwargs["single_item"] = bool(
+                            (job.payload or {}).get("_single_item")
+                        )
                 except (TypeError, ValueError):
                     pass
 
