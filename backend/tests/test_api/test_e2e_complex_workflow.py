@@ -284,11 +284,12 @@ class TestEnterpriseWorkflowCompatibility:
 
     def test_http_request_node_real_call(self, client):
         """Test 4: HTTP Request node makes real API call."""
-        from tests.test_api.conftest import auth_headers, register
+        from tests.test_api.conftest import register
         from app.nodes.http_request import HTTPRequestNode
         from app.engine.node_base import NodeContext
+        from app.security.safe_http_client import SafeHTTPClient
 
-        reg = register(client)
+        register(client)
         node = HTTPRequestNode()
         params = node.build_params({
             "method": "GET",
@@ -296,18 +297,21 @@ class TestEnterpriseWorkflowCompatibility:
             "authentication": "none",
             "response_format": "json",
         })
-        ctx = NodeContext(
-            node_id="http",
-            execution_id="test_exec",
-            workflow_id="test_wf",
-            logger=logging.getLogger("test"),
-            http_client=httpx.AsyncClient(),
-            emit_event=lambda *a, **kw: None,
-            cancel_event=asyncio.Event(),
-        )
-        result = asyncio.run(
-            node.run(ctx, params, [{"test": "data"}])
-        )
+
+        async def _call():
+            async with SafeHTTPClient() as hc:
+                ctx = NodeContext(
+                    node_id="http",
+                    execution_id="test_exec",
+                    workflow_id="test_wf",
+                    logger=logging.getLogger("test"),
+                    http_client=hc,
+                    emit_event=lambda *a, **kw: None,
+                    cancel_event=asyncio.Event(),
+                )
+                return await node.run(ctx, params, [{"test": "data"}])
+
+        result = asyncio.run(_call())
         assert len(result.output_items) >= 1
         output = result.output_items[0]
         assert output.get("status") == 200 or "body" in output

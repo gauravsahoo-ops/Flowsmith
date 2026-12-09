@@ -154,7 +154,6 @@ class CredentialTypeRegistry:
         self._generic = generic
         self._predefined = predefined
         self._by_id: Dict[str, Dict[str, Any]] = {}
-        self.reload()
 
     def reload(self) -> None:
         all_predefined = _build_all_defs()

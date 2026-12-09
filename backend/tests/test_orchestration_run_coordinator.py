@@ -586,3 +586,23 @@ def test_cancelled_before_start_publishes_event_and_is_not_registered() -> None:
         }
     ]
     _assert_no_registry_entry(execution_id)
+
+
+def test_run_sync_falls_back_inline_on_executor_shutdown(monkeypatch) -> None:
+    """Shutdown executor errors must fall back inline instead of crashing finalization."""
+    import asyncio
+    import pytest
+    from app.orchestration import run_coordinator
+
+    async def fake_to_thread(fn, *args):
+        raise RuntimeError("cannot schedule new futures after shutdown")
+
+    monkeypatch.setattr(run_coordinator.asyncio, "to_thread", fake_to_thread)
+    assert asyncio.run(run_coordinator._run_sync(lambda x, y: x + y, 2, 3)) == 5
+
+    async def fake_other_runtime_error(fn, *args):
+        raise RuntimeError("unrelated failure")
+
+    monkeypatch.setattr(run_coordinator.asyncio, "to_thread", fake_other_runtime_error)
+    with pytest.raises(RuntimeError, match="unrelated failure"):
+        asyncio.run(run_coordinator._run_sync(lambda: 1))

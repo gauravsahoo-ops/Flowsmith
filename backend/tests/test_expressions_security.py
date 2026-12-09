@@ -155,6 +155,16 @@ def test_type_pipes():
     assert resolve("{{ $json.flag | bool }}", ctx) is True
     assert resolve("{{ $json.nothing | typeof }}", ctx) is None
     assert resolve("{{ $json.n | typeof }}", ctx) == "string"
+    assert resolve("{{ $json.nothing | typeof | upper }}", ctx) is None
+
+
+def test_non_finite_numeric_pipes_and_deep_operators_never_raise():
+    ctx = _ctx({"inf": float("inf"), "nan": float("nan")})
+    assert resolve("{{ $json.inf | abs }}", ctx) == float("inf")
+    assert resolve("{{ $json.nan | round }}", ctx) is None
+    deep = "{{ " + "1 + " * 150 + "1 }}"
+    out = resolve(deep, ctx)
+    assert out == deep
 
 
 # ----------------------------------------------------------------------

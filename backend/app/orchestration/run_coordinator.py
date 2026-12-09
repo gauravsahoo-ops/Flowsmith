@@ -249,9 +249,19 @@ HttpClientFactory = Callable[..., Any]
 TestRunEvaluator = Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]
 
 
+async def _run_sync(fn: Callable[..., Any], *args: Any) -> Any:
+    """Run blocking work in a worker thread, falling back inline on executor shutdown."""
+    try:
+        return await asyncio.to_thread(fn, *args)
+    except RuntimeError as exc:
+        if "shutdown" not in str(exc).lower():
+            raise
+        return fn(*args)
+
+
 async def _commit(db: Session) -> None:
     """Run the sync-driver commit off the event loop (it blocks otherwise)."""
-    await asyncio.to_thread(db.commit)
+    await _run_sync(db.commit)
 
 
 def node_error_codes(trace: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -816,9 +826,9 @@ class RunCoordinator:
                     # Commit the delivery outcome in the same transaction as the
                     # terminal execution state so a client that observes
                     # "success" cannot still see a stale "queued" delivery.
-                    await asyncio.to_thread(_mark_deliveries, db, execution_id, result.status)
+                    await _run_sync(_mark_deliveries, db, execution_id, result.status)
                     await _commit(db)
-                    await asyncio.to_thread(
+                    await _run_sync(
                         _cleanup_node_output_cache,
                         execution_id,
                         checkpointed_nodes - spilled_ids,
@@ -826,7 +836,7 @@ class RunCoordinator:
 
                     try:
                         from app.services.telemetry_service import finalize_execution_telemetry
-                        await asyncio.to_thread(finalize_execution_telemetry, db, rec, result, job)
+                        await _run_sync(finalize_execution_telemetry, db, rec, result, job)
                     except Exception:
                         logger.exception("Failed to finalize telemetry for execution %s", execution_id)
                 final_status = "cancelled" if (rec and rec.status == "cancelled") else result.status
@@ -838,7 +848,8 @@ class RunCoordinator:
                     final_status,
                     run_node or "-",
                 )
-                await asyncio.to_thread(_mark_deliveries, db, execution_id, final_status)
+                if rec is None or final_status != result.status:
+                    await _run_sync(_mark_deliveries, db, execution_id, final_status)
                 execution_finished(execution_id, final_status, job.trigger)
                 if final_status in ("failed", "timeout"):
                     err_dict = result.error.to_dict() if result.error else {"code": "EXECUTION_FAILED", "message": "Workflow execution failed."}
@@ -876,7 +887,7 @@ class RunCoordinator:
             # (spec 34.1: executions are authoritative).
             logger.warning("execution %s cancelled at worker level", execution_id)
             try:
-                await asyncio.to_thread(db.rollback)
+                await _run_sync(db.rollback)
                 execution_finished(execution_id, "cancelled", job.trigger)
                 rec = db.get(ExecutionModel, execution_id)
                 if rec is not None and rec.status not in ("success", "failed", "cancelled", "timeout"):
@@ -884,7 +895,7 @@ class RunCoordinator:
                     rec.finished_at = datetime.now(UTC)
                     rec.error = {"code": "WORKER_STOPPED", "message": "Worker stopped mid-execution."}
                     await _commit(db)
-                await asyncio.to_thread(_mark_deliveries, db, execution_id, "cancelled")
+                await _run_sync(_mark_deliveries, db, execution_id, "cancelled")
             except Exception:
                 logger.exception("failed to record worker-level cancellation of %s", execution_id)
             raise
@@ -894,7 +905,7 @@ class RunCoordinator:
             # fix the workflow instead of seeing an opaque EXECUTION_CRASHED.
             logger.warning("execution %s rejected at validation: %s", execution_id, exc.message)
             try:
-                await asyncio.to_thread(db.rollback)
+                await _run_sync(db.rollback)
             except Exception:
                 pass
             execution_finished(execution_id, "failed", job.trigger)
@@ -904,17 +915,17 @@ class RunCoordinator:
                 rec.finished_at = datetime.now(UTC)
                 rec.error = exc.to_dict()
                 await _commit(db)
-            await asyncio.to_thread(_mark_deliveries, db, execution_id, "failed")
+            await _run_sync(_mark_deliveries, db, execution_id, "failed")
             try:
                 from app.services.error_monitoring import ErrorMonitoringService
-                await asyncio.to_thread(ErrorMonitoringService.capture_execution_error, None, execution_id, job, exc.to_dict(), rec)
+                await _run_sync(ErrorMonitoringService.capture_execution_error, None, execution_id, job, exc.to_dict(), rec)
             except Exception:
                 logger.exception("Failed to capture validation error for execution %s", execution_id)
             return "failed"
         except Exception as exc:  # never lose the record (spec 34.1)
             logger.exception("execution %s crashed", execution_id)
             try:
-                await asyncio.to_thread(db.rollback)
+                await _run_sync(db.rollback)
             except Exception:
                 pass
             execution_finished(execution_id, "failed", job.trigger)
@@ -925,14 +936,14 @@ class RunCoordinator:
                 rec.finished_at = datetime.now(UTC)
                 rec.error = crash_error
                 await _commit(db)
-            await asyncio.to_thread(_mark_deliveries, db, execution_id, "failed")
+            await _run_sync(_mark_deliveries, db, execution_id, "failed")
             try:
                 from app.services.error_monitoring import ErrorMonitoringService
-                await asyncio.to_thread(ErrorMonitoringService.capture_execution_error, None, execution_id, job, crash_error, rec)
+                await _run_sync(ErrorMonitoringService.capture_execution_error, None, execution_id, job, crash_error, rec)
             except Exception:
                 logger.exception("Failed to capture crash error for execution %s", execution_id)
             try:
-                await asyncio.to_thread(self.start_error_workflow, db, job, execution_id, crash_error)
+                await _run_sync(self.start_error_workflow, db, job, execution_id, crash_error)
             except Exception:
                 logger.exception("Failed to start error workflow for crashed execution %s", execution_id)
             return "failed"
