@@ -126,6 +126,104 @@ def _cleanup_node_output_cache(execution_id: str, node_ids: set[str]) -> None:
             pass
 
 
+def _compact_db_results(
+    execution_id: str,
+    raw_results: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, set[str]]:
+    """Keep Postgres `executions.results` within size bounds by spilling huge node outputs.
+
+    Multi-thousand-record Data Load / Loop runs can produce 100+ MB JSON envelopes
+    that trip PostgreSQL's statement_timeout on UPDATE. Keeping oversized node outputs
+    in ObjectStore (read automatically by `/nodes/{node_id}/output`) and storing a compact
+    marker in DB avoids multi-hundred-MB row rewrites while keeping previews & metadata intact.
+    """
+    if not isinstance(raw_results, dict):
+        return raw_results, set()
+
+    compact = dict(raw_results)
+    spilled_ids: set[str] = set()
+    store = get_object_store()
+    used_bytes = 0
+
+    raw_outputs = compact.get("outputs")
+    if isinstance(raw_outputs, dict):
+        db_outputs: dict[str, Any] = {}
+        for nid, val in raw_outputs.items():
+            if isinstance(val, dict) and val.get("_spilled_to_object_store"):
+                spilled_ids.add(nid)
+                db_outputs[nid] = val
+                continue
+            encoded = json.dumps(val, default=str, ensure_ascii=False)
+            too_big = (
+                len(encoded) > _DB_CHECKPOINT_NODE_MAX_BYTES
+                or used_bytes + len(encoded) > _DB_CHECKPOINT_TOTAL_MAX_BYTES
+            )
+            if too_big:
+                try:
+                    store.put(
+                        node_output_object_key(execution_id, nid),
+                        encoded.encode("utf-8"),
+                        mime_type="application/json",
+                    )
+                    spilled_ids.add(nid)
+                    db_outputs[nid] = {"_spilled_to_object_store": True}
+                    continue
+                except Exception:
+                    logger.warning(
+                        "failed to spill oversized node output to ObjectStore for execution=%s node=%s",
+                        execution_id,
+                        nid,
+                        exc_info=True,
+                    )
+            used_bytes += len(encoded)
+            db_outputs[nid] = json.loads(encoded)
+        compact["outputs"] = db_outputs
+
+    raw_inputs = compact.get("inputs")
+    if isinstance(raw_inputs, dict):
+        db_inputs: dict[str, Any] = {}
+        for nid, val in raw_inputs.items():
+            encoded = json.dumps(val, default=str, ensure_ascii=False)
+            if len(encoded) > _DB_CHECKPOINT_NODE_MAX_BYTES or used_bytes + len(encoded) > _DB_CHECKPOINT_TOTAL_MAX_BYTES:
+                db_inputs[nid] = preview_sanitize(val)
+            else:
+                used_bytes += len(encoded)
+                db_inputs[nid] = json.loads(encoded)
+        compact["inputs"] = db_inputs
+
+    return compact, spilled_ids
+
+
+def _hydrate_spilled_outputs(
+    execution_id: str | None,
+    outputs: Any,
+) -> dict[str, Any]:
+    """Resolve ObjectStore-spilled node outputs when replaying a prior execution."""
+    if not isinstance(outputs, dict):
+        return {}
+    if not execution_id:
+        return dict(outputs)
+    hydrated: dict[str, Any] = {}
+    store = None
+    for nid, val in outputs.items():
+        if isinstance(val, dict) and val.get("_spilled_to_object_store"):
+            try:
+                if store is None:
+                    store = get_object_store()
+                raw_bytes = store.get(node_output_object_key(execution_id, nid))
+                hydrated[nid] = json.loads(raw_bytes.decode("utf-8"))
+                continue
+            except Exception:
+                logger.warning(
+                    "failed to hydrate spilled output for source_execution=%s node=%s",
+                    execution_id,
+                    nid,
+                    exc_info=True,
+                )
+        hydrated[nid] = val
+    return hydrated
+
+
 def _queue_wait_ms(started_at: datetime, now_utc: datetime) -> float:
     """Milliseconds between queue start and execution start.
 
@@ -421,14 +519,28 @@ class RunCoordinator:
                     if run_node and run_source_id and run_source_id != execution_id
                     else None
                 )
-                retry_results = (retry_source_rec.results if retry_source_rec else None) or {}
-                run_results = (run_source_rec.results if run_source_rec else None) or {}
+                retry_outputs_raw = (retry_source_rec.results if retry_source_rec else None) or {}
+                run_outputs_raw = (run_source_rec.results if run_source_rec else None) or {}
+                retry_outputs_hydrated = (
+                    _hydrate_spilled_outputs(retry_source_rec.id, retry_outputs_raw.get("outputs"))
+                    if retry_source_rec is not None
+                    else {}
+                )
+                run_outputs_hydrated = (
+                    _hydrate_spilled_outputs(run_source_rec.id, run_outputs_raw.get("outputs"))
+                    if run_source_rec is not None
+                    else {}
+                )
                 seed = plan_seed(
                     payload,
                     workflow_data=job.workflow_data,
-                    outputs=(rec.results or {}).get("outputs"),
-                    retry_outputs=retry_results.get("outputs"),
-                    run_outputs=run_results.get("outputs") or {},
+                    outputs=(
+                        _hydrate_spilled_outputs(rec.id, (rec.results or {}).get("outputs"))
+                        if rec.results
+                        else None
+                    ),
+                    retry_outputs=retry_outputs_hydrated or None,
+                    run_outputs=run_outputs_hydrated,
                 )
                 decision, upstream, doomed = seed.decision, seed.upstream, seed.doomed
                 initial_results, storage_seed = seed.initial_results, seed.storage_seed
@@ -576,10 +688,18 @@ class RunCoordinator:
                             rec.pause_state = plan.pause_state
                     rec.node_statuses = plan.node_statuses
                     rec.trace = plan.trace
-                    rec.results = plan.results
                     rec.results_preview = preview_sanitize(plan.results)
+                    compact_pause_results, spilled_pause_ids = await asyncio.to_thread(
+                        _compact_db_results, execution_id, plan.results
+                    )
+                    rec.results = compact_pause_results
                     rec.error = None
                     await _commit(db)
+                    await asyncio.to_thread(
+                        _cleanup_node_output_cache,
+                        execution_id,
+                        checkpointed_nodes - spilled_pause_ids,
+                    )
                     await asyncio.to_thread(_mark_deliveries, db, execution_id, "waiting_approval")
                     return "waiting_approval"
                 if rec is not None and result.status == "failed":
@@ -601,9 +721,17 @@ class RunCoordinator:
                         rec.pause_state = plan.pause_state
                         rec.node_statuses = plan.node_statuses
                         rec.trace = plan.trace
-                        rec.results = plan.results
                         rec.results_preview = preview_sanitize(plan.results)
+                        compact_auth_results, spilled_auth_ids = await asyncio.to_thread(
+                            _compact_db_results, execution_id, plan.results
+                        )
+                        rec.results = compact_auth_results
                         await _commit(db)
+                        await asyncio.to_thread(
+                            _cleanup_node_output_cache,
+                            execution_id,
+                            checkpointed_nodes - spilled_auth_ids,
+                        )
                         await asyncio.to_thread(_mark_deliveries, db, execution_id, "waiting_auth")
 
                         event_sink({
@@ -630,7 +758,10 @@ class RunCoordinator:
                     )
                     source_results = (
                         {
-                            "outputs": (merge_source.results or {}).get("outputs", {}),
+                            "outputs": _hydrate_spilled_outputs(
+                                merge_source.id,
+                                (merge_source.results or {}).get("outputs", {}),
+                            ),
                             "inputs": (merge_source.results or {}).get("inputs", {}),
                             "trace": merge_source.trace or [],
                         }
@@ -665,8 +796,11 @@ class RunCoordinator:
                     rec.finished_at = datetime.now(UTC)
                     rec.node_statuses = plan.node_statuses
                     rec.trace = plan.trace
-                    rec.results = plan.results
                     rec.results_preview = preview_sanitize(plan.results)
+                    compact_results, spilled_ids = await asyncio.to_thread(
+                        _compact_db_results, execution_id, plan.results
+                    )
+                    rec.results = compact_results
                     rec.error = plan.error
                     rec.pause_state = None
                     # Commit the delivery outcome in the same transaction as the
@@ -674,7 +808,11 @@ class RunCoordinator:
                     # "success" cannot still see a stale "queued" delivery.
                     await asyncio.to_thread(_mark_deliveries, db, execution_id, result.status)
                     await _commit(db)
-                    await asyncio.to_thread(_cleanup_node_output_cache, execution_id, checkpointed_nodes)
+                    await asyncio.to_thread(
+                        _cleanup_node_output_cache,
+                        execution_id,
+                        checkpointed_nodes - spilled_ids,
+                    )
 
                     try:
                         from app.services.telemetry_service import finalize_execution_telemetry
@@ -728,6 +866,7 @@ class RunCoordinator:
             # (spec 34.1: executions are authoritative).
             logger.warning("execution %s cancelled at worker level", execution_id)
             try:
+                await asyncio.to_thread(db.rollback)
                 execution_finished(execution_id, "cancelled", job.trigger)
                 rec = db.get(ExecutionModel, execution_id)
                 if rec is not None and rec.status not in ("success", "failed", "cancelled", "timeout"):
@@ -744,6 +883,10 @@ class RunCoordinator:
             # cycles...). Not a crash: surface the issues so the user can
             # fix the workflow instead of seeing an opaque EXECUTION_CRASHED.
             logger.warning("execution %s rejected at validation: %s", execution_id, exc.message)
+            try:
+                await asyncio.to_thread(db.rollback)
+            except Exception:
+                pass
             execution_finished(execution_id, "failed", job.trigger)
             rec = db.get(ExecutionModel, execution_id)
             if rec is not None:
@@ -760,6 +903,10 @@ class RunCoordinator:
             return "failed"
         except Exception as exc:  # never lose the record (spec 34.1)
             logger.exception("execution %s crashed", execution_id)
+            try:
+                await asyncio.to_thread(db.rollback)
+            except Exception:
+                pass
             execution_finished(execution_id, "failed", job.trigger)
             rec = db.get(ExecutionModel, execution_id)
             crash_error = {"code": "EXECUTION_CRASHED", "message": str(exc)}

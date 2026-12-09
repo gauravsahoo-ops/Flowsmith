@@ -325,6 +325,27 @@ def test_execution_node_output_available_while_running_via_checkpoint_and_fallba
     res_giant = client.get("/api/executions/exec_running_giant_objectstore/nodes/csv/output", headers=headers)
     assert res_giant.status_code == 200
     assert len(res_giant.json()["data"]["output"]["main"][0]["records"]) == 1200
+
+    # Finalizing huge results spills oversized nodes out of DB JSON while preserving full reads & replay hydration.
+    compact, spilled = rc_mod._compact_db_results(
+        "exec_running_giant_objectstore",
+        {"outputs": {"csv": {"main": [{"records": giant_records}]}}, "inputs": {"csv": [{"records": giant_records}]}},
+    )
+    assert spilled == {"csv"}
+    assert compact is not None
+    assert compact["outputs"]["csv"] == {"_spilled_to_object_store": True}
+    with get_session() as db:
+        ex_giant = db.get(Execution, "exec_running_giant_objectstore")
+        assert ex_giant is not None
+        ex_giant.status = "success"
+        ex_giant.results = compact
+        db.commit()
+    res_spilled = client.get("/api/executions/exec_running_giant_objectstore/nodes/csv/output", headers=headers)
+    assert res_spilled.status_code == 200
+    assert len(res_spilled.json()["data"]["output"]["main"][0]["records"]) == 1200
+    hydrated = rc_mod._hydrate_spilled_outputs("exec_running_giant_objectstore", compact["outputs"])
+    assert len(hydrated["csv"]["main"][0]["records"]) == 1200
+
     rc_mod._cleanup_node_output_cache("exec_running_checkpoint", {"csv"})
     rc_mod._cleanup_node_output_cache("exec_running_giant_objectstore", {"csv"})
 

@@ -1170,10 +1170,13 @@ def get_execution_node_output(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     outputs = (rec.results or {}).get("outputs", {}) if isinstance(rec.results, dict) else {}
     if node_id in outputs:
-        return ok({
-            "node_id": node_id,
-            "output": redact_sensitive(outputs[node_id]),
-        })
+        raw_out = outputs[node_id]
+        is_spilled = isinstance(raw_out, dict) and bool(raw_out.get("_spilled_to_object_store"))
+        if not is_spilled and not _has_truncation_marker(raw_out):
+            return ok({
+                "node_id": node_id,
+                "output": redact_sensitive(raw_out),
+            })
 
     try:
         import json
