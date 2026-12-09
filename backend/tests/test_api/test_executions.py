@@ -551,6 +551,121 @@ def test_run_node_standalone_code(client):
     assert data["node_statuses"]["code"] == "success"
 
 
+def test_node_output_has_data_rejects_empty_placeholders():
+    """Run-node source selection only counts real upstream output as data."""
+    from app.api.executions import _node_output_has_data
+
+    assert not _node_output_has_data(None)
+    assert not _node_output_has_data({"main": []})
+    assert not _node_output_has_data({"main": [{}]})
+    assert not _node_output_has_data({"main": [], "done": []})
+    assert _node_output_has_data({"main": [{"value": 1}]})
+    assert _node_output_has_data({"true": [{"value": 1}], "false": []})
+    assert _node_output_has_data({"_spilled_to_object_store": True})
+
+
+def test_run_node_ignores_partial_source_and_uses_latest_complete(client):
+    """Execute Step must reuse a prior complete run, not an empty partial run."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import Execution
+    from app.models.monitoring_telemetry import ExecutionStep
+
+    wf = {
+        "id": "wf_source",
+        "name": "Source selection",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "up",
+                "type": "set_data",
+                "parameters": {"fields": {"value": "FULL"}},
+            },
+            {
+                "id": "target",
+                "type": "set_data",
+                "parameters": {"fields": {"seen": "{{ $json.value }}"}},
+            },
+        ],
+        "connections": [
+            {"source": "trigger", "target": "up"},
+            {"source": "up", "target": "target"},
+        ],
+        "settings": {},
+    }
+
+    account = register(client)
+    headers = auth_headers(account["token"])
+    user_id = account.get("id") or account.get("user", {}).get("id")
+    client.post("/api/workflows", json=wf, headers=headers)
+
+    now = datetime.now(UTC)
+    db = get_session()
+    try:
+        db.add_all([
+            Execution(
+                id="exec_partial_source",
+                workflow_id="wf_source",
+                user_id=user_id,
+                workflow_version=1,
+                workflow_data=wf,
+                trigger="manual",
+                trigger_data=[{"seed": "partial"}],
+                status="success",
+                started_at=now,
+                results={"outputs": {
+                    "trigger": {"main": [{"seed": "partial"}]},
+                    "up": {"main": []},
+                    "target": {"main": []},
+                }},
+            ),
+            Execution(
+                id="exec_complete_source",
+                workflow_id="wf_source",
+                user_id=user_id,
+                workflow_version=1,
+                workflow_data=wf,
+                trigger="manual",
+                trigger_data=[{"seed": "complete"}],
+                status="success",
+                started_at=now - timedelta(minutes=5),
+                results={"outputs": {
+                    "trigger": {"main": [{"seed": "complete"}]},
+                    "up": {"main": [{"value": "FULL"}]},
+                    "target": {"main": [{"value": "FULL"}]},
+                }},
+            ),
+        ])
+        db.flush()
+        # Production runs have step telemetry; the partial source intentionally
+        # has none so this also exercises the compact-results fallback.
+        db.add(ExecutionStep(
+            id="step_complete_up",
+            execution_id="exec_complete_source",
+            node_id="up",
+            node_type="set_data",
+            status="success",
+            started_at=now - timedelta(minutes=5),
+            outputs={"main": [{"value": "FULL"}]},
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+    resp = client.post(
+        "/api/workflows/wf_source/run-node",
+        json={"node_id": "target", "source_execution_id": "exec_partial_source"},
+        headers=headers,
+    )
+    assert resp.status_code == 202, resp.text
+    execution_id = resp.json()["data"]["execution_id"]
+    data = _poll(client, execution_id, headers)
+    assert data["status"] == "success", data
+    assert data["results"]["outputs"]["up"]["main"][0]["value"] == "FULL"
+    assert data["results"]["outputs"]["target"]["main"][0]["value"] == "FULL"
+
+
 def test_run_node_standalone_trigger(client):
     """Execute a trigger node in isolation."""
     headers = _setup(client)
