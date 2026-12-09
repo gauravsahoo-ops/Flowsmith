@@ -414,6 +414,9 @@ def _import_workflows(client, headers, sf_cred: str, hs_cred: str) -> None:
 
 
 def _run_and_poll(client, headers, workflow_id: str, deadline_s: float = 45):
+    # These acceptance tests verify full multi-contact sync; inactive
+    # workflows intentionally preview only the first item.
+    client.patch(f"/api/workflows/{workflow_id}/active", json={"active": True}, headers=headers)
     resp = client.post(f"/api/workflows/{workflow_id}/run", json={}, headers=headers)
     assert resp.status_code == 202, resp.text
     execution_id = resp.json()["data"]["execution_id"]

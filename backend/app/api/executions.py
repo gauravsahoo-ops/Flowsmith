@@ -408,9 +408,9 @@ def run_workflow(
             trigger="manual",
             trigger_items=trigger_items,
             workspace_id=rec.workspace_id,
-            # Inactive workflows are previews unless an explicit multi-item
-            # list is passed (`data=[...]`). Active workflows always run all items.
-            extra_payload={"_single_item": (not rec.active) and not isinstance(raw, list)},
+            # Inactive workflows are previews: process only the first item
+            # from the first node's array. Active workflows run the full data.
+            extra_payload={"_single_item": not rec.active},
         )
     except WorkflowValidationError as ve:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ve.to_dict())

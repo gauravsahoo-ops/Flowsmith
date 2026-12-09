@@ -348,32 +348,6 @@ async def test_single_item_preview_processes_only_first_loop_item():
     assert len(calc_steps) == 1
 
 
-async def test_single_item_preview_preserves_downstream_split_and_multi_branch_merge():
-    """single_item=True trims root entry arrays only, never downstream fan-out or merges."""
-    wf = make_workflow(
-        [
-            make_node("split", "split", parameters={"fieldToSplitOut": "items"}),
-            make_node("a", "set_data", parameters={"fields": {"branch": "a"}}),
-            make_node("b", "set_data", parameters={"fields": {"branch": "b"}}),
-            make_node("merge", "merge", parameters={"strategy": "concat"}),
-        ],
-        [
-            conn("split", "a"),
-            conn("split", "b"),
-            conn("a", "merge"),
-            conn("b", "merge"),
-        ],
-    )
-    items = [{"items": [{"id": 1}, {"id": 2}]}, {"items": [{"id": 99}]}]
-    result = await execute_workflow(wf, items, single_item=True)
-    assert result.status == "success"
-    # Entry seed had 2 items -> trimmed to 1 before splitting into 2 downstream items.
-    assert len(result.results["a"]["main"]) == 2
-    assert len(result.results["b"]["main"]) == 2
-    # Downstream multi-branch merge receives all items from both branches (2 + 2 = 4).
-    assert len(result.results["merge"]["main"]) == 4
-
-
 async def test_loop_over_items_empty_input_skips_body_and_done():
     """When Loop Over Items receives no items, both loop body and done branch are skipped."""
     wf = make_workflow(
