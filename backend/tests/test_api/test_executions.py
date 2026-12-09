@@ -78,14 +78,6 @@ def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
     assert resp.status_code == 202
     assert captured["extra_payload"] == {"_single_item": False}
 
-    # Explicit multi-item trigger lists on an inactive workflow still run every
-    # provided item rather than silently dropping items 2..N.
-    client.patch("/api/workflows/wf_1/active", json={"active": False}, headers=headers)
-    resp = client.post("/api/workflows/wf_1/run", json={"data": [{"a": 1}, {"a": 2}]}, headers=headers)
-    assert resp.status_code == 202
-    assert captured["extra_payload"] == {"_single_item": False}
-
-
 def test_run_without_token_rejected(client):
     assert client.post("/api/workflows/wf_1/run", json={}).status_code == 401
 

@@ -55,8 +55,10 @@ def _setup(client):
     return auth_headers(register(client)["token"])
 
 
-def _run(client, headers, wf, data=None):
+def _run(client, headers, wf, data=None, active=False):
     client.post("/api/workflows", json=wf, headers=headers)
+    if active:
+        client.patch(f"/api/workflows/{wf['id']}/active", json={"active": True}, headers=headers)
     resp = client.post(f"/api/workflows/{wf['id']}/run", json={"data": data} if data else {}, headers=headers)
     assert resp.status_code == 202
     return resp.json()["data"]["execution_id"]
@@ -151,7 +153,9 @@ def test_preview_trace_keeps_every_per_record_step(client):
     }
     headers = _setup(client)
     items = [{"email": f"person{i}@example.com", "idx": i} for i in range(150)]
-    execution_id = _run(client, headers, wf, data={"items": items})
+    # This test exercises full per-record trace capture; an active workflow
+    # bypasses the single-item preview used for inactive manual runs.
+    execution_id = _run(client, headers, wf, data={"items": items}, active=True)
     detail = _wait_done(client, execution_id, headers)
     assert detail["status"] == "success"
 
