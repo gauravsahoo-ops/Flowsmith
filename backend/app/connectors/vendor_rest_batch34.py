@@ -98,7 +98,8 @@ VENDOR_SPECS: dict[str, OAuth2Batch2Spec] = {
         description=(
             "Meta (Facebook/Instagram) Lead Ads forms and lead retrieval via "
             "the Graph API. Read-only; requires a Page access token with "
-            "leads_retrieval. Use a Schedule trigger to poll new leads."
+            "leads_retrieval. Use the Facebook Lead Ads Trigger for real-time "
+            "webhooks or a Schedule trigger to poll new leads."
         ),
         category="marketing",
         base_url="https://graph.facebook.com/v20.0",
