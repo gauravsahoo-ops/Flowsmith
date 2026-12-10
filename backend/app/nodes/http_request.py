@@ -1077,7 +1077,7 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
                         "body": resp_body,
                     },
                 )
-            raise NodeExecutionError(
+            error = NodeExecutionError(
                 f"HTTP {response.status_code} {response.reason_phrase or ''}: {body_summary}",
                 code=f"HTTP_{response.status_code}",
                 node_id=self.node_type,
@@ -1090,6 +1090,14 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
                     "body": resp_body,
                 },
             )
+            if response.status_code == 429:
+                retry_after = response.headers.get("retry-after")
+                if retry_after:
+                    try:
+                        error.retry_after = max(0.0, float(retry_after))
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+            raise error
 
         # On success (< 400): check on_success_expression hook
         if params.on_success_expression and params.on_success_expression.strip():

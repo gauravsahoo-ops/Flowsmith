@@ -164,6 +164,29 @@ class DataLoadParams(BaseModel):
         ge=0,
         description="Maximum rows to process (0 for unlimited).",
     )
+    max_in_memory_records: int = Field(
+        default=10000,
+        ge=1,
+        le=100000,
+        description=(
+            "Maximum parsed records retained in memory and emitted downstream. "
+            "Rows above this limit are counted in total_parsed but not emitted."
+        ),
+    )
+    raise_on_truncation: bool = Field(
+        default=False,
+        description=(
+            "Raise DATALOAD_TRUNCATED when parsed rows exceed "
+            "max_in_memory_records instead of returning a partial result."
+        ),
+    )
+    raise_on_error: bool = Field(
+        default=False,
+        description=(
+            "Raise download/parse errors instead of returning success=false, "
+            "so engine-level retries can apply."
+        ),
+    )
     target_object: str = Field(
         default="",
         description="Optional target schema object (Contact, Lead, etc.).",
@@ -332,7 +355,7 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         total_parsed = 0
         batch_count = 0
         accumulated_records: list[dict[str, Any]] = []
-        MAX_IN_MEMORY_RECORDS = 10000
+        max_records = params.max_in_memory_records
         persisted_count = 0
         persisted_duration_ms = 0.0
 
@@ -385,8 +408,8 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                         except Exception as exc:
                             logger.error("Failed to persist staged records chunk: %s", exc)
 
-                    if len(accumulated_records) < MAX_IN_MEMORY_RECORDS:
-                        avail = MAX_IN_MEMORY_RECORDS - len(accumulated_records)
+                    if len(accumulated_records) < max_records:
+                        avail = max_records - len(accumulated_records)
                         accumulated_records.extend(batch[:avail])
 
         except NodeExecutionError as exc:
@@ -400,6 +423,8 @@ class DataLoadNode(BaseNode[DataLoadParams]):
                 getattr(exc, "code", "DATA_LOAD_ERROR"),
                 _rss_mb(),
             )
+            if params.raise_on_error:
+                raise
             return NodeResult(output_items=[{
                 "success": False,
                 "error": str(exc.message if hasattr(exc, "message") else exc),
@@ -424,6 +449,23 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         unique_count = CsvService.calculate_unique_count(accumulated_records, key=dedup_key)
         duplicate_count = CsvService.calculate_duplicate_count(accumulated_records, key=dedup_key)
         duplicate_records = CsvService.find_duplicates(accumulated_records, key=dedup_key) if duplicate_count > 0 else []
+        emitted_records = len(accumulated_records)
+        truncated = total_parsed > emitted_records
+
+        if truncated and params.raise_on_truncation:
+            raise NodeExecutionError(
+                f"Data Load truncated {total_parsed - emitted_records:,} record(s): "
+                f"parsed {total_parsed:,}, emitted {emitted_records:,}, "
+                f"max_in_memory_records={max_records:,}.",
+                code="DATALOAD_TRUNCATED",
+                node_id="flowsmith.data_load",
+                retryable=False,
+                details={
+                    "total_parsed": total_parsed,
+                    "emitted_records": emitted_records,
+                    "max_in_memory_records": max_records,
+                },
+            )
 
         summary = {
             "success": True,
@@ -432,6 +474,8 @@ class DataLoadNode(BaseNode[DataLoadParams]):
             "source_type": source_meta.get("source_type", params.source_mode),
             "total_parsed": total_parsed,
             "total_records": total_parsed,
+            "emitted_records": emitted_records,
+            "truncated": truncated,
             "unique_count": unique_count,
             "duplicate_count": duplicate_count,
             "invalid_count": 0,

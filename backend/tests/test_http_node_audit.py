@@ -6,15 +6,13 @@ SSRF protection, error handling, and credential encryption/decryption.
 
 from __future__ import annotations
 
-import asyncio
-import base64
 import json
 import logging
 import threading
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -120,6 +118,17 @@ class _Error5xxHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps({"error": "Service Unavailable"}).encode())
+
+
+class _RateLimitHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+    def do_GET(self):
+        self.send_response(429)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Retry-After", "7")
+        self.end_headers()
+        self.wfile.write(json.dumps({"error": "Too Many Requests"}).encode())
 
 
 class _FormEchoHandler(BaseHTTPRequestHandler):
@@ -409,6 +418,24 @@ async def test_09_http_error_5xx():
 
 
 @pytest.mark.asyncio
+async def test_09b_http_429_honors_retry_after():
+    """429 must expose Retry-After to the engine retry loop."""
+    server, port = _start_server(_RateLimitHandler)
+    try:
+        ctx = _make_ctx()
+        params = HTTPRequestParams(method="GET", url=_url(port))
+        node = HTTPRequestNode()
+        with pytest.raises(NodeExecutionError) as exc_info:
+            await node.run(ctx, params, [{}])
+        assert exc_info.value.code == "HTTP_429"
+        assert exc_info.value.retryable is True
+        assert exc_info.value.retry_after == 7.0
+        assert exc_info.value.details["statusCode"] == 429
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_10_response_parsing_json_auto():
     """Test 10a: Response auto-detect JSON from content-type."""
     server, port = _start_server(_MockHandler)
@@ -693,7 +720,6 @@ async def test_25_credential_encryption_decryption_roundtrip():
 async def test_26_credential_resolution_from_db():
     """Test 24: CredentialResolver resolves from DB (mocked store)."""
     from app.credentials.resolver import CredentialResolver
-    from app.credentials.service import CredentialError
     from unittest.mock import MagicMock, patch
 
     mock_rec = MagicMock()
