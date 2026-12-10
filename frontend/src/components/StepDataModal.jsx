@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import JsonTree from './JsonTree'
 import { NodeIcon } from './NodeIcons'
+import { useExecutionStore } from '../stores/executionStore'
 import { useStepDataStore } from '../stores/stepDataStore'
 import { useWorkflowStore } from '../stores/workflowStore'
 import './StepDataModal.css'
@@ -89,6 +90,9 @@ export default function StepDataModal() {
   const close = useStepDataStore((s) => s.close)
   const refresh = useStepDataStore((s) => s.refresh)
   const workflowId = useStepDataStore((s) => s.workflowId)
+  const executionRunning = useExecutionStore((s) =>
+    s.status === 'running' || s.status === 'queued' || s.status === 'cancelling',
+  )
   const currentNode = useWorkflowStore((s) => {
     if (!activeNode?.id) return null
     return s.nodes.find((n) => n.id === activeNode.id)?.data?.node || null
@@ -138,12 +142,12 @@ export default function StepDataModal() {
 
   const hasLiveRun = runs.some((item) => item.live || item.status === 'running')
   useEffect(() => {
-    if (!open || !hasLiveRun) return undefined
+    if (!open || (!hasLiveRun && !executionRunning)) return undefined
     const timer = setInterval(() => {
       refresh()
     }, 1000)
     return () => clearInterval(timer)
-  }, [open, hasLiveRun, refresh])
+  }, [open, hasLiveRun, executionRunning, refresh])
 
   if (!open || typeof document === 'undefined') return null
 
