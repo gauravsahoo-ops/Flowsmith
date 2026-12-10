@@ -86,8 +86,11 @@ export default function StepDataModal() {
   const runs = useStepDataStore((s) => s.runs)
   const selectedRunId = useStepDataStore((s) => s.selectedRunId)
   const loading = useStepDataStore((s) => s.loading)
+  const detailLoading = useStepDataStore((s) => s.detailLoading)
+  const detailError = useStepDataStore((s) => s.detailError)
   const error = useStepDataStore((s) => s.error)
   const close = useStepDataStore((s) => s.close)
+  const selectRun = useStepDataStore((s) => s.selectRun)
   const refresh = useStepDataStore((s) => s.refresh)
   const workflowId = useStepDataStore((s) => s.workflowId)
   const executionRunning = useExecutionStore((s) =>
@@ -109,6 +112,7 @@ export default function StepDataModal() {
   const activeRequest = requests[requestIndex] || requests[0] || null
   const configParams = run?.node?.parameters || currentNode?.parameters || null
   const totalRequests = run?.request_count ?? requests.length
+  const runDetailPending = Boolean(run && run.payload_loaded === false)
   const outputValue = activeRequest?.response_payload ?? run?.step?.outputs ?? null
   const inputValue = activeRequest?.request_payload ?? run?.step?.inputs ?? null
   const errorMessage =
@@ -215,7 +219,7 @@ export default function StepDataModal() {
                       key={item.id}
                       type="button"
                       className={`step-data-run ${selected ? 'is-active' : ''}`}
-                      onClick={() => useStepDataStore.setState({ selectedRunId: item.id })}
+                      onClick={() => selectRun(item.id)}
                       title={new Date(item.started_at).toLocaleString()}
                     >
                       <span className={`step-data-run-dot status-${itemStatus}`} />
@@ -250,6 +254,13 @@ export default function StepDataModal() {
                   </div>
                 )}
 
+                {runDetailPending ? (
+                  <div className="step-data-status">
+                    {detailError ||
+                      (detailLoading ? 'Loading step data…' : 'Preparing step data…')}
+                  </div>
+                ) : (
+                  <>
                 <h3>Request</h3>
                 {requests.length ? (
                   <>
@@ -365,6 +376,8 @@ export default function StepDataModal() {
                     <JsonTree value={outputValue} initialChunkLimit={1000} />
                   )}
                 </div>
+                  </>
+                )}
               </section>
             </>
           )}
