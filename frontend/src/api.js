@@ -272,9 +272,11 @@ export const api = {
     }),
   runToNode: (workflowId, nodeId) =>
     request('POST', `/workflows/${workflowId}/run-to-node`, { node_id: nodeId }),
-  getWorkflowStepData: (workflowId, nodeId = null, limit = 10) => {
+  getWorkflowStepData: (workflowId, nodeId = null, limit = 10, options = {}) => {
     const q = new URLSearchParams({ limit: String(limit) })
     if (nodeId) q.set('node_id', nodeId)
+    if (options.executionId) q.set('execution_id', options.executionId)
+    if (options.includePayload === false) q.set('include_payload', 'false')
     return request('GET', `/workflows/${workflowId}/step-data?${q.toString()}`)
   },
   // Phase 14: first-class workflow tests (mock runs, PASS/FAIL/DIFF).

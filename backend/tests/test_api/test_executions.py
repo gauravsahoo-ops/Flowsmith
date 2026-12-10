@@ -1173,6 +1173,71 @@ def test_workflow_step_data_includes_live_running_steps(client):
     assert runs[0]["step"]["outputs"]["main"][0]["out"] == 2
 
 
+def test_workflow_step_data_fast_list_and_single_run_detail(client):
+    """The inspector opens from a payload-free list, then fetches one run."""
+    owner = register(client, email="step_data_fast_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_step_fast"), headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        for index in range(2):
+            execution_id = f"exec_step_fast_{index}"
+            db.add(Execution(
+                id=execution_id,
+                workflow_id="wf_step_fast",
+                user_id=owner["user"]["id"],
+                workflow_version=1,
+                workflow_data={"id": "wf_step_fast", "nodes": [], "connections": []},
+                trigger="manual",
+                status="success",
+                started_at=now + timedelta(seconds=index),
+            ))
+            db.flush()
+            for sequence, marker in ((1, "old"), (2, "new")):
+                db.add(ExecutionStep(
+                    id=f"step_fast_{index}_{sequence}",
+                    execution_id=execution_id,
+                    node_id="transform",
+                    node_type="set_data",
+                    sequence_number=sequence,
+                    status="success",
+                    started_at=now + timedelta(seconds=index),
+                    inputs={"sequence": sequence},
+                    outputs={"main": [{"marker": marker}]},
+                ))
+        db.commit()
+
+    fast = client.get(
+        "/api/workflows/wf_step_fast/step-data",
+        params={"node_id": "transform", "include_payload": "false"},
+        headers=headers,
+    ).json()["data"]["runs"]
+    assert len(fast) == 2
+    assert all(run["payload_loaded"] is False for run in fast)
+    assert all(run["step"]["inputs"] is None for run in fast)
+
+    latest_execution = fast[0]["execution_id"]
+    detail = client.get(
+        "/api/workflows/wf_step_fast/step-data",
+        params={
+            "node_id": "transform",
+            "execution_id": latest_execution,
+            "include_payload": "true",
+        },
+        headers=headers,
+    ).json()["data"]["runs"]
+    assert len(detail) == 1
+    assert detail[0]["payload_loaded"] is True
+    assert detail[0]["step"]["inputs"]["sequence"] == 2
+    assert detail[0]["step"]["outputs"]["main"][0]["marker"] == "new"
+
+
 def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
     owner = register(client, email="step_data_owner@example.com")
     headers = auth_headers(owner["token"])

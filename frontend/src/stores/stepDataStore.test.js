@@ -39,6 +39,8 @@ beforeEach(() => {
     runs: [],
     selectedRunId: null,
     loading: false,
+    detailLoading: false,
+    detailError: null,
     error: null,
     runningNodeId: null,
     runError: null,
@@ -68,7 +70,9 @@ describe('stepDataStore', () => {
 
     await useStepDataStore.getState().open('n1', 'Set Data', 'set_data')
 
-    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5)
+    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
+      includePayload: false,
+    })
     const state = useStepDataStore.getState()
     expect(state.modalOpen).toBe(true)
     expect(state.activeNode).toEqual({ id: 'n1', name: 'Set Data', type: 'set_data' })
@@ -92,7 +96,9 @@ describe('stepDataStore', () => {
 
     await useStepDataStore.getState().refresh()
 
-    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5)
+    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
+      includePayload: false,
+    })
     const state = useStepDataStore.getState()
     expect(state.runs[0].id).toBe('step_final')
     expect(state.selectedRunId).toBe('step_final')

@@ -29,6 +29,8 @@ export const useStepDataStore = create((set, get) => ({
   runs: [],
   selectedRunId: null,
   loading: false,
+  detailLoading: false,
+  detailError: null,
   error: null,
 
   runningNodeId: null,
@@ -70,10 +72,14 @@ export const useStepDataStore = create((set, get) => ({
       runs: [],
       selectedRunId: null,
       loading: true,
+      detailLoading: false,
+      detailError: null,
       error: null,
     })
     try {
-      const res = await api.getWorkflowStepData(workflowId, nodeId, 5)
+      const res = await api.getWorkflowStepData(workflowId, nodeId, 5, {
+        includePayload: false,
+      })
       if (requestId !== openSeq || !get().modalOpen) return
       const runs = Array.isArray(res?.runs) ? res.runs : []
       set({
@@ -81,9 +87,60 @@ export const useStepDataStore = create((set, get) => ({
         selectedRunId: runs[0]?.id || null,
         loading: false,
       })
+      if (runs[0]) get().loadDetail(runs[0].execution_id)
     } catch (err) {
       if (requestId !== openSeq || !get().modalOpen) return
       set({ loading: false, error: err.message || 'Could not load step data.' })
+    }
+  },
+
+  selectRun(id) {
+    set({ selectedRunId: id })
+    const run = get().runs.find((item) => item.id === id)
+    if (run && run.payload_loaded === false) get().loadDetail(run.execution_id)
+  },
+
+  async loadDetail(executionId) {
+    const workflowId = get().workflowId
+    const activeNode = get().activeNode
+    if (!workflowId || !activeNode?.id || !executionId) return
+    const requestId = openSeq
+    set({ detailLoading: true, detailError: null })
+    try {
+      const res = await api.getWorkflowStepData(workflowId, activeNode.id, 1, {
+        executionId,
+        includePayload: true,
+      })
+      if (requestId !== openSeq || !get().modalOpen) return
+      const detail =
+        (res?.runs || []).find((r) => r.execution_id === executionId) ||
+        (res?.runs || [])[0]
+      if (!detail) {
+        set({ detailLoading: false })
+        return
+      }
+      set((state) => {
+        const index = state.runs.findIndex((r) => r.execution_id === executionId)
+        if (index < 0) {
+          return { runs: [detail, ...state.runs], detailLoading: false }
+        }
+        const previous = state.runs[index]
+        const merged = {
+          ...previous,
+          ...detail,
+          id: previous.id,
+          live: previous.live || detail.live,
+          payload_loaded: true,
+        }
+        const runs = state.runs.slice()
+        runs[index] = merged
+        return { runs, detailLoading: false }
+      })
+    } catch (err) {
+      set({
+        detailLoading: false,
+        detailError: err.message || 'Could not load step data.',
+      })
     }
   },
 
@@ -93,14 +150,38 @@ export const useStepDataStore = create((set, get) => ({
     if (!workflowId || !activeNode?.id) return
     const requestId = openSeq
     try {
-      const res = await api.getWorkflowStepData(workflowId, activeNode.id, 5)
+      const res = await api.getWorkflowStepData(workflowId, activeNode.id, 5, {
+        includePayload: false,
+      })
       if (requestId !== openSeq || !get().modalOpen) return
-      const runs = Array.isArray(res?.runs) ? res.runs : []
-      const selected = get().runs.find((r) => r.id === get().selectedRunId)
-      const match = selected
-        ? runs.find((r) => r.execution_id === selected.execution_id)
-        : null
-      set({ runs, selectedRunId: match?.id || runs[0]?.id || null })
+      const incoming = Array.isArray(res?.runs) ? res.runs : []
+      set((state) => {
+        const previous = new Map(state.runs.map((r) => [r.execution_id, r]))
+        const runs = incoming.map((run) => {
+          const old = previous.get(run.execution_id)
+          if (old?.payload_loaded && !run.live) {
+            // Keep the already-fetched payloads; the poll only returns metadata.
+            return {
+              ...run,
+              id: run.id,
+              step: { ...run.step, ...old.step },
+              requests: old.requests,
+              payload_loaded: true,
+            }
+          }
+          return run
+        })
+        const selected = state.runs.find((r) => r.id === state.selectedRunId)
+        const match = selected
+          ? runs.find((r) => r.execution_id === selected.execution_id)
+          : null
+        return { runs, selectedRunId: match?.id || runs[0]?.id || null }
+      })
+      const state = get()
+      const selected = state.runs.find((r) => r.id === state.selectedRunId)
+      if (selected && selected.payload_loaded === false && !selected.live) {
+        get().loadDetail(selected.execution_id)
+      }
     } catch {
       // Keep the last good snapshot; the next poll retries.
     }
@@ -114,6 +195,8 @@ export const useStepDataStore = create((set, get) => ({
       runs: [],
       selectedRunId: null,
       loading: false,
+      detailLoading: false,
+      detailError: null,
       error: null,
     })
   },
