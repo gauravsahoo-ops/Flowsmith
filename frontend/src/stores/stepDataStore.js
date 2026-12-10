@@ -87,6 +87,25 @@ export const useStepDataStore = create((set, get) => ({
     }
   },
 
+  async refresh() {
+    const workflowId = get().workflowId
+    const activeNode = get().activeNode
+    if (!workflowId || !activeNode?.id) return
+    const requestId = openSeq
+    try {
+      const res = await api.getWorkflowStepData(workflowId, activeNode.id, 5)
+      if (requestId !== openSeq || !get().modalOpen) return
+      const runs = Array.isArray(res?.runs) ? res.runs : []
+      const selected = get().runs.find((r) => r.id === get().selectedRunId)
+      const match = selected
+        ? runs.find((r) => r.execution_id === selected.execution_id)
+        : null
+      set({ runs, selectedRunId: match?.id || runs[0]?.id || null })
+    } catch {
+      // Keep the last good snapshot; the next poll retries.
+    }
+  },
+
   close() {
     openSeq += 1
     set({

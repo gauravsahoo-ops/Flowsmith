@@ -87,6 +87,7 @@ export default function StepDataModal() {
   const loading = useStepDataStore((s) => s.loading)
   const error = useStepDataStore((s) => s.error)
   const close = useStepDataStore((s) => s.close)
+  const refresh = useStepDataStore((s) => s.refresh)
   const workflowId = useStepDataStore((s) => s.workflowId)
   const currentNode = useWorkflowStore((s) => {
     if (!activeNode?.id) return null
@@ -134,6 +135,15 @@ export default function StepDataModal() {
   useEffect(() => {
     if (runs.length) setTab('explorer')
   }, [runs.length])
+
+  const hasLiveRun = runs.some((item) => item.live || item.status === 'running')
+  useEffect(() => {
+    if (!open || !hasLiveRun) return undefined
+    const timer = setInterval(() => {
+      refresh()
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [open, hasLiveRun, refresh])
 
   if (!open || typeof document === 'undefined') return null
 
