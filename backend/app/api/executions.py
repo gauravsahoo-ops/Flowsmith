@@ -1804,7 +1804,7 @@ def list_execution_transactions(
     return ok(items, {
         "page": page,
         "pageSize": size,
-        "total": int(total),
+        "total": total,
         "nodes": node_options,
         "execution": {
             "id": rec.id,
@@ -2233,10 +2233,7 @@ def get_workflow_step_data(
     # Step Data exposes raw inputs/outputs and captured requests, so it is an
     # editor-only surface (same policy as the node editor's output panel).
     get_workflow(db, workflow_id, user, require_edit=True)
-    try:
-        limit = max(1, min(int(limit), 10))
-    except (TypeError, ValueError):
-        limit = 10
+    limit = max(1, min(limit, 10))
     detail_execution_id = execution_id
 
     if node_id is None:
@@ -2292,7 +2289,7 @@ def get_workflow_step_data(
             "response_payload": safe(request_row.response_payload),
             "duration_ms": request_row.duration_ms,
             "error_message": request_row.error_message,
-            "is_truncated": bool(request_row.is_truncated),
+            "is_truncated": request_row.is_truncated,
             "created_at": request_row.created_at.isoformat() if request_row.created_at else None,
         }
 
@@ -2513,7 +2510,7 @@ def get_workflow_step_data(
         .group_by(ExecutionStep.execution_id)
         .subquery()
     )
-    step_columns = [
+    step_columns: list[Any] = [
         ExecutionStep.execution_id,
         ExecutionStep.id,
         ExecutionStep.node_type,
@@ -2606,7 +2603,7 @@ def get_workflow_step_data(
             "trigger": execution_row.trigger,
             "workflow_version": execution_row.workflow_version,
             "request_count": request_counts.get(execution_id, 0),
-            "payload_loaded": bool(include_payload),
+            "payload_loaded": include_payload,
             "step": {
                 "id": step_row.id,
                 "node_type": step_row.node_type,
