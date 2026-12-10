@@ -1113,6 +1113,300 @@ def test_execution_export_truncates_at_limit(client, monkeypatch):
     assert "exec_export_limit_2" not in resp.text
 
 
+def test_workflow_step_data_includes_live_running_steps(client):
+    """Running executions stream step data before the terminal step row exists."""
+    owner = register(client, email="step_data_live_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_live_step"), headers=headers)
+
+    from datetime import UTC, datetime
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionEvent
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_live_step",
+            workflow_id="wf_live_step",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data={"id": "wf_live_step", "nodes": [], "connections": []},
+            trigger="manual",
+            status="running",
+            started_at=now,
+        ))
+        db.flush()
+        db.add(ExecutionEvent(
+            execution_id="exec_live_step",
+            seq=1,
+            event="node.step",
+            node_id="transform",
+            status="success",
+            payload={
+                "step_id": "live_step_1",
+                "node_id": "transform",
+                "node_type": "set_data",
+                "status": "success",
+                "started_at": now.isoformat(),
+                "duration_ms": 12.5,
+                "inputs": {"main": [{"in": 1}]},
+                "outputs": {"main": [{"out": 2}]},
+            },
+        ))
+        db.commit()
+
+    availability = client.get(
+        "/api/workflows/wf_live_step/step-data", headers=headers
+    ).json()["data"]
+    assert availability["nodes"].get("transform", 0) >= 1
+
+    body = client.get(
+        "/api/workflows/wf_live_step/step-data",
+        params={"node_id": "transform"},
+        headers=headers,
+    ).json()
+    runs = body["data"]["runs"]
+    assert runs
+    assert runs[0]["live"] is True
+    assert runs[0]["execution_id"] == "exec_live_step"
+    assert runs[0]["step"]["outputs"]["main"][0]["out"] == 2
+
+
+def test_workflow_step_data_returns_all_loop_request_transactions(client):
+    """A loop's HTTP node exposes every request as a separate transaction."""
+    owner = register(client, email="step_data_loop_owner@example.com")
+    headers = auth_headers(owner["token"])
+    workflow = {
+        "id": "wf_loop_requests",
+        "name": "Loop requests",
+        "nodes": [
+            {"id": "http_request_1", "type": "http_request", "parameters": {}},
+        ],
+        "connections": [],
+        "settings": {},
+    }
+    client.post("/api/workflows", json=workflow, headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import ApiRequestTelemetry, Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_loop_requests",
+            workflow_id="wf_loop_requests",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data=workflow,
+            trigger="manual",
+            status="success",
+            started_at=now,
+        ))
+        db.flush()
+        db.add(ExecutionStep(
+            id="step_loop_http",
+            execution_id="exec_loop_requests",
+            node_id="http_request_1",
+            node_type="http_request",
+            sequence_number=1,
+            status="success",
+            started_at=now,
+            outputs={"main": [{"statusCode": 201}]},
+        ))
+        for index in range(100):
+            db.add(ApiRequestTelemetry(
+                id=f"req_loop_{index:03d}",
+                execution_id="exec_loop_requests",
+                step_id="step_loop_http",
+                # Telemetry stores the node type, while the UI asks for the
+                # node id (`http_request_1`). Both must match.
+                node_id="http_request",
+                http_method="POST",
+                endpoint_url="https://api.example.test/push",
+                http_status_code=201,
+                request_payload={"index": index},
+                response_payload={"status": "201"},
+                created_at=now + timedelta(milliseconds=index),
+            ))
+        db.commit()
+
+    body = client.get(
+        "/api/workflows/wf_loop_requests/step-data",
+        params={
+            "node_id": "http_request_1",
+            "request_limit": "200",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()["data"]
+    runs = body["runs"]
+    assert len(runs) == 100
+    assert {run["request_id"] for run in runs} == {
+        f"req_loop_{index:03d}" for index in range(100)
+    }
+    assert all(run["payload_loaded"] is True for run in runs)
+    newest = runs[0]
+    assert newest["requests"][0]["request_payload"] == {"index": 99}
+    assert newest["requests"][0]["response_payload"] == {"status": "201"}
+
+
+def test_workflow_step_data_expands_loop_iterations(client):
+    """The Loop node lists one transaction per iteration, not one per run."""
+    owner = register(client, email="step_data_loop_items_owner@example.com")
+    headers = auth_headers(owner["token"])
+    workflow = {
+        "id": "wf_loop_items",
+        "name": "Loop items",
+        "nodes": [
+            {"id": "loop_over_items_1", "type": "loop_over_items", "parameters": {}},
+        ],
+        "connections": [],
+        "settings": {},
+    }
+    client.post("/api/workflows", json=workflow, headers=headers)
+
+    from datetime import UTC, datetime
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    items = [{"index": index} for index in range(100)]
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_loop_items",
+            workflow_id="wf_loop_items",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data=workflow,
+            trigger="manual",
+            status="success",
+            started_at=now,
+            results={"outputs": {"loop_over_items_1": {
+                "main": items,
+                "loop": items,
+                "done": items,
+            }}},
+        ))
+        db.flush()
+        db.add(ExecutionStep(
+            id="step_loop_items",
+            execution_id="exec_loop_items",
+            node_id="loop_over_items_1",
+            node_type="loop_over_items",
+            sequence_number=1,
+            status="success",
+            started_at=now,
+            # The telemetry preview is capped; the endpoint must use the
+            # full execution result to expand all 100 iterations.
+            outputs={"main": items[:10]},
+        ))
+        db.commit()
+
+    first = client.get(
+        "/api/workflows/wf_loop_items/step-data",
+        params={
+            "node_id": "loop_over_items_1",
+            "request_limit": "50",
+            "offset": "0",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()
+    first_runs = first["data"]["runs"]
+    assert len(first_runs) == 50
+    assert first["meta"]["total"] == 100
+    assert first["meta"]["offset"] == 0
+    assert first["meta"]["has_more"] is True
+    assert first_runs[0]["step"]["outputs"]["main"][0] == {"index": 0}
+
+    second = client.get(
+        "/api/workflows/wf_loop_items/step-data",
+        params={
+            "node_id": "loop_over_items_1",
+            "request_limit": "50",
+            "offset": "50",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()
+    second_runs = second["data"]["runs"]
+    assert len(second_runs) == 50
+    assert second["meta"]["has_more"] is False
+    assert second_runs[0]["step"]["outputs"]["main"][0] == {"index": 50}
+    assert second_runs[-1]["step"]["outputs"]["main"][0] == {"index": 99}
+    assert len({run["id"] for run in first_runs + second_runs}) == 100
+    assert all(run["payload_loaded"] is True for run in first_runs + second_runs)
+
+
+def test_workflow_step_data_fast_list_and_single_run_detail(client):
+    """The inspector opens from a payload-free list, then fetches one run."""
+    owner = register(client, email="step_data_fast_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_step_fast"), headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        for index in range(2):
+            execution_id = f"exec_step_fast_{index}"
+            db.add(Execution(
+                id=execution_id,
+                workflow_id="wf_step_fast",
+                user_id=owner["user"]["id"],
+                workflow_version=1,
+                workflow_data={"id": "wf_step_fast", "nodes": [], "connections": []},
+                trigger="manual",
+                status="success",
+                started_at=now + timedelta(seconds=index),
+            ))
+            db.flush()
+            for sequence, marker in ((1, "old"), (2, "new")):
+                db.add(ExecutionStep(
+                    id=f"step_fast_{index}_{sequence}",
+                    execution_id=execution_id,
+                    node_id="transform",
+                    node_type="set_data",
+                    sequence_number=sequence,
+                    status="success",
+                    started_at=now + timedelta(seconds=index),
+                    inputs={"sequence": sequence},
+                    outputs={"main": [{"marker": marker}]},
+                ))
+        db.commit()
+
+    fast = client.get(
+        "/api/workflows/wf_step_fast/step-data",
+        params={"node_id": "transform", "include_payload": "false"},
+        headers=headers,
+    ).json()["data"]["runs"]
+    assert len(fast) == 2
+    assert all(run["payload_loaded"] is False for run in fast)
+    assert all(run["step"]["inputs"] is None for run in fast)
+
+    latest_execution = fast[0]["execution_id"]
+    detail = client.get(
+        "/api/workflows/wf_step_fast/step-data",
+        params={
+            "node_id": "transform",
+            "execution_id": latest_execution,
+            "include_payload": "true",
+        },
+        headers=headers,
+    ).json()["data"]["runs"]
+    assert len(detail) == 1
+    assert detail[0]["payload_loaded"] is True
+    assert detail[0]["step"]["inputs"]["sequence"] == 2
+    assert detail[0]["step"]["outputs"]["main"][0]["marker"] == "new"
+
+
 def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
     owner = register(client, email="step_data_owner@example.com")
     headers = auth_headers(owner["token"])
@@ -1180,7 +1474,12 @@ def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
         params={"node_id": "transform"},
         headers=headers,
     ).json()
-    assert body["meta"] == {"total": 10, "limit": 10}
+    assert body["meta"] == {
+        "total": 12,
+        "offset": 0,
+        "limit": 10,
+        "has_more": True,
+    }
     runs = body["data"]["runs"]
     assert len(runs) == 10
     assert runs[0]["execution_id"] == "exec_step_data_11"

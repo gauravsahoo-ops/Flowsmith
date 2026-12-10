@@ -74,7 +74,10 @@
 /* Canvas node hover actions (Step Data / Run this step). */
 .rf-node-actions {
   position: absolute;
-  top: -28px;
+  /* Touches the node's top edge: there must be no dead gap between the
+     node and this bar, otherwise moving toward the buttons drops the
+     wrapper :hover state and the actions become non-interactive. */
+  top: -25px;
   left: 112px;
   right: auto;
   z-index: 6;
@@ -90,7 +93,8 @@
 .rf-node-wrapper:hover .rf-node-actions,
 .rf-node-wrapper.selected .rf-node-actions,
 .rf-node-wrapper:focus-within .rf-node-actions,
-.rf-node-wrapper.is-draft .rf-node-actions {
+.rf-node-wrapper.is-draft .rf-node-actions,
+.rf-node-actions:hover {
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0);

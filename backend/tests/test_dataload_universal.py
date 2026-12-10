@@ -25,9 +25,7 @@ Validates all 19 mandatory requirements:
 from __future__ import annotations
 
 import base64
-import gzip
 import io
-from pathlib import Path
 import pytest
 import uuid
 import zipfile
@@ -42,10 +40,9 @@ from app.nodes.dataload import DataLoadNode, DataLoadParams
 from app.nodes.registry import get, list_nodes
 from app.services.dataload.archive import ArchiveManager
 from app.services.dataload.downloader import SecureFileDownloader
-from app.services.dataload.registry import DataLoadOptions, DelimitedFormatHandler, FormatRegistry, ZipArchiveFormatHandler
+from app.services.dataload.registry import DataLoadOptions, DelimitedFormatHandler
 from app.services.dataload.security import ZipSecurityValidator, safe_temp_sandbox
-from app.services.dataload.service import DataLoadService
-from app.services.dataload.ssrf_validator import validate_download_url, redact_sensitive_url
+from app.services.dataload.ssrf_validator import validate_download_url
 
 
 def make_test_ctx(wf_id: str = "test_wf", node_id: str = "data_load") -> NodeContext:
@@ -67,12 +64,65 @@ async def test_1_existing_csv_functionality_intact():
     params = DataLoadParams(csv_content=csv_str, persist_to_db=False)
     res = await node.run(ctx, params, [])
     assert len(res.output_items) == 1
+    assert res.output_items[0]["success"] is True
     summary = res.output_items[0]["summary"]
     assert summary["success"] is True
     assert summary["total_parsed"] == 2
+    assert summary["emitted_records"] == 2
+    assert summary["truncated"] is False
     records = res.output_items[0]["records"]
     assert records[0]["FirstName"] == "Ada"
     assert records[1]["FirstName"] == "Alan"
+
+
+@pytest.mark.asyncio
+async def test_1b_in_memory_cap_reports_truncation():
+    """Cap is explicit and reported instead of silently dropping rows."""
+    node = DataLoadNode()
+    ctx = make_test_ctx()
+    csv_str = (
+        "FirstName,LastName\n"
+        "Ada,Lovelace\n"
+        "Alan,Turing\n"
+        "Grace,Hopper\n"
+    )
+    params = DataLoadParams(
+        csv_content=csv_str,
+        persist_to_db=False,
+        max_in_memory_records=2,
+    )
+    res = await node.run(ctx, params, [])
+    summary = res.output_items[0]["summary"]
+    assert summary["success"] is True
+    assert summary["total_parsed"] == 3
+    assert summary["emitted_records"] == 2
+    assert summary["truncated"] is True
+    assert len(res.output_items[0]["records"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_1c_truncation_can_fail_closed():
+    """raise_on_truncation prevents a partial catalog from flowing downstream."""
+    node = DataLoadNode()
+    ctx = make_test_ctx()
+    csv_str = (
+        "FirstName,LastName\n"
+        "Ada,Lovelace\n"
+        "Alan,Turing\n"
+        "Grace,Hopper\n"
+    )
+    params = DataLoadParams(
+        csv_content=csv_str,
+        persist_to_db=False,
+        max_in_memory_records=2,
+        raise_on_truncation=True,
+    )
+    with pytest.raises(NodeExecutionError) as exc:
+        await node.run(ctx, params, [])
+    assert exc.value.code == "DATALOAD_TRUNCATED"
+    assert exc.value.retryable is False
+    assert exc.value.details["total_parsed"] == 3
+    assert exc.value.details["emitted_records"] == 2
 
 
 # 2. CSV upload (Base64 Data URL upload)
@@ -482,7 +532,6 @@ def test_19_existing_workflow_csv_parser_resolution():
 @pytest.mark.asyncio
 async def test_20_download_url_valid_records_not_marked_invalid():
     """Verify that CSV with arbitrary/generic columns downloaded via URL returns valid records with 0 invalid records."""
-    from app.services.csv_service import CsvService
 
     node = DataLoadNode()
     ctx = make_test_ctx("download_url_test", "data_load")

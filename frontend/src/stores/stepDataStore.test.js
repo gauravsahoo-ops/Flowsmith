@@ -39,7 +39,13 @@ beforeEach(() => {
     runs: [],
     selectedRunId: null,
     loading: false,
+    detailLoading: false,
+    detailError: null,
     error: null,
+    total: 0,
+    hasMore: false,
+    nextOffset: 0,
+    loadingMore: false,
     runningNodeId: null,
     runError: null,
   })
@@ -68,12 +74,87 @@ describe('stepDataStore', () => {
 
     await useStepDataStore.getState().open('n1', 'Set Data', 'set_data')
 
-    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5)
+    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
+      includePayload: false,
+      requestLimit: 200,
+    })
     const state = useStepDataStore.getState()
     expect(state.modalOpen).toBe(true)
     expect(state.activeNode).toEqual({ id: 'n1', name: 'Set Data', type: 'set_data' })
     expect(state.runs).toHaveLength(2)
     expect(state.selectedRunId).toBe('txn_new')
+  })
+
+  it('refreshes a live run and keeps selection by execution id', async () => {
+    useStepDataStore.setState({
+      workflowId: 'wf_1',
+      modalOpen: true,
+      activeNode: { id: 'n1', name: 'Set Data' },
+      runs: [{ id: 'live_1', execution_id: 'exec_live', live: true, status: 'running' }],
+      selectedRunId: 'live_1',
+    })
+    mockApi.getWorkflowStepData.mockResolvedValue({
+      runs: [
+        { id: 'step_final', execution_id: 'exec_live', status: 'success', requests: [] },
+      ],
+    })
+
+    await useStepDataStore.getState().refresh()
+
+    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
+      includePayload: false,
+      requestLimit: 200,
+    })
+    const state = useStepDataStore.getState()
+    expect(state.runs[0].id).toBe('step_final')
+    expect(state.selectedRunId).toBe('step_final')
+  })
+
+  it('pages through all step transactions without losing loaded pages', async () => {
+    useStepDataStore.setState({
+      workflowId: 'wf_1',
+      modalOpen: true,
+      activeNode: { id: 'n1', name: 'Loop Over Items' },
+    })
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_1', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 0,
+      has_more: true,
+    })
+
+    await useStepDataStore.getState().open('n1', 'Loop Over Items', 'loop_over_items')
+    let state = useStepDataStore.getState()
+    expect(state.total).toBe(3)
+    expect(state.runs).toHaveLength(1)
+    expect(state.hasMore).toBe(true)
+    expect(state.nextOffset).toBe(1)
+
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_2', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 1,
+      has_more: true,
+    })
+    await useStepDataStore.getState().loadMore()
+    state = useStepDataStore.getState()
+    expect(state.runs.map((run) => run.id)).toEqual(['run_1', 'run_2'])
+    expect(state.nextOffset).toBe(2)
+
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_3', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 2,
+      has_more: false,
+    })
+    await useStepDataStore.getState().loadMore()
+    state = useStepDataStore.getState()
+    expect(state.runs.map((run) => run.id)).toEqual(['run_1', 'run_2', 'run_3'])
+    expect(state.hasMore).toBe(false)
+    expect(state.total).toBe(3)
   })
 
   it('surfaces step-data load errors in the modal', async () => {

@@ -378,7 +378,7 @@ def _apply_pipe(func_name: str, value: Any, args_str: str = "") -> Any:
             except (ValueError, OverflowError):
                 pass
         try:
-            return int(round(num))
+            return round(num)
         except (ValueError, OverflowError):
             return None
     if func_name == "abs":

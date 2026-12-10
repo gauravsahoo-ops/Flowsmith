@@ -36,6 +36,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -79,7 +80,7 @@ def load_env_file(path: Path) -> dict[str, str]:
     return values
 
 
-def load_sf_credentials() -> dict[str, str]:
+def load_sf_credentials() -> dict[str, Any]:
     values = load_env_file(CREDS_FILE)
     missing = [
         name for name in (
