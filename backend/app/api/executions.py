@@ -2398,6 +2398,12 @@ def get_workflow_step_data(
     # For API-backed nodes the meaningful "transaction" is the outbound
     # request, not the workflow execution. A loop can issue hundreds of
     # requests in one execution, so flatten those into individual rows.
+    # HTTP/connector telemetry has historically used either the node id
+    # (`http_request_1`) or the node type (`http_request`). Match both so the
+    # request transactions are not silently replaced by one step row.
+    request_node_ids = {node_id}
+    if node_type:
+        request_node_ids.add(node_type)
     request_transactions = []
     request_q = (
         select(
@@ -2410,7 +2416,7 @@ def get_workflow_step_data(
         .join(Execution, Execution.id == ApiRequestTelemetry.execution_id)
         .where(
             Execution.workflow_id == workflow_id,
-            ApiRequestTelemetry.node_id == node_id,
+            ApiRequestTelemetry.node_id.in_(sorted(request_node_ids)),
         )
     )
     if detail_execution_id:
