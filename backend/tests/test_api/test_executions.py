@@ -1253,6 +1253,76 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
     assert newest["requests"][0]["response_payload"] == {"status": "201"}
 
 
+def test_workflow_step_data_expands_loop_iterations(client):
+    """The Loop node lists one transaction per iteration, not one per run."""
+    owner = register(client, email="step_data_loop_items_owner@example.com")
+    headers = auth_headers(owner["token"])
+    workflow = {
+        "id": "wf_loop_items",
+        "name": "Loop items",
+        "nodes": [
+            {"id": "loop_over_items_1", "type": "loop_over_items", "parameters": {}},
+        ],
+        "connections": [],
+        "settings": {},
+    }
+    client.post("/api/workflows", json=workflow, headers=headers)
+
+    from datetime import UTC, datetime
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    items = [{"index": index} for index in range(100)]
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_loop_items",
+            workflow_id="wf_loop_items",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data=workflow,
+            trigger="manual",
+            status="success",
+            started_at=now,
+            results={"outputs": {"loop_over_items_1": {
+                "main": items,
+                "loop": items,
+                "done": items,
+            }}},
+        ))
+        db.flush()
+        db.add(ExecutionStep(
+            id="step_loop_items",
+            execution_id="exec_loop_items",
+            node_id="loop_over_items_1",
+            node_type="loop_over_items",
+            sequence_number=1,
+            status="success",
+            started_at=now,
+            # The telemetry preview is capped; the endpoint must use the
+            # full execution result to expand all 100 iterations.
+            outputs={"main": items[:10]},
+        ))
+        db.commit()
+
+    body = client.get(
+        "/api/workflows/wf_loop_items/step-data",
+        params={
+            "node_id": "loop_over_items_1",
+            "request_limit": "200",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()["data"]
+    runs = body["runs"]
+    assert len(runs) == 100
+    assert len({run["id"] for run in runs}) == 100
+    assert all(run["payload_loaded"] is True for run in runs)
+    assert runs[0]["step"]["outputs"]["main"][0] == {"index": 0}
+    assert runs[-1]["step"]["outputs"]["main"][0] == {"index": 99}
+
+
 def test_workflow_step_data_fast_list_and_single_run_detail(client):
     """The inspector opens from a payload-free list, then fetches one run."""
     owner = register(client, email="step_data_fast_owner@example.com")

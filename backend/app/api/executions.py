@@ -2660,6 +2660,64 @@ def get_workflow_step_data(
             ],
         })
 
+    if is_loop_node and runs:
+        # The loop step row only carries a capped preview. Expand the newest
+        # loop execution's full output so each iteration is a separate
+        # transaction in the inspector.
+        newest_execution_id = runs[0].get("execution_id")
+        if newest_execution_id:
+            full_results = db.execute(
+                select(Execution.results).where(Execution.id == newest_execution_id)
+            ).scalar_one_or_none()
+            outputs = (
+                full_results.get("outputs")
+                if isinstance(full_results, dict)
+                else None
+            )
+            node_output = (
+                outputs.get(node_id) if isinstance(outputs, dict) else None
+            )
+            if node_output is not None:
+                from app.orchestration.run_coordinator import _hydrate_spilled_outputs
+
+                hydrated = _hydrate_spilled_outputs(
+                    newest_execution_id, {node_id: node_output}
+                ).get(node_id)
+                items: list[Any] | None = None
+                if isinstance(hydrated, dict):
+                    for branch in ("loop", "main", "done"):
+                        candidate = hydrated.get(branch)
+                        if isinstance(candidate, list) and len(candidate) > 1:
+                            items = candidate
+                            break
+                elif isinstance(hydrated, list) and len(hydrated) > 1:
+                    items = hydrated
+                if items:
+                    base_run = runs[0]
+                    base_step = dict(base_run.get("step") or {})
+                    base_step_id = base_step.get("id") or base_run.get("id")
+                    expanded: list[dict[str, Any]] = []
+                    for index, item in enumerate(items[:request_limit]):
+                        step = dict(base_step)
+                        step.update({
+                            "id": f"{base_step_id}:iter:{index + 1}",
+                            "inputs": {"main": [item]},
+                            "outputs": {"main": [item]},
+                            "input_record_count": 1,
+                            "output_record_count": 1,
+                            "sequence_number": index + 1,
+                        })
+                        expanded.append({
+                            **base_run,
+                            "id": f"{base_run['id']}:iter:{index + 1}",
+                            "request_count": 0,
+                            "payload_loaded": True,
+                            "step": step,
+                        })
+                    # The inspector shows the latest loop's iterations, not a
+                    # mix of its items and older loop runs.
+                    runs = expanded
+
     runs = live_runs() + runs
     return ok({"node_id": node_id, "runs": runs}, {"total": len(runs), "limit": limit})
 
