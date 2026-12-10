@@ -111,7 +111,7 @@ VENDOR_SPECS: dict[str, OAuth2Batch2Spec] = {
             "expires_at",
         ),
         secret_fields=("app_secret", "access_token"),
-        required_credential_fields=("app_id", "app_secret", "access_token"),
+        required_credential_fields=("access_token",),
         operations={
             "list_pages": OAuth2Operation(
                 "list_pages", "List Managed Pages", "GET", "/me/accounts",
