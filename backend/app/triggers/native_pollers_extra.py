@@ -2113,7 +2113,7 @@ def unregister_extra_native_pollers() -> None:
 __all__ = [
     "EXTRA_NATIVE_POLLER_NODE_TYPES",
     "EXTRA_NATIVE_POLLERS",
-    "EXTRA_NATIVE_POLLING_NODE_CLASSES",  # noqa: F822 (lazy __getattr__)
+    "EXTRA_NATIVE_POLLING_NODE_CLASSES",  # noqa: F822 (lazy __getattr__)  # pyright: ignore[reportUnsupportedDunderAll]
     "EXTRA_NATIVE_POLLING_NODE_TYPES",
     "EXTRA_NODE_OPTION_FIELDS",
     "EXTRA_POLLERS",

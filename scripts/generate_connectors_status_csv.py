@@ -24,9 +24,9 @@ MANIFEST_PATH = ROOT / "docs" / "audit" / "flowsmith_connector_manifest.json"
 
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.connectors import get_registry, register_builtin_connectors  # noqa: E402
-from app.connectors.naming import DEPRECATED_CONNECTOR_KEYS  # noqa: E402
-from app.connectors.parity_connectors import ParityConnector  # noqa: E402
+from app.connectors import get_registry, register_builtin_connectors
+from app.connectors.naming import DEPRECATED_CONNECTOR_KEYS
+from app.connectors.parity_connectors import ParityConnector
 
 SUMMARY_LABELS = {
     "SUMMARY",
@@ -177,15 +177,15 @@ def main() -> None:
 
         output.append(
             [
-                key,
-                name,
-                connector.get("category", ""),
-                description,
-                development_status,
-                expected,
-                connector.get("availability_status", ""),
-                live_verified,
-                note,
+                str(key or ""),
+                str(name or ""),
+                str(connector.get("category", "") or ""),
+                str(description or ""),
+                str(development_status or ""),
+                str(expected or ""),
+                str(connector.get("availability_status", "") or ""),
+                str(live_verified or ""),
+                str(note or ""),
             ]
         )
 
