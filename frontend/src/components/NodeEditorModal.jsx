@@ -179,6 +179,7 @@ export function NodeEditorModalDialog({ onClosed }) {
   const [_upstreamData, setUpstreamData] = useState(null)
   const [outputData, setOutputData] = useState(null)
   const [executing, setExecuting] = useState(false)
+  const executingRef = useRef(false)
   const [execError, setExecError] = useState(null)
   const [showAutoRepair, setShowAutoRepair] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -504,6 +505,11 @@ export function NodeEditorModalDialog({ onClosed }) {
   // Execute single step — always use current workflow params (save first), run node fresh
   const handleExecuteStep = useCallback(async (_options = {}) => {
     if (!workflow?.id || !selectedId) return null
+    // One step execution at a time per editor. This guards rapid
+    // double-clicks and secondary triggers (Test Step, Output panel,
+    // self-healing retest) before React has re-rendered the disabled state.
+    if (executingRef.current) return null
+    executingRef.current = true
     setExecuting(true)
     setExecError(null)
     // Clear stale output immediately
@@ -533,6 +539,7 @@ export function NodeEditorModalDialog({ onClosed }) {
       }
       return null
     } finally {
+      executingRef.current = false
       setExecuting(false)
     }
   }, [workflow?.id, selectedId, executionId])
@@ -566,10 +573,11 @@ export function NodeEditorModalDialog({ onClosed }) {
       mapping,
       onPreview: previewExpression,
       inputData: _upstreamData,
+      executing,
       onExecuteStep: workflow?.id && selectedId ? handleExecuteStep : undefined,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [node, meta, credentials, mapping, workflow?.id, selectedId, _upstreamData, handleExecuteStep],
+    [node, meta, credentials, mapping, workflow?.id, selectedId, _upstreamData, executing, handleExecuteStep],
   )
 
   const handleClose = useCallback(() => {
@@ -616,6 +624,8 @@ export function NodeEditorModalDialog({ onClosed }) {
   // Execute all nodes up to this one (or up to specified upstream node)
   const handleExecutePrevious = useCallback(async (targetNodeId) => {
     if (!workflow?.id || !selectedId) return
+    if (executingRef.current) return
+    executingRef.current = true
     setExecuting(true)
     setExecError(null)
     try {
@@ -635,6 +645,7 @@ export function NodeEditorModalDialog({ onClosed }) {
     } catch (err) {
       setExecError(err.message || String(err))
     } finally {
+      executingRef.current = false
       setExecuting(false)
     }
   }, [workflow?.id, selectedId, upstreamNode])

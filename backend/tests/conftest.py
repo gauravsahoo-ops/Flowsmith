@@ -10,6 +10,10 @@ import os
 # The middleware itself has dedicated tests that enable and exercise it.
 os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 os.environ["QUEUE_EMBEDDED_CONSUMER"] = "true"
+# Activation-run is a product behaviour; tests that need it explicitly
+# enable it so activating a workflow does not add an extra execution to
+# unrelated scenarios.
+os.environ["RUN_ON_ACTIVATION"] = "false"
 # Unit/API tests issue many stub HTTP calls; the product's 1s default would
 # make the suite needlessly slow.
 os.environ.setdefault("API_CALL_MIN_INTERVAL_SECONDS", "0")

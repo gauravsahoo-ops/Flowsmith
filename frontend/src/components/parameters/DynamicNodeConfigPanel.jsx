@@ -58,6 +58,7 @@ export default function DynamicNodeConfigPanel({
   mapping = [],
   onPreview,
   _inputData,
+  executing = false,
   onExecuteStep,
 }) {
   const [testing, setTesting] = useState(false)
@@ -315,6 +316,7 @@ export default function DynamicNodeConfigPanel({
   )
 
   const handleTestStep = async () => {
+    if (testing || executing) return
     if (!onExecuteStep) {
       // Never fabricate a result. A preview without an execution path would be
       // a fake success signal, so the action is simply unavailable here.
@@ -750,7 +752,7 @@ export default function DynamicNodeConfigPanel({
           type="button"
           className="dncp-test-btn"
           onClick={handleTestStep}
-          disabled={testing || !onExecuteStep || errorCount > 0}
+          disabled={testing || executing || !onExecuteStep || errorCount > 0}
           title={
             errorCount > 0
               ? 'Fix the highlighted fields first'
@@ -760,7 +762,7 @@ export default function DynamicNodeConfigPanel({
           }
           data-testid="dncp-test-step-button"
         >
-          {testing ? 'Testing...' : 'Test Step'}
+          {testing || executing ? 'Testing...' : 'Test Step'}
         </button>
       </div>
 

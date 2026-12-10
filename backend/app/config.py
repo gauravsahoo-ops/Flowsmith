@@ -379,6 +379,9 @@ class Settings(BaseSettings):
     redis_socket_timeout_s: float = 5.0
     redis_connect_timeout_s: float = 5.0
     queue_embedded_consumer: bool = True
+    # Start one execution immediately when a workflow is activated, then
+    # continue with the schedule's next cron occurrence.
+    run_on_activation: bool = True
     # Idle poll interval for the DB queue. Redis queues wake immediately;
     # this only bounds pickup latency when the DB backend is used.
     worker_poll_interval_s: float = 0.1

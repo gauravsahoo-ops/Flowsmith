@@ -57,6 +57,7 @@ class Scheduler:
         # blocks a duplicate fire when wall time repeats across a DST
         # transition or the system clock steps backwards.
         self._last_fired_for: dict[tuple[str, str], datetime] = {}
+        self._signatures: dict[tuple[str, str], tuple[Any, ...]] = {}
         self._cached_tick_s: float = float(TICK_INTERVAL_S)  # avoids DB call every sleep cycle
 
     async def ensure_started(self) -> None:
@@ -279,6 +280,22 @@ class Scheduler:
         key = (rule.id, "")
         tz = ZoneInfo(rule.timezone or "UTC")
         local_now = now_utc.astimezone(tz)
+
+        # If the persisted rule was replaced or edited (activation resets its
+        # schedule rows), invalidate the cached next-fire time so the cadence
+        # is recomputed from the new rule instead of waiting for the old one.
+        signature = (
+            rule.cron,
+            rule.timezone,
+            rule.interval_type,
+            rule.interval_value,
+            rule.created_at,
+        )
+        if self._signatures.get(key) != signature:
+            self._next_fire.pop(key, None)
+            self._last_fired_for.pop(key, None)
+            self._signatures[key] = signature
+
         next_fire = self._next_fire.get(key)
 
         # Seconds-based rules: use simple interval math (croniter doesn't

@@ -136,6 +136,22 @@ describe('DynamicNodeConfigPanel Suite', () => {
     expect(html).toContain('Test Step')
   })
 
+  it('disables the step test button while another step run is in flight', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: mockNode,
+        meta: mockMeta,
+        onParamsChange: () => {},
+        credentials: mockCredentials,
+        onExecuteStep: async () => {},
+        executing: true,
+      })
+    )
+
+    expect(html).toContain('Testing...')
+    expect(html).toMatch(/class="dncp-test-btn"[^>]*disabled/)
+  })
+
   it('renders output preview when last execution data exists', () => {
     const html = renderToStaticMarkup(
       React.createElement(DynamicNodeConfigPanel, {
