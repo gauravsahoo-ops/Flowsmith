@@ -1,0 +1,23 @@
+{
+  "connector": "linked_in",
+  "vendor": "LinkedIn Corporation",
+  "wave": 3,
+  "sandbox": "LinkedIn developer app with openid/profile scopes",
+  "required_credentials": [
+    "LINKEDIN_ACCESS_TOKEN"
+  ],
+  "required_scopes": [
+    "openid",
+    "profile"
+  ],
+  "operations_to_test": [
+    "get_userinfo"
+  ],
+  "searches_to_test": [],
+  "triggers_to_test": [],
+  "webhooks_to_test": [],
+  "pagination_to_test": [],
+  "dynamic_schema_to_test": [],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Read-only OIDC userinfo. LinkedIn Ads is not implemented; the Marketing Developer Platform and partner approval are required for ads/campaign/lead APIs."
+}

@@ -1,0 +1,28 @@
+{
+  "connector": "mailchimp",
+  "vendor": "Intuit Mailchimp",
+  "wave": 3,
+  "sandbox": "Mailchimp free trial + dedicated test audience",
+  "required_credentials": [
+    "MAILCHIMP_API_KEY"
+  ],
+  "required_scopes": [],
+  "operations_to_test": [
+    "list_lists",
+    "get_list",
+    "list_members",
+    "add_member",
+    "get_member",
+    "update_member",
+    "delete_member"
+  ],
+  "searches_to_test": [],
+  "triggers_to_test": [],
+  "webhooks_to_test": [],
+  "pagination_to_test": [
+    "count/offset member pagination"
+  ],
+  "dynamic_schema_to_test": [],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Create a disposable test audience; add, update, read back, and delete a test member."
+}
