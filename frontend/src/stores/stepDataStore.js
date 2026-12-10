@@ -32,6 +32,10 @@ export const useStepDataStore = create((set, get) => ({
   detailLoading: false,
   detailError: null,
   error: null,
+  total: 0,
+  hasMore: false,
+  nextOffset: 0,
+  loadingMore: false,
 
   runningNodeId: null,
   runError: null,
@@ -75,6 +79,10 @@ export const useStepDataStore = create((set, get) => ({
       detailLoading: false,
       detailError: null,
       error: null,
+      total: 0,
+      hasMore: false,
+      nextOffset: 0,
+      loadingMore: false,
     })
     try {
       const res = await api.getWorkflowStepData(workflowId, nodeId, 5, {
@@ -83,10 +91,17 @@ export const useStepDataStore = create((set, get) => ({
       })
       if (requestId !== openSeq || !get().modalOpen) return
       const runs = Array.isArray(res?.runs) ? res.runs : []
+      const total = Number(res?.total ?? runs.length)
+      const pageLimit = Number(res?.limit ?? 200)
+      const pageOffset = Number(res?.offset ?? 0)
       set({
         runs,
         selectedRunId: runs[0]?.id || null,
         loading: false,
+        total,
+        hasMore: Boolean(res?.has_more ?? (pageOffset + pageLimit < total)),
+        nextOffset: pageOffset + pageLimit,
+        loadingMore: false,
       })
       if (runs[0] && runs[0].payload_loaded === false) {
         get().loadDetail(runs[0].execution_id)
@@ -147,6 +162,42 @@ export const useStepDataStore = create((set, get) => ({
     }
   },
 
+  async loadMore() {
+    const { workflowId, activeNode, hasMore, loadingMore } = get()
+    if (!workflowId || !activeNode?.id || !hasMore || loadingMore) return
+    const requestId = openSeq
+    const offset = get().nextOffset
+    set({ loadingMore: true })
+    try {
+      const res = await api.getWorkflowStepData(workflowId, activeNode.id, 5, {
+        includePayload: false,
+        requestLimit: 200,
+        offset,
+      })
+      if (requestId !== openSeq || !get().modalOpen) return
+      const incoming = Array.isArray(res?.runs) ? res.runs : []
+      const total = Number(res?.total ?? get().total)
+      const pageLimit = Number(res?.limit ?? 200)
+      const pageOffset = Number(res?.offset ?? offset)
+      const hasMoreNext = Boolean(res?.has_more ?? (pageOffset + pageLimit < total))
+      set((state) => {
+        const seen = new Set(state.runs.map((r) => r.request_id || r.id))
+        const additions = incoming.filter(
+          (r) => !seen.has(r.request_id || r.id),
+        )
+        return {
+          runs: [...state.runs, ...additions],
+          total,
+          hasMore: hasMoreNext,
+          nextOffset: pageOffset + pageLimit,
+          loadingMore: false,
+        }
+      })
+    } catch {
+      set({ loadingMore: false })
+    }
+  },
+
   async refresh() {
     const workflowId = get().workflowId
     const activeNode = get().activeNode
@@ -162,7 +213,8 @@ export const useStepDataStore = create((set, get) => ({
       const runKey = (run) => run.request_id || run.id
       set((state) => {
         const previous = new Map(state.runs.map((r) => [runKey(r), r]))
-        const runs = incoming.map((run) => {
+        const incomingKeys = new Set(incoming.map((run) => runKey(run)))
+        const mergedPage = incoming.map((run) => {
           const old = previous.get(runKey(run))
           if (old?.payload_loaded && !run.live) {
             // Keep the already-fetched payloads; the poll only returns metadata.
@@ -177,12 +229,36 @@ export const useStepDataStore = create((set, get) => ({
           }
           return run
         })
+        // Keep pages the user loaded beyond the first page. A live row whose
+        // execution has now reached the paginated list is stale.
+        const incomingExecutions = new Set(
+          incoming.map((run) => run.execution_id).filter(Boolean),
+        )
+        const older = state.runs.filter(
+          (run) =>
+            !incomingKeys.has(runKey(run)) &&
+            !(run.live && incomingExecutions.has(run.execution_id)),
+        )
+        const runs = [...mergedPage, ...older]
+        const total = Number(res?.total ?? state.total ?? runs.length)
+        const nextOffset = state.nextOffset || runs.length
         const selected = state.runs.find((r) => r.id === state.selectedRunId)
         const selectedKey = selected ? runKey(selected) : null
-        const match = selectedKey
+        let match = selectedKey
           ? runs.find((r) => runKey(r) === selectedKey)
           : null
-        return { runs, selectedRunId: match?.id || runs[0]?.id || null }
+        if (!match && selected?.live) {
+          const sameExecution = runs.filter(
+            (r) => r.execution_id === selected.execution_id && !r.live,
+          )
+          if (sameExecution.length === 1) match = sameExecution[0]
+        }
+        return {
+          runs,
+          selectedRunId: match?.id || runs[0]?.id || null,
+          total,
+          hasMore: nextOffset < total,
+        }
       })
       const state = get()
       const selected = state.runs.find((r) => r.id === state.selectedRunId)
@@ -205,6 +281,10 @@ export const useStepDataStore = create((set, get) => ({
       detailLoading: false,
       detailError: null,
       error: null,
+      total: 0,
+      hasMore: false,
+      nextOffset: 0,
+      loadingMore: false,
     })
   },
 

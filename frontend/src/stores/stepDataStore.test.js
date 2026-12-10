@@ -42,6 +42,10 @@ beforeEach(() => {
     detailLoading: false,
     detailError: null,
     error: null,
+    total: 0,
+    hasMore: false,
+    nextOffset: 0,
+    loadingMore: false,
     runningNodeId: null,
     runError: null,
   })
@@ -104,6 +108,53 @@ describe('stepDataStore', () => {
     const state = useStepDataStore.getState()
     expect(state.runs[0].id).toBe('step_final')
     expect(state.selectedRunId).toBe('step_final')
+  })
+
+  it('pages through all step transactions without losing loaded pages', async () => {
+    useStepDataStore.setState({
+      workflowId: 'wf_1',
+      modalOpen: true,
+      activeNode: { id: 'n1', name: 'Loop Over Items' },
+    })
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_1', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 0,
+      has_more: true,
+    })
+
+    await useStepDataStore.getState().open('n1', 'Loop Over Items', 'loop_over_items')
+    let state = useStepDataStore.getState()
+    expect(state.total).toBe(3)
+    expect(state.runs).toHaveLength(1)
+    expect(state.hasMore).toBe(true)
+    expect(state.nextOffset).toBe(1)
+
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_2', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 1,
+      has_more: true,
+    })
+    await useStepDataStore.getState().loadMore()
+    state = useStepDataStore.getState()
+    expect(state.runs.map((run) => run.id)).toEqual(['run_1', 'run_2'])
+    expect(state.nextOffset).toBe(2)
+
+    mockApi.getWorkflowStepData.mockResolvedValueOnce({
+      runs: [{ id: 'run_3', payload_loaded: true }],
+      total: 3,
+      limit: 1,
+      offset: 2,
+      has_more: false,
+    })
+    await useStepDataStore.getState().loadMore()
+    state = useStepDataStore.getState()
+    expect(state.runs.map((run) => run.id)).toEqual(['run_1', 'run_2', 'run_3'])
+    expect(state.hasMore).toBe(false)
+    expect(state.total).toBe(3)
   })
 
   it('surfaces step-data load errors in the modal', async () => {

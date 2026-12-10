@@ -272,13 +272,18 @@ export const api = {
     }),
   runToNode: (workflowId, nodeId) =>
     request('POST', `/workflows/${workflowId}/run-to-node`, { node_id: nodeId }),
-  getWorkflowStepData: (workflowId, nodeId = null, limit = 10, options = {}) => {
+  getWorkflowStepData: async (workflowId, nodeId = null, limit = 10, options = {}) => {
     const q = new URLSearchParams({ limit: String(limit) })
     if (nodeId) q.set('node_id', nodeId)
     if (options.executionId) q.set('execution_id', options.executionId)
     if (options.requestLimit) q.set('request_limit', String(options.requestLimit))
+    if (options.offset) q.set('offset', String(options.offset))
     if (options.includePayload === false) q.set('include_payload', 'false')
-    return request('GET', `/workflows/${workflowId}/step-data?${q.toString()}`)
+    const { data, meta } = await requestEnvelope(
+      'GET',
+      `/workflows/${workflowId}/step-data?${q.toString()}`,
+    )
+    return { ...data, ...(meta || {}) }
   },
   // Phase 14: first-class workflow tests (mock runs, PASS/FAIL/DIFF).
   listWorkflowTests: (workflowId) => request('GET', `/workflows/${workflowId}/tests`),
