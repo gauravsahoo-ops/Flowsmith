@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import logging
 import httpx
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 logger = logging.getLogger(__name__)
 
@@ -357,6 +357,14 @@ class HTTPRequestParams(BaseModel):
     on_error_action: Literal["fail", "continue", "fallback_data"] = Field(default="fail", description="Action when request fails (>= 400).")
     on_error_fallback: Any = Field(default=None, description="Fallback JSON/value when on_error_action==fallback_data.")
 
+    @field_validator("headers", "on_init_headers", mode="before")
+    @classmethod
+    def _coerce_header_values(cls, value: Any) -> Any:
+        """HTTP header values must be strings; expressions may resolve to numbers."""
+        if isinstance(value, dict):
+            return {str(k): "" if v is None else str(v) for k, v in value.items()}
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def _handle_legacy_and_lists(cls, data: Any) -> Any:
@@ -472,6 +480,14 @@ class HTTPRequestParams(BaseModel):
                             d["body_format"] = "json"
         # Raw body sync
         if d.get("rawBody") is not None and isinstance(d["rawBody"], str) and d["rawBody"] != "":
+            # A rawBody-only node is implicitly raw JSON; otherwise the
+            # default "fields" mode would silently send an empty object.
+            if (
+                not d.get("jsonBodyMode")
+                and not d.get("bodyParameters")
+                and d.get("body") in (None, "", {})
+            ):
+                d["jsonBodyMode"] = "raw"
             if d.get("jsonBodyMode") == "raw" or d.get("bodyContentType") == "raw" or d.get("body_format") == "raw":
                 d["body"] = d["rawBody"]
                 if d["body"] not in (None, ""):
@@ -761,7 +777,7 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
         data = None
         json_body = None
         files = None
-        wants_body = params.sendBody and params.body is not None and params.method not in ("GET", "HEAD")
+        wants_body = params.sendBody and (params.body is not None or params.rawBody is not None) and params.method not in ("GET", "HEAD")
         # Legacy compat: if body present but sendBody false due to old workflow, still send if method allows
         if not params.sendBody and params.body is not None and params.body != "" and params.body != {}:
             if params.method not in ("GET", "HEAD"):
@@ -1275,6 +1291,19 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
                         node_id=self.node_type,
                         retryable=False,
                     )
+                # Legacy `http` credential + explicit API-key auth: the node's
+                # api_key_name is authoritative. The generic header provider
+                # defaults to X-API-Key and would ignore it.
+                if cred_type == "http" and p.auth_type == "api_key" and cred_data.get("api_key"):
+                    name = p.api_key_name.strip() or "X-API-Key"
+                    token = str(cred_data.get("api_key", "")).strip()
+                    if p.api_key_in == "query":
+                        query.setdefault(name, token)
+                    else:
+                        headers.setdefault(name, token)
+                    applied = True
+                    break
+
                 # Build request dict and delegate
                 req: dict[str, Any] = {
                     "method": p.method,

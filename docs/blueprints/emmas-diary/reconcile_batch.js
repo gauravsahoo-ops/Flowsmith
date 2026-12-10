@@ -87,7 +87,7 @@ if (err) {
 if (errorMessage.length > 500) errorMessage = errorMessage.slice(0, 500);
 
 var result = {
-  batch_key: hget(headers, 'x-flowsmith-batch-key') || source.batch_key || '',
+  batch_key: hget(headers, 'x-flowsmith-batch') || source.batch_key || '',
   run_id: hget(headers, 'x-flowsmith-run-id') || source.run_id || '',
   run_date: hget(headers, 'x-flowsmith-run-date') || source.run_date || '',
   status: ok ? 'success' : 'failed',

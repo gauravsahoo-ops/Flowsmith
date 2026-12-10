@@ -489,6 +489,7 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         }
 
         output_item = {
+            "success": True,
             "summary": summary,
             "records": accumulated_records,
             "rows": accumulated_records,

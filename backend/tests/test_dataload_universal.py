@@ -64,6 +64,7 @@ async def test_1_existing_csv_functionality_intact():
     params = DataLoadParams(csv_content=csv_str, persist_to_db=False)
     res = await node.run(ctx, params, [])
     assert len(res.output_items) == 1
+    assert res.output_items[0]["success"] is True
     summary = res.output_items[0]["summary"]
     assert summary["success"] is True
     assert summary["total_parsed"] == 2

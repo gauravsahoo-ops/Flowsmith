@@ -233,6 +233,52 @@ def _make_params(**overrides) -> HTTPRequestParams:
     return HTTPRequestParams(**defaults)
 
 
+def test_header_values_are_coerced_to_strings():
+    """Expressions such as {{ $json.count }} may resolve to numbers."""
+    params = _make_params(headers={"X-Count": 50, "X-Bytes": 93043, "X-Text": "ok"})
+    assert params.headers == {"X-Count": "50", "X-Bytes": "93043", "X-Text": "ok"}
+
+
+@pytest.mark.asyncio
+async def test_credential_api_key_uses_node_header_name():
+    """An http credential + api_key auth must use the node's api_key_name."""
+    server, port = _start_server(_MockHandler)
+    try:
+        ctx = _make_ctx(credentials={"http": {"api_key": "secret-value"}})
+        params = HTTPRequestParams(
+            method="GET",
+            url=_url(port),
+            auth_type="api_key",
+            api_key_name="AuthKey",
+            api_key_in="header",
+        )
+        result = await HTTPRequestNode().run(ctx, params, [{}])
+        sent = result.output_items[0]["request"]["headers"]
+        # The header is present but redacted in telemetry because it is secret.
+        assert any(k.lower() == "authkey" for k in sent)
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_raw_body_only_sends_json():
+    """rawBody without an explicit body/jsonBodyMode must send the JSON string."""
+    server, port = _start_server(_MockHandler)
+    try:
+        ctx = _make_ctx()
+        params = HTTPRequestParams(
+            method="POST",
+            url=_url(port),
+            sendBody=True,
+            rawBody='{"hello": "world"}',
+        )
+        result = await HTTPRequestNode().run(ctx, params, [{}])
+        body = result.output_items[0]["body"]
+        assert body["hello"] == "world"
+    finally:
+        server.shutdown()
+
+
 # ══════════════════════════════════════════════════════════════════════
 #  HTTP REQUEST NODE TESTS
 # ══════════════════════════════════════════════════════════════════════

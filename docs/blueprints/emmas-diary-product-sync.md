@@ -569,7 +569,7 @@ The response is request-level only. It does not say which SKU was created, updat
     "Content-Type": "application/json; charset=utf-8",
     "X-Flowsmith-Run-Id": "{{ $json['run_id'] }}",
     "X-Flowsmith-Run-Date": "{{ $json['run_date'] }}",
-    "X-Flowsmith-Batch-Key": "{{ $json['batch_key'] }}",
+    "X-Flowsmith-Batch": "{{ $json['batch_key'] }}",
     "X-Flowsmith-Product-Count": "{{ $json['eligible_count'] }}",
     "X-Flowsmith-Payload-Bytes": "{{ $json['payload_bytes'] }}",
     "X-Flowsmith-First-SKU": "{{ $json['first_sku'] }}",
@@ -1355,7 +1355,7 @@ The current 166-request production-shaped run is also verified: 3.1 minutes, all
 8. Set `row_limit: 300` on Data Load; activate the workflow; run once.
 9. Verify: 6 HTTP requests (or 7 with post-filter batching), all 201, 6 ledger rows, `sync_runs` status `success`, Step Data shows the batch payloads.
 10. Check the partner response body and the custom headers in the Step Data request metadata.
-11. Confirm the partner accepts the extra `X-Flowsmith-*` headers. If a WAF rejects them, remove all except `X-Flowsmith-Batch-Key` and `X-Flowsmith-Run-Id`, or switch to a single compact header.
+11. Confirm the partner accepts the extra `X-Flowsmith-*` headers. If a WAF rejects them, remove all except `X-Flowsmith-Batch` and `X-Flowsmith-Run-Id`, or switch to a single compact header.
 
 ### Full run
 
