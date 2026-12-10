@@ -8,16 +8,14 @@ import io
 import json
 import time
 import uuid
-from typing import Any
 
 import httpx
 import pytest
 
 from app.engine.executor import execute_workflow
 from app.engine.expressions import build_context, resolve
-from app.engine.node_base import MemoryKVStore, NodeContext, NodeResult
+from app.engine.node_base import NodeContext
 from app.nodes.aggregate import AggregateNode
-from app.nodes.code import CodeNode
 from app.nodes.csv_json_transform import CsvJsonTransformNode
 from app.nodes.filter import FilterNode
 from app.nodes.loop_while import LoopWhileNode
@@ -28,7 +26,7 @@ from app.nodes.set_data import SetDataNode
 from app.nodes.switch import SwitchNode
 from app.nodes.wait import WaitNode
 from app.nodes.webhook import WebhookTriggerNode
-from app.schemas.workflow import Connection, Workflow, WorkflowNode
+from app.schemas.workflow import Workflow
 from tests.conftest import conn, make_node, make_workflow
 
 
@@ -180,6 +178,19 @@ async def test_aggregate_node_collects_into_list():
     result = await node.run(_ctx(), params, items)
     assert len(result.output_items) == 1
     assert result.output_items[0]["rows"] == [{"id": 1}, {"id": 2}, {"id": 3}]
+
+
+@pytest.mark.asyncio
+async def test_aggregate_node_emits_batches():
+    """Aggregate with batch_size emits one item per bounded batch."""
+    node = AggregateNode()
+    params = node.build_params({"field": "rows", "batch_size": 2})
+    items = [{"id": index} for index in range(5)]
+    result = await node.run(_ctx(), params, items)
+    assert len(result.output_items) == 3
+    assert result.output_items[0]["rows"] == [{"id": 0}, {"id": 1}]
+    assert result.output_items[1]["rows"] == [{"id": 2}, {"id": 3}]
+    assert result.output_items[2]["rows"] == [{"id": 4}]
 
 
 # ===========================================================================
