@@ -73,6 +73,7 @@ USER_MANUAL.md
 !docs/audit/*.md
 !docs/performance/*.md
 !docs/dataload/*.md
+!docs/blueprints/*.md
 !docs/LOGS_MONITORING_*.md
 
 # Test coverage output

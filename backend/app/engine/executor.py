@@ -1091,14 +1091,14 @@ async def _run_one(
         ) -> tuple[NodeResult | None, str | None, int, float]:
             per_context = dict(context)
             per_context["$json"] = single_item
-            per_raw_params = expressions.resolve(node.parameters, per_context)
-            per_params = node_instance.build_params(per_raw_params)
             per_started = time.monotonic()
             item_retries = 0
             per_result = None
             per_error_message: str | None = None
             while True:
                 try:
+                    per_raw_params = expressions.resolve(node.parameters, per_context)
+                    per_params = node_instance.build_params(per_raw_params)
                     per_result = await _run_attempt(
                         node_cls, ctx, per_params, [single_item], cancelled, timeout, node.id,
                     )
