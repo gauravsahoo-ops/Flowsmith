@@ -76,6 +76,28 @@ describe('stepDataStore', () => {
     expect(state.selectedRunId).toBe('txn_new')
   })
 
+  it('refreshes a live run and keeps selection by execution id', async () => {
+    useStepDataStore.setState({
+      workflowId: 'wf_1',
+      modalOpen: true,
+      activeNode: { id: 'n1', name: 'Set Data' },
+      runs: [{ id: 'live_1', execution_id: 'exec_live', live: true, status: 'running' }],
+      selectedRunId: 'live_1',
+    })
+    mockApi.getWorkflowStepData.mockResolvedValue({
+      runs: [
+        { id: 'step_final', execution_id: 'exec_live', status: 'success', requests: [] },
+      ],
+    })
+
+    await useStepDataStore.getState().refresh()
+
+    expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5)
+    const state = useStepDataStore.getState()
+    expect(state.runs[0].id).toBe('step_final')
+    expect(state.selectedRunId).toBe('step_final')
+  })
+
   it('surfaces step-data load errors in the modal', async () => {
     useStepDataStore.setState({ workflowId: 'wf_1' })
     mockApi.getWorkflowStepData.mockRejectedValue(new Error('not available'))

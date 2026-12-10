@@ -1113,6 +1113,66 @@ def test_execution_export_truncates_at_limit(client, monkeypatch):
     assert "exec_export_limit_2" not in resp.text
 
 
+def test_workflow_step_data_includes_live_running_steps(client):
+    """Running executions stream step data before the terminal step row exists."""
+    owner = register(client, email="step_data_live_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_live_step"), headers=headers)
+
+    from datetime import UTC, datetime
+
+    from app.db import get_session
+    from app.models import Execution, ExecutionEvent
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_live_step",
+            workflow_id="wf_live_step",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data={"id": "wf_live_step", "nodes": [], "connections": []},
+            trigger="manual",
+            status="running",
+            started_at=now,
+        ))
+        db.flush()
+        db.add(ExecutionEvent(
+            execution_id="exec_live_step",
+            seq=1,
+            event="node.step",
+            node_id="transform",
+            status="success",
+            payload={
+                "step_id": "live_step_1",
+                "node_id": "transform",
+                "node_type": "set_data",
+                "status": "success",
+                "started_at": now.isoformat(),
+                "duration_ms": 12.5,
+                "inputs": {"main": [{"in": 1}]},
+                "outputs": {"main": [{"out": 2}]},
+            },
+        ))
+        db.commit()
+
+    availability = client.get(
+        "/api/workflows/wf_live_step/step-data", headers=headers
+    ).json()["data"]
+    assert availability["nodes"].get("transform", 0) >= 1
+
+    body = client.get(
+        "/api/workflows/wf_live_step/step-data",
+        params={"node_id": "transform"},
+        headers=headers,
+    ).json()
+    runs = body["data"]["runs"]
+    assert runs
+    assert runs[0]["live"] is True
+    assert runs[0]["execution_id"] == "exec_live_step"
+    assert runs[0]["step"]["outputs"]["main"][0]["out"] == 2
+
+
 def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
     owner = register(client, email="step_data_owner@example.com")
     headers = auth_headers(owner["token"])

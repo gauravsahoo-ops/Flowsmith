@@ -570,6 +570,32 @@ class RunCoordinator:
                     if len(encoded_init) <= _DB_CHECKPOINT_TOTAL_MAX_BYTES:
                         rec.results = json.loads(encoded_init)
                         await _commit(db)
+                if seed.mode == "run_node" and rec is not None and run_source_rec is not None:
+                    # A step run replays the source execution's upstream nodes.
+                    # Publish a bounded preview immediately so the Input panel
+                    # can show the previous-node data while the target runs,
+                    # instead of waiting for the terminal finalizer.
+                    source_results = (
+                        run_source_rec.results
+                        if isinstance(run_source_rec.results, dict)
+                        else {}
+                    )
+                    source_outputs = {
+                        nid: value
+                        for nid, value in (run_outputs_hydrated or {}).items()
+                        if nid != run_node
+                    }
+                    source_inputs = (
+                        source_results.get("inputs")
+                        if isinstance(source_results.get("inputs"), dict)
+                        else {}
+                    )
+                    if source_outputs or source_inputs:
+                        rec.results_preview = preview_sanitize({
+                            "outputs": source_outputs,
+                            "inputs": source_inputs,
+                        })
+                        await _commit(db)
                 # End the initial read transaction before running external I/O so Postgres
                 # sessions do not sit "idle in transaction" across long-running workflows.
                 if not db.new and not db.dirty and not db.deleted:

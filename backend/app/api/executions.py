@@ -2249,7 +2249,25 @@ def get_workflow_step_data(
             )
             .group_by(ExecutionStep.node_id)
         ).all()
-        return ok({"nodes": {nid: int(count) for nid, count in rows if nid}})
+        counts = {nid: int(count) for nid, count in rows if nid}
+        # Include steps that are already streaming from a running execution so
+        # the Step Data button appears before the workflow reaches terminal.
+        running_ids = db.scalars(
+            select(Execution.id)
+            .where(
+                Execution.workflow_id == workflow_id,
+                Execution.status.in_(("queued", "running", "cancelling")),
+            )
+            .order_by(Execution.started_at.desc(), Execution.id.desc())
+            .limit(3)
+        ).all()
+        for running_id in running_ids:
+            live_trace, _ = _live_progress_from_events(db, running_id)
+            for step in live_trace:
+                nid = step.get("node_id")
+                if nid and step.get("status") != "skipped":
+                    counts[nid] = counts.get(nid, 0) + 1
+        return ok({"nodes": counts})
 
     def safe(value: Any) -> Any:
         if value is None:
@@ -2274,6 +2292,83 @@ def get_workflow_step_data(
             "is_truncated": bool(request_row.is_truncated),
             "created_at": request_row.created_at.isoformat() if request_row.created_at else None,
         }
+
+    def live_runs() -> list[dict[str, Any]]:
+        """Stream the newest step for this node from running executions.
+
+        ``execution_steps`` rows are only written when the run finalizes, so
+        without this the Step Data inspector stays empty until the whole
+        workflow finishes. Live events carry the same step payload the
+        executor publishes on the canvas.
+        """
+        running = db.execute(
+            select(Execution.id, Execution.status, Execution.started_at)
+            .where(
+                Execution.workflow_id == workflow_id,
+                Execution.status.in_(("queued", "running", "cancelling")),
+            )
+            .order_by(Execution.started_at.desc(), Execution.id.desc())
+            .limit(3)
+        ).all()
+        out: list[dict[str, Any]] = []
+        for execution_row in running:
+            live_trace, _ = _live_progress_from_events(db, execution_row.id)
+            steps = [
+                step for step in live_trace
+                if step.get("node_id") == node_id and step.get("status") != "skipped"
+            ]
+            if not steps:
+                continue
+            step = steps[-1]
+            step_id = str(step.get("step_id") or f"live:{execution_row.id}:{node_id}")
+            requests = list(
+                db.scalars(
+                    select(ApiRequestTelemetry)
+                    .where(
+                        ApiRequestTelemetry.execution_id == execution_row.id,
+                        ApiRequestTelemetry.node_id == node_id,
+                    )
+                    .order_by(ApiRequestTelemetry.created_at.asc())
+                    .limit(10)
+                ).all()
+            )
+            step_error = step.get("error") if isinstance(step.get("error"), dict) else None
+            out.append({
+                "id": step_id,
+                "execution_id": execution_row.id,
+                "status": "running",
+                "started_at": (
+                    step.get("started_at")
+                    or (
+                        execution_row.started_at.isoformat()
+                        if execution_row.started_at
+                        else None
+                    )
+                ),
+                "finished_at": None,
+                "duration_ms": step.get("duration_ms"),
+                "trigger": "manual",
+                "workflow_version": None,
+                "request_count": len(requests),
+                "live": True,
+                "step": {
+                    "id": step_id,
+                    "node_type": step.get("node_type"),
+                    "step_name": node_id,
+                    "status": step.get("status") or "running",
+                    "started_at": step.get("started_at"),
+                    "completed_at": None,
+                    "duration_ms": step.get("duration_ms"),
+                    "inputs": safe(step.get("inputs")),
+                    "outputs": safe(step.get("outputs")),
+                    "error": safe(step.get("error")),
+                    "error_message": (
+                        (step_error or {}).get("message") if step_error else None
+                    ),
+                },
+                "requests": [serialize_request(row) for row in requests],
+            })
+        return out
 
     # For API-backed nodes the meaningful "transaction" is the outbound
     # request, not the workflow execution. A loop can issue hundreds of
@@ -2350,6 +2445,7 @@ def get_workflow_step_data(
                 } if step_row is not None else None,
                 "requests": [serialize_request(request_row)],
             })
+        runs = live_runs() + runs
         return ok({"node_id": node_id, "runs": runs}, {"total": len(runs), "limit": limit})
 
     # Resolve the run list first, before touching payload columns: a single
@@ -2370,7 +2466,8 @@ def get_workflow_step_data(
         ).all()
     )
     if not recent_execution_ids:
-        return ok({"node_id": node_id, "runs": []}, {"total": 0, "limit": limit})
+        live = live_runs()
+        return ok({"node_id": node_id, "runs": live}, {"total": len(live), "limit": limit})
 
     execution_rows = {
         row.id: row
@@ -2490,6 +2587,7 @@ def get_workflow_step_data(
             ],
         })
 
+    runs = live_runs() + runs
     return ok({"node_id": node_id, "runs": runs}, {"total": len(runs), "limit": limit})
 
 
