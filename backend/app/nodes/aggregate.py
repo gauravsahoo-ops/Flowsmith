@@ -20,6 +20,14 @@ from app.nodes.registry import register
 
 class AggregateParams(BaseModel):
     field: str = Field(default="items", description="Field name for the aggregated list")
+    batch_size: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Optional batch size. When > 0, emit one item per batch "
+            "(each containing up to this many input items)."
+        ),
+    )
 
 
 @register
@@ -38,4 +46,10 @@ class AggregateNode(BaseNode[AggregateParams]):
         params: AggregateParams,
         input_items: list[dict[str, Any]],
     ) -> NodeResult:
+        if params.batch_size and params.batch_size > 0:
+            batches = [
+                {params.field: input_items[index:index + params.batch_size]}
+                for index in range(0, len(input_items), params.batch_size)
+            ]
+            return NodeResult(output_items=batches)
         return NodeResult(output_items=[{params.field: input_items}])
