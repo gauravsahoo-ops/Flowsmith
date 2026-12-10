@@ -1177,7 +1177,16 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
     """A loop's HTTP node exposes every request as a separate transaction."""
     owner = register(client, email="step_data_loop_owner@example.com")
     headers = auth_headers(owner["token"])
-    client.post("/api/workflows", json=make_workflow("wf_loop_requests"), headers=headers)
+    workflow = {
+        "id": "wf_loop_requests",
+        "name": "Loop requests",
+        "nodes": [
+            {"id": "http_request_1", "type": "http_request", "parameters": {}},
+        ],
+        "connections": [],
+        "settings": {},
+    }
+    client.post("/api/workflows", json=workflow, headers=headers)
 
     from datetime import UTC, datetime, timedelta
 
@@ -1191,7 +1200,7 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
             workflow_id="wf_loop_requests",
             user_id=owner["user"]["id"],
             workflow_version=1,
-            workflow_data={"id": "wf_loop_requests", "nodes": [], "connections": []},
+            workflow_data=workflow,
             trigger="manual",
             status="success",
             started_at=now,
@@ -1200,7 +1209,7 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
         db.add(ExecutionStep(
             id="step_loop_http",
             execution_id="exec_loop_requests",
-            node_id="http",
+            node_id="http_request_1",
             node_type="http_request",
             sequence_number=1,
             status="success",
@@ -1212,7 +1221,9 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
                 id=f"req_loop_{index:03d}",
                 execution_id="exec_loop_requests",
                 step_id="step_loop_http",
-                node_id="http",
+                # Telemetry stores the node type, while the UI asks for the
+                # node id (`http_request_1`). Both must match.
+                node_id="http_request",
                 http_method="POST",
                 endpoint_url="https://api.example.test/push",
                 http_status_code=201,
@@ -1225,7 +1236,7 @@ def test_workflow_step_data_returns_all_loop_request_transactions(client):
     body = client.get(
         "/api/workflows/wf_loop_requests/step-data",
         params={
-            "node_id": "http",
+            "node_id": "http_request_1",
             "request_limit": "200",
             "include_payload": "false",
         },
