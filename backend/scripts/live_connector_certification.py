@@ -52,7 +52,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Protocol, Sequence
+from typing import Any, Awaitable, Mapping, Protocol, Sequence, cast
 from urllib.parse import urlsplit
 
 HARNESS_VERSION = "1.0.0"
@@ -1058,12 +1058,12 @@ class RegistryProbeExecutor:
         self, connector_key: str, credentials: Mapping[str, Any], timeout: float
     ) -> Any:
         connector = self._connector(connector_key)
-        probe = getattr(connector, "test_connection", None)
+        probe: Any = getattr(connector, "test_connection", None)
         if not callable(probe):
             raise NotImplementedError(
                 f"connector '{connector_key}' has no live test_connection probe"
             )
-        return await probe(dict(credentials))
+        return await cast(Awaitable[Any], probe(dict(credentials)))
 
     async def execute_operation(
         self,
@@ -1568,7 +1568,7 @@ def render_markdown(report: Mapping[str, Any]) -> str:
         "",
         f"- **Generated:** {_md_cell(generated_at)}",
         f"- **Harness:** `{HARNESS_VERSION}`",
-        f"- **Mode:** live network probes only",
+        "- **Mode:** live network probes only",
         f"- **Per-probe timeout:** {_md_cell(timeout)}s",
         f"- **Report schema:** `{SCHEMA_VERSION}`",
         "",

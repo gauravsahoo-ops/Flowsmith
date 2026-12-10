@@ -276,7 +276,7 @@ class SimulateTriggerNode(ManualTriggerNode):
 NATIVE_PROVIDER_TRIGGER_CLASSES[SimulateTriggerNode.node_type] = SimulateTriggerNode
 
 
-__all__ = [
+__all__ = [  # pyright: ignore[reportUnsupportedDunderAll]
     "NATIVE_PROVIDER_TRIGGER_CLASSES",
     "NativeProviderTriggerParams",
     "SimulateTriggerNode",

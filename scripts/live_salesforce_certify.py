@@ -187,8 +187,9 @@ async def main() -> int:
 
             register_builtin_connectors()
             defn = get_registry().get_definition("salesforce")
-            evidence["connector_version"] = defn.connector_version
-            evidence["schema_hash"] = csm.compute_schema_hash(defn)
+            if defn is not None:
+                evidence["connector_version"] = defn.connector_version
+                evidence["schema_hash"] = csm.compute_schema_hash(defn)
         except Exception:  # noqa: BLE001, S110 - schema hash is optional
             pass
 
