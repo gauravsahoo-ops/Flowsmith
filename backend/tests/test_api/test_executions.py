@@ -1306,21 +1306,40 @@ def test_workflow_step_data_expands_loop_iterations(client):
         ))
         db.commit()
 
-    body = client.get(
+    first = client.get(
         "/api/workflows/wf_loop_items/step-data",
         params={
             "node_id": "loop_over_items_1",
-            "request_limit": "200",
+            "request_limit": "50",
+            "offset": "0",
             "include_payload": "false",
         },
         headers=headers,
-    ).json()["data"]
-    runs = body["runs"]
-    assert len(runs) == 100
-    assert len({run["id"] for run in runs}) == 100
-    assert all(run["payload_loaded"] is True for run in runs)
-    assert runs[0]["step"]["outputs"]["main"][0] == {"index": 0}
-    assert runs[-1]["step"]["outputs"]["main"][0] == {"index": 99}
+    ).json()
+    first_runs = first["data"]["runs"]
+    assert len(first_runs) == 50
+    assert first["meta"]["total"] == 100
+    assert first["meta"]["offset"] == 0
+    assert first["meta"]["has_more"] is True
+    assert first_runs[0]["step"]["outputs"]["main"][0] == {"index": 0}
+
+    second = client.get(
+        "/api/workflows/wf_loop_items/step-data",
+        params={
+            "node_id": "loop_over_items_1",
+            "request_limit": "50",
+            "offset": "50",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()
+    second_runs = second["data"]["runs"]
+    assert len(second_runs) == 50
+    assert second["meta"]["has_more"] is False
+    assert second_runs[0]["step"]["outputs"]["main"][0] == {"index": 50}
+    assert second_runs[-1]["step"]["outputs"]["main"][0] == {"index": 99}
+    assert len({run["id"] for run in first_runs + second_runs}) == 100
+    assert all(run["payload_loaded"] is True for run in first_runs + second_runs)
 
 
 def test_workflow_step_data_fast_list_and_single_run_detail(client):
@@ -1455,7 +1474,12 @@ def test_workflow_step_data_returns_last_ten_runs_with_requests(client):
         params={"node_id": "transform"},
         headers=headers,
     ).json()
-    assert body["meta"] == {"total": 10, "limit": 10}
+    assert body["meta"] == {
+        "total": 12,
+        "offset": 0,
+        "limit": 10,
+        "has_more": True,
+    }
     runs = body["data"]["runs"]
     assert len(runs) == 10
     assert runs[0]["execution_id"] == "exec_step_data_11"

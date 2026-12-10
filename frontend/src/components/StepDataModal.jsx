@@ -91,6 +91,10 @@ export default function StepDataModal() {
   const error = useStepDataStore((s) => s.error)
   const close = useStepDataStore((s) => s.close)
   const selectRun = useStepDataStore((s) => s.selectRun)
+  const total = useStepDataStore((s) => s.total)
+  const hasMore = useStepDataStore((s) => s.hasMore)
+  const loadingMore = useStepDataStore((s) => s.loadingMore)
+  const loadMore = useStepDataStore((s) => s.loadMore)
   const refresh = useStepDataStore((s) => s.refresh)
   const workflowId = useStepDataStore((s) => s.workflowId)
   const executionRunning = useExecutionStore((s) =>
@@ -209,8 +213,23 @@ export default function StepDataModal() {
             </div>
           ) : (
             <>
-              <aside className="step-data-runs" aria-label="Transaction history">
-                <div className="step-data-runs-title">Last {runs.length} transactions</div>
+              <aside
+                className="step-data-runs"
+                aria-label="Transaction history"
+                onScroll={(e) => {
+                  const el = e.currentTarget
+                  if (
+                    hasMore &&
+                    !loadingMore &&
+                    el.scrollTop + el.clientHeight >= el.scrollHeight - 60
+                  ) {
+                    loadMore()
+                  }
+                }}
+              >
+                <div className="step-data-runs-title">
+                  Showing {runs.length} of {total || runs.length} transactions
+                </div>
                 {runs.map((item, index) => {
                   const itemStatus = item.step?.status || item.status
                   const selected = item.id === run?.id
@@ -229,10 +248,25 @@ export default function StepDataModal() {
                           {statusLabel(itemStatus)} · {formatDuration(item.step?.duration_ms ?? item.duration_ms)}
                         </small>
                       </span>
-                      <span className="step-data-run-index">#{runs.length - index}</span>
+                      <span className="step-data-run-index">
+                        #{Math.max((total || runs.length) - index, 1)}
+                      </span>
                     </button>
                   )
                 })}
+                {hasMore && (
+                  <button
+                    type="button"
+                    className="ghost small step-data-load-more"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    style={{ margin: '8px 10px', width: 'calc(100% - 20px)' }}
+                  >
+                    {loadingMore
+                      ? 'Loading…'
+                      : `Load more (${runs.length} of ${total})`}
+                  </button>
+                )}
               </aside>
 
               <section className="step-data-detail">
@@ -386,7 +420,7 @@ export default function StepDataModal() {
         <footer className="step-data-footer">
           <span>
             {runs.length
-              ? `Showing the last ${runs.length} transaction${runs.length === 1 ? '' : 's'}. For older history, open Executions.`
+              ? `Showing ${runs.length} of ${total || runs.length} transaction${(total || runs.length) === 1 ? '' : 's'}.${hasMore ? ' Scroll or use Load more to see all.' : ' For older history, open Executions.'}`
               : 'Transaction history is available in Executions.'}
           </span>
           {workflowId && (
