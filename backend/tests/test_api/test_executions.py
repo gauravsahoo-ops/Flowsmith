@@ -1173,6 +1173,75 @@ def test_workflow_step_data_includes_live_running_steps(client):
     assert runs[0]["step"]["outputs"]["main"][0]["out"] == 2
 
 
+def test_workflow_step_data_returns_all_loop_request_transactions(client):
+    """A loop's HTTP node exposes every request as a separate transaction."""
+    owner = register(client, email="step_data_loop_owner@example.com")
+    headers = auth_headers(owner["token"])
+    client.post("/api/workflows", json=make_workflow("wf_loop_requests"), headers=headers)
+
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import ApiRequestTelemetry, Execution, ExecutionStep
+
+    now = datetime.now(UTC)
+    with get_session() as db:
+        db.add(Execution(
+            id="exec_loop_requests",
+            workflow_id="wf_loop_requests",
+            user_id=owner["user"]["id"],
+            workflow_version=1,
+            workflow_data={"id": "wf_loop_requests", "nodes": [], "connections": []},
+            trigger="manual",
+            status="success",
+            started_at=now,
+        ))
+        db.flush()
+        db.add(ExecutionStep(
+            id="step_loop_http",
+            execution_id="exec_loop_requests",
+            node_id="http",
+            node_type="http_request",
+            sequence_number=1,
+            status="success",
+            started_at=now,
+            outputs={"main": [{"statusCode": 201}]},
+        ))
+        for index in range(100):
+            db.add(ApiRequestTelemetry(
+                id=f"req_loop_{index:03d}",
+                execution_id="exec_loop_requests",
+                step_id="step_loop_http",
+                node_id="http",
+                http_method="POST",
+                endpoint_url="https://api.example.test/push",
+                http_status_code=201,
+                request_payload={"index": index},
+                response_payload={"status": "201"},
+                created_at=now + timedelta(milliseconds=index),
+            ))
+        db.commit()
+
+    body = client.get(
+        "/api/workflows/wf_loop_requests/step-data",
+        params={
+            "node_id": "http",
+            "request_limit": "200",
+            "include_payload": "false",
+        },
+        headers=headers,
+    ).json()["data"]
+    runs = body["runs"]
+    assert len(runs) == 100
+    assert {run["request_id"] for run in runs} == {
+        f"req_loop_{index:03d}" for index in range(100)
+    }
+    assert all(run["payload_loaded"] is True for run in runs)
+    newest = runs[0]
+    assert newest["requests"][0]["request_payload"] == {"index": 99}
+    assert newest["requests"][0]["response_payload"] == {"status": "201"}
+
+
 def test_workflow_step_data_fast_list_and_single_run_detail(client):
     """The inspector opens from a payload-free list, then fetches one run."""
     owner = register(client, email="step_data_fast_owner@example.com")

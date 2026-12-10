@@ -276,6 +276,7 @@ export const api = {
     const q = new URLSearchParams({ limit: String(limit) })
     if (nodeId) q.set('node_id', nodeId)
     if (options.executionId) q.set('execution_id', options.executionId)
+    if (options.requestLimit) q.set('request_limit', String(options.requestLimit))
     if (options.includePayload === false) q.set('include_payload', 'false')
     return request('GET', `/workflows/${workflowId}/step-data?${q.toString()}`)
   },

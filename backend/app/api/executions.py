@@ -2216,6 +2216,7 @@ def get_workflow_step_data(
     workflow_id: str,
     node_id: str | None = None,
     limit: int = 10,
+    request_limit: int = 10,
     execution_id: str | None = None,
     include_payload: bool = True,
     user: User = Depends(get_current_user),
@@ -2232,8 +2233,9 @@ def get_workflow_step_data(
     """
     # Step Data exposes raw inputs/outputs and captured requests, so it is an
     # editor-only surface (same policy as the node editor's output panel).
-    get_workflow(db, workflow_id, user, require_edit=True)
+    workflow_record = get_workflow(db, workflow_id, user, require_edit=True)
     limit = max(1, min(limit, 10))
+    request_limit = max(1, min(request_limit, 200))
     detail_execution_id = execution_id
 
     if node_id is None:
@@ -2268,6 +2270,26 @@ def get_workflow_step_data(
                 if nid and step.get("status") != "skipped":
                     counts[nid] = counts.get(nid, 0) + 1
         return ok({"nodes": counts})
+
+    workflow_data = getattr(workflow_record, "data", None) or {}
+    workflow_nodes = (
+        workflow_data.get("nodes", [])
+        if isinstance(workflow_data, dict)
+        else []
+    )
+    node_type = next(
+        (
+            str(node.get("type"))
+            for node in workflow_nodes
+            if isinstance(node, dict) and node.get("id") == node_id
+        ),
+        "",
+    )
+    is_loop_node = node_type in ("loop", "loop_over_items")
+    # A loop node's per-iteration items live inside its step output; load them
+    # even for the metadata-only list so the inspector can split them into
+    # individual transactions.
+    load_payloads = include_payload or is_loop_node
 
     def safe(value: Any) -> Any:
         if value is None:
@@ -2377,26 +2399,25 @@ def get_workflow_step_data(
     # request, not the workflow execution. A loop can issue hundreds of
     # requests in one execution, so flatten those into individual rows.
     request_transactions = []
-    if include_payload:
-        request_q = (
-            select(
-                ApiRequestTelemetry,
-                Execution.started_at.label("exec_started_at"),
-                Execution.finished_at.label("exec_finished_at"),
-                Execution.duration_ms.label("exec_duration_ms"),
-                Execution.status.label("exec_status"),
-            )
-            .join(Execution, Execution.id == ApiRequestTelemetry.execution_id)
-            .where(
-                Execution.workflow_id == workflow_id,
-                ApiRequestTelemetry.node_id == node_id,
-            )
+    request_q = (
+        select(
+            ApiRequestTelemetry,
+            Execution.started_at.label("exec_started_at"),
+            Execution.finished_at.label("exec_finished_at"),
+            Execution.duration_ms.label("exec_duration_ms"),
+            Execution.status.label("exec_status"),
         )
-        if detail_execution_id:
-            request_q = request_q.where(Execution.id == detail_execution_id)
-        request_transactions = db.execute(
-            request_q.order_by(ApiRequestTelemetry.created_at.desc()).limit(limit)
-        ).all()
+        .join(Execution, Execution.id == ApiRequestTelemetry.execution_id)
+        .where(
+            Execution.workflow_id == workflow_id,
+            ApiRequestTelemetry.node_id == node_id,
+        )
+    )
+    if detail_execution_id:
+        request_q = request_q.where(Execution.id == detail_execution_id)
+    request_transactions = db.execute(
+        request_q.order_by(ApiRequestTelemetry.created_at.desc()).limit(request_limit)
+    ).all()
 
     if request_transactions:
         request_step_ids = {
@@ -2433,6 +2454,7 @@ def get_workflow_step_data(
                 "duration_ms": request_row.duration_ms,
                 "request_count": 1,
                 "payload_loaded": True,
+                "request_id": request_row.id,
                 "step": {
                     "id": step_row.id,
                     "node_type": step_row.node_type,
@@ -2455,7 +2477,10 @@ def get_workflow_step_data(
                 "requests": [serialize_request(request_row)],
             })
         runs = live_runs() + runs
-        return ok({"node_id": node_id, "runs": runs}, {"total": len(runs), "limit": limit})
+        return ok(
+            {"node_id": node_id, "runs": runs},
+            {"total": len(runs), "limit": request_limit},
+        )
 
     # Resolve the run list first, before touching payload columns: a single
     # loop execution can have hundreds of per-item step rows, and joining the
@@ -2528,7 +2553,7 @@ def get_workflow_step_data(
         ExecutionStep.error_message,
         ExecutionStep.sequence_number,
     ]
-    if include_payload:
+    if load_payloads:
         step_columns.extend([
             ExecutionStep.inputs,
             ExecutionStep.outputs,
@@ -2573,7 +2598,7 @@ def get_workflow_step_data(
     requests_by_execution: dict[str, list[ApiRequestTelemetry]] = {
         exec_id: [] for exec_id in recent_execution_ids
     }
-    if include_payload:
+    if load_payloads:
         for execution_id in recent_execution_ids:
             requests_by_execution[execution_id] = list(
                 db.scalars(
@@ -2603,7 +2628,7 @@ def get_workflow_step_data(
             "trigger": execution_row.trigger,
             "workflow_version": execution_row.workflow_version,
             "request_count": request_counts.get(execution_id, 0),
-            "payload_loaded": include_payload,
+            "payload_loaded": load_payloads,
             "step": {
                 "id": step_row.id,
                 "node_type": step_row.node_type,
