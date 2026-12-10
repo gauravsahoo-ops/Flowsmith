@@ -28,6 +28,8 @@ A full local run of the current batched workflow produced:
 | Full 9,327-record run with one giant Code node | failed: `JSRuntimeError('Invalid Result Value')` |
 | Full 9,327-record run with Aggregate `batch_size=50` | success |
 
+Latest implementation run (2026-12-10, production workflow): live catalog 9,322 rows, 8,313 eligible, 187 batches, 187 × 201, 3.8 minutes, 187 ledger rows, run summary `success`.
+
 Verified dataset facts (from the live Impact TSV):
 
 | Fact | Value | Implication |
@@ -208,6 +210,7 @@ Input: the trigger item above. Output: one item:
 
 ```json
 {
+  "success": true,
   "summary": {
     "success": true,
     "execution_id": "exec_...",
@@ -563,6 +566,8 @@ The response is request-level only. It does not say which SKU was created, updat
   "specifyBody": "raw",
   "body_format": "json",
   "bodyContentType": "json",
+  "jsonBodyMode": "raw",
+  "body": "{{ $json['payload'] }}",
   "rawBody": "{{ $json['payload'] }}",
   "headers": {
     "Accept": "application/json",
@@ -1322,6 +1327,19 @@ raise_on_error: bool = Field(
 
 Then in the `except NodeExecutionError` block, re-raise when `params.raise_on_error` is true. This is the cleanest way to get automatic retries for transient downloads. Until then, the explicit guard is mandatory.
 
+### 9.4 HTTP Request: raw body, credential header name, header coercion
+
+Implemented in `backend/app/nodes/http_request.py`:
+
+- `headers` and `on_init_headers` values are coerced to strings. Expressions such as `{{ $json['eligible_count'] }}` resolve to integers, and Pydantic previously rejected them.
+- A `rawBody`-only node now implies `jsonBodyMode: "raw"` when no `body`/`bodyParameters` are provided, so the raw JSON is actually sent instead of an empty object.
+- With an `http` credential and `auth_type: api_key`, the node now uses its own `api_key_name` (for example `AuthKey`) instead of the generic provider default `X-API-Key`.
+- `wants_body` also considers `rawBody`, so raw-body-only configurations work.
+
+### 9.5 Executor: preserve batch metadata on parameter validation errors
+
+Implemented in `backend/app/engine/executor.py`: per-item parameter resolution and `build_params` now happen inside the retry/error boundary. A validation failure in one batch becomes an `$error` item with `success: false` and the original `item`, so reconciliation can still record its `batch_key`, `run_id`, and SKU counts. Previously the error escaped before the item was attached, producing an empty ledger row.
+
 ---
 
 ## 10. Validation evidence
@@ -1333,6 +1351,16 @@ The normalize, reconcile, and summary scripts were executed locally through the 
 - **Warnings:** 98 descriptions truncated at 4,000; 2,753 eligible rows missing RRP; 8,284 affiliate URLs; 8,284 category-unmapped rows; 0 zero-price.
 - **Reconcile:** success item → `status: success`, `http_status: 201`, `response_statuses: "201"`; error item → `status: failed`, `http_status: 500`, `error_code: HTTP_500`, batch metadata preserved; skipped item → `status: skipped`, `error_code: no_eligible_products`.
 - **Summary:** success rows → `status: success`, `action_required: false`, 84 products sent; mixed rows → `status: partial`, `action_required: true`, failed key preserved.
+
+Production-workflow verification (2026-12-10, local API + worker):
+
+- Live catalog: 9,322 rows parsed, 9,322 emitted, `truncated: false`.
+- Normalize: 187 batches, 8,313 eligible products, 0 rejected JS errors.
+- HTTP: 187/187 batches returned 201; ledger has 187 `success` rows.
+- Step Data: HTTP node total 187 with `has_more`; Loop node total 9,322 with `has_more`.
+- Run summary: `success_batches: 187`, `failed_batches: 0`, `products_sent: 8,313`, status `success`.
+- Duration: 229 seconds.
+- The HTTP Request test suite also verifies 429 `Retry-After`, numeric header coercion, raw-body-only JSON, and credential `AuthKey` naming.
 
 The current 166-request production-shaped run is also verified: 3.1 minutes, all 201, 166 request transactions visible in Step Data, full loop iteration expansion working.
 
