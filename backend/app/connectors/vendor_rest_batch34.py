@@ -26,6 +26,7 @@ BATCH34_CATALOG_KEYS = frozenset({
     "facebook_graph_api",
     "halo_p_s_a",
     "high_level",
+    "meta_ads",
     "pay_pal",
     "venafi_tls_protect_datacenter",
 })
@@ -88,6 +89,68 @@ VENDOR_SPECS: dict[str, OAuth2Batch2Spec] = {
             "list_page_posts": OAuth2Operation(
                 "list_page_posts", "List Page Posts", "GET",
                 "/{page_id}/posts", ("page_id",),
+            ),
+        },
+    ),
+    "meta_ads": OAuth2Batch2Spec(
+        key="meta_ads",
+        display_name="Meta Lead Ads",
+        description=(
+            "Meta (Facebook/Instagram) Lead Ads forms and lead retrieval via "
+            "the Graph API. Read-only; requires a Page access token with "
+            "leads_retrieval. Use a Schedule trigger to poll new leads."
+        ),
+        category="marketing",
+        base_url="https://graph.facebook.com/v20.0",
+        token_url="https://graph.facebook.com/v20.0/oauth/access_token",
+        grant_type="fb_exchange_token",
+        credential_fields=(
+            "app_id",
+            "app_secret",
+            "access_token",
+            "expires_at",
+        ),
+        secret_fields=("app_secret", "access_token"),
+        required_credential_fields=("app_id", "app_secret", "access_token"),
+        operations={
+            "list_pages": OAuth2Operation(
+                "list_pages", "List Managed Pages", "GET", "/me/accounts",
+                description=(
+                    "List Pages the token user manages; use the Page id for "
+                    "the lead-form operations."
+                ),
+            ),
+            "list_leadgen_forms": OAuth2Operation(
+                "list_leadgen_forms", "List Lead Forms", "GET",
+                "/{page_id}/leadgen_forms", ("page_id",),
+                description=(
+                    "List lead-gen forms for a Page; pass limit/after and "
+                    "fields as params."
+                ),
+            ),
+            "get_leadgen_form": OAuth2Operation(
+                "get_leadgen_form", "Get Lead Form", "GET",
+                "/{form_id}", ("form_id",),
+                description=(
+                    "Get one lead-gen form, including its questions and "
+                    "privacy-policy URL; pass fields as params."
+                ),
+            ),
+            "list_leads": OAuth2Operation(
+                "list_leads", "List Leads", "GET",
+                "/{form_id}/leads", ("form_id",),
+                description=(
+                    "List leads submitted to a form. Pass since/until/limit/"
+                    "after as params; poll with a stored cursor for new leads."
+                ),
+            ),
+            "get_lead": OAuth2Operation(
+                "get_lead", "Get Lead", "GET",
+                "/{lead_id}", ("lead_id",),
+                description=(
+                    "Get one lead by id, including field_data, form_id, "
+                    "ad_id, adset_id, campaign_id, and created_time."
+                ),
             ),
         },
     ),

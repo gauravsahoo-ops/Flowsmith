@@ -53,6 +53,8 @@ _PATH_VALUES: dict[str, str] = {
     "member_id": "member-1",
     "order_id": "ORDER-1",
     "page_id": "page-1",
+    "form_id": "form-1",
+    "lead_id": "lead-1",
     "subscription_id": "I-SUB-1",
     "ticket_id": "12345",
 }
