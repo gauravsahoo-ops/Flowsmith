@@ -72,6 +72,7 @@ describe('stepDataStore', () => {
 
     expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
       includePayload: false,
+      requestLimit: 200,
     })
     const state = useStepDataStore.getState()
     expect(state.modalOpen).toBe(true)
@@ -98,6 +99,7 @@ describe('stepDataStore', () => {
 
     expect(mockApi.getWorkflowStepData).toHaveBeenCalledWith('wf_1', 'n1', 5, {
       includePayload: false,
+      requestLimit: 200,
     })
     const state = useStepDataStore.getState()
     expect(state.runs[0].id).toBe('step_final')

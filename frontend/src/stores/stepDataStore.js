@@ -79,6 +79,7 @@ export const useStepDataStore = create((set, get) => ({
     try {
       const res = await api.getWorkflowStepData(workflowId, nodeId, 5, {
         includePayload: false,
+        requestLimit: 200,
       })
       if (requestId !== openSeq || !get().modalOpen) return
       const runs = Array.isArray(res?.runs) ? res.runs : []
@@ -87,7 +88,9 @@ export const useStepDataStore = create((set, get) => ({
         selectedRunId: runs[0]?.id || null,
         loading: false,
       })
-      if (runs[0]) get().loadDetail(runs[0].execution_id)
+      if (runs[0] && runs[0].payload_loaded === false) {
+        get().loadDetail(runs[0].execution_id)
+      }
     } catch (err) {
       if (requestId !== openSeq || !get().modalOpen) return
       set({ loading: false, error: err.message || 'Could not load step data.' })
@@ -152,18 +155,21 @@ export const useStepDataStore = create((set, get) => ({
     try {
       const res = await api.getWorkflowStepData(workflowId, activeNode.id, 5, {
         includePayload: false,
+        requestLimit: 200,
       })
       if (requestId !== openSeq || !get().modalOpen) return
       const incoming = Array.isArray(res?.runs) ? res.runs : []
+      const runKey = (run) => run.request_id || run.id
       set((state) => {
-        const previous = new Map(state.runs.map((r) => [r.execution_id, r]))
+        const previous = new Map(state.runs.map((r) => [runKey(r), r]))
         const runs = incoming.map((run) => {
-          const old = previous.get(run.execution_id)
+          const old = previous.get(runKey(run))
           if (old?.payload_loaded && !run.live) {
             // Keep the already-fetched payloads; the poll only returns metadata.
             return {
               ...run,
               id: run.id,
+              request_id: run.request_id || old.request_id,
               step: { ...run.step, ...old.step },
               requests: old.requests,
               payload_loaded: true,
@@ -172,8 +178,9 @@ export const useStepDataStore = create((set, get) => ({
           return run
         })
         const selected = state.runs.find((r) => r.id === state.selectedRunId)
-        const match = selected
-          ? runs.find((r) => r.execution_id === selected.execution_id)
+        const selectedKey = selected ? runKey(selected) : null
+        const match = selectedKey
+          ? runs.find((r) => runKey(r) === selectedKey)
           : null
         return { runs, selectedRunId: match?.id || runs[0]?.id || null }
       })
