@@ -502,7 +502,7 @@ MVP1_GA4_PROPERTY_ID=<numeric property id>
 ## Where to enter credentials
 
 Flowsmith UI → **Credentials** → **New Credential** → select the matching type.  
-Use the **Connect** buttons where available (HubSpot, Salesforce, Google Sheets, Dynamics) instead of manual tokens.
+The credential form shows a provider-specific Setup Guide for all ten types, with required fields and provider documentation. Use the **Connect** buttons where available (HubSpot, Salesforce, Google Sheets, Dynamics) instead of manual tokens.
 
 Do not create a generic `http` credential for these connectors; the live probe looks up the typed credential.
 
