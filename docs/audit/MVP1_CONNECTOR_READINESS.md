@@ -5,9 +5,10 @@ Scope: HubSpot, Salesforce, Google Sheets, WordPress, Mailchimp, Meta Ads (lead 
 
 ## Sources
 
-- Live registry: `GET /api/connectors` (304 connectors visible in this workspace).
+- Live registry: `GET /api/connectors` (305 connectors visible in this workspace).
 - Strict certification: `docs/integration-platform/CONNECTOR_CERTIFICATION_V2.json` (529 connectors; 0 production certified, 13 live API validated, 61 contract validated, 455 mock validated).
 - Live evidence: `docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json`.
+- All ten MVP1 connectors now have dedicated connector code; only live validation remains.
 - Live profiles: `docs/integration-platform/LIVE_CERTIFICATION_PROFILES/`.
 - Current live Salesforce credential test: passed 2026-12-10.
 
