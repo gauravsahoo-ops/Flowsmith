@@ -665,6 +665,7 @@ export const api = {
     dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   connectorTrust: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/trust`),
+  connectorVersions: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/versions`),
   listConnectorTools: () => request('GET', '/connector-tools'),
   executeConnectorTool: (payload) => request('POST', '/connector-tools/execute', payload),
   getSourceControlConfig: (workspaceId) => request('GET', `/source-control/config?workspace_id=${encodeURIComponent(workspaceId)}`),

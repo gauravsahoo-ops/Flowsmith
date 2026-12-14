@@ -858,6 +858,22 @@ async def install_connector_pack(
         for template in templates:
             db.add(template)
         db.flush()
+        try:
+            from app.connectors import get_registry
+            from app.services.connector_version_artifacts import snapshot_connector
+
+            new_definition = get_registry().get_definition(connector_key)
+            if new_definition is not None:
+                snapshot_connector(
+                    db,
+                    connector_key,
+                    new_definition.connector_version,
+                    new_definition.model_dump(mode="json"),
+                    implementation="generated",
+                    source_json=generated_sources,
+                )
+        except Exception:
+            logger.exception("could not snapshot connector pack %s", connector_key)
         template_refs = [{"id": template.id, "name": template.name} for template in templates]
         pack_display_name = pack.display_name
         db.commit()
@@ -960,6 +976,22 @@ async def upgrade_connector_pack(
     )
     old_sources = dict(pack.generated_sources or {})
     imported: dict[str, Any] | None = None
+    try:
+        from app.connectors import get_registry
+        from app.services.connector_version_artifacts import snapshot_connector
+
+        old_definition = get_registry().get_definition(connector_key)
+        if old_definition is not None:
+            snapshot_connector(
+                db,
+                connector_key,
+                old_definition.connector_version,
+                old_definition.model_dump(mode="json"),
+                implementation="generated",
+                source_json=old_sources,
+            )
+    except Exception:
+        logger.exception("could not snapshot old connector pack version %s", connector_key)
 
     try:
         _cleanup_generated(connector_key)
@@ -985,6 +1017,22 @@ async def upgrade_connector_pack(
         for template in templates:
             db.add(template)
         db.flush()
+        try:
+            from app.connectors import get_registry
+            from app.services.connector_version_artifacts import snapshot_connector
+
+            new_definition = get_registry().get_definition(connector_key)
+            if new_definition is not None:
+                snapshot_connector(
+                    db,
+                    connector_key,
+                    new_definition.connector_version,
+                    new_definition.model_dump(mode="json"),
+                    implementation="generated",
+                    source_json=generated_sources,
+                )
+        except Exception:
+            logger.exception("could not snapshot connector pack %s", connector_key)
         template_refs = [{"id": template.id, "name": template.name} for template in templates]
         pack_display_name = pack.display_name
         db.commit()

@@ -208,6 +208,30 @@ class ConnectorRegistry:
     def is_initialized(self) -> bool:
         return self._initialized
 
+    def register_historical(
+        self, connector: ConnectorSDK, definition: ConnectorDefinitionV1
+    ) -> None:
+        """Retain a non-active connector version for pinned execution.
+
+        The active definition/indexes are not changed. Duplicate historical
+        versions are ignored; validation still runs.
+        """
+        normalize_definition_names(definition)
+        validate_definition(definition)
+        cid = definition.connector_key
+        active = self._definitions.get(cid)
+        if active is not None and active.connector_version == definition.connector_version:
+            return
+        key = (cid, definition.connector_version)
+        if key in self._instance_history:
+            return
+        self._definition_history[key] = definition
+        self._instance_history[key] = connector
+        versions = self._versions.setdefault(cid, [])
+        if definition.connector_version not in versions:
+            versions.append(definition.connector_version)
+            versions.sort(key=_version_tuple)
+
     def get_diagnostics(self) -> Dict[str, int]:
         """Return registration diagnostics (attempts, unique, duplicates, conflicts, upgrades)."""
         return dict(self._diagnostics)

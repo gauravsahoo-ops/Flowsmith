@@ -64,3 +64,33 @@ def test_object_field_schema_rejects_non_crm_connectors(client):
         headers=headers,
     )
     assert resp.status_code == 400
+
+
+def test_connector_versions_surface_artifacts_and_executability(client):
+    from app.db import get_session
+    from app.models import ConnectorVersionArtifact
+
+    headers = _headers(client)
+    db = get_session()
+    try:
+        db.add(
+            ConnectorVersionArtifact(
+                id="cva_test_history",
+                connector_key="hubspot",
+                version="0.9.0",
+                implementation="builtin",
+                definition_json={"connector_key": "hubspot", "connector_version": "0.9.0"},
+                source_json=None,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+    resp = client.get("/api/connectors/hubspot/versions", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()["data"]
+    assert body["active"]
+    version = next(v for v in body["versions"] if v["version"] == "0.9.0")
+    assert version["executable"] is False
+    assert version["has_source"] is False
+

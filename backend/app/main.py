@@ -114,6 +114,16 @@ async def lifespan(_app: FastAPI):
             load_installed_packs()
         except Exception:
             logger.exception("installed connector packs could not be loaded during startup")
+        try:
+            from app.services.connector_version_artifacts import (
+                restore_generated_artifacts,
+                snapshot_active_versions,
+            )
+
+            restore_generated_artifacts()
+            snapshot_active_versions()
+        except Exception:
+            logger.exception("connector version artifacts could not be restored")
         registry = get_registry()
         lifecycle.set_metadata("connectors_count", len(registry.list_definitions()))
         lifecycle.set_metadata("connector_diagnostics", registry.get_diagnostics())
