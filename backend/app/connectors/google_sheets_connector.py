@@ -25,6 +25,8 @@ class GoogleSheetsConnectorParams(BaseModel):
     operation: str = Field(default="read", description="read | append | update | clear | get_info | create_spreadsheet.")
     spreadsheet_id: str = Field(default="", description="Spreadsheet id (from its URL).")
     title: str = Field(default="", description="Title for create_spreadsheet.")
+    sheet_id: int = Field(default=0, description="Sheet id for delete_sheet.")
+    requests: list[dict[str, Any]] = Field(default_factory=list, description="Raw Sheets batchUpdate requests.")
     range: str = Field(default="Sheet1!A1:Z100", description="A1-notation range.")
     values: list[Any] = Field(default_factory=list, description="Row values (append/update).")
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
@@ -102,6 +104,18 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
                 if not sid:
                     raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "A spreadsheet_id is required.", retryable=False)
                 return await self._provider.get_spreadsheet_info(creds, sid, timeout=params.timeout_seconds)
+            if op == "batch_update":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                requests = payload.get("requests") or params.requests
+                return await self._provider.batch_update(creds, sid, requests, timeout=params.timeout_seconds)
+            if op == "add_sheet":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                title = str(payload.get("title") or params.title or "").strip()
+                return await self._provider.add_sheet(creds, sid, title, timeout=params.timeout_seconds)
+            if op == "delete_sheet":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                sheet_id = payload.get("sheet_id", params.sheet_id)
+                return await self._provider.delete_sheet(creds, sid, int(sheet_id), timeout=params.timeout_seconds)
             if op == "create_spreadsheet":
                 title = str(payload.get("title") or params.title or "").strip()
                 return await self._provider.create_spreadsheet(creds, title, timeout=params.timeout_seconds)

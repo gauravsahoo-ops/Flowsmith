@@ -735,6 +735,29 @@ class HubSpotProviderClient:
             "teams": [team.get("name") for team in (data.get("teams") or [])],
         }
 
+    async def list_owners(self, creds: dict[str, Any], limit: int = 100, timeout: float = 30.0) -> dict[str, Any]:
+        response = await self.request(
+            creds,
+            "GET",
+            "/crm/v3/owners",
+            params={"limit": max(1, min(int(limit or 100), 500))},
+            timeout=timeout,
+        )
+        self._raise_for_status(response, "list owners")
+        body = response.json() if response.content else {}
+        owners = []
+        for item in body.get("results", []) or []:
+            owners.append(
+                {
+                    "id": str(item.get("id", "")),
+                    "email": item.get("email"),
+                    "first_name": item.get("firstName"),
+                    "last_name": item.get("lastName"),
+                    "user_id": item.get("userId"),
+                }
+            )
+        return {"owners": owners, "count": len(owners), "success": True}
+
     async def list_pipelines(self, creds: dict[str, Any], object_type: str, timeout: float = 30.0) -> dict[str, Any]:
         ot = self._object_type(object_type)
         if ot not in ("deals", "tickets"):

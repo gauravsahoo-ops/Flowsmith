@@ -396,6 +396,22 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
             },
             retryable=True,
         ),
+        "describe_entity": _operation(
+            "describe_entity",
+            "Describe Entity",
+            "Return attribute metadata for one Dataverse entity (field mapping).",
+            {"entity": {"type": "string", "title": "Logical entity name", "default": "contact"}, "timeout_seconds": _TIMEOUT_PROP},
+            ["entity"],
+            {
+                "type": "object",
+                "properties": {
+                    "entity": {"type": "string"},
+                    "fields": {"type": "array", "items": {"type": "object"}},
+                    "count": {"type": "integer"},
+                },
+            },
+            retryable=True,
+        ),
     }
 
 
@@ -442,7 +458,7 @@ def build_dynamics_crm_definition() -> ConnectorDefinitionV1:
         metadata={
             "initial_operations": [
                 "query", "search", "get", "create", "update", "upsert",
-                "delete", "execute_action", "whoami", "list_tables",
+                "delete", "execute_action", "whoami", "list_tables", "describe_entity",
             ],
             "auth": "OAuth2 (Connect Microsoft Dynamics 365) or Azure App Registration Service Principal",
             "api_version": "v9.2",

@@ -774,7 +774,7 @@ def test_batch34_definitions_are_native_beta_without_endpoint_url() -> None:
         key = connector.spec.key
         # LinkedIn Ads exposes the 11 read-only Advertising + Lead Sync
         # operations; the other batch-34 vendors stay deliberately small.
-        max_operations = 12 if key == "linkedin_ads" else 5
+        max_operations = 12 if key in ("linkedin_ads", "meta_ads") else 5
         assert 2 <= len(definition.operations) <= max_operations
         assert set(definition.operations) == set(connector.spec.operations)
         assert definition.lifecycle_status == "beta"

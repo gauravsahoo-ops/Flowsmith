@@ -80,6 +80,30 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 retryable=True,
                 idempotency="idempotent",
             ),
+            "batch_update": _operation(
+                "batch_update", "Batch Update", "Send one or more Sheets batchUpdate requests.",
+                {"spreadsheet_id": _SSID, "requests": {"type": "array", "title": "batchUpdate requests"}, "timeout_seconds": {"type": "number", "default": 30}},
+                ["spreadsheet_id", "requests"],
+                {"type": "object", "properties": {"spreadsheet_id": {"type": "string"}, "replies": {"type": "array"}, "success": {"type": "boolean"}}},
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
+            "add_sheet": _operation(
+                "add_sheet", "Add Sheet", "Add a new tab to a spreadsheet.",
+                {"spreadsheet_id": _SSID, "title": {"type": "string", "title": "Sheet title"}, "timeout_seconds": {"type": "number", "default": 30}},
+                ["spreadsheet_id", "title"],
+                {"type": "object", "properties": {"sheet_id": {"type": "integer"}, "title": {"type": "string"}, "success": {"type": "boolean"}}},
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
+            "delete_sheet": _operation(
+                "delete_sheet", "Delete Sheet", "Delete a tab by sheet id.",
+                {"spreadsheet_id": _SSID, "sheet_id": {"type": "integer", "title": "Sheet id"}, "timeout_seconds": {"type": "number", "default": 30}},
+                ["spreadsheet_id", "sheet_id"],
+                {"type": "object", "properties": {"deleted_sheet_id": {"type": "integer"}, "success": {"type": "boolean"}}},
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
             "create_spreadsheet": _operation(
                 "create_spreadsheet", "Create Spreadsheet", "Create a new Google Sheets spreadsheet.",
                 {"title": {"type": "string", "title": "Title"}, "timeout_seconds": {"type": "number", "default": 30}},
@@ -112,7 +136,7 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
             )
         },
         metadata={
-            "initial_operations": ["read", "append", "update", "clear", "get_info", "create_spreadsheet"],
+            "initial_operations": ["read", "append", "update", "clear", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
             "auth": "OAuth2 offline access",
         },
         icon="google_sheets",
