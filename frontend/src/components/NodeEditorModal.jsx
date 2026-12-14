@@ -19,6 +19,7 @@ import Status from './shared/Status'
 import { NodeIcon } from './NodeIcons'
 import ExpressionHelper from './ExpressionHelper'
 import NodeAutoRepair from './NodeAutoRepair'
+import NodeAIAssist from './NodeAIAssist'
 import './parameters/DynamicNodeConfigPanel.css'
 
 import { resolveNodeEditor, lazyEditor } from '../utils/nodeEditorRegistry'
@@ -255,6 +256,9 @@ export function NodeEditorModalDialog({ onClosed }) {
   }, [])
 
   const handleParamsFocus = useCallback((event) => {
+    // AI Assist lives inside the parameters panel but its inputs must not
+    // steal the "last focused parameter field" used for expression insert.
+    if (event.target.closest?.('.naa-container')) return
     if (isEditableParameterField(event.target)) {
       lastParamFieldRef.current = event.target
     }
@@ -657,6 +661,29 @@ export function NodeEditorModalDialog({ onClosed }) {
     updateNode(node.id, { parameters: newParams })
   }
 
+  function handleAIAssistApplyParameters(nextParams) {
+    updateNode(node.id, { parameters: nextParams })
+    setExecError(null)
+  }
+
+  function handleAIAssistInsertExpression(expression) {
+    const field = lastParamFieldRef.current
+    if (
+      field &&
+      field.isConnected &&
+      field.closest('.nem-params') &&
+      insertExpressionIntoField(field, expression)
+    ) {
+      return true
+    }
+    try {
+      navigator.clipboard?.writeText(expression)
+    } catch {
+      // Clipboard access can be blocked; the caller still shows the value.
+    }
+    return false
+  }
+
   if (typeof document === 'undefined') return null
 
   return createPortal(
@@ -943,6 +970,13 @@ export function NodeEditorModalDialog({ onClosed }) {
                       {IDEMPOTENCY_LABEL[meta.idempotency] || meta.idempotency}
                     </p>
                   )}
+                  <NodeAIAssist
+                    node={node}
+                    workflowId={workflow?.id}
+                    operation={operation}
+                    onApplyParameters={handleAIAssistApplyParameters}
+                    onInsertExpression={handleAIAssistInsertExpression}
+                  />
                   {node.type === 'salesforce' && meta?.operations && (
                     <OpSafetyHint operation={operation} operations={meta.operations} />
                   )}
