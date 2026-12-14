@@ -25,7 +25,7 @@ Scope: HubSpot, Salesforce, Google Sheets, WordPress, Mailchimp, Meta Ads (lead 
 | Meta Ads lead capture | `meta_ads` | 5 | MOCK_VALIDATED (new) | No | Conditional; webhook runtime exists |
 | Google Ads | `google_ads` | 3 | MOCK_VALIDATED | No | Conditional, read-only |
 | Dynamics 365 | `dynamics_crm` | 10 | CONTRACT_VALIDATED | No | Include |
-| LinkedIn Ads | — (only `linked_in` OIDC) | 1 | MOCK_VALIDATED | No | Defer |
+| LinkedIn Ads | `linkedin_ads` | 11 | MOCK_VALIDATED (new) | No | Defer; partner-gated |
 | GA4 | `google_analytics` | 3 | MOCK_VALIDATED | No | Conditional, reporting only |
 
 ## Per-connector notes
@@ -88,9 +88,11 @@ Scope: HubSpot, Salesforce, Google Sheets, WordPress, Mailchimp, Meta Ads (lead 
 
 ### LinkedIn Ads
 
-- Not in the catalogue. `linked_in` exposes only OIDC `userinfo`.
-- LinkedIn Ads requires Marketing Developer Platform approval, ad-account scopes, and a new connector build.
-- E2E: 4–8 weeks development + partner approval; not MVP1.
+- Implemented as `linkedin_ads` (beta), read-only: ad accounts, campaigns, campaign groups, ad analytics, lead forms, and lead-form responses. 11 operations.
+- Automatically sends `LinkedIn-Version: 202601` and `X-Restli-Protocol-Version: 2.0.0`.
+- Requires LinkedIn Marketing Developer Platform approval; lead responses require the separate Lead Sync API program and `r_marketing_leadgen_automation`.
+- No live evidence yet. `linked_in` remains a separate OIDC `userinfo` connector.
+- E2E: code ready; live validation is blocked by partner approval, not development.
 
 ### GA4
 
@@ -117,10 +119,12 @@ Conditional:
 
 Defer:
 
-10. LinkedIn Ads — partner-gated new build.
+10. LinkedIn Ads - implemented read-only (`linkedin_ads`, 11 ops) but partner-gated; live validation requires Marketing Developer Platform + Lead Sync approval.
 
 ## Critical path
 
-- Credentials/tenants, not code, block the eight catalogue connectors.
-- Meta app review and LinkedIn partner approval block the two ads connectors.
+- All ten connectors now have dedicated code; the remaining gap is live validation, not implementation.
+- Credentials/tenants block the eight catalogue connectors.
+- Meta lead capture is code-ready; app review and a Page token block live validation.
+- LinkedIn Ads is code-ready but partner-gated; Marketing Developer Platform and Lead Sync approvals block live validation.
 - Only HubSpot has recorded live third-party success. Salesforce has live auth/read success. No connector in this set is production-certified under the strict live framework.
