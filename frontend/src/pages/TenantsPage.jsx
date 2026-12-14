@@ -186,7 +186,7 @@ export default function TenantsPage() {
     deleteConfirm.trim().toLowerCase() === String(deleteExpected).toLowerCase()
 
   return (
-    <div className="page">
+    <div className="page tenants-page">
       <PageHeader
         title="Tenants"
         description="Create isolated tenants, their first admin account, and a default workspace. Each tenant gets a unique short code used in login URLs."
@@ -195,34 +195,48 @@ export default function TenantsPage() {
       {error && <div className="banner-inline err">{error}</div>}
       {notice && <div className="banner-inline ok">{notice}</div>}
 
-      <form onSubmit={createTenant} className="inline-form" style={{ flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
-        <input
-          required
-          placeholder="Tenant / company name"
-          value={form.name}
-          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-          style={{ minWidth: 220 }}
-        />
-        <input
-          required
-          type="email"
-          placeholder="Tenant admin email"
-          value={form.admin_email}
-          onChange={(e) => setForm((f) => ({ ...f, admin_email: e.target.value }))}
-          style={{ minWidth: 240 }}
-        />
-        <input
-          required
-          type="password"
-          minLength={8}
-          placeholder="Tenant admin password"
-          value={form.admin_password}
-          onChange={(e) => setForm((f) => ({ ...f, admin_password: e.target.value }))}
-          style={{ minWidth: 200 }}
-        />
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Creating…' : 'Create tenant'}
-        </button>
+      <form onSubmit={createTenant} className="surface-card tenant-create-card">
+        <div className="surface-card-head">
+          <div>
+            <h2>Create a tenant</h2>
+            <p>Provision an isolated organization, its first admin, and a default workspace.</p>
+          </div>
+        </div>
+        <div className="tenant-create-grid">
+          <label className="ui-field">
+            <span className="ui-field-label">Tenant / company name</span>
+            <input
+              required
+              placeholder="Acme Corporation"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            />
+          </label>
+          <label className="ui-field">
+            <span className="ui-field-label">Admin email</span>
+            <input
+              required
+              type="email"
+              placeholder="admin@acme.com"
+              value={form.admin_email}
+              onChange={(e) => setForm((f) => ({ ...f, admin_email: e.target.value }))}
+            />
+          </label>
+          <label className="ui-field">
+            <span className="ui-field-label">Temporary admin password</span>
+            <input
+              required
+              type="password"
+              minLength={8}
+              placeholder="At least 8 characters"
+              value={form.admin_password}
+              onChange={(e) => setForm((f) => ({ ...f, admin_password: e.target.value }))}
+            />
+          </label>
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? 'Creating…' : 'Create tenant'}
+          </button>
+        </div>
       </form>
 
       {loading ? (
@@ -231,7 +245,7 @@ export default function TenantsPage() {
         <p className="hint">No tenants yet. Create the first tenant above.</p>
       ) : (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table tenants-table">
             <thead>
               <tr>
                 <th>Tenant</th>
@@ -256,11 +270,11 @@ export default function TenantsPage() {
                         Copy tenant URL
                       </button>
                     </div>
-                    <div className="hint" style={{ fontSize: 11 }}>
+                    <div className="hint tenant-url-hint">
                       {window.location.origin}/t/{tenant.short_code}
                     </div>
                   </td>
-                  <td>{tenant.admin_email || '—'}</td>
+                  <td className="tenant-admin-cell">{tenant.admin_email || '-'}</td>
                   <td>{tenant.user_count}</td>
                   <td>
                     <span

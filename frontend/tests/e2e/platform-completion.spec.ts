@@ -83,7 +83,7 @@ test('connector tools, source control, secret vaults and trigger subscriptions w
   await expect(page.getByRole('heading', { name: 'Connector Tools' })).toBeVisible({ timeout: 15000 })
   const toolSearch = page.getByLabel('Search connector tools')
   await toolSearch.fill('Universal HTTP Connector: Get')
-  await expect(page.getByText('1 of', { exact: false })).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.ui-result-count')).toHaveText('1 of 1727', { timeout: 15000 })
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await page.getByLabel('Params (JSON)').fill('{"url":"http://127.0.0.1:18181/health"}')
   await page.getByRole('button', { name: 'Run get' }).click()
@@ -92,7 +92,7 @@ test('connector tools, source control, secret vaults and trigger subscriptions w
   await page.getByLabel('Close connector tool').click()
 
   await toolSearch.fill('Universal HTTP Connector: Create')
-  await expect(page.getByText('1 of', { exact: false })).toBeVisible({ timeout: 15000 })
+  await expect(page.locator('.ui-result-count')).toHaveText('1 of 1727', { timeout: 15000 })
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Run create' })).toBeDisabled()
   await page.getByLabel('I confirm this operation may change remote data.').check()
@@ -157,4 +157,32 @@ test('connector tools, source control, secret vaults and trigger subscriptions w
   await page.getByLabel('Provider').selectOption('google_drive')
   await page.getByLabel('Resource').fill('e2e-file-id')
   await expect(page.getByRole('button', { name: 'Create subscription' })).toBeEnabled()
+})
+
+test('mobile login and platform pages stay inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: /Sign In to Workspace/i })).toBeVisible({ timeout: 15000 })
+  const loginOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(loginOverflow).toBeLessThanOrEqual(0)
+
+  const token = await createTestToken(page.request)
+  await page.evaluate((t) => localStorage.setItem('mat_token', t), token)
+
+  for (const route of ['/connector-tools', '/trigger-subscriptions', '/secret-vaults', '/source-control', '/credentials', '/workflows']) {
+    await page.goto(route)
+    await page.waitForLoadState('networkidle')
+    const layout = await page.evaluate(() => {
+      const bad = []
+      for (const el of document.querySelectorAll('.page button, .page input, .page select, .page textarea, .tool-card, .surface-card, .subscription-row, .tenants-table tbody tr')) {
+        const rect = el.getBoundingClientRect()
+        if (rect.width > 0 && (rect.right > window.innerWidth + 1 || rect.left < -1)) {
+          bad.push(`${el.tagName}.${String(el.className).slice(0, 30)}`)
+        }
+      }
+      return { overflow: document.documentElement.scrollWidth - window.innerWidth, bad }
+    })
+    expect(layout.overflow, `${route} horizontal overflow`).toBeLessThanOrEqual(0)
+    expect(layout.bad, `${route} clipped controls`).toEqual([])
+  }
 })

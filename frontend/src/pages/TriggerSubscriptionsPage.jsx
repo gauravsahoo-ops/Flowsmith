@@ -26,7 +26,7 @@ export default function TriggerSubscriptionsPage() {
         const wf = Array.isArray(workflowRows) ? workflowRows : []
         setWorkflows(wf)
         setCredentials(Array.isArray(credentialRows) ? credentialRows : [])
-        if (wf.length > 0) setWorkflowId(wf[0].id)
+        if (wf.length > 0) setWorkflowId((current) => current || wf[0].id)
       })
       .catch((err) => setError(err?.message || 'Failed to load data.'))
   }, [])
@@ -68,8 +68,11 @@ export default function TriggerSubscriptionsPage() {
 
   async function remove(id) {
     setBusy(true)
+    setError(null)
+    setNotice(null)
     try {
       await api.deleteTriggerSubscription(id)
+      setNotice('Subscription removed.')
       refresh()
     } catch (err) {
       setError(err?.message || 'Failed to delete subscription.')
@@ -80,6 +83,8 @@ export default function TriggerSubscriptionsPage() {
 
   async function renew(id) {
     setBusy(true)
+    setError(null)
+    setNotice(null)
     try {
       await api.renewTriggerSubscription(id)
       setNotice('Subscription renewed.')
@@ -92,7 +97,7 @@ export default function TriggerSubscriptionsPage() {
   }
 
   return (
-    <div className="page" style={{ padding: '1.5rem', maxWidth: 980, margin: '0 auto' }}>
+    <div className="page trigger-subscriptions-page">
       <PageHeader
         title="Trigger Subscriptions"
         description="Register and renew Google Drive/Sheets and Microsoft Graph change notifications for workflow webhooks."
@@ -100,68 +105,138 @@ export default function TriggerSubscriptionsPage() {
       {notice && <div className="banner-inline ok">{notice}</div>}
       {error && <div className="banner-inline err">{error}</div>}
 
-      <div className="card" style={{ padding: 18, display: 'grid', gap: 12, marginBottom: 16 }}>
-        <form onSubmit={create} style={{ display: 'grid', gap: 12 }}>
-          <label>
-            Workflow (must have an active webhook trigger)
-            <select className="glass-select" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
-              {workflows.map((wf) => <option key={wf.id} value={wf.id}>{wf.name}</option>)}
-            </select>
-          </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <label>
-              Provider
-              <select className="glass-select" value={provider} onChange={(e) => { setProvider(e.target.value); setCredentialId('') }}>
-                {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
-            <label>
-              Credential
-              <select className="glass-select" value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
-                <option value="">Latest matching credential</option>
-                {credentialOptions.map((cred) => <option key={cred.id} value={cred.id}>{cred.name}</option>)}
-              </select>
-            </label>
+      <div className="ui-split-grid">
+        <section className="surface-card">
+          <div className="surface-card-head">
+            <div>
+              <h2>Register a subscription</h2>
+              <p>Choose a webhook-backed workflow and connect it to a provider change feed.</p>
+            </div>
           </div>
-          <label>
-            Resource
-            <input
-              className="dncp-input"
-              value={resource}
-              onChange={(e) => setResource(e.target.value)}
-              placeholder={provider === 'microsoft_graph' ? '/me/drive/root' : 'Drive file/spreadsheet ID'}
-              required
-            />
-          </label>
-          <button className="primary" type="submit" disabled={busy || !workflowId || !resource.trim() || credentialOptions.length === 0}>
-            {busy ? 'Working…' : 'Create subscription'}
-          </button>
-          {credentialOptions.length === 0 && <p className="hint">Connect a matching credential first.</p>}
-        </form>
+          <form className="ui-form" onSubmit={create}>
+            <label className="ui-field">
+              <span className="ui-field-label">Workflow (must have an active webhook trigger)</span>
+              <select className="glass-select" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)}>
+                {workflows.length === 0 && <option value="">No workflows available</option>}
+                {workflows.map((wf) => <option key={wf.id} value={wf.id}>{wf.name}</option>)}
+              </select>
+            </label>
+            <div className="ui-form-grid">
+              <label className="ui-field">
+                <span className="ui-field-label">Provider</span>
+                <select
+                  className="glass-select"
+                  value={provider}
+                  onChange={(e) => {
+                    setProvider(e.target.value)
+                    setCredentialId('')
+                  }}
+                >
+                  {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+              <label className="ui-field">
+                <span className="ui-field-label">Credential</span>
+                <select className="glass-select" value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
+                  <option value="">Latest matching credential</option>
+                  {credentialOptions.map((cred) => <option key={cred.id} value={cred.id}>{cred.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="ui-field">
+              <span className="ui-field-label">Resource</span>
+              <input
+                className="dncp-input"
+                value={resource}
+                onChange={(e) => setResource(e.target.value)}
+                placeholder={provider === 'microsoft_graph' ? '/me/drive/root' : 'Drive file/spreadsheet ID'}
+                required
+              />
+            </label>
+            <div className="ui-inline-note neutral">
+              <span>
+                Google Drive and Sheets use <code>changes.watch</code>; Microsoft Graph uses drive subscriptions.
+                Notifications are delivered to the workflow webhook URL.
+              </span>
+            </div>
+            {credentialOptions.length === 0 && (
+              <p className="hint" style={{ margin: 0 }}>Connect a matching credential first.</p>
+            )}
+            <div className="ui-form-actions">
+              <button
+                className="primary"
+                type="submit"
+                disabled={busy || !workflowId || !resource.trim() || credentialOptions.length === 0}
+              >
+                {busy ? 'Working…' : 'Create subscription'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside className="surface-card ui-aside-card">
+          <h3>Before you register</h3>
+          <ol className="ui-step-list">
+            <li>
+              <div>
+                <strong>Arm a webhook trigger</strong>
+                The workflow must contain an active webhook trigger to receive provider notifications.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Set a public callback URL</strong>
+                Provider subscriptions require <code>PUBLIC_URL</code> so Google or Microsoft can reach your webhook endpoint.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Renew before expiry</strong>
+                The worker renews expiring subscriptions automatically and the Renew action refreshes a registration on demand.
+              </div>
+            </li>
+          </ol>
+        </aside>
       </div>
 
-      <div className="card" style={{ padding: 18 }}>
-        <h3 style={{ marginTop: 0, fontSize: 14 }}>Active registrations</h3>
+      <section className="surface-card" style={{ marginTop: 16 }}>
+        <div className="surface-card-head">
+          <div>
+            <h2>Active registrations</h2>
+            <p>Provider channels and Graph subscriptions currently linked to your workflows.</p>
+          </div>
+          <span className="ui-count-pill">{subscriptions.length} registered</span>
+        </div>
         {subscriptions.length === 0 ? (
-          <p className="hint">No trigger subscriptions registered.</p>
+          <p className="ui-empty-row">No trigger subscriptions registered.</p>
         ) : (
-          <div style={{ display: 'grid', gap: 8 }}>
-            {subscriptions.map((row) => (
-              <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
-                <div>
-                  <strong>{row.provider}</strong>
-                  <div className="hint" style={{ fontSize: 11 }}>{row.webhook_path} · {row.resource}</div>
-                  <div className="hint" style={{ fontSize: 11 }}>expires {row.expires_at ? new Date(row.expires_at).toLocaleString() : 'unknown'} · {row.status}</div>
+          <div className="subscription-list">
+            {subscriptions.map((row) => {
+              const providerLabel = PROVIDERS.find((item) => item.id === row.provider)?.label || row.provider
+              return (
+                <div key={row.id} className="subscription-row">
+                  <div className="subscription-main">
+                    <div className="subscription-title">
+                      <span>{providerLabel}</span>
+                      <span className={`status-pill ${row.status === 'active' ? 'status-success' : row.status === 'error' ? 'status-danger' : 'status-neutral'}`}>
+                        {row.status}
+                      </span>
+                    </div>
+                    <div className="subscription-meta">{row.webhook_path} · {row.resource}</div>
+                    <div className="subscription-meta">
+                      expires {row.expires_at ? new Date(row.expires_at).toLocaleString() : 'unknown'}
+                    </div>
+                  </div>
+                  <div className="subscription-actions">
+                    <button className="ghost small" onClick={() => renew(row.id)} disabled={busy}>Renew</button>
+                    <button className="ghost small" onClick={() => remove(row.id)} disabled={busy}>Delete</button>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button className="ghost small" onClick={() => renew(row.id)} disabled={busy}>Renew</button>
-                  <button className="ghost small" onClick={() => remove(row.id)} disabled={busy}>Delete</button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }

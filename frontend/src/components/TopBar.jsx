@@ -315,7 +315,13 @@ export default function TopBar({
             </span>
           )}
         </span>
-        <button className={`toggle toggle--active ${workflow?.active ? 'is-active' : ''}`} onClick={handleToggleActive} title={workflow?.active ? 'Active — triggers armed' : 'Inactive — triggers disarmed'}>
+        <button
+          className={`toggle toggle--active ${workflow?.active ? 'is-active' : ''}`}
+          onClick={handleToggleActive}
+          title={workflow?.active ? 'Active - triggers armed' : 'Inactive - triggers disarmed'}
+          aria-label={workflow?.active ? 'Deactivate workflow' : 'Activate workflow'}
+          aria-pressed={Boolean(workflow?.active)}
+        >
           <span className="toggle-dot" />
           {workflow?.active ? 'Active' : 'Inactive'}
         </button>

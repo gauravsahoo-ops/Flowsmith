@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
@@ -7,6 +8,7 @@ import ConfirmDialog from '../components/shared/ConfirmDialog'
 import WorkspaceTabs from '../components/shared/WorkspaceTabs'
 
 export default function KnowledgePage() {
+  const navigate = useNavigate()
   const [collections, setCollections] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -106,12 +108,34 @@ export default function KnowledgePage() {
           description="RAG collections require the optional sentence-transformers embedding stack."
         />
         <WorkspaceTabs />
-        <div className="banner-inline err" style={{ marginTop: 18 }}>
-          {capability.message}
-          <div className="hint" style={{ marginTop: 8 }}>
-            Install <code>backend/requirements-ai.txt</code> and pre-download
-            <code> all-MiniLM-L6-v2</code>, or keep Knowledge disabled for this deployment.
-          </div>
+        <div className="knowledge-unavailable">
+          <EmptyState
+            icon="knowledge"
+            badge="Optional module"
+            title="Semantic knowledge is not enabled"
+            description={capability.message}
+            guidance={
+              <>
+                Install <code>backend/requirements-ai.txt</code> and pre-download{' '}
+                <code>all-MiniLM-L6-v2</code>, or keep Knowledge disabled for this deployment.
+              </>
+            }
+            highlights={[
+              {
+                title: 'Install optional dependencies',
+                desc: 'Add the sentence-transformers embedding stack from backend/requirements-ai.txt.',
+              },
+              {
+                title: 'Pre-download the model',
+                desc: 'Cache all-MiniLM-L6-v2 locally so collections can embed documents and queries.',
+              },
+            ]}
+            action={
+              <button className="ghost" type="button" onClick={() => navigate('/help')}>
+                View setup notes
+              </button>
+            }
+          />
         </div>
       </div>
     )

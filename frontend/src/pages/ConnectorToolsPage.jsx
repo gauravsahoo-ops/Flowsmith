@@ -6,6 +6,8 @@ import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import SearchableSelect from '../components/SearchableSelect'
 import { api } from '../api'
 
+const PAGE_SIZE = 24
+
 export default function ConnectorToolsPage() {
   const [tools, setTools] = useState([])
   const [credentials, setCredentials] = useState([])
@@ -13,6 +15,7 @@ export default function ConnectorToolsPage() {
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [riskFilter, setRiskFilter] = useState('all')
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(null)
   const [credentialId, setCredentialId] = useState('')
   const [paramsText, setParamsText] = useState('{}')
@@ -42,6 +45,21 @@ export default function ConnectorToolsPage() {
       return `${tool.connector_key} ${tool.operation} ${tool.display_name} ${tool.description}`.toLowerCase().includes(query)
     })
   }, [tools, search, riskFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pageStart = (safePage - 1) * PAGE_SIZE
+  const visibleTools = filtered.slice(pageStart, pageStart + PAGE_SIZE)
+
+  function updateSearch(value) {
+    setSearch(value)
+    setPage(1)
+  }
+
+  function updateRisk(value) {
+    setRiskFilter(value)
+    setPage(1)
+  }
 
   function openTool(tool) {
     setSelected(tool)
@@ -88,28 +106,35 @@ export default function ConnectorToolsPage() {
       .map((cred) => ({ value: cred.id, label: `${cred.name} (${cred.type})` }))
   }, [credentials, selected])
 
+  const pageEnd = Math.min(pageStart + PAGE_SIZE, filtered.length)
+
   return (
-    <div className="page" style={{ padding: '1.5rem', maxWidth: 1200, margin: '0 auto' }}>
+    <div className="page connector-tools-page">
       <PageHeader
         title="Connector Tools"
         description="Run connector operations as tools. Read tools run directly; write tools require explicit confirmation."
       />
 
-      <div className="toolbar" style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-        <input
-          className="search-input"
-          placeholder="Search connector tools."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search connector tools"
-          style={{ flex: 1, minWidth: 240 }}
-        />
-        <select className="glass-select" value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} aria-label="Filter by risk">
+      <div className="toolbar ui-toolbar">
+        <div className="ui-search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            className="search-input"
+            placeholder="Search connector tools."
+            value={search}
+            onChange={(e) => updateSearch(e.target.value)}
+            aria-label="Search connector tools"
+          />
+        </div>
+        <select className="glass-select" value={riskFilter} onChange={(e) => updateRisk(e.target.value)} aria-label="Filter by risk">
           <option value="all">All risks</option>
           <option value="read">Read only</option>
           <option value="write">Write</option>
         </select>
-        <span className="hint" style={{ alignSelf: 'center' }}>{filtered.length} of {tools.length}</span>
+        <span className="ui-result-count">{filtered.length} of {tools.length}</span>
       </div>
 
       {loading ? (
@@ -119,42 +144,78 @@ export default function ConnectorToolsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState title="No connector tools match" description="Try a different search or risk filter." />
       ) : (
-        <div style={{ display: 'grid', gap: 8 }}>
-          {filtered.map((tool) => (
-            <div key={tool.name} className="card" style={{ padding: 14, display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
-                <div>
-                  <strong style={{ fontSize: 14 }}>{tool.display_name}</strong>
-                  <div className="hint" style={{ fontSize: 11 }}>{tool.name}</div>
+        <>
+          <div className="tool-list">
+            {visibleTools.map((tool) => (
+              <article key={tool.name} className="tool-card">
+                <div className="tool-card-main">
+                  <div className="tool-card-title-row">
+                    <strong className="tool-card-title">{tool.display_name}</strong>
+                    <code className="tool-card-id">{tool.name}</code>
+                  </div>
+                  <p className="tool-card-desc">{tool.description || 'No description provided.'}</p>
+                  <div className="tool-card-meta">
+                    <span className={`risk-pill risk-pill--${tool.risk}`}>{tool.risk}</span>
+                    {tool.credential_types?.length > 0 && (
+                      <span className="tool-credential-hint">credential: {tool.credential_types.join(', ')}</span>
+                    )}
+                    {tool.retryable && <span className="tool-credential-hint">retryable</span>}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <span className="badge" style={{ color: tool.risk === 'read' ? '#34d399' : '#fb923c' }}>{tool.risk}</span>
+                <div className="tool-card-actions">
                   <button type="button" className="primary small" onClick={() => openTool(tool)}>Run</button>
                 </div>
-              </div>
-              <p className="hint" style={{ margin: 0, fontSize: 12 }}>{tool.description}</p>
-              <details>
-                <summary className="hint" style={{ cursor: 'pointer', fontSize: 11 }}>Input schema</summary>
-                <pre style={{ maxHeight: 240, overflow: 'auto', fontSize: 11 }}>{JSON.stringify(tool.input_schema, null, 2)}</pre>
-              </details>
+                <details className="tool-schema">
+                  <summary>Input schema</summary>
+                  <pre>{JSON.stringify(tool.input_schema, null, 2)}</pre>
+                </details>
+              </article>
+            ))}
+          </div>
+
+          <div className="tool-pager">
+            <span className="tool-pager-info">
+              Showing {pageStart + 1}–{pageEnd} of {filtered.length} · Page {safePage} of {totalPages}
+            </span>
+            <div className="tool-pager-actions">
+              <button
+                type="button"
+                className="ghost small"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="ghost small"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+              >
+                Next
+              </button>
             </div>
-          ))}
-        </div>
+          </div>
+        </>
       )}
 
       {selected && createPortal((
         <div className="modal-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null) }}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="connector-tool-run-title" style={{ maxWidth: 680, width: '100%', maxHeight: '88vh', overflow: 'auto' }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="connector-tool-run-title" style={{ maxWidth: 680 }}>
             <div className="modal-header">
               <div>
-                <h2 id="connector-tool-run-title" style={{ margin: 0 }}>Run connector tool</h2>
-                <p className="hint" style={{ margin: '4px 0 0' }}>{selected.display_name}</p>
+                <h2 id="connector-tool-run-title">Run connector tool</h2>
+                <p className="hint" style={{ margin: '5px 0 0' }}>{selected.display_name}</p>
               </div>
               <button type="button" className="ghost" onClick={() => setSelected(null)} aria-label="Close connector tool">✕</button>
             </div>
-            <div className="modal-body" style={{ display: 'grid', gap: 12 }}>
-              <label>
-                Credential
+            <div className="modal-body">
+              <div className="tool-card-meta">
+                <span className={`risk-pill risk-pill--${selected.risk}`}>{selected.risk}</span>
+                <code className="tool-card-id">{selected.name}</code>
+              </div>
+              <label className="ui-field">
+                <span className="ui-field-label">Credential</span>
                 <SearchableSelect
                   value={credentialId}
                   onChange={setCredentialId}
@@ -164,8 +225,8 @@ export default function ConnectorToolsPage() {
                   clearable={false}
                 />
               </label>
-              <label>
-                Params (JSON)
+              <label className="ui-field">
+                <span className="ui-field-label">Params (JSON)</span>
                 <textarea
                   className="dncp-input dncp-textarea"
                   rows={10}
@@ -175,24 +236,26 @@ export default function ConnectorToolsPage() {
                 />
               </label>
               {selected.risk === 'write' && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label className="ui-check">
                   <input type="checkbox" checked={confirmWrite} onChange={(e) => setConfirmWrite(e.target.checked)} />
-                  I confirm this operation may change remote data.
+                  <span>I confirm this operation may change remote data.</span>
                 </label>
               )}
-              <button
-                type="button"
-                className="primary"
-                onClick={runTool}
-                disabled={running || (selected.risk === 'write' && !confirmWrite)}
-              >
-                {running ? 'Running…' : `Run ${selected.operation}`}
-              </button>
+              <div className="ui-form-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={runTool}
+                  disabled={running || (selected.risk === 'write' && !confirmWrite)}
+                >
+                  {running ? 'Running…' : `Run ${selected.operation}`}
+                </button>
+              </div>
               {runError && <div className="banner-inline err">{runError}</div>}
               {result && (
                 <div>
-                  <h3 style={{ fontSize: 13 }}>Result</h3>
-                  <pre style={{ maxHeight: 320, overflow: 'auto', fontSize: 11 }}>{JSON.stringify(result, null, 2)}</pre>
+                  <h3 style={{ fontSize: 12, margin: '0 0 4px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.07em' }}>Result</h3>
+                  <pre>{JSON.stringify(result, null, 2)}</pre>
                 </div>
               )}
             </div>

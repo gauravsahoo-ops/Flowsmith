@@ -35,7 +35,7 @@ export default function SecretVaultsPage() {
       .then((rows) => {
         const safe = Array.isArray(rows) ? rows : []
         setWorkspaces(safe)
-        if (safe.length > 0) setWorkspaceId(safe[0].id)
+        setWorkspaceId((current) => current || safe[0]?.id || '')
       })
       .catch((err) => setError(err?.message || 'Failed to load workspaces.'))
   }, [])
@@ -80,6 +80,7 @@ export default function SecretVaultsPage() {
   async function remove(providerId) {
     setBusy(true)
     setError(null)
+    setNotice(null)
     try {
       await api.deleteSecretVault(providerId, workspaceId)
       setNotice('Secret vault removed.')
@@ -91,8 +92,10 @@ export default function SecretVaultsPage() {
     }
   }
 
+  const activeProvider = PROVIDERS.find((item) => item.id === provider)
+
   return (
-    <div className="page" style={{ padding: '1.5rem', maxWidth: 980, margin: '0 auto' }}>
+    <div className="page secret-vaults-page">
       <PageHeader
         title="Secret Vaults"
         description="Workspace-scoped external secret stores. Credential references resolve against this workspace first, then instance settings."
@@ -100,48 +103,94 @@ export default function SecretVaultsPage() {
       {notice && <div className="banner-inline ok">{notice}</div>}
       {error && <div className="banner-inline err">{error}</div>}
 
-      <div className="card" style={{ padding: 18, display: 'grid', gap: 12 }}>
-        <label>
-          Workspace
+      <div className="ui-page-toolbar">
+        <label className="ui-field">
+          <span className="ui-field-label">Workspace</span>
           <select className="glass-select" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
+            {workspaces.length === 0 && <option value="">No workspaces</option>}
             {workspaces.map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
           </select>
         </label>
+      </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {vaults.map((vault) => (
-            <span key={vault.provider} className="badge" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-              {vault.provider} configured
-              <button type="button" className="ghost small" onClick={() => remove(vault.provider)} disabled={busy}>Remove</button>
-            </span>
-          ))}
-          {vaults.length === 0 && <span className="hint">No workspace vaults configured; instance/environment secrets are used.</span>}
-        </div>
+      <div className="ui-split-grid">
+        <section className="surface-card">
+          <div className="surface-card-head">
+            <div>
+              <h2>Provider configuration</h2>
+              <p>Store encrypted connection settings for one external secret provider in this workspace.</p>
+            </div>
+            <span className="ui-count-pill">{vaults.length} configured</span>
+          </div>
 
-        <form onSubmit={save} style={{ display: 'grid', gap: 12 }}>
-          <label>
-            Provider
-            <select className="glass-select" value={provider} onChange={(e) => changeProvider(e.target.value)}>
-              {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-          <label>
-            Configuration (JSON, encrypted at rest)
-            <textarea
-              className="dncp-input dncp-textarea"
-              rows={10}
-              value={configText}
-              onChange={(e) => setConfigText(e.target.value)}
-              spellCheck={false}
-            />
-          </label>
-          <p className="hint" style={{ margin: 0, fontSize: 11 }}>
-            Fields: {PROVIDERS.find((item) => item.id === provider)?.fields.join(', ')}. Values are never returned by the API.
-          </p>
-          <button className="primary" type="submit" disabled={busy || !workspaceId}>
-            {busy ? 'Saving…' : 'Save vault configuration'}
-          </button>
-        </form>
+          {vaults.length === 0 ? (
+            <p className="hint" style={{ margin: '0 0 18px' }}>
+              No workspace vaults configured; instance/environment secrets are used.
+            </p>
+          ) : (
+            <div className="vault-provider-list">
+              {vaults.map((vault) => (
+                <span key={vault.provider} className="badge vault-badge">
+                  <strong>{vault.provider}</strong> configured
+                  <button type="button" className="ghost small" onClick={() => remove(vault.provider)} disabled={busy}>
+                    Remove
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+
+          <form className="ui-form" onSubmit={save}>
+            <label className="ui-field">
+              <span className="ui-field-label">Provider</span>
+              <select className="glass-select" value={provider} onChange={(e) => changeProvider(e.target.value)}>
+                {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+              </select>
+            </label>
+            <label className="ui-field">
+              <span className="ui-field-label">Configuration (JSON, encrypted at rest)</span>
+              <textarea
+                className="dncp-input dncp-textarea"
+                rows={10}
+                value={configText}
+                onChange={(e) => setConfigText(e.target.value)}
+                spellCheck={false}
+              />
+            </label>
+            <p className="hint" style={{ margin: 0, fontSize: 11 }}>
+              Fields: {activeProvider?.fields.join(', ')}. Values are never returned by the API.
+            </p>
+            <div className="ui-form-actions">
+              <button className="primary" type="submit" disabled={busy || !workspaceId}>
+                {busy ? 'Saving…' : 'Save vault configuration'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside className="surface-card ui-aside-card">
+          <h3>How resolution works</h3>
+          <ol className="ui-step-list">
+            <li>
+              <div>
+                <strong>Workspace config first</strong>
+                Each credential resolves against the vault configured for its workspace.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Reference providers in credentials</strong>
+                Use <code>{'${secret:vault/path#field}'}</code> or the matching provider prefix in any credential value.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Fallback to instance settings</strong>
+                If a workspace has no config for that provider, environment-level secrets are used.
+              </div>
+            </li>
+          </ol>
+        </aside>
       </div>
     </div>
   )

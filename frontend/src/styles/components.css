@@ -207,7 +207,6 @@
 
 .page-transition {
   animation: pageFade 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform;
 }
 @keyframes pageFade {
   from { opacity: 0; transform: translateY(8px); }

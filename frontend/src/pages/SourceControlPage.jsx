@@ -20,7 +20,7 @@ export default function SourceControlPage() {
       .then((rows) => {
         const safe = Array.isArray(rows) ? rows : []
         setWorkspaces(safe)
-        if (safe.length > 0) setWorkspaceId(safe[0].id)
+        setWorkspaceId((current) => current || safe[0]?.id || '')
       })
       .catch((err) => setError(err?.message || 'Failed to load workspaces.'))
   }, [])
@@ -31,6 +31,7 @@ export default function SourceControlPage() {
     setConfig(null)
     setNotice(null)
     setError(null)
+    setResult(null)
     api.getSourceControlConfig(workspaceId)
       .then((data) => {
         if (!active) return
@@ -60,6 +61,7 @@ export default function SourceControlPage() {
       const data = await api.getSourceControlConfig(workspaceId)
       setConfig(data)
       setNotice('Source control configuration saved.')
+      setToken('')
     } catch (err) {
       setError(err?.message || 'Failed to save source control configuration.')
     } finally {
@@ -100,7 +102,7 @@ export default function SourceControlPage() {
   }
 
   return (
-    <div className="page" style={{ padding: '1.5rem', maxWidth: 980, margin: '0 auto' }}>
+    <div className="page source-control-page">
       <PageHeader
         title="Source Control"
         description="Version workspace workflows in Git. Credentials and secrets are never exported."
@@ -109,66 +111,105 @@ export default function SourceControlPage() {
       {notice && <div className="banner-inline ok">{notice}</div>}
       {error && <div className="banner-inline err">{error}</div>}
 
-      <div className="card" style={{ padding: 18, display: 'grid', gap: 12 }}>
-        <label>
-          Workspace
+      <div className="ui-page-toolbar">
+        <label className="ui-field">
+          <span className="ui-field-label">Workspace</span>
           <select className="glass-select" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)}>
+            {workspaces.length === 0 && <option value="">No workspaces</option>}
             {workspaces.map((ws) => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
           </select>
         </label>
+      </div>
 
-        <form onSubmit={save} style={{ display: 'grid', gap: 12 }}>
-          <label>
-            Repository URL
-            <input
-              className="dncp-input"
-              value={repoUrl}
-              onChange={(e) => setRepoUrl(e.target.value)}
-              placeholder="https://github.com/org/repo.git"
-              required
-            />
-          </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
-            <label>
-              Branch
-              <input className="dncp-input" value={branch} onChange={(e) => setBranch(e.target.value)} />
-            </label>
-            <label>
-              Directory
-              <input className="dncp-input" value={directory} onChange={(e) => setDirectory(e.target.value)} />
-            </label>
+      <div className="ui-split-grid">
+        <section className="surface-card">
+          <div className="surface-card-head">
+            <div>
+              <h2>Repository connection</h2>
+              <p>Choose the Git branch and folder that should mirror this workspace's workflows.</p>
+            </div>
+            {config?.has_token && <span className="ui-count-pill">token saved</span>}
           </div>
-          <label>
-            Access token {config?.has_token ? '(saved; leave blank to keep)' : '(optional for public repos)'}
-            <input
-              className="dncp-input"
-              type="password"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder={config?.has_token ? '••••••••' : 'Git access token'}
-            />
-          </label>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="primary" type="submit" disabled={busy || !workspaceId || !repoUrl.trim()}>
-              {busy ? 'Saving…' : 'Save configuration'}
-            </button>
-            <button type="button" className="ghost" onClick={exportWorkflows} disabled={busy || !config?.configured}>
-              Export to Git
-            </button>
-            <button type="button" className="ghost" onClick={importWorkflows} disabled={busy || !config?.configured}>
-              Import from Git
-            </button>
-          </div>
-        </form>
 
-        <p className="hint" style={{ margin: 0, fontSize: 11 }}>
-          Export writes sanitized workflow JSON to <code>{directory}</code>. Import creates new inactive draft workflows;
-          credentials are re-bound locally and never leave Flowsmith.
-        </p>
+          <form className="ui-form" onSubmit={save}>
+            <label className="ui-field">
+              <span className="ui-field-label">Repository URL</span>
+              <input
+                className="dncp-input"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
+                placeholder="https://github.com/org/repo.git"
+                required
+              />
+            </label>
+            <div className="ui-form-grid">
+              <label className="ui-field">
+                <span className="ui-field-label">Branch</span>
+                <input className="dncp-input" value={branch} onChange={(e) => setBranch(e.target.value)} />
+              </label>
+              <label className="ui-field">
+                <span className="ui-field-label">Directory</span>
+                <input className="dncp-input" value={directory} onChange={(e) => setDirectory(e.target.value)} />
+              </label>
+            </div>
+            <label className="ui-field">
+              <span className="ui-field-label">
+                Access token {config?.has_token ? '(saved; leave blank to keep)' : '(optional for public repos)'}
+              </span>
+              <input
+                className="dncp-input"
+                type="password"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder={config?.has_token ? '••••••••' : 'Git access token'}
+                autoComplete="new-password"
+              />
+            </label>
+            <div className="ui-form-actions">
+              <button className="primary" type="submit" disabled={busy || !workspaceId || !repoUrl.trim()}>
+                {busy ? 'Saving…' : 'Save configuration'}
+              </button>
+              <button type="button" className="ghost" onClick={exportWorkflows} disabled={busy || !config?.configured}>
+                Export to Git
+              </button>
+              <button type="button" className="ghost" onClick={importWorkflows} disabled={busy || !config?.configured}>
+                Import from Git
+              </button>
+            </div>
+            <p className="hint" style={{ margin: 0, fontSize: 11 }}>
+              Export writes sanitized workflow JSON to <code>{directory}</code>. Import creates new inactive draft workflows;
+              credentials are re-bound locally and never leave Flowsmith.
+            </p>
+          </form>
 
-        {result && (
-          <pre style={{ maxHeight: 260, overflow: 'auto', fontSize: 11 }}>{JSON.stringify(result, null, 2)}</pre>
-        )}
+          {result && (
+            <pre className="ui-code-block">{JSON.stringify(result, null, 2)}</pre>
+          )}
+        </section>
+
+        <aside className="surface-card ui-aside-card">
+          <h3>Safe Git sync</h3>
+          <ol className="ui-step-list">
+            <li>
+              <div>
+                <strong>Sanitized exports</strong>
+                Workflow JSON is written to the configured branch and directory with credentials stripped.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Draft-only imports</strong>
+                Imported workflows arrive as new inactive drafts so nothing runs until you review and arm it.
+              </div>
+            </li>
+            <li>
+              <div>
+                <strong>Tokens stay encrypted</strong>
+                HTTPS access tokens are encrypted at rest and never returned by the API.
+              </div>
+            </li>
+          </ol>
+        </aside>
       </div>
     </div>
   )

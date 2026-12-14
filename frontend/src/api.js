@@ -15,17 +15,41 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+function parseStructuredDetail(detail) {
+  if (typeof detail !== 'string') return null
+  const trimmed = detail.trim()
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null
+  try {
+    const parsed = JSON.parse(trimmed)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function formatErrorDetail(detail) {
+  if (typeof detail === 'string') {
+    const structured = parseStructuredDetail(detail)
+    return structured ? formatErrorDetail(structured) : detail
+  }
+  if (Array.isArray(detail)) {
+    return detail.map((d) => d.message || d.msg || JSON.stringify(d)).join('; ')
+  }
+  if (detail && typeof detail === 'object') {
+    if (detail.error === 'rate_limit_exceeded') {
+      const seconds = Number(detail.retry_after)
+      return Number.isFinite(seconds) && seconds > 0
+        ? `Too many requests. Please try again in ${Math.ceil(seconds)}s.`
+        : 'Too many requests. Please try again shortly.'
+    }
+    return detail.message || detail.detail || detail.msg || JSON.stringify(detail)
+  }
+  return 'Request failed'
+}
+
 export class ApiError extends Error {
   constructor(status, detail) {
-    let msg = 'Request failed'
-    if (typeof detail === 'string') {
-      msg = detail
-    } else if (Array.isArray(detail)) {
-      msg = detail.map((d) => d.message || d.msg || JSON.stringify(d)).join('; ')
-    } else if (detail && typeof detail === 'object') {
-      msg = detail.message || detail.detail || detail.msg || JSON.stringify(detail)
-    }
-    super(msg)
+    super(formatErrorDetail(detail))
     this.status = status
     this.detail = detail
   }
