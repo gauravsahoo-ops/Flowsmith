@@ -1557,14 +1557,30 @@ def validate_data(cred_type: str, data: dict[str, Any]) -> dict[str, Any]:
         from app.connectors import get_registry, ensure_builtin_connectors
         ensure_builtin_connectors()
         registry = get_registry()
+    except Exception:
+        registry = None
+
+    if registry is not None:
         for info in registry.list_all():
             definition = registry.get_definition(info.connector_id)
             if definition and definition.credential_types and cred_type in definition.credential_types:
                 if not isinstance(data, dict):
                     raise ValueError("Credential data must be a dictionary.")
+                ct = definition.credential_types[cred_type]
+                schema = getattr(ct, "validation_schema", None) or {}
+                required = schema.get("required") if isinstance(schema, dict) else None
+                if isinstance(required, list):
+                    missing = [
+                        field
+                        for field in required
+                        if not str(data.get(field) or "").strip()
+                    ]
+                    if missing:
+                        raise ValueError(
+                            "Missing required credential field(s): "
+                            + ", ".join(str(field) for field in missing)
+                        )
                 return dict(data)
-    except Exception:
-        pass
 
     # Predefined credentials
     for p in PREDEFINED_CREDENTIALS:

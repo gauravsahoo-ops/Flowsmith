@@ -43,6 +43,29 @@ def test_types_include_declarative_ui_metadata(client):
     assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
 
 
+def test_connector_credential_required_fields_enforced(client):
+    headers = _setup(client)
+    for type_ in ("meta_ads", "linkedin_ads", "wordpress", "google_ads"):
+        resp = client.post(
+            "/api/credentials",
+            json={"name": f"empty {type_}", "type": type_, "data": {}},
+            headers=headers,
+        )
+        assert resp.status_code == 422, (type_, resp.text)
+        assert "Missing required credential field" in resp.text, (type_, resp.text)
+
+    valid = client.post(
+        "/api/credentials",
+        json={
+            "name": "Meta test",
+            "type": "meta_ads",
+            "data": {"access_token": "test-page-token"},
+        },
+        headers=headers,
+    )
+    assert valid.status_code == 201, valid.text
+
+
 def test_create_and_list_returns_metadata_only(client):
     headers = _setup(client)
     meta = _create(client, headers)
