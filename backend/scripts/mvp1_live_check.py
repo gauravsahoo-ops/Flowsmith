@@ -23,6 +23,7 @@ from app.connectors.google_sheets_connector import GoogleSheetsConnector
 from app.connectors.hubspot_connector import HubSpotConnector
 from app.connectors.mailchimp_connector import MailchimpConnector
 from app.connectors.salesforce_connector import SalesforceConnector
+from app.connectors.vendor_rest_batch22 import build_batch22_connectors
 from app.connectors.vendor_rest_batch32 import build_batch32_connectors
 from app.connectors.vendor_rest_batch34 import build_batch34_connectors
 from app.credentials.service import resolve_credentials
@@ -90,6 +91,7 @@ async def main() -> None:
     results: list[dict[str, Any]] = []
     batch34 = _by_key(build_batch34_connectors())
     batch32 = _by_key(build_batch32_connectors())
+    batch22 = _by_key(build_batch22_connectors())
 
     # HubSpot
     if "hubspot" not in resolved:
@@ -134,10 +136,25 @@ async def main() -> None:
         )
 
     # WordPress
+    wp_host = os.getenv("MVP1_WORDPRESS_HOST", "").strip()
     if "wordpress" not in resolved:
         results.append(_unavailable("wordpress", "list_posts", "no wordpress credential"))
+    elif not wp_host:
+        results.append(_unavailable("wordpress", "list_posts", "credential present; set MVP1_WORDPRESS_HOST"))
     else:
-        results.append(_unavailable("wordpress", "list_posts", "probe requires a self-hosted test site"))
+        creds = resolved
+        wordpress = batch22["wordpress"]
+        results.append(
+            await _run(
+                "wordpress",
+                "list_posts",
+                lambda: wordpress.op_execute(
+                    "list_posts",
+                    {"host": wp_host, "params": {"per_page": 1}},
+                    {"credentials": creds},
+                ),
+            )
+        )
 
     # Mailchimp
     if "mailchimp" not in resolved:

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T07:16:33.372834+00:00",
+  "generated_at": "2026-12-14T07:23:14.424330+00:00",
   "user_id": 2904,
   "credential_types_present": [
     "http",
@@ -17,7 +17,7 @@
       "connector": "hubspot",
       "operation": "test_connection",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:32.186597+00:00",
+      "checked_at": "2026-12-14T07:23:13.084966+00:00",
       "duration_ms": 0.0,
       "reason": "no hubspot credential"
     },
@@ -25,8 +25,8 @@
       "connector": "salesforce",
       "operation": "query",
       "status": "LIVE_FAILED",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
-      "duration_ms": 1187.0,
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
+      "duration_ms": 1344.0,
       "error_class": "ConnectorError",
       "message": "Salesforce authentication failed (HTTP 400): expired access/refresh token."
     },
@@ -34,7 +34,7 @@
       "connector": "google_sheets",
       "operation": "get_info",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no google_sheets credential"
     },
@@ -42,7 +42,7 @@
       "connector": "wordpress",
       "operation": "list_posts",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no wordpress credential"
     },
@@ -50,7 +50,7 @@
       "connector": "mailchimp",
       "operation": "list_lists",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no mailchimp credential"
     },
@@ -58,7 +58,7 @@
       "connector": "meta_ads",
       "operation": "list_pages",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no meta_ads credential"
     },
@@ -66,7 +66,7 @@
       "connector": "google_ads",
       "operation": "list_accessible_customers",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no google_ads credential"
     },
@@ -74,7 +74,7 @@
       "connector": "dynamics_crm",
       "operation": "whoami",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no dynamics_crm credential"
     },
@@ -82,7 +82,7 @@
       "connector": "linkedin_ads",
       "operation": "list_ad_accounts",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no linkedin_ads credential"
     },
@@ -90,7 +90,7 @@
       "connector": "google_analytics",
       "operation": "get_metadata",
       "status": "LIVE_TEST_UNAVAILABLE",
-      "checked_at": "2026-12-14T07:16:33.372834+00:00",
+      "checked_at": "2026-12-14T07:23:14.424330+00:00",
       "duration_ms": 0.0,
       "reason": "no google_analytics credential"
     }
