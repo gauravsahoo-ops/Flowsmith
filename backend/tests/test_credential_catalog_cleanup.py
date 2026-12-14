@@ -52,7 +52,8 @@ def _visible_credential_types() -> set[str]:
 
 def test_credential_catalog_matches_visible_connectors_and_nodes():
     types = {entry["type"] for entry in list_types()}
-    assert len(types) == 305
+    # 307 = 305 baseline plus the Meta Lead Ads and LinkedIn Ads credential types.
+    assert len(types) == 307
     assert types == _visible_credential_types()
     assert types.isdisjoint(HIDDEN_CREDENTIAL_TYPE_IDS)
     assert types.isdisjoint(_REMOVED_PLACEHOLDERS)

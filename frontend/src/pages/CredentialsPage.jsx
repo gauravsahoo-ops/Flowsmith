@@ -109,6 +109,22 @@ function defaultsFromSchema(schema) {
   return out
 }
 
+function defaultCredentialName(serviceName) {
+  const base = String(serviceName || '').replace(/\s+credentials?$/i, '').trim()
+  return base ? `${base} Connection` : ''
+}
+
+// Replace the previous auto-generated name, but never overwrite a name the
+// user typed themselves.
+function nextCredentialName(previousForm, previousType, selectedType) {
+  const current = String(previousForm?.name || '').trim()
+  const previousAuto = defaultCredentialName(previousType?.name)
+  if (!current || (previousAuto && current === previousAuto)) {
+    return defaultCredentialName(selectedType?.name)
+  }
+  return previousForm.name
+}
+
 const OAUTH_CONNECTED_APP_PROVIDERS = [
   { key: 'salesforce', type: 'salesforce', name: 'Salesforce Connected App' },
   { key: 'hubspot', type: 'hubspot', name: 'HubSpot Connected App' },
@@ -223,7 +239,7 @@ export default function CredentialsPage() {
           setForm(prev => ({
             ...prev,
             type: match.type,
-            name: prev.name.trim() ? prev.name : `${match.name} Credential`,
+            name: nextCredentialName(prev, types.find(t => t.type === prev.type), match),
             data: defaultsFromSchema(match.parameters_schema),
           }))
           setTimeout(() => {
@@ -1410,7 +1426,7 @@ export default function CredentialsPage() {
               setForm(prev => ({
                 ...prev,
                 type: val,
-                name: prev.name.trim() ? prev.name : (selectedType?.name ? `${selectedType.name} Credential` : ''),
+                name: nextCredentialName(prev, types.find(t => t.type === prev.type), selectedType),
                 data: defaultsFromSchema(selectedType?.parameters_schema),
               }))
             }}
