@@ -116,6 +116,7 @@ class CredentialCreate(BaseModel):
     data: dict[str, Any]
     owner_scope: str = "user"
     workspace_id: str | None = None
+    is_template: bool = False
 
 
 @router.get("")
@@ -181,15 +182,26 @@ def create_credential(
         )
 
     try:
-        meta = service.create_for_user(
-            db,
-            user.id,
-            body.name,
-            body.type,
-            body.data,
-            owner_scope=body.owner_scope,
-            workspace_id=body.workspace_id,
-        )
+        if body.is_template:
+            meta = service.create_template_for_user(
+                db,
+                user.id,
+                body.name,
+                body.type,
+                body.data,
+                owner_scope=body.owner_scope,
+                workspace_id=body.workspace_id,
+            )
+        else:
+            meta = service.create_for_user(
+                db,
+                user.id,
+                body.name,
+                body.type,
+                body.data,
+                owner_scope=body.owner_scope,
+                workspace_id=body.workspace_id,
+            )
     except service.CredentialError as exc:
         code = (
             status.HTTP_403_FORBIDDEN
@@ -1029,3 +1041,28 @@ def credential_share_targets(
             "workspaces": [{"id": w.id, "name": w.name} for w in workspaces],
         }
     )
+
+
+@router.get("/{credential_id}/end-user-connections")
+def list_credential_end_user_connections(
+    credential_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        return ok(service.list_end_user_connections(db, user.id, credential_id))
+    except service.CredentialError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, exc.message)
+
+
+@router.delete("/{credential_id}/end-user-connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_credential_end_user_connection(
+    credential_id: str,
+    connection_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    try:
+        service.remove_end_user_connection(db, user.id, credential_id, connection_id)
+    except service.CredentialError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, exc.message)

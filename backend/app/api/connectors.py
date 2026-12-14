@@ -784,6 +784,26 @@ def _normalize_field_rows(connector_key: str, payload: dict) -> list[dict]:
         collect(payload.get("fields") or (payload.get("data") or {}).get("fields"))
     elif connector_key == "dynamics_crm":
         collect(payload.get("fields") or payload.get("attributes"))
+    elif connector_key in ("postgres", "mysql", "mssql"):
+        raw = payload.get("columns") or (payload.get("data") or {}).get("columns") or []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("column_name") or item.get("name")
+            if not name:
+                continue
+            rows.append(
+                {
+                    "name": name,
+                    "label": item.get("label") or name,
+                    "type": item.get("data_type") or item.get("type") or "string",
+                    "required": bool(item.get("required") or item.get("is_nullable") == "NO"),
+                    "updateable": True,
+                    "createable": True,
+                    "description": item.get("description") or "",
+                    "options": [],
+                }
+            )
     return rows
 
 
@@ -801,8 +821,8 @@ async def get_connector_object_fields(
     from app.credentials.service import CredentialError, resolve_credentials
     from app.models import Credential
 
-    if connector_key not in ("hubspot", "salesforce", "dynamics_crm"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Field mapping is supported for CRM connectors.")
+    if connector_key not in ("hubspot", "salesforce", "dynamics_crm", "postgres", "mysql", "mssql"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Field mapping is supported for CRM and relational connectors.")
     definition = get_registry().get_definition(connector_key)
     if definition is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
@@ -831,6 +851,18 @@ async def get_connector_object_fields(
             result = await connector.op_execute(
                 "describe",
                 {"object_name": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        elif connector_key in ("postgres", "mysql"):
+            result = await connector.op_execute(
+                "describe_table",
+                {"table": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        elif connector_key == "mssql":
+            result = await connector.op_execute(
+                "describe",
+                {"table": object_name},
                 {"credentials": {connector_key: creds}},
             )
         else:

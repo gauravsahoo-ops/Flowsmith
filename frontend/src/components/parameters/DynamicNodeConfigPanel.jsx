@@ -301,12 +301,27 @@ export default function DynamicNodeConfigPanel({
     return map[node?.type] || map[meta?.type] || Object.values(map)[0] || ''
   }, [node?.credentials, node?.type, meta?.type])
 
-  const crmObjectField = { hubspot: 'object_type', salesforce: 'object_name', dynamics_crm: 'entity' }[node?.type]
+  const crmObjectField = {
+    hubspot: 'object_type',
+    salesforce: 'object_name',
+    dynamics_crm: 'entity',
+    postgres: 'table',
+    mysql: 'table',
+    mssql: 'table',
+  }[node?.type]
   const crmObjectName = crmObjectField ? params?.[crmObjectField] : ''
-  const fieldMapTarget = { hubspot: 'properties', salesforce: 'record', dynamics_crm: 'data' }[node?.type]
+  const fieldMapTarget = {
+    hubspot: 'properties',
+    salesforce: 'record',
+    dynamics_crm: 'data',
+    postgres: 'rows',
+    mysql: 'rows',
+    mssql: 'data',
+  }[node?.type]
+  const fieldMapIsRows = fieldMapTarget === 'rows'
   const supportsFieldMapper = Boolean(
     crmObjectField && crmObjectName && fieldMapTarget
-    && ['create', 'update', 'upsert'].includes(currentOp),
+    && ['create', 'update', 'upsert', 'insert'].includes(currentOp),
   )
 
   useEffect(() => {
@@ -886,9 +901,21 @@ export default function DynamicNodeConfigPanel({
         objectName={crmObjectName}
         credentialId={credentialId}
         mapping={mapping}
-        value={params?.[fieldMapTarget] && typeof params[fieldMapTarget] === 'object' ? params[fieldMapTarget] : {}}
+        value={
+          fieldMapIsRows
+            ? (Array.isArray(params?.[fieldMapTarget]) && params[fieldMapTarget][0] && typeof params[fieldMapTarget][0] === 'object'
+              ? params[fieldMapTarget][0]
+              : {})
+            : (params?.[fieldMapTarget] && typeof params[fieldMapTarget] === 'object' && !Array.isArray(params[fieldMapTarget])
+              ? params[fieldMapTarget]
+              : {})
+        }
         targetLabel={fieldMapTarget}
         onApply={(mapped) => {
+          if (fieldMapIsRows) {
+            handleParamChange(fieldMapTarget, [mapped])
+            return
+          }
           const current = params?.[fieldMapTarget]
           handleParamChange(
             fieldMapTarget,

@@ -24,6 +24,7 @@ import pytest
 
 from app.config import Settings
 from app.connectors import get_registry, register_builtin_connectors
+from app.credentials import service
 from app.db import get_session
 from app.models import Credential, OAuthState, User
 from app.providers.salesforce import SalesforceProviderClient
@@ -1125,3 +1126,50 @@ def test_connect_rejects_non_https_login_url(client):
 
 
 
+
+
+def test_callback_end_user_template_creates_private_connection(client, _configure_oauth):
+    headers = _setup(client)
+    me = client.get("/api/auth/me", headers=headers).json()["data"]
+    db = get_session()
+    try:
+        template = service.create_template_for_user(
+            db,
+            me["id"],
+            "Salesforce end-user template",
+            "salesforce",
+            {"client_id": "TEMPLATE_CID", "client_secret": "TEMPLATE_SECRET"},
+        )
+    finally:
+        db.close()
+
+    connect = client.post(
+        "/api/auth/salesforce/connect",
+        json={"credential_id": template["id"], "template_id": template["id"]},
+        headers=headers,
+    )
+    assert connect.status_code == 200, connect.text
+    state = connect.json()["data"]["state"]
+
+    patcher, fake = _patch_client([
+        _json_response(200, TOKEN_PAYLOAD),
+        _json_response(200, {"username": "enduser@example.com"}),
+    ])
+    try:
+        resp = client.get(f"/api/auth/salesforce/callback?code=good-eu&state={state}")
+    finally:
+        patcher.stop()
+    assert resp.status_code == 302
+    assert "ok=1" in resp.headers["location"]
+    assert "template_id=" in resp.headers["location"]
+    assert "client_id=TEMPLATE_CID" in fake.calls[0][2]["data"]
+
+    listed = client.get("/api/credentials", headers=headers).json()["data"]
+    meta = next(row for row in listed if row["id"] == template["id"])
+    assert meta["is_template"] is True
+    assert meta["end_user_connected"] is True
+    connections = client.get(
+        f"/api/credentials/{template['id']}/end-user-connections", headers=headers
+    ).json()["data"]
+    assert len(connections) == 1
+    assert connections[0]["credential_id"] == meta["end_user_connection_credential_id"]

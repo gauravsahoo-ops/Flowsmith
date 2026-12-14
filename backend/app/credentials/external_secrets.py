@@ -14,6 +14,7 @@ record, so rotating the external value does not require editing credentials.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -90,6 +91,150 @@ def _read_vault(path: str, field: str) -> str:
     return current.strip()
 
 
+def _json_field(raw: str, field: str) -> str:
+    try:
+        value: Any = json.loads(raw)
+    except (ValueError, TypeError) as exc:
+        raise ExternalSecretError(f"Secret is not JSON, so field '{field}' cannot be selected.") from exc
+    for part in field.split("."):
+        if not isinstance(value, dict) or part not in value:
+            raise ExternalSecretError(f"Secret field '{field}' was not found.")
+        value = value[part]
+    if not isinstance(value, str) or not value.strip():
+        raise ExternalSecretError(f"Secret field '{field}' is empty or not a string.")
+    return value.strip()
+
+
+def _read_aws(path: str, field: str) -> str:
+    try:
+        import boto3
+    except ImportError as exc:
+        raise ExternalSecretError("AWS Secrets Manager SDK is not installed.") from exc
+    from app.config import get_settings
+
+    settings = get_settings()
+    kwargs: dict[str, Any] = {}
+    if settings.aws_region:
+        kwargs["region_name"] = settings.aws_region
+    if settings.aws_access_key_id and settings.aws_secret_access_key:
+        kwargs["aws_access_key_id"] = settings.aws_access_key_id
+        kwargs["aws_secret_access_key"] = settings.aws_secret_access_key
+    try:
+        client = boto3.client("secretsmanager", **kwargs)
+        response = client.get_secret_value(SecretId=path)
+    except Exception as exc:
+        raise ExternalSecretError("AWS Secrets Manager read failed.") from exc
+    raw = response.get("SecretString")
+    if raw is None and response.get("SecretBinary") is not None:
+        import base64
+
+        raw = base64.b64decode(response["SecretBinary"]).decode("utf-8")
+    if not isinstance(raw, str) or not raw:
+        raise ExternalSecretError(f"AWS secret '{path}' is empty.")
+    return _json_field(raw, field) if field else raw
+
+
+def _read_azure(path: str, field: str) -> str:
+    try:
+        from azure.identity import ClientSecretCredential
+        from azure.keyvault.secrets import SecretClient
+    except ImportError as exc:
+        raise ExternalSecretError("Azure Key Vault SDK is not installed.") from exc
+    from app.config import get_settings
+
+    settings = get_settings()
+    if not (settings.azure_tenant_id and settings.azure_client_id and settings.azure_client_secret and settings.azure_keyvault_url):
+        raise ExternalSecretError("Azure Key Vault is not configured.")
+    try:
+        credential = ClientSecretCredential(
+            tenant_id=settings.azure_tenant_id,
+            client_id=settings.azure_client_id,
+            client_secret=settings.azure_client_secret,
+        )
+        client = SecretClient(vault_url=settings.azure_keyvault_url, credential=credential)
+        raw = client.get_secret(path).value
+    except Exception as exc:
+        raise ExternalSecretError("Azure Key Vault read failed.") from exc
+    if not isinstance(raw, str) or not raw:
+        raise ExternalSecretError(f"Azure secret '{path}' is empty.")
+    return _json_field(raw, field) if field else raw
+
+
+def _read_gcp(path: str, field: str) -> str:
+    try:
+        from google.cloud import secretmanager
+    except ImportError as exc:
+        raise ExternalSecretError("GCP Secret Manager SDK is not installed.") from exc
+    from app.config import get_settings
+
+    settings = get_settings()
+    name = path
+    if not name.startswith("projects/"):
+        if not settings.gcp_project_id:
+            raise ExternalSecretError("GCP project id is not configured.")
+        name = f"projects/{settings.gcp_project_id}/secrets/{path}/versions/latest"
+    elif "/versions/" not in name:
+        name = f"{name}/versions/latest"
+    try:
+        client = secretmanager.SecretManagerServiceClient()
+        response = client.access_secret_version(request={"name": name})
+        raw = response.payload.data.decode("utf-8")
+    except Exception as exc:
+        raise ExternalSecretError("GCP Secret Manager read failed.") from exc
+    if not raw:
+        raise ExternalSecretError(f"GCP secret '{path}' is empty.")
+    return _json_field(raw, field) if field else raw
+
+
+def _read_1password(vault: str, item: str, field: str) -> str:
+    try:
+        from onepasswordconnectsdk.client import new_client
+    except ImportError as exc:
+        raise ExternalSecretError("1Password Connect SDK is not installed.") from exc
+    from app.config import get_settings
+
+    settings = get_settings()
+    if not (settings.onepassword_connect_host and settings.onepassword_connect_token):
+        raise ExternalSecretError("1Password Connect is not configured.")
+    try:
+        client = new_client(settings.onepassword_connect_host, settings.onepassword_connect_token)
+        record = client.get_item(item, vault)
+    except Exception as exc:
+        raise ExternalSecretError("1Password item read failed.") from exc
+    for candidate in getattr(record, "fields", []) or []:
+        if field in (getattr(candidate, "id", None), getattr(candidate, "label", None)):
+            value = getattr(candidate, "value", None)
+            if value:
+                return str(value)
+    raise ExternalSecretError(f"1Password field '{field}' was not found.")
+
+
+def _read_infisical(name: str, field: str) -> str:
+    try:
+        from infisical_sdk import InfisicalSDKClient
+    except ImportError as exc:
+        raise ExternalSecretError("Infisical SDK is not installed.") from exc
+    from app.config import get_settings
+
+    settings = get_settings()
+    if not settings.infisical_token:
+        raise ExternalSecretError("Infisical is not configured.")
+    try:
+        client = InfisicalSDKClient(settings.infisical_host, token=settings.infisical_token)
+        secret = client.secrets.get_secret_by_name(
+            name,
+            settings.infisical_environment,
+            settings.infisical_secret_path,
+            project_id=settings.infisical_project_id or "",
+        )
+        raw = getattr(secret, "secret_value", None) or getattr(secret, "secretValue", None)
+    except Exception as exc:
+        raise ExternalSecretError("Infisical secret read failed.") from exc
+    if not isinstance(raw, str) or not raw:
+        raise ExternalSecretError(f"Infisical secret '{name}' is empty.")
+    return _json_field(raw, field) if field else raw
+
+
 def resolve_external_secret(reference: str) -> str:
     """Resolve one reference name to a non-empty secret value."""
     reference = (reference or "").strip()
@@ -100,9 +245,9 @@ def resolve_external_secret(reference: str) -> str:
     name = reference
     if "/" in reference:
         scope, name = reference.split("/", 1)
-        if scope not in ("env", "file", "vault"):
+        if scope not in ("env", "file", "vault", "aws", "azure", "gcp", "1password", "infisical"):
             raise ExternalSecretError(
-                f"Unsupported external secret provider '{scope}'. Use env/, file/, or vault/."
+                f"Unsupported external secret provider '{scope}'."
             )
 
     if scope == "vault":
@@ -112,6 +257,27 @@ def resolve_external_secret(reference: str) -> str:
                 "Vault references use vault/PATH#FIELD, for example vault/crm/hubspot#api_key."
             )
         return _read_vault(path, field)
+
+    if scope in ("aws", "azure", "gcp", "infisical"):
+        path, _, field = name.partition("#")
+        if not path:
+            raise ExternalSecretError(f"{scope} secret path is required.")
+        if scope == "aws":
+            return _read_aws(path, field)
+        if scope == "azure":
+            return _read_azure(path, field)
+        if scope == "gcp":
+            return _read_gcp(path, field)
+        return _read_infisical(path, field)
+
+    if scope == "1password":
+        vault, _, rest = name.partition("/")
+        item, _, field = rest.partition("#")
+        if not vault or not item or not field:
+            raise ExternalSecretError(
+                "1Password references use 1password/VAULT/ITEM#FIELD."
+            )
+        return _read_1password(vault, item, field)
 
     value: str | None = None
     if scope in (None, "env"):

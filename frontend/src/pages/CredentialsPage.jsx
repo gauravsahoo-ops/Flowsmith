@@ -188,7 +188,7 @@ export default function CredentialsPage() {
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
-  const [form, setForm] = useState({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '' })
+  const [form, setForm] = useState({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '', is_template: false })
   const [workspaces, setWorkspaces] = useState([])
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
@@ -212,6 +212,9 @@ export default function CredentialsPage() {
   const [shareWorkspaceId, setShareWorkspaceId] = useState('')
   const [sharePermission, setSharePermission] = useState('use')
   const [shareBusy, setShareBusy] = useState(false)
+  const [endUserTarget, setEndUserTarget] = useState(null)
+  const [endUserRows, setEndUserRows] = useState([])
+  const [endUserBusy, setEndUserBusy] = useState(false)
   const [reconnectingId, setReconnectingId] = useState(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
@@ -833,6 +836,37 @@ export default function CredentialsPage() {
     }
   }
 
+  async function openEndUserConnections(c) {
+    setEndUserTarget(c)
+    setEndUserRows([])
+    setEndUserBusy(true)
+    setError(null)
+    try {
+      const rows = await api.listEndUserConnections(c.id)
+      setEndUserRows(Array.isArray(rows) ? rows : [])
+    } catch (err) {
+      setError(err?.message || 'Failed to load end-user connections.')
+    } finally {
+      setEndUserBusy(false)
+    }
+  }
+
+  async function handleRemoveEndUserConnection(connectionId) {
+    if (!endUserTarget) return
+    setEndUserBusy(true)
+    setError(null)
+    try {
+      await api.deleteEndUserConnection(endUserTarget.id, connectionId)
+      const rows = await api.listEndUserConnections(endUserTarget.id)
+      setEndUserRows(Array.isArray(rows) ? rows : [])
+      setNotice('End-user connection removed.')
+    } catch (err) {
+      setError(err?.message || 'Failed to remove end-user connection.')
+    } finally {
+      setEndUserBusy(false)
+    }
+  }
+
   async function handleRemoveShare(shareId) {
     if (!shareTarget) return
     setShareBusy(true)
@@ -894,8 +928,9 @@ export default function CredentialsPage() {
         data: form.data,
         owner_scope: form.owner_scope || 'user',
         workspace_id: form.owner_scope === 'workspace' ? form.workspace_id : null,
+        is_template: Boolean(form.is_template),
       })
-      setForm({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '' })
+      setForm({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '', is_template: false })
       setNotice('Credential created.')
     } catch (err) {
       setError((err && err.message) || 'Failed to save credential.')
@@ -1088,6 +1123,11 @@ export default function CredentialsPage() {
                       </div>
                       <div>
                         <strong>{c.name}</strong>
+                        {c.is_template && (
+                          <span className="badge" style={{ marginLeft: 6, fontSize: 10, background: 'rgba(167,139,250,0.12)', color: '#c4b5fd' }}>
+                            End-user template
+                          </span>
+                        )}
                         <div className="hint" style={{ fontSize: 11 }}>{c.id.slice(0,8)}</div>
                       </div>
                     </div>
@@ -1169,7 +1209,14 @@ export default function CredentialsPage() {
                     </span>
                   </td>
                   <td>
-                    {renderConnectionStatusPill(c)}
+                    {c.is_template ? (
+                      <span className={`status-pill ${c.end_user_connected ? 'status-success' : 'status-danger'}`}>
+                        <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: c.end_user_connected ? '#10b981' : '#ef4444' }} />
+                        <span style={{ color: c.end_user_connected ? '#34d399' : '#f87171', fontWeight: 600 }}>
+                          {c.end_user_connected ? 'Your account connected' : 'Connect your account'}
+                        </span>
+                      </span>
+                    ) : renderConnectionStatusPill(c)}
                   </td>
                   <td>
                     {renderCredentialHealth(c)}
@@ -1190,7 +1237,21 @@ export default function CredentialsPage() {
                   </td>
                   <td style={{ textAlign: 'right', paddingRight: '20px', whiteSpace: 'nowrap' }}>
                     <div className="cred-actions-cell">
-                      {c.app_config ? (
+                      {c.is_template ? (
+                        <button
+                          type="button"
+                          className="primary small cred-action-btn"
+                          onClick={() => handleOAuth(c.type, '', 'login', { credential_id: c.id, template_id: c.id })}
+                          title="Connect your own account to this end-user template"
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                            <polyline points="10 17 15 12 10 7" />
+                            <line x1="15" y1="12" x2="3" y2="12" />
+                          </svg>
+                          <span>{c.end_user_connected ? 'Reconnect account' : 'Connect my account'}</span>
+                        </button>
+                      ) : c.app_config ? (
                         <button
                           type="button"
                           className="primary small cred-action-btn"
@@ -1331,6 +1392,28 @@ export default function CredentialsPage() {
                                   </svg>
                                 </span>
                                 <span>Share Credential</span>
+                              </button>
+                            )}
+
+                            {c.is_template && (c.permission === 'manage' || c.is_owner) && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  openEndUserConnections(c)
+                                }}
+                                title="See which users connected their own account"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#38bdf8' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                                    <circle cx="9" cy="7" r="4" />
+                                    <polyline points="16 11 18 13 22 9" />
+                                  </svg>
+                                </span>
+                                <span>Manage Connections</span>
                               </button>
                             )}
 
@@ -1658,7 +1741,21 @@ export default function CredentialsPage() {
           )}
         </div>
 
-        {form.type === 'salesforce' ? (
+        {form.type && types.find(t => t.type === form.type)?.supports_end_user && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(form.is_template)}
+              onChange={e => setForm({ ...form, is_template: e.target.checked })}
+            />
+            End-user credential template
+            <span className="hint" style={{ fontSize: 11 }}>
+              Each person connects their own account; app config is shared, tokens are private.
+            </span>
+          </label>
+        )}
+
+        {form.type === 'salesforce' && !form.is_template ? (
           <div className="card" style={{ padding: '20px', background: 'var(--panel-2)', borderRadius: 12, border: '1px solid var(--border-strong)', marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1773,7 +1870,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : form.type === 'hubspot' ? (
+        ) : form.type === 'hubspot' && !form.is_template ? (
           <div className="card" style={{ padding: '20px', background: 'var(--panel-2)', borderRadius: 12, border: '1px solid var(--border-strong)', marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1894,7 +1991,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : isGoogleManagedOAuth(form.type) ? (
+        ) : isGoogleManagedOAuth(form.type) && !form.is_template ? (
           <div className="card" style={{ padding: '20px', background: 'var(--panel-2)', borderRadius: 12, border: '1px solid var(--border-strong)', marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -2012,7 +2109,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : form.type === 'dynamics_crm' ? (
+        ) : form.type === 'dynamics_crm' && !form.is_template ? (
           <div className="card" style={{ padding: 24, marginBottom: 24, background: 'var(--panel-2)', border: '1px solid var(--border-strong)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -2127,7 +2224,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : isOAuthType ? (
+        ) : isOAuthType && !form.is_template ? (
           <div className="sf-connect-box" style={{ padding: '18px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 8, border: '1px solid rgba(255, 255, 255, 0.08)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2245,12 +2342,42 @@ export default function CredentialsPage() {
                 </select>
               </label>
             )}
+            {form.is_template && (
+              <p className="hint" style={{ fontSize: 11, margin: '0 0 4px' }}>
+                Store app configuration only. Each person connects their own account; do not paste access or refresh tokens.
+              </p>
+            )}
             <CredentialSetupGuide credentialType={selectedTypeMeta} />
-            {schema && Object.entries(schema.properties || {}).map(([key, prop]) => {
+            {form.is_template && (
+              <>
+                {[
+                  { key: 'client_id', label: 'Client ID', placeholder: 'OAuth app client ID' },
+                  { key: 'client_secret', label: 'Client Secret', placeholder: 'OAuth app client secret', secret: true },
+                  { key: 'login_url', label: 'Login URL (optional)', placeholder: 'https://login.salesforce.com' },
+                  { key: 'instance_url', label: 'Instance URL (optional)', placeholder: 'https://org.crm.dynamics.com' },
+                  { key: 'tenant_id', label: 'Tenant ID (optional)', placeholder: 'Azure tenant GUID' },
+                  { key: 'host', label: 'Host (optional)', placeholder: 'tenant host for host-based connectors' },
+                ].map((item) => (
+                  <label key={item.key}>
+                    {item.label}
+                    <input
+                      type={item.secret ? 'password' : 'text'}
+                      value={form.data[item.key] ?? ''}
+                      placeholder={item.placeholder}
+                      onChange={e => setForm({ ...form, data: { ...form.data, [item.key]: e.target.value } })}
+                    />
+                  </label>
+                ))}
+              </>
+            )}
+            {!form.is_template && schema && Object.entries(schema.properties || {}).map(([key, prop]) => {
               const isConnStr = ['dsn','uri','connection_string','connectionString'].includes(key) || (prop.description && prop.description.toLowerCase().includes('connection string'))
               const widget = selectedUi.field_widgets?.[key]
               const isBoolean = widget === 'boolean' || prop.type === 'boolean'
               const isEpoch = widget === 'epoch'
+              if (form.is_template && ['refresh_token', 'access_token', 'private_token', 'username', 'password', 'api_key'].includes(key)) {
+                return null
+              }
               return (
               <label key={key}>
                 {prop.title || key}
@@ -2303,6 +2430,39 @@ export default function CredentialsPage() {
           </form>
         )}
       </section>
+
+      {endUserTarget && (
+        <div className="modal-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setEndUserTarget(null) }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="end-user-connections-title" style={{ maxWidth: 560, width: '100%' }}>
+            <div className="modal-header">
+              <div>
+                <h2 id="end-user-connections-title" style={{ margin: 0 }}>End-user connections</h2>
+                <p className="hint" style={{ margin: '4px 0 0' }}>{endUserTarget.name}</p>
+              </div>
+              <button type="button" className="ghost" onClick={() => setEndUserTarget(null)} aria-label="Close end-user connections">✕</button>
+            </div>
+            <div className="modal-body" style={{ display: 'grid', gap: 8 }}>
+              {endUserBusy ? (
+                <p className="hint">Loading…</p>
+              ) : endUserRows.length === 0 ? (
+                <p className="hint">No user has connected their account yet.</p>
+              ) : (
+                endUserRows.map((row) => (
+                  <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+                    <div>
+                      <strong>{row.email || `User ${row.user_id}`}</strong>
+                      <div className="hint" style={{ fontSize: 11 }}>{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</div>
+                    </div>
+                    <button type="button" className="ghost small" onClick={() => handleRemoveEndUserConnection(row.id)} disabled={endUserBusy}>
+                      Remove
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {shareTarget && (
         <div className="modal-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShareTarget(null) }}>

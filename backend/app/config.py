@@ -198,6 +198,22 @@ class Settings(BaseSettings):
     vault_token: str = ""
     vault_namespace: str = ""
     vault_mount: str = "secret"
+    # Cloud secret providers (optional; SDKs installed via requirements).
+    aws_region: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    azure_tenant_id: str = ""
+    azure_client_id: str = ""
+    azure_client_secret: str = ""
+    azure_keyvault_url: str = ""
+    gcp_project_id: str = ""
+    onepassword_connect_host: str = ""
+    onepassword_connect_token: str = ""
+    infisical_host: str = "https://app.infisical.com"
+    infisical_token: str = ""
+    infisical_project_id: str = ""
+    infisical_environment: str = "dev"
+    infisical_secret_path: str = "/"
     # Phase 3 migration flag: route AI-agent tool calls through the policy
     # gateway. Default false preserves current behavior until the gateway has
     # production evidence.

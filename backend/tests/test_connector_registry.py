@@ -323,6 +323,18 @@ def test_upgrade_replaces_active_definition_and_instance(registry):
     assert registry.get_by_lifecycle(ConnectorLifecycle.STABLE)
 
 
+def test_retained_instance_serves_pinned_version(registry):
+    v1 = _register(registry)
+    v2 = AcmeConnector(version="2.0.0")
+    _register(registry, v2, make_defn(version="2.0.0"))
+
+    assert registry.get("acme") is v2
+    assert registry.get_versioned("acme", "1.0.0") is v1
+    assert registry.get_versioned("acme", "2.0.0") is v2
+    assert registry.connector_for_node_type("acme_action", "1.0.0") is v1
+    assert registry.connector_for_node_type("acme_action", "2.0.0") is v2
+
+
 def test_version_history_per_key(registry):
     _register(registry)
     _register(registry, AcmeConnector(version="2.0.0"), make_defn(version="2.0.0"))

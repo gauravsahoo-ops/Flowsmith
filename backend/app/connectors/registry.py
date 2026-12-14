@@ -171,6 +171,7 @@ class ConnectorRegistry:
             {}
         )  # connector_key -> active ConnectorDefinitionV1
         self._definition_history: Dict[tuple[str, str], ConnectorDefinitionV1] = {}
+        self._instance_history: Dict[tuple[str, str], ConnectorSDK] = {}
         self._versions: Dict[str, List[str]] = {}  # connector_key -> registered versions (ascending)
         self._diagnostics: Dict[str, int] = {
             "attempts": 0,
@@ -193,6 +194,7 @@ class ConnectorRegistry:
         self._by_lifecycle.clear()
         self._definitions.clear()
         self._definition_history.clear()
+        self._instance_history.clear()
         self._versions.clear()
         self._diagnostics = {
             "attempts": 0,
@@ -375,6 +377,7 @@ class ConnectorRegistry:
                 )
             # Unindex the outgoing instance's node types before replacing it.
             old_instance = self._connectors[cid]
+            self._instance_history[(cid, active.connector_version)] = old_instance
             for nt in old_instance.node_types:
                 self._by_node_type.get(nt, set()).discard(cid)
                 if not self._by_node_type.get(nt):
@@ -436,6 +439,32 @@ class ConnectorRegistry:
 
     def get(self, connector_id: ConnectorID) -> Optional[ConnectorSDK]:
         return self._connectors.get(connector_id)
+
+    def get_versioned(
+        self, connector_id: ConnectorID, version: str | None = None
+    ) -> Optional[ConnectorSDK]:
+        """Return the active instance or a retained historical instance."""
+        if version is None:
+            return self._connectors.get(connector_id)
+        active_definition = self._definitions.get(connector_id)
+        if active_definition is not None and active_definition.connector_version == version:
+            return self._connectors.get(connector_id)
+        return self._instance_history.get((connector_id, version))
+
+    def connector_for_node_type(
+        self, node_type: str, version: str | None = None
+    ) -> Optional[ConnectorSDK]:
+        """Resolve a node type to its active or pinned connector instance."""
+        candidates = self.get_by_node_type(node_type)
+        if version is None:
+            return candidates[0] if candidates else None
+        for connector in candidates:
+            if str(getattr(connector, "version", "")) == version:
+                return connector
+        for (connector_id, retained_version), connector in self._instance_history.items():
+            if retained_version == version and node_type in connector.node_types:
+                return connector
+        return None
 
     def get_by_node_type(self, node_type: str) -> List[ConnectorSDK]:
         """Return all connectors that claim to support *node_type*."""

@@ -86,6 +86,10 @@ class ConnectRequest(BaseModel):
         default=None,
         description="Optional existing credential ID to inherit client credentials and login URL from.",
     )
+    template_id: str | None = Field(
+        default=None,
+        description="Optional end-user credential template ID; connects this user's own account.",
+    )
     name: str | None = Field(
         default=None,
         description="Optional custom credential name (e.g. 'Salesforce account 2').",
@@ -112,6 +116,8 @@ class ConnectRequest(BaseModel):
                 mapped["login_url"] = mapped["loginUrl"]
             if "credentialId" in mapped and "credential_id" not in mapped:
                 mapped["credential_id"] = mapped["credentialId"]
+            if "templateId" in mapped and "template_id" not in mapped:
+                mapped["template_id"] = mapped["templateId"]
             if "allowedDomains" in mapped and "allowed_domains" not in mapped:
                 mapped["allowed_domains"] = mapped["allowedDomains"]
             if "tenantId" in mapped and "tenant_id" not in mapped:
@@ -302,6 +308,7 @@ def connect_provider(
         client_secret=enc_sec,
         name=body.name.strip() if (body and body.name and body.name.strip()) else None,
         allowed_domains=body.allowed_domains.strip() if (body and body.allowed_domains and body.allowed_domains.strip()) else None,
+        template_id=body.template_id if (body and body.template_id) else None,
     )
     db.add(oauth_row)
     try:
@@ -523,6 +530,39 @@ async def provider_callback(
 
     custom_name = getattr(row, "name", None)
     name = custom_name or f"{spec.display_name} ({label or host or data.get('hub_id') or 'connected'})"
+
+    # End-user template: store the caller's private connection instead of a
+    # shared credential row.
+    template_id = getattr(row, "template_id", None)
+    if template_id:
+        from app.credentials import access as credential_access
+        from app.credentials.service import connect_end_user
+        from app.models import Credential
+
+        template = db.get(Credential, template_id)
+        if (
+            template is None
+            or not template.is_template
+            or not credential_access.can_use(db, user.id, template)
+        ):
+            log_event(db, audit_fail, target_type="credential", detail={"reason": "template not accessible", "provider": provider})
+            return _fail_redirect(frontend_url, spec, "credential template not accessible")
+        try:
+            connected = connect_end_user(db, template, user.id, data, name=name)
+        except Exception as exc:
+            logger.warning("end-user credential connection failed for user %s: %s", user.id, exc)
+            log_event(db, audit_fail, target_type="credential", detail={"reason": "credential save failed", "provider": provider})
+            return _fail_redirect(frontend_url, spec, "credential save failed")
+        meta = {"id": connected.id, "name": connected.name, "type": connected.type}
+        log_event(
+            db, audit_ok,
+            target_type="credential", target_id=meta["id"], user_id=user.id,
+            detail={"name": name, "provider": provider, "template_id": template_id},
+        )
+        return RedirectResponse(
+            f"{frontend_url}/oauth/callback?provider={quote(provider)}&ok=1&template_id={quote(template_id)}",
+            status_code=status.HTTP_302_FOUND,
+        )
 
     # Multi-account support: match by account identity (username/org/hub_id)
     # Reconnecting the same account updates its tokens; connecting a distinct account

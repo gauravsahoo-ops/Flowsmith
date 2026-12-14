@@ -449,6 +449,8 @@ export const api = {
   listPredefinedCredentials: () => request('GET', '/credentials/predefined'),
   testCredential: (id) => request('POST', `/credentials/${id}/test`),
   listCredentialShares: (id) => request('GET', `/credentials/${encodeURIComponent(id)}/shares`),
+  listEndUserConnections: (id) => request('GET', `/credentials/${encodeURIComponent(id)}/end-user-connections`),
+  deleteEndUserConnection: (id, connectionId) => request('DELETE', `/credentials/${encodeURIComponent(id)}/end-user-connections/${encodeURIComponent(connectionId)}`),
   credentialShareTargets: () => request('GET', '/credentials/share-targets'),
   createCredentialShare: (id, payload) => request('POST', `/credentials/${encodeURIComponent(id)}/shares`, payload),
   deleteCredentialShare: (id, shareId) => request('DELETE', `/credentials/${encodeURIComponent(id)}/shares/${encodeURIComponent(shareId)}`),
@@ -534,6 +536,7 @@ export const api = {
       ...(actualExtra.clientId || actualExtra.client_id ? { client_id: actualExtra.clientId || actualExtra.client_id } : {}),
       ...(actualExtra.clientSecret || actualExtra.client_secret ? { client_secret: actualExtra.clientSecret || actualExtra.client_secret } : {}),
       ...(actualExtra.credentialId || actualExtra.credential_id ? { credential_id: actualExtra.credentialId || actualExtra.credential_id } : {}),
+      ...(actualExtra.templateId || actualExtra.template_id ? { template_id: actualExtra.templateId || actualExtra.template_id } : {}),
       ...(actualExtra.name ? { name: actualExtra.name } : {}),
       ...(actualExtra.allowedDomains || actualExtra.allowed_domains ? { allowed_domains: actualExtra.allowedDomains || actualExtra.allowed_domains } : {}),
       ...(actualExtra.tenantId || actualExtra.tenant_id ? { tenant_id: actualExtra.tenantId || actualExtra.tenant_id } : {}),
@@ -660,6 +663,12 @@ export const api = {
     dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   connectorTrust: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/trust`),
+  listConnectorTools: () => request('GET', '/connector-tools'),
+  executeConnectorTool: (payload) => request('POST', '/connector-tools/execute', payload),
+  getSourceControlConfig: (workspaceId) => request('GET', `/source-control/config?workspace_id=${encodeURIComponent(workspaceId)}`),
+  saveSourceControlConfig: (payload) => request('PUT', '/source-control/config', payload),
+  exportSourceControl: (workspaceId) => request('POST', '/source-control/export', { workspace_id: workspaceId }),
+  importSourceControl: (workspaceId) => request('POST', '/source-control/import', { workspace_id: workspaceId }),
   connectorFieldOptions: (key, field, credentialId = '', depends = {}) => {
     const q = new URLSearchParams({ depends: JSON.stringify(depends || {}) })
     if (credentialId) q.set('credential_id', credentialId)
