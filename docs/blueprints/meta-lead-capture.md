@@ -16,7 +16,7 @@ Read-only Graph API v20.0 operations:
 | `list_leads` | `GET /{form_id}/leads` | Poll leads; supports `since`, `until`, `limit`, `after` |
 | `get_lead` | `GET /{lead_id}` | Fetch `field_data` and attribution ids |
 
-Credential: `meta_ads` with a long-lived **Page access token** in `access_token`. `app_id` / `app_secret` are optional for static tokens. The token needs:
+Credential: `meta_ads` with a long-lived **Page access token** in `access_token`, `static_token: true`, and a future `expires_at`. `app_id` / `app_secret` are optional for static tokens. The token needs:
 
 ```text
 leads_retrieval
