@@ -124,6 +124,14 @@ VENDOR_SPECS: dict[str, OAuth2Batch2Spec] = {
                     "the lead-form operations."
                 ),
             ),
+            "get_page": OAuth2Operation(
+                "get_page", "Get Page", "GET", "/{page_id}", ("page_id",),
+                description="Get a Page; pass fields as params.",
+            ),
+            "list_page_posts": OAuth2Operation(
+                "list_page_posts", "List Page Posts", "GET", "/{page_id}/posts", ("page_id",),
+                description="List posts published by a Page.",
+            ),
             "list_leadgen_forms": OAuth2Operation(
                 "list_leadgen_forms", "List Lead Forms", "GET",
                 "/{page_id}/leadgen_forms", ("page_id",),

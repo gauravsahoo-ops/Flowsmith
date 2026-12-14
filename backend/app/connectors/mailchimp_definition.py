@@ -44,6 +44,11 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
         connector_version=MAILCHIMP_CONNECTOR_VERSION,
         lifecycle_status=ConnectorLifecycle.BETA.value,
         operations={
+            "list_campaigns": _operation(
+                "list_campaigns", "List Campaigns", "List Mailchimp campaigns.",
+                {"limit": {"type": "integer", "title": "Limit"}, "campaign_status": {"type": "string", "title": "Campaign status (optional)"}},
+                [],
+            ),
             "list_lists": _operation(
                 "list_lists", "List Audiences", "List Mailchimp audiences.",
                 {"limit": {"type": "integer", "title": "Limit"}}, [],
@@ -117,7 +122,7 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
         metadata={
             "initial_operations": [
                 "list_lists", "get_list", "list_members", "delete_member",
-                "add_member", "get_member", "update_member",
+                "add_member", "get_member", "update_member", "list_campaigns",
             ],
             "auth": "API key (Basic)",
         },

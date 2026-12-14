@@ -27,7 +27,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import Message
 
-from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connector_tools, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, secret_vaults, source_control, sso, tenants, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
+from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connector_tools, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, secret_vaults, source_control, sso, tenants, trigger_subscriptions, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
 from app.api.auth import get_metrics_user
 from app.api.common import ok
 from app.config import get_settings
@@ -623,6 +623,7 @@ app.include_router(connector_packs.router)
 app.include_router(connector_tools.router)
 app.include_router(source_control.router)
 app.include_router(secret_vaults.router)
+app.include_router(trigger_subscriptions.router)
 app.include_router(provider_webhooks.router)
 app.include_router(integrations.router)
 app.include_router(code.router)

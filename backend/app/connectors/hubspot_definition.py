@@ -337,6 +337,15 @@ def _hubspot_operations() -> dict[str, ConnectorOperationV1]:
             },
             retryable=True,
         ),
+        "list_owners": _operation(
+            "list_owners",
+            "List Owners",
+            "List HubSpot owners (users) available for assignment.",
+            {"limit": {"type": "integer", "title": "Limit", "default": 100}, "timeout_seconds": _TIMEOUT_PROP},
+            [],
+            {"type": "object", "properties": {"owners": {"type": "array"}, "count": {"type": "integer"}}},
+            retryable=True,
+        ),
         "list_pipelines": _operation(
             "list_pipelines",
             "List Pipelines",
@@ -402,7 +411,7 @@ def build_hubspot_definition() -> ConnectorDefinitionV1:
             "initial_operations": [
                 "search", "list", "get", "create", "update", "delete",
                 "get_properties", "list_object_types", "associate_records",
-                "get_owner", "list_pipelines",
+                "get_owner", "list_owners", "list_pipelines",
             ],
             "pagination": {"strategy": "cursor", "params": ["limit", "after", "return_all", "max_pages"]},
             "auth": "OAuth2 authorization-code (Connect HubSpot) or private-app token",

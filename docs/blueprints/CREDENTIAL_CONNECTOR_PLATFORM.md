@@ -155,6 +155,35 @@ unless `confirm_write=true`; this lets an approval gateway pause the call.
 The AI runtime also exposes `platform_execute_connector_operation` under the
 same rule. The UI is available at `/connector-tools`.
 
+## Connector depth pack
+
+The MVP1 connectors now include additional high-value operations:
+
+- **Google Sheets:** `batch_update`, `add_sheet`, `delete_sheet`.
+- **HubSpot:** `list_owners`.
+- **Microsoft Dynamics 365:** `describe_entity` field metadata.
+- **WordPress:** category/tag list and create operations.
+- **Meta Lead Ads:** `get_page`, `list_page_posts`.
+- **Mailchimp:** `list_campaigns`.
+
+Salesforce, LinkedIn Ads, Google Ads, and GA4 retain their existing operation
+sets; Google Ads and LinkedIn remain read-only by design.
+
+## Trigger subscriptions
+
+```text
+GET    /api/trigger-subscriptions
+POST   /api/trigger-subscriptions
+POST   /api/trigger-subscriptions/{id}/renew
+DELETE /api/trigger-subscriptions/{id}
+```
+
+Google Drive/Sheets use Drive `changes.watch`; Microsoft Graph uses drive
+subscriptions. Notifications are delivered to the workflow's active webhook
+path. Google channel tokens and Microsoft `clientState` are verified before the
+webhook starts an execution. Workers renew subscriptions before expiry, and the
+UI is at `/trigger-subscriptions`.
+
 ## Definition pinning and builder
 
 Saving a workflow pins each connector node to the active definition version

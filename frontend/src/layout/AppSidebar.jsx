@@ -152,6 +152,14 @@ function NavIcon({ name, size = 18 }) {
           <path d="M12 8v1M12 15v1M8 12h1M15 12h1" />
         </svg>
       )
+    case 'trigger-subscriptions':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          <path d="M12 2v2" />
+        </svg>
+      )
     case 'help':
     default:
       return (
@@ -205,6 +213,7 @@ const NAV = [
       { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: BUILDER_ROLES },
       { id: 'source-control', label: 'Source Control', path: '/source-control', desc: 'Git versioning', roles: BUILDER_ROLES },
       { id: 'secret-vaults', label: 'Secret Vaults', path: '/secret-vaults', desc: 'Workspace secrets', roles: BUILDER_ROLES },
+      { id: 'trigger-subscriptions', label: 'Trigger Subscriptions', path: '/trigger-subscriptions', desc: 'Provider renewals', roles: BUILDER_ROLES },
       { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: BUILDER_ROLES },
     ],
   },

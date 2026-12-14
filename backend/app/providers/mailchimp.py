@@ -90,6 +90,12 @@ class MailchimpProviderClient:
     async def _get(self, creds: dict, path: str, what: str, params: dict | None = None, timeout: float = 30.0) -> dict:
         return await self._request(creds, "GET", path, what, params=params, timeout=timeout)
 
+    async def list_campaigns(self, creds: dict, limit: int = 25, status: str = "", timeout: float = 30.0) -> dict:
+        params: dict[str, Any] = {"count": max(1, min(int(limit or 25), 1000))}
+        if status:
+            params["status"] = status
+        return await self._get(creds, "/campaigns", "list campaigns", params=params, timeout=timeout)
+
     async def list_lists(self, creds: dict, limit: int = 25, timeout: float = 30.0) -> dict:
         return await self._get(creds, "/lists", "list_lists",
                                params={"count": max(1, min(int(limit or 25), 1000))}, timeout=timeout)

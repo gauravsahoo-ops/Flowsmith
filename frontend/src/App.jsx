@@ -14,6 +14,7 @@ const CredentialsPage = lazy(() => import('./pages/CredentialsPage'))
 const ConnectorToolsPage = lazy(() => import('./pages/ConnectorToolsPage'))
 const SourceControlPage = lazy(() => import('./pages/SourceControlPage'))
 const SecretVaultsPage = lazy(() => import('./pages/SecretVaultsPage'))
+const TriggerSubscriptionsPage = lazy(() => import('./pages/TriggerSubscriptionsPage'))
 const ExecutionsPage = lazy(() => import('./pages/ExecutionsPage'))
 const TemplatesPage = lazy(() => import('./pages/TemplatesPage'))
 const VariablesPage = lazy(() => import('./pages/VariablesPage'))
@@ -143,6 +144,7 @@ function AuthenticatedRoutes({ onLogout, user, userLoaded }) {
               <Route path="connector-tools" element={<ConnectorToolsPage />} />
               <Route path="source-control" element={<SourceControlPage />} />
               <Route path="secret-vaults" element={<SecretVaultsPage />} />
+              <Route path="trigger-subscriptions" element={<TriggerSubscriptionsPage />} />
               <Route path="executions" element={<ExecutionsPage />} />
               <Route path="executions/:id/transactions" element={<ExecutionTransactionsPage />} />
               <Route path="executions/:id/transactions/:txnId" element={<ExecutionTransactionDetailPage />} />

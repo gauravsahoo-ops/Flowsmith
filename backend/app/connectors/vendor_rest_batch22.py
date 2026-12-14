@@ -240,6 +240,24 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
                 "delete_current_user", "Delete Current User", "DELETE", "/users/me",
                 description="Delete the authenticated user; pass force=true to reassign content.",
             ),
+            "list_categories": VendorOperation(
+                "list_categories", "List Categories", "GET", "/categories",
+                description="List post categories; pass search, per_page, and page as query parameters.",
+            ),
+            "create_category": VendorOperation(
+                "create_category", "Create Category", "POST", "/categories", (),
+                retryable=False, idempotency="non_idempotent",
+                description="Create a category from a WordPress category object.",
+            ),
+            "list_tags": VendorOperation(
+                "list_tags", "List Tags", "GET", "/tags",
+                description="List post tags; pass search, per_page, and page as query parameters.",
+            ),
+            "create_tag": VendorOperation(
+                "create_tag", "Create Tag", "POST", "/tags", (),
+                retryable=False, idempotency="non_idempotent",
+                description="Create a tag from a WordPress tag object.",
+            ),
         },
     ),
     "yourls": VendorSpec(

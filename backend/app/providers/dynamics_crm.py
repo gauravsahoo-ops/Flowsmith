@@ -394,6 +394,41 @@ class DynamicsCrmProviderClient:
         resp = await self.request(creds, "GET", "/api/data/v9.2/WhoAmI")
         return resp.json()
 
+    async def describe_entity(self, creds: dict[str, Any], entity: str, timeout: float = 30.0) -> dict[str, Any]:
+        """Return attribute metadata for one Dataverse entity."""
+        logical = str(entity or "").strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", logical):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "describe_entity requires a valid logical entity name.",
+                retryable=False,
+            )
+        resp = await self.request(
+            creds,
+            "GET",
+            (
+                f"/api/data/v9.2/EntityDefinitions(LogicalName='{logical}')/Attributes"
+                "?$select=LogicalName,DisplayName,AttributeType,RequiredLevel,IsValidForCreate,IsValidForUpdate"
+            ),
+            timeout=timeout,
+        )
+        data = resp.json()
+        fields = []
+        for item in data.get("value", []) or []:
+            display = ((item.get("DisplayName") or {}).get("UserLocalizedLabel") or {}).get("Label")
+            required = ((item.get("RequiredLevel") or {}).get("Value") or "").lower() in ("applicationrequired", "recommended")
+            fields.append(
+                {
+                    "name": item.get("LogicalName"),
+                    "label": display or item.get("LogicalName"),
+                    "type": item.get("AttributeType"),
+                    "required": required,
+                    "createable": item.get("IsValidForCreate", True),
+                    "updateable": item.get("IsValidForUpdate", True),
+                }
+            )
+        return {"entity": logical, "fields": fields, "count": len(fields)}
+
     async def list_tables(self, creds: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
         """List Dataverse entity definitions (logical name, display name, entity set)."""
         resp = await self.request(
