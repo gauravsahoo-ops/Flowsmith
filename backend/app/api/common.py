@@ -50,6 +50,54 @@ def page_params(
     return page_num, size
 
 
+def _pin_connector_definition_versions(payload: dict) -> None:
+    """Pin each connector node to the active definition version.
+
+    Existing pins are verified instead of silently upgraded. Execution still
+    uses the active connector implementation, but the saved definition version
+    makes upgrades visible and blocks an operation that the pinned version did
+    not expose.
+    """
+    nodes = payload.get("nodes")
+    if not isinstance(nodes, list) or not nodes:
+        return
+    try:
+        from app.connectors import ensure_builtin_connectors, get_registry
+
+        ensure_builtin_connectors()
+        registry = get_registry()
+        by_node_type: dict[str, str] = {}
+        for info in registry.list_all():
+            for node_type in info.node_types:
+                by_node_type[node_type] = info.connector_id
+    except Exception:
+        return
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        node_type = str(node.get("type") or "")
+        connector_key = by_node_type.get(node_type, node_type)
+        active = registry.get_definition(connector_key)
+        if active is None:
+            continue
+        pinned = str(node.get("connector_version") or "").strip()
+        if pinned:
+            definition = registry.get_definition(connector_key, pinned)
+            if definition is None:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Node '{node_type}' is pinned to unavailable connector version {pinned}.",
+                )
+            operation = str((node.get("parameters") or {}).get("operation") or "").strip()
+            if operation and operation not in definition.operations:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    f"Node '{node_type}' operation '{operation}' does not exist in pinned version {pinned}.",
+                )
+        else:
+            node["connector_version"] = active.connector_version
+
+
 def validate_workflow_payload(payload: dict) -> Workflow:
     """Parse + graph-validate a workflow JSON body; 422 with a readable detail.
 
@@ -65,6 +113,7 @@ def validate_workflow_payload(payload: dict) -> Workflow:
         # Trim workflow name before validation
         if "name" in payload and isinstance(payload["name"], str):
             payload = {**payload, "name": payload["name"].strip()}
+        _pin_connector_definition_versions(payload)
         workflow = Workflow.model_validate(payload)
         validate_graph(workflow, validate_params=False)
         topological_sort(build_graph(workflow))

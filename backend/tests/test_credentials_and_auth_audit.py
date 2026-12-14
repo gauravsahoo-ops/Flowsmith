@@ -548,7 +548,7 @@ def test_credential_isolation_between_users_and_tenants(client):
         with pytest.raises(service.CredentialError) as exc_info:
             service.resolve_credentials(db, user_b["id"], {"http": cred_a_id})
         assert exc_info.value.code == "CREDENTIALS_REQUIRED"
-        assert "not found or not yours" in str(exc_info.value).lower()
+        assert "not found or not accessible" in str(exc_info.value).lower()
     finally:
         db.close()
 

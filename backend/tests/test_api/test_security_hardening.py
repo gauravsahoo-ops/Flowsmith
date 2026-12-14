@@ -161,6 +161,9 @@ def test_credentials_api_never_exposes_secret_material(client):
         "last_authenticated_at", "expires_at", "consecutive_failures",
         "last_error_code", "auth_method", "credential_mode", "can_reconnect",
         "supports_refresh", "token_expired", "reauth_required",
+        "owner_scope", "workspace_id", "last_tested_at", "last_test_ok",
+        "last_test_message", "last_used_at", "created_at", "updated_at",
+        "permission", "is_owner",
     }
     assert set(listed[0]).issubset(safe_metadata), set(listed[0]) - safe_metadata
     assert "data" not in listed[0]

@@ -67,6 +67,7 @@ class OAuthProviderSpec:
 
         import json
         from sqlalchemy import select
+        from app.credentials import access as credential_access
         from app.models.credential import Credential
         from app.security.crypto import decrypt_text
 
@@ -79,13 +80,14 @@ class OAuthProviderSpec:
             self.key,
             prefix,
         ]
-        query = select(Credential).where(Credential.type.in_(types_to_check))
         try:
-            candidates = list(
-                db.scalars(
-                    query.where(Credential.user_id == user_id).order_by(Credential.created_at.desc())
-                ).all()
-            )
+            candidates = [
+                rec
+                for rec in credential_access.list_accessible(
+                    db, user_id, include_oauth_config=True
+                )
+                if rec.type in types_to_check
+            ]
             if not candidates:
                 user = db.get(User, user_id)
                 org_id = getattr(user, "organization_id", None) if user else None

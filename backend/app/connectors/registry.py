@@ -170,6 +170,7 @@ class ConnectorRegistry:
         self._definitions: Dict[str, ConnectorDefinitionV1] = (
             {}
         )  # connector_key -> active ConnectorDefinitionV1
+        self._definition_history: Dict[tuple[str, str], ConnectorDefinitionV1] = {}
         self._versions: Dict[str, List[str]] = {}  # connector_key -> registered versions (ascending)
         self._diagnostics: Dict[str, int] = {
             "attempts": 0,
@@ -191,6 +192,7 @@ class ConnectorRegistry:
         self._by_category.clear()
         self._by_lifecycle.clear()
         self._definitions.clear()
+        self._definition_history.clear()
         self._versions.clear()
         self._diagnostics = {
             "attempts": 0,
@@ -264,6 +266,7 @@ class ConnectorRegistry:
         normalize_definition_names(definition)
         validate_definition(definition)
         cid = definition.connector_key
+        self._definition_history[(cid, definition.connector_version)] = definition
 
         active = self._definitions.get(cid)
         if active is not None:
@@ -299,13 +302,18 @@ class ConnectorRegistry:
         """Retrieve a connector definition by key.
 
         Without *version* the active (latest) definition is returned;
-        with *version* the definition is returned only if it is the
-        active version (older registered versions are not active).
+        with *version* the registered snapshot for that version is returned
+        (execution still uses the active connector implementation, but the
+        pinned definition is available for compatibility checks).
         """
         definition = self._definitions.get(connector_key)
-        if definition is None or version is None:
+        if definition is None:
+            return None
+        if version is None:
             return definition
-        return definition if definition.connector_version == version else None
+        if definition.connector_version == version:
+            return definition
+        return self._definition_history.get((connector_key, version))
 
     def list_definitions(self) -> List[ConnectorDefinitionV1]:
         """Return all active connector definitions."""

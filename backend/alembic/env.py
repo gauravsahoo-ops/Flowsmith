@@ -18,7 +18,7 @@ logger = logging.getLogger("flowsmith.alembic")
 
 # Import all models so Base.metadata knows about them
 from app.models import (  # noqa: F401
-    AuditEvent, Credential, DataTable, DataTableColumn, DataTableRow, Execution, ExecutionEvent, FileRecord, Job,
+    AuditEvent, Credential, CredentialShare, DataTable, DataTableColumn, DataTableRow, Execution, ExecutionEvent, FileRecord, Job,
     OAuthState, Organization, OrganizationMember, Workspace,
     WorkspaceMember, WorkflowVersionRecord, WorkflowShare,
     WebhookTrigger, ScheduleTrigger, WebhookDelivery,

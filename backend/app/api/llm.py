@@ -86,7 +86,9 @@ def _resolve_credential_data(
         if not user:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required to access saved credentials.")
         rec = db.get(Credential, credential_id.strip())
-        if rec is None or rec.user_id != user.id:
+        from app.credentials import access
+
+        if rec is None or not access.can_use(db, user.id, rec):
             raise HTTPException(status.HTTP_404_NOT_FOUND, f"Credential '{credential_id}' not found.")
         try:
             data = json.loads(decrypt_text(rec.data))

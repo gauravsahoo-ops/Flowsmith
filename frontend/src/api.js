@@ -448,6 +448,10 @@ export const api = {
   listCredentialProviders: () => request('GET', '/credentials/providers'),
   listPredefinedCredentials: () => request('GET', '/credentials/predefined'),
   testCredential: (id) => request('POST', `/credentials/${id}/test`),
+  listCredentialShares: (id) => request('GET', `/credentials/${encodeURIComponent(id)}/shares`),
+  credentialShareTargets: () => request('GET', '/credentials/share-targets'),
+  createCredentialShare: (id, payload) => request('POST', `/credentials/${encodeURIComponent(id)}/shares`, payload),
+  deleteCredentialShare: (id, shareId) => request('DELETE', `/credentials/${encodeURIComponent(id)}/shares/${encodeURIComponent(shareId)}`),
   reconnectCredential: (id) => request('POST', `/credentials/${id}/reconnect`),
   updateCredentialConfig: (id, payload) => request('PATCH', `/credentials/${id}/config`, payload),
   updateCredential: (id, payload) => request('PUT', `/credentials/${id}`, payload),
@@ -655,6 +659,16 @@ export const api = {
   getConnectorStats: () =>
     dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
+  connectorTrust: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/trust`),
+  connectorFieldOptions: (key, field, credentialId = '', depends = {}) => {
+    const q = new URLSearchParams({ depends: JSON.stringify(depends || {}) })
+    if (credentialId) q.set('credential_id', credentialId)
+    return request('GET', `/connectors/${encodeURIComponent(key)}/options/${encodeURIComponent(field)}?${q.toString()}`)
+  },
+  connectorObjectFields: (key, objectName, credentialId = '') => {
+    const q = credentialId ? `?credential_id=${encodeURIComponent(credentialId)}` : ''
+    return request('GET', `/connectors/${encodeURIComponent(key)}/objects/${encodeURIComponent(objectName)}/fields${q}`)
+  },
   previewOpenApi: (payload) => request('POST', '/connectors/preview-openapi', payload),
   importOpenApi: (payload) => request('POST', '/connectors/import-openapi', payload),
   listProviderWebhooks: (workflowId) =>

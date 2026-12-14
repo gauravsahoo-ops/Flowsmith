@@ -180,7 +180,7 @@ def _migrate_missing_indexes() -> None:
             logger.debug("Index creation %s skipped or error: %s", idx_name, e)
 
 
-EXPECTED_ALEMBIC_HEAD: str = "d6e7f8a9b0c1"
+EXPECTED_ALEMBIC_HEAD: str = "f0a1b2c3d4e5"
 FLOWSMITH_MIGRATION_LOCK_ID: int = 84729104
 _migration_thread_lock = threading.Lock()
 

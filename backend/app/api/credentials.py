@@ -16,7 +16,15 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
 from app.api.common import ok
-from app.audit import CREDENTIAL_CREATE, CREDENTIAL_DELETE, CREDENTIAL_RECONNECT, log_event
+from app.audit import (
+    CREDENTIAL_CREATE,
+    CREDENTIAL_DELETE,
+    CREDENTIAL_RECONNECT,
+    CREDENTIAL_SHARE,
+    CREDENTIAL_TEST,
+    CREDENTIAL_UNSHARE,
+    log_event,
+)
 from app.credentials import service
 from app.credentials.provider_registry import get_provider_registry
 from app.credentials.registry import PREDEFINED_CREDENTIALS, list_types
@@ -106,6 +114,8 @@ class CredentialCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     type: str = Field(min_length=1)
     data: dict[str, Any]
+    owner_scope: str = "user"
+    workspace_id: str | None = None
 
 
 @router.get("")
@@ -171,7 +181,22 @@ def create_credential(
         )
 
     try:
-        meta = service.create_for_user(db, user.id, body.name, body.type, body.data)
+        meta = service.create_for_user(
+            db,
+            user.id,
+            body.name,
+            body.type,
+            body.data,
+            owner_scope=body.owner_scope,
+            workspace_id=body.workspace_id,
+        )
+    except service.CredentialError as exc:
+        code = (
+            status.HTTP_403_FORBIDDEN
+            if exc.code in ("WORKSPACE_FORBIDDEN",)
+            else status.HTTP_422_UNPROCESSABLE_CONTENT
+        )
+        raise HTTPException(code, exc.message)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _validation_detail(exc))
     log_event(db, CREDENTIAL_CREATE, target_type="credential", target_id=meta["id"], user_id=user.id)
@@ -181,6 +206,8 @@ def create_credential(
 class CredentialUpdateBody(BaseModel):
     name: str | None = None
     data: dict[str, Any] | None = None
+    owner_scope: str | None = None
+    workspace_id: str | None = None
 
 
 @router.put("/{credential_id}")
@@ -193,9 +220,22 @@ def update_credential(
 ) -> dict:
     """Rotate/update credential name or secrets without changing its credential ID, preserving workflows."""
     try:
-        meta = service.update_for_user(db, user.id, credential_id, name=body.name, data=body.data)
+        meta = service.update_for_user(
+            db,
+            user.id,
+            credential_id,
+            name=body.name,
+            data=body.data,
+            owner_scope=body.owner_scope,
+            workspace_id=body.workspace_id,
+        )
     except service.CredentialError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, exc.message)
+        code = (
+            status.HTTP_403_FORBIDDEN
+            if exc.code in ("WORKSPACE_FORBIDDEN", "INVALID_OWNER_SCOPE")
+            else status.HTTP_404_NOT_FOUND
+        )
+        raise HTTPException(code, exc.message)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _validation_detail(exc))
     return ok(meta)
@@ -237,6 +277,7 @@ class OAuthConfigPayload(BaseModel):
     client_secret: str
     login_url: str | None = None
     redirect_uri: str | None = None
+    workspace_id: str | None = None
 
 
 @router.get("/oauth-config/{provider}")
@@ -266,12 +307,13 @@ def get_oauth_provider_config(
         provider,
         prefix,
     ]
-    query = select(Credential).where(
-        Credential.type.in_(types_to_check)
-    )
-    candidates = list(
-        db.scalars(query.where(Credential.user_id == user.id).order_by(Credential.created_at.desc())).all()
-    )
+    from app.credentials import access as credential_access
+
+    candidates = [
+        rec
+        for rec in credential_access.list_accessible(db, user.id, include_oauth_config=True)
+        if rec.type in types_to_check
+    ]
     if not candidates:
         # Fallback to connected-app config from the SAME organization only -
         # the save endpoint stores rows per user, so an unfiltered fallback
@@ -280,7 +322,8 @@ def get_oauth_provider_config(
         config_types = [t for t in types_to_check if t.endswith("_oauth_config")]
         if user.organization_id:
             org_q = (
-                query.where(Credential.type.in_(config_types))
+                select(Credential)
+                .where(Credential.type.in_(config_types))
                 .join(User, Credential.user_id == User.id)
                 .where(User.organization_id == user.organization_id)
             )
@@ -382,12 +425,25 @@ def save_oauth_provider_config(
     if provider.startswith("google_") or provider == "google":
         config_type = "google_oauth_config"
 
-    existing = db.scalars(
-        select(Credential).where(
-            Credential.type == config_type,
-            Credential.user_id == user.id,
+    from app.credentials import access as credential_access
+
+    workspace_id = (body.workspace_id or "").strip() or None
+    if workspace_id and not credential_access.workspace_can_manage(db, workspace_id, user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Workspace edit access is required.")
+    owner_scope = "workspace" if workspace_id else "user"
+
+    existing_query = select(Credential).where(Credential.type == config_type)
+    if owner_scope == "workspace":
+        existing_query = existing_query.where(
+            Credential.owner_scope == "workspace",
+            Credential.workspace_id == workspace_id,
         )
-    ).first()
+    else:
+        existing_query = existing_query.where(
+            Credential.user_id == user.id,
+            Credential.owner_scope == "user",
+        )
+    existing = db.scalars(existing_query.order_by(Credential.created_at.desc())).first()
 
     data_payload = {
         "client_id": cid,
@@ -407,6 +463,8 @@ def save_oauth_provider_config(
             name=f"{spec.display_name} Connected App (Database Config)",
             type=config_type,
             data=encrypt_text(json.dumps(data_payload, ensure_ascii=False)),
+            owner_scope=owner_scope,
+            workspace_id=workspace_id,
         )
         db.add(new_rec)
         db.commit()
@@ -462,7 +520,11 @@ def update_credential_config(
     from app.security.crypto import decrypt_text, encrypt_text
 
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id:
+    if rec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
+    from app.credentials import access as credential_access
+
+    if not credential_access.can_manage(db, user.id, rec):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
     try:
         data = json.loads(decrypt_text(rec.data))
@@ -603,6 +665,26 @@ async def test_credential(
 
     res = await _run_test(data)
 
+    # Persist safe health metadata (no secrets) for the credential list and
+    # future "test all"/expiry dashboards.
+    try:
+        service.record_test_result(
+            db,
+            rec.id,
+            ok=bool(res.get("ok")),
+            message=str(res.get("message") or res.get("error") or ""),
+        )
+        log_event(
+            db,
+            CREDENTIAL_TEST,
+            target_type="credential",
+            target_id=rec.id,
+            user_id=user.id,
+            detail={"ok": bool(res.get("ok"))},
+        )
+    except Exception:
+        logger.exception("credential test health persistence failed")
+
     # If probe failed and can auto-reconnect, attempt re-auth/refresh and re-probe once
     if not res.get("ok") and can_auto_reconnect(rec.type, data):
         reconn = await reconnect_credential(db, user.id, credential_id)
@@ -622,6 +704,9 @@ async def test_credential(
             res = await _run_test(data)
             if res.get("ok"):
                 res["message"] = f"{res.get('message', '')} (Auto-reconnected successfully)".strip()
+                service.record_test_result(
+                    db, rec.id, ok=True, message=str(res.get("message") or "")
+                )
 
     return ok(res)
 
@@ -773,7 +858,11 @@ async def recover_credential_endpoint(
     from app.services.credential_recovery_service import CredentialRecoveryService
 
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id:
+    if rec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
+    from app.credentials import access as credential_access
+
+    if not credential_access.can_manage(db, user.id, rec):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
 
     res = await CredentialRecoveryService.recover_credential(
@@ -799,14 +888,17 @@ def get_credential_recovery_history(
     from app.models.credential import Credential
 
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id:
+    if rec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
+    from app.credentials import access as credential_access
+
+    if not credential_access.can_use(db, user.id, rec):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
 
     events = db.scalars(
         select(CredentialAuditEvent)
         .where(
             CredentialAuditEvent.credential_id == credential_id,
-            CredentialAuditEvent.user_id == user.id,
         )
         .order_by(CredentialAuditEvent.created_at.desc())
         .limit(50)
@@ -826,3 +918,114 @@ def get_credential_recovery_history(
     ]
     return ok({"history": items})
 
+
+
+class CredentialShareCreate(BaseModel):
+    target_user_id: int | None = None
+    target_workspace_id: str | None = None
+    permission: str = "use"
+
+
+@router.get("/{credential_id}/shares")
+def list_credential_shares(
+    credential_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """List direct user/workspace shares (managers only)."""
+    try:
+        return ok(service.list_shares(db, user.id, credential_id))
+    except service.CredentialError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, exc.message)
+
+
+@router.post("/{credential_id}/shares", status_code=status.HTTP_201_CREATED)
+def create_credential_share(
+    credential_id: str,
+    body: CredentialShareCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        share = service.add_share(
+            db,
+            user.id,
+            credential_id,
+            target_user_id=body.target_user_id,
+            target_workspace_id=body.target_workspace_id,
+            permission=body.permission,
+        )
+    except service.CredentialError as exc:
+        code = (
+            status.HTTP_404_NOT_FOUND
+            if exc.code in ("CREDENTIAL_NOT_FOUND", "SHARE_TARGET_NOT_FOUND")
+            else status.HTTP_422_UNPROCESSABLE_CONTENT
+        )
+        raise HTTPException(code, exc.message)
+    log_event(
+        db,
+        CREDENTIAL_SHARE,
+        target_type="credential",
+        target_id=credential_id,
+        user_id=user.id,
+        detail={
+            "share_id": share["id"],
+            "target_user_id": share["target_user_id"],
+            "target_workspace_id": share["target_workspace_id"],
+            "permission": share["permission"],
+        },
+    )
+    return ok(share)
+
+
+@router.delete("/{credential_id}/shares/{share_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_credential_share(
+    credential_id: str,
+    share_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    try:
+        service.remove_share(db, user.id, credential_id, share_id)
+    except service.CredentialError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, exc.message)
+    log_event(
+        db,
+        CREDENTIAL_UNSHARE,
+        target_type="credential",
+        target_id=credential_id,
+        user_id=user.id,
+        detail={"share_id": share_id},
+    )
+
+
+@router.get("/share-targets")
+def credential_share_targets(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Users and workspaces this caller may share a credential with."""
+    from sqlalchemy import select
+    from app.api.access import organization_user_ids
+    from app.credentials import access as credential_access
+    from app.models import User as UserModel, Workspace
+
+    user_ids = organization_user_ids(db, user) - {user.id}
+    users = (
+        db.scalars(select(UserModel).where(UserModel.id.in_(user_ids)).order_by(UserModel.email))
+        .all()
+        if user_ids
+        else []
+    )
+    workspace_ids = credential_access.accessible_workspace_ids(db, user.id)
+    workspaces = [
+        ws
+        for ws in db.scalars(select(Workspace).where(Workspace.id.in_(workspace_ids)).order_by(Workspace.name)).all()
+        if credential_access.workspace_can_manage(db, ws.id, user.id)
+    ]
+    return ok(
+        {
+            "users": [{"id": u.id, "email": u.email} for u in users],
+            "workspaces": [{"id": w.id, "name": w.name} for w in workspaces],
+        }
+    )
