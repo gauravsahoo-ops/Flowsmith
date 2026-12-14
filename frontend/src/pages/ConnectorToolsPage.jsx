@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
@@ -141,7 +142,7 @@ export default function ConnectorToolsPage() {
         </div>
       )}
 
-      {selected && (
+      {selected && createPortal((
         <div className="modal-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null) }}>
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby="connector-tool-run-title" style={{ maxWidth: 680, width: '100%', maxHeight: '88vh', overflow: 'auto' }}>
             <div className="modal-header">
@@ -197,7 +198,7 @@ export default function ConnectorToolsPage() {
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </div>
   )
 }

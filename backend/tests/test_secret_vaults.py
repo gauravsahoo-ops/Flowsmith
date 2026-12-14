@@ -62,6 +62,9 @@ def test_workspace_vault_config_is_encrypted_and_scoped(client):
         external_secrets._read_vault = fake_vault
         try:
             assert external_secrets.resolve_refs("${secret:vault/crm#api_key}", configs) == "resolved"
+            assert external_secrets.resolve_refs(
+                {"password": "${secret:vault/crm#api_key}"}, configs
+            ) == {"password": "resolved"}
         finally:
             external_secrets._read_vault = original
     finally:

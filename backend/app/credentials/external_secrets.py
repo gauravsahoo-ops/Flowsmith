@@ -323,9 +323,9 @@ def resolve_refs(value: Any, workspace_configs: dict[str, dict[str, Any]] | None
 
         return _SECRET_REF_RE.sub(replace, value)
     if isinstance(value, list):
-        return [resolve_refs(item) for item in value]
+        return [resolve_refs(item, workspace_configs) for item in value]
     if isinstance(value, dict):
-        return {key: resolve_refs(item) for key, item in value.items()}
+        return {key: resolve_refs(item, workspace_configs) for key, item in value.items()}
     return value
 
 
