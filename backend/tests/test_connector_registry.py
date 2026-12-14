@@ -313,8 +313,10 @@ def test_upgrade_replaces_active_definition_and_instance(registry):
     active = registry.get_definition("acme")
     assert active is not None and active.connector_version == "1.1.0"
     assert registry.list_versions("acme") == ["1.0.0", "1.1.0"]
-    # Old version is no longer active; versioned lookup reflects that.
-    assert registry.get_definition("acme", "1.0.0") is None
+    # The active definition is 1.1.0, but the pinned 1.0.0 snapshot remains
+    # available for compatibility checks.
+    old = registry.get_definition("acme", "1.0.0")
+    assert old is not None and old.connector_version == "1.0.0"
     assert registry.get_definition("acme", "1.1.0").connector_version == "1.1.0"
     assert registry.get_definition("acme", "9.9.9") is None
     # Indexes follow the active definition.

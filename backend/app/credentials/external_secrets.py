@@ -48,6 +48,48 @@ def _read_file(name: str) -> str | None:
     return candidate.read_text(encoding="utf-8").strip()
 
 
+def _read_vault(path: str, field: str) -> str:
+    from urllib.parse import urlparse
+
+    import httpx
+
+    from app.config import get_settings
+
+    settings = get_settings()
+    addr = (settings.vault_addr or "").strip().rstrip("/")
+    token = (settings.vault_token or "").strip()
+    if not addr or not token:
+        raise ExternalSecretError("Vault is not configured.")
+    parsed = urlparse(addr)
+    if parsed.scheme == "http" and parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ExternalSecretError("Vault address must use HTTPS unless it is localhost.")
+    mount = (settings.vault_mount or "secret").strip("/")
+    url = f"{addr}/v1/{mount}/data/{path.lstrip('/')}"
+    headers = {"X-Vault-Token": token}
+    if settings.vault_namespace:
+        headers["X-Vault-Namespace"] = settings.vault_namespace
+    try:
+        response = httpx.get(url, headers=headers, timeout=10.0)
+    except Exception as exc:
+        raise ExternalSecretError("Could not reach Vault.") from exc
+    if response.status_code == 404:
+        raise ExternalSecretError(f"External secret 'vault/{path}' is not configured.")
+    if response.status_code >= 400:
+        raise ExternalSecretError(f"Vault returned HTTP {response.status_code}.")
+    try:
+        data = response.json()["data"]["data"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ExternalSecretError("Vault response did not contain KV v2 data.") from exc
+    current: Any = data
+    for part in field.split("."):
+        if not isinstance(current, dict) or part not in current:
+            raise ExternalSecretError(f"Vault field '{field}' was not found.")
+        current = current[part]
+    if not isinstance(current, str) or not current.strip():
+        raise ExternalSecretError(f"Vault field '{field}' is empty or not a string.")
+    return current.strip()
+
+
 def resolve_external_secret(reference: str) -> str:
     """Resolve one reference name to a non-empty secret value."""
     reference = (reference or "").strip()
@@ -58,10 +100,18 @@ def resolve_external_secret(reference: str) -> str:
     name = reference
     if "/" in reference:
         scope, name = reference.split("/", 1)
-        if scope not in ("env", "file"):
+        if scope not in ("env", "file", "vault"):
             raise ExternalSecretError(
-                f"Unsupported external secret provider '{scope}'. Use env/ or file/."
+                f"Unsupported external secret provider '{scope}'. Use env/, file/, or vault/."
             )
+
+    if scope == "vault":
+        path, _, field = name.partition("#")
+        if not path or not field:
+            raise ExternalSecretError(
+                "Vault references use vault/PATH#FIELD, for example vault/crm/hubspot#api_key."
+            )
+        return _read_vault(path, field)
 
     value: str | None = None
     if scope in (None, "env"):

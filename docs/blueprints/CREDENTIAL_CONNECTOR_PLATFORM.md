@@ -49,12 +49,14 @@ Credential fields may contain references instead of secret values:
 ${secret:ENV_NAME}          environment first, then mounted file
 ${secret:env/ENV_NAME}      environment only
 ${secret:file/FILE_NAME}    file under EXTERNAL_SECRETS_DIR only
+${secret:vault/PATH#FIELD}  HashiCorp Vault KV v2 (VAULT_ADDR/VAULT_TOKEN)
 ```
 
 References are resolved immediately before use, are never stored in plaintext,
 and are never returned by the API. Mount Kubernetes/Docker secrets into
-`EXTERNAL_SECRETS_DIR` for the file form. Missing references fail with
-`EXTERNAL_SECRET_MISSING`.
+`EXTERNAL_SECRETS_DIR` for the file form. Vault references require `VAULT_ADDR`
+and `VAULT_TOKEN` (and optionally `VAULT_NAMESPACE`/`VAULT_MOUNT`). Missing
+references fail with `EXTERNAL_SECRET_MISSING`.
 
 ## Dynamic provider options
 

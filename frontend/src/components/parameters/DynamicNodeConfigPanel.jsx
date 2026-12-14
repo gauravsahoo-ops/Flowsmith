@@ -344,11 +344,10 @@ export default function DynamicNodeConfigPanel({
       }))
       if (active) setDynamicOptions(next)
     }
-    load()
-    return () => { active = false }
+    const timer = setTimeout(load, 250)
+    return () => { active = false; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node?.type, credentialId, sourcedFields, dynamicDependencySignature])
-
   const optionsForField = useCallback((field) => {
     const dynamic = dynamicOptions[field.name]
     if (dynamic?.options?.length) return dynamic.options

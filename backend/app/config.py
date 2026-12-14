@@ -193,6 +193,11 @@ class Settings(BaseSettings):
     # ${secret:file/NAME} or ${secret:NAME}; values are resolved only at use
     # time and are never stored or returned.
     external_secrets_dir: str = ""
+    # Optional HashiCorp Vault KV v2 provider for ${secret:vault/path#field}.
+    vault_addr: str = ""
+    vault_token: str = ""
+    vault_namespace: str = ""
+    vault_mount: str = "secret"
     # Phase 3 migration flag: route AI-agent tool calls through the policy
     # gateway. Default false preserves current behavior until the gateway has
     # production evidence.

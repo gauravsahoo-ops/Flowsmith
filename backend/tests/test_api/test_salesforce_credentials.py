@@ -220,7 +220,9 @@ def test_valid_salesforce_credential_created(client):
     assert set(meta).issubset({
         "id", "name", "type", "expired", "state", "mode",
         "auth_method", "credential_mode", "can_reconnect", "supports_refresh",
-        "token_expired", "reauth_required",
+        "token_expired", "reauth_required", "owner_scope", "workspace_id",
+        "last_tested_at", "last_test_ok", "last_test_message", "last_used_at",
+        "created_at", "updated_at", "permission", "is_owner",
     })
     assert "data" not in meta
     assert meta["type"] == "salesforce"
