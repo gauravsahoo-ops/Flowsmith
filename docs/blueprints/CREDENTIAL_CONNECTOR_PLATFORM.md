@@ -161,9 +161,19 @@ Saving a workflow pins each connector node to the active definition version
 (`connector_version`). A later save verifies that the pinned version and the
 selected operation still exist. The registry retains historical definitions
 and connector instances, so a worker that has served both versions executes a
-pinned workflow on the retained instance. After a process restart only the
-active implementation is re-registered; persistent multi-version artifacts
-require keeping versioned connector packages.
+pinned workflow on the retained instance.
+
+Version artifacts are also persisted in `connector_version_artifacts`:
+
+```text
+GET /api/connectors/{connector}/versions
+```
+
+Generated/imported connector artifacts retain their source bundle and are
+re-materialized and registered after restart. Built-in artifacts retain the
+definition for audit; executing an old built-in version after restart still
+requires the versioned connector package to be present. Workflow saves and the
+Trust Center expose which pinned versions are executable.
 
 Custom connectors continue to use the signed connector-pack and OpenAPI
 importer path. There is deliberately no in-process npm/community-code loader.

@@ -35,6 +35,7 @@ export default function IntegrationsPage() {
   const [detailLoading, setDetailLoading] = useState(false)
   const [fullDetail, setFullDetail] = useState(null)
   const [trustDetail, setTrustDetail] = useState(null)
+  const [versionDetail, setVersionDetail] = useState(null)
   const [mainTab, setMainTab] = useState('marketplace')
   const [includeAliases, setIncludeAliases] = useState(false)
 
@@ -153,13 +154,16 @@ export default function IntegrationsPage() {
     setSelectedConnector(conn)
     setDetailLoading(true)
     setTrustDetail(null)
+    setVersionDetail(null)
     Promise.allSettled([
       api.getConnector(conn.connector_key),
       api.connectorTrust(conn.connector_key),
+      api.connectorVersions(conn.connector_key),
     ])
-      .then(([detailResult, trustResult]) => {
+      .then(([detailResult, trustResult, versionResult]) => {
         setFullDetail(detailResult.status === 'fulfilled' ? detailResult.value : null)
         setTrustDetail(trustResult.status === 'fulfilled' ? trustResult.value : null)
+        setVersionDetail(versionResult.status === 'fulfilled' ? versionResult.value : null)
       })
       .finally(() => setDetailLoading(false))
   }
@@ -700,6 +704,16 @@ export default function IntegrationsPage() {
                               {ct.display_name || ct.type}
                               {ct.required?.length ? ` (${ct.required.join(', ')})` : ''}
                               {ct.ui?.scopes?.length ? ` · ${ct.ui.scopes.length} scopes` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {versionDetail?.versions?.length > 0 && (
+                        <div>
+                          <strong>Version artifacts:</strong>{' '}
+                          {versionDetail.versions.map((version) => (
+                            <span key={version.version} className="badge" style={{ marginRight: 6, color: version.executable ? '#34d399' : '#f59e0b' }} title={version.has_source ? 'Source retained' : 'Definition only'}>
+                              {version.version} {version.executable ? '✓' : '⚠'}
                             </span>
                           ))}
                         </div>

@@ -892,3 +892,38 @@ async def get_connector_object_fields(
         "fields": _normalize_field_rows(connector_key, result),
         "source": "provider",
     })
+
+
+@router.get("/{connector_key}/versions")
+def get_connector_versions(
+    connector_key: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Persistent version artifacts and current executability."""
+    from app.connectors import get_registry
+    from app.models import ConnectorVersionArtifact
+
+    registry = get_registry()
+    active = registry.get_definition(connector_key)
+    if active is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    rows = db.scalars(
+        select(ConnectorVersionArtifact)
+        .where(ConnectorVersionArtifact.connector_key == connector_key)
+        .order_by(ConnectorVersionArtifact.created_at.desc())
+    ).all()
+    return ok({
+        "connector": connector_key,
+        "active": active.connector_version,
+        "versions": [
+            {
+                "version": row.version,
+                "implementation": row.implementation,
+                "has_source": bool(row.source_json),
+                "executable": registry.get_versioned(connector_key, row.version) is not None,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in rows
+        ],
+    })
