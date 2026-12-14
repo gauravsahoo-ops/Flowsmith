@@ -1534,6 +1534,15 @@ def list_types() -> list[dict[str, Any]]:
             "supportsTest": True,
         })
 
+    from app.credentials.ui_metadata import get_credential_ui
+
+    for item in out:
+        item["ui"] = get_credential_ui(
+            str(item.get("type") or ""),
+            auth_method=str(item.get("auth_method") or ""),
+            supports_oauth=bool(item.get("supportsOAuth")),
+        )
+
     return out
 
 

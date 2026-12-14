@@ -201,7 +201,8 @@ export default function CredentialSetupGuide({ credentialType }) {
   const type = credentialType.type || ''
   const name = credentialType.name || type.replace(/_/g, ' ')
   const schema = credentialType.parameters_schema
-  const docsUrl = PROVIDER_DOCS[type] || ''
+  const ui = credentialType.ui || {}
+  const docsUrl = ui.docs_url || PROVIDER_DOCS[type] || ''
   const fields = requiredFieldNames(schema)
   const isServiceAccount = fields.includes('client_email') && fields.includes('private_key')
   const steps = PROVIDER_STEPS[type] || (isServiceAccount
@@ -223,7 +224,7 @@ export default function CredentialSetupGuide({ credentialType }) {
           <strong style={{ fontSize: 13 }}>Setup guide: {name}</strong>
         </div>
         <span className="badge" style={{ fontSize: 10 }}>
-          Setup checklist
+          {ui.flow_label || 'Setup checklist'}
         </span>
       </div>
 
@@ -244,6 +245,17 @@ export default function CredentialSetupGuide({ credentialType }) {
           <ul style={{ margin: '4px 0 0 18px', padding: 0, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
             {fields.map((field) => (
               <li key={field}>{fieldLabel(schema, field)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {Array.isArray(ui.scopes) && ui.scopes.length > 0 && (
+        <div style={{ fontSize: 12, marginBottom: 8 }}>
+          <strong>Required scopes / permissions</strong>
+          <ul style={{ margin: '4px 0 0 18px', padding: 0, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+            {ui.scopes.map((scope) => (
+              <li key={scope}><code>{scope}</code></li>
             ))}
           </ul>
         </div>

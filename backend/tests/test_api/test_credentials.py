@@ -25,6 +25,20 @@ def _create(client, headers, name="My SMTP", type_="smtp", data=SMTP_DATA):
     return resp.json()["data"]
 
 
+def test_types_include_declarative_ui_metadata(client):
+    headers = _setup(client)
+    resp = client.get("/api/credentials/types", headers=headers)
+    assert resp.status_code == 200, resp.text
+    types = {item["type"]: item for item in resp.json()["data"]}
+    assert types["hubspot"]["ui"]["flow"] == "connected_app"
+    assert types["hubspot"]["ui"]["supports_connect"] is True
+    assert types["meta_ads"]["ui"]["flow"] == "oauth_token"
+    assert types["meta_ads"]["ui"]["field_widgets"]["static_token"] == "boolean"
+    assert "leads_retrieval" in types["meta_ads"]["ui"]["scopes"]
+    assert types["wordpress"]["ui"]["flow"] == "basic"
+    assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
+
+
 def test_create_and_list_returns_metadata_only(client):
     headers = _setup(client)
     meta = _create(client, headers)
