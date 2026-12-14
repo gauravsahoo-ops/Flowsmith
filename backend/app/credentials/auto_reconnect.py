@@ -184,9 +184,12 @@ async def reconnect_credential(db: Session, user_id: int, credential_id: str) ->
         return {"ok": False, "code": "NOT_FOUND", "message": "Credential not found or not accessible."}
 
     try:
-        from app.credentials.external_secrets import resolve_refs
+        from app.credentials.external_secrets import resolve_refs, workspace_secret_configs
 
-        data = resolve_refs(json.loads(decrypt_text(rec.data)))
+        data = resolve_refs(
+            json.loads(decrypt_text(rec.data)),
+            workspace_secret_configs(db, rec.workspace_id),
+        )
     except Exception:
         logger.warning("Cannot decrypt credential %s for auto-reconnect", credential_id)
         return {"ok": False, "code": "DECRYPT_FAILED", "message": "Cannot decrypt credential."}

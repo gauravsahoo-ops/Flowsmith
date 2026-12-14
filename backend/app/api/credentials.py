@@ -26,6 +26,7 @@ from app.audit import (
     log_event,
 )
 from app.credentials import service
+from app.credentials.external_secrets import workspace_secret_configs
 from app.credentials.provider_registry import get_provider_registry
 from app.credentials.registry import PREDEFINED_CREDENTIALS, list_types
 from app.db import get_db
@@ -601,7 +602,7 @@ async def test_credential(
         return ok({"ok": False, "message": "Connector unavailable — implementation pending.", "implemented": False, "provider": rec.type})
 
     try:
-        data = store.decrypt(rec)
+        data = store.decrypt(rec, workspace_secret_configs(db, rec.workspace_id))
     except Exception:
         logger.warning("Cannot decrypt credential %s for test", credential_id)
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Cannot decrypt credential.")
@@ -618,7 +619,7 @@ async def test_credential(
                 logger.exception("audit log failed for credential reconnect")
             try:
                 rec = store.get_encrypted(db, user.id, credential_id)
-                data = store.decrypt(rec)
+                data = store.decrypt(rec, workspace_secret_configs(db, rec.workspace_id))
             except Exception:
                 logger.warning("Cannot re-read refreshed credential %s", credential_id)
                 raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Cannot decrypt credential.")
@@ -709,7 +710,7 @@ async def test_credential(
                 logger.exception("audit log failed for credential reconnect")
             try:
                 rec = store.get_encrypted(db, user.id, credential_id)
-                data = store.decrypt(rec)
+                data = store.decrypt(rec, workspace_secret_configs(db, rec.workspace_id))
             except Exception:
                 logger.warning("Cannot re-read refreshed credential %s", credential_id)
                 raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Cannot decrypt credential.")

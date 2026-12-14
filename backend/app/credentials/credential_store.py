@@ -51,10 +51,10 @@ class CredentialStore:
             raise CredentialError(f"Credential '{credential_id}' not found.", code="CREDENTIAL_NOT_FOUND")
         return rec
 
-    def decrypt(self, rec: Credential) -> Dict[str, Any]:
+    def decrypt(self, rec: Credential, workspace_configs=None) -> Dict[str, Any]:
         from app.credentials.external_secrets import resolve_refs
         raw = decrypt_text(rec.data)
-        return resolve_refs(json.loads(raw))
+        return resolve_refs(json.loads(raw), workspace_configs)
 
 
 _credential_store = CredentialStore()

@@ -83,11 +83,11 @@ def test_vault_reference_requires_field(monkeypatch):
 def test_cloud_provider_dispatch(monkeypatch):
     from app.credentials import external_secrets
 
-    monkeypatch.setattr(external_secrets, "_read_aws", lambda path, field: f"aws:{path}:{field}")
-    monkeypatch.setattr(external_secrets, "_read_azure", lambda path, field: f"azure:{path}:{field}")
-    monkeypatch.setattr(external_secrets, "_read_gcp", lambda path, field: f"gcp:{path}:{field}")
-    monkeypatch.setattr(external_secrets, "_read_infisical", lambda path, field: f"infisical:{path}:{field}")
-    monkeypatch.setattr(external_secrets, "_read_1password", lambda vault, item, field: f"1p:{vault}:{item}:{field}")
+    monkeypatch.setattr(external_secrets, "_read_aws", lambda path, field, config=None: f"aws:{path}:{field}")
+    monkeypatch.setattr(external_secrets, "_read_azure", lambda path, field, config=None: f"azure:{path}:{field}")
+    monkeypatch.setattr(external_secrets, "_read_gcp", lambda path, field, config=None: f"gcp:{path}:{field}")
+    monkeypatch.setattr(external_secrets, "_read_infisical", lambda path, field, config=None: f"infisical:{path}:{field}")
+    monkeypatch.setattr(external_secrets, "_read_1password", lambda vault, item, field, config=None: f"1p:{vault}:{item}:{field}")
 
     assert external_secrets.resolve_external_secret("aws/prod/crm#api_key") == "aws:prod/crm:api_key"
     assert external_secrets.resolve_external_secret("azure/crm#api_key") == "azure:crm:api_key"
