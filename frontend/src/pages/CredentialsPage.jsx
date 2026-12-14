@@ -98,6 +98,42 @@ function renderConnectionStatusPill(c) {
   }
 }
 
+function formatRelativeTime(value) {
+  if (!value) return 'Never'
+  const then = new Date(value).getTime()
+  if (!Number.isFinite(then)) return '—'
+  const seconds = Math.max(0, Math.floor((Date.now() - then) / 1000))
+  if (seconds < 60) return 'Just now'
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+  if (seconds < 86400 * 30) return `${Math.floor(seconds / 86400)}d ago`
+  return new Date(value).toLocaleDateString()
+}
+
+function renderCredentialHealth(c) {
+  if (c.last_test_ok === true) {
+    return (
+      <span className="status-pill status-success" title={`Live test passed ${formatRelativeTime(c.last_tested_at)}`}>
+        <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
+        <span>Verified</span>
+      </span>
+    )
+  }
+  if (c.last_test_ok === false) {
+    return (
+      <span className="status-pill status-danger" title={c.last_test_message || 'Last live test failed'}>
+        <span className="dot" style={{ width: 6, height: 6, borderRadius: '50%', background: '#ef4444' }} />
+        <span>Failed</span>
+      </span>
+    )
+  }
+  return (
+    <span className="hint" title="Run Test Connection to verify this credential live">
+      Not tested
+    </span>
+  )
+}
+
 function defaultsFromSchema(schema) {
   const out = {}
   for (const [key, prop] of Object.entries(schema?.properties || {})) {
@@ -166,6 +202,15 @@ export default function CredentialsPage() {
   const [reportOpen, setReportOpen] = useState(false)
   const [testingId, setTestingId] = useState(null)
   const [testResult, setTestResult] = useState(null)
+  const [testingAll, setTestingAll] = useState(false)
+  const [shareTarget, setShareTarget] = useState(null)
+  const [shareRows, setShareRows] = useState([])
+  const [shareOptions, setShareOptions] = useState({ users: [], workspaces: [] })
+  const [shareKind, setShareKind] = useState('workspace')
+  const [shareUserId, setShareUserId] = useState('')
+  const [shareWorkspaceId, setShareWorkspaceId] = useState('')
+  const [sharePermission, setSharePermission] = useState('use')
+  const [shareBusy, setShareBusy] = useState(false)
   const [reconnectingId, setReconnectingId] = useState(null)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
@@ -722,6 +767,102 @@ export default function CredentialsPage() {
     }
   }
 
+  async function openShareModal(c) {
+    setShareTarget(c)
+    setShareRows([])
+    setShareOptions({ users: [], workspaces: [] })
+    setShareKind('workspace')
+    setShareUserId('')
+    setShareWorkspaceId('')
+    setSharePermission('use')
+    setShareBusy(true)
+    setError(null)
+    try {
+      const [shares, targets] = await Promise.all([
+        api.listCredentialShares(c.id),
+        api.credentialShareTargets(),
+      ])
+      setShareRows(Array.isArray(shares) ? shares : [])
+      setShareOptions({
+        users: Array.isArray(targets?.users) ? targets.users : [],
+        workspaces: Array.isArray(targets?.workspaces) ? targets.workspaces : [],
+      })
+      if (Array.isArray(targets?.workspaces) && targets.workspaces.length > 0) {
+        setShareWorkspaceId(targets.workspaces[0].id)
+      }
+      if (Array.isArray(targets?.users) && targets.users.length > 0) {
+        setShareUserId(String(targets.users[0].id))
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to load credential sharing.')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleAddShare(e) {
+    e.preventDefault()
+    if (!shareTarget) return
+    setShareBusy(true)
+    setError(null)
+    try {
+      await api.createCredentialShare(shareTarget.id, {
+        target_user_id: shareKind === 'user' ? Number(shareUserId) : null,
+        target_workspace_id: shareKind === 'workspace' ? shareWorkspaceId : null,
+        permission: sharePermission,
+      })
+      const shares = await api.listCredentialShares(shareTarget.id)
+      setShareRows(Array.isArray(shares) ? shares : [])
+      setNotice('Credential sharing updated.')
+    } catch (err) {
+      setError(err?.message || 'Failed to update credential sharing.')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleRemoveShare(shareId) {
+    if (!shareTarget) return
+    setShareBusy(true)
+    setError(null)
+    try {
+      await api.deleteCredentialShare(shareTarget.id, shareId)
+      const shares = await api.listCredentialShares(shareTarget.id)
+      setShareRows(Array.isArray(shares) ? shares : [])
+      setNotice('Credential access removed.')
+    } catch (err) {
+      setError(err?.message || 'Failed to remove credential access.')
+    } finally {
+      setShareBusy(false)
+    }
+  }
+
+  async function handleTestAll() {
+    const candidates = filtered.filter(c => !c.app_config)
+    if (candidates.length === 0) return
+    setTestingAll(true)
+    setError(null)
+    setTestResult(null)
+    let passed = 0
+    let failed = 0
+    for (const c of candidates) {
+      try {
+        const res = await api.testCredential(c.id)
+        if (res?.ok) passed += 1
+        else failed += 1
+      } catch {
+        failed += 1
+      }
+    }
+    try { await load() } catch { /* list refresh is best-effort */ }
+    setTestResult({
+      ok: failed === 0,
+      name: 'Credential health check',
+      message: `${passed} passed, ${failed} failed across ${candidates.length} credential${candidates.length === 1 ? '' : 's'}.`,
+    })
+    setTestingAll(false)
+  }
+
   async function handleCreate(e) {
     e.preventDefault()
     if (!form.name.trim()) {
@@ -751,12 +892,22 @@ export default function CredentialsPage() {
         title="Credentials"
         description="Manage encrypted connections used by your workflows. Secrets are stored encrypted and never shown again."
         actions={
-          <button
-            className="primary"
-            onClick={scrollToNewCredential}
-          >
-            + New Credential
-          </button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              className="ghost"
+              onClick={handleTestAll}
+              disabled={testingAll || credentials.filter(c => !c.app_config).length === 0}
+              title="Run a live test against every visible credential"
+            >
+              {testingAll ? 'Testing…' : 'Test all'}
+            </button>
+            <button
+              className="primary"
+              onClick={scrollToNewCredential}
+            >
+              + New Credential
+            </button>
+          </div>
         }
       />
       <WorkspaceTabs />
@@ -908,7 +1059,7 @@ export default function CredentialsPage() {
       ) : (
         <div className="table-wrap creds-table-wrap">
           <table className="data-table">
-            <thead><tr><th>Name</th><th>Type</th><th>Auth Method</th><th>Status</th><th style={{ textAlign: 'right', paddingRight: '20px' }}>Actions</th></tr></thead>
+            <thead><tr><th>Name</th><th>Type</th><th>Auth Method</th><th>Status</th><th>Health</th><th>Last used</th><th>Owner</th><th style={{ textAlign: 'right', paddingRight: '20px' }}>Actions</th></tr></thead>
             <tbody>
               {filtered.map(c => (
                 <tr key={c.id}>
@@ -1001,6 +1152,23 @@ export default function CredentialsPage() {
                   </td>
                   <td>
                     {renderConnectionStatusPill(c)}
+                  </td>
+                  <td>
+                    {renderCredentialHealth(c)}
+                  </td>
+                  <td>
+                    <span className="hint" title={c.last_used_at || 'Not used by an execution yet'}>
+                      {formatRelativeTime(c.last_used_at)}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="badge" style={{ fontSize: 10.5 }}>
+                      {c.owner_scope === 'workspace'
+                        ? 'Workspace'
+                        : c.is_owner === false
+                          ? 'Shared'
+                          : 'You'}
+                    </span>
                   </td>
                   <td style={{ textAlign: 'right', paddingRight: '20px', whiteSpace: 'nowrap' }}>
                     <div className="cred-actions-cell">
@@ -1123,6 +1291,30 @@ export default function CredentialsPage() {
                               </span>
                               <span>Recovery &amp; Alerts</span>
                             </button>
+
+                            {(c.permission === 'manage' || c.is_owner) && (
+                              <button
+                                type="button"
+                                className="ghost small cred-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  openShareModal(c)
+                                }}
+                                title="Share this credential with users or a workspace"
+                              >
+                                <span className="cred-menu-item-icon" style={{ color: '#a78bfa' }}>
+                                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="18" cy="5" r="3" />
+                                    <circle cx="6" cy="12" r="3" />
+                                    <circle cx="18" cy="19" r="3" />
+                                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                                  </svg>
+                                </span>
+                                <span>Share Credential</span>
+                              </button>
+                            )}
 
                             {(!['salesforce','hubspot','dynamics_crm', 'llm'].includes(c.type) || c.credential_mode === 'private_token') && !isGoogleManagedOAuth(c.type) && (
                               <button
@@ -2065,6 +2257,78 @@ export default function CredentialsPage() {
           </form>
         )}
       </section>
+
+      {shareTarget && (
+        <div className="modal-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShareTarget(null) }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="credential-share-title" style={{ maxWidth: 560, width: '100%' }}>
+            <div className="modal-header">
+              <div>
+                <h2 id="credential-share-title" style={{ margin: 0 }}>Share credential</h2>
+                <p className="hint" style={{ margin: '4px 0 0' }}>{shareTarget.name} · {shareTarget.type}</p>
+              </div>
+              <button type="button" className="ghost" onClick={() => setShareTarget(null)} aria-label="Close share dialog">✕</button>
+            </div>
+            <div className="modal-body">
+              <form onSubmit={handleAddShare} style={{ display: 'grid', gap: 10, marginBottom: 18 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input type="radio" name="share-kind" checked={shareKind === 'workspace'} onChange={() => setShareKind('workspace')} />
+                    Workspace
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input type="radio" name="share-kind" checked={shareKind === 'user'} onChange={() => setShareKind('user')} />
+                    Person
+                  </label>
+                </div>
+                {shareKind === 'workspace' ? (
+                  <label>
+                    Workspace
+                    <select className="glass-select" value={shareWorkspaceId} onChange={e => setShareWorkspaceId(e.target.value)} required>
+                      <option value="">Choose a workspace</option>
+                      {shareOptions.workspaces.map(ws => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <label>
+                    Person
+                    <select className="glass-select" value={shareUserId} onChange={e => setShareUserId(e.target.value)} required>
+                      <option value="">Choose a person</option>
+                      {shareOptions.users.map(u => <option key={u.id} value={u.id}>{u.email}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  Permission
+                  <select className="glass-select" value={sharePermission} onChange={e => setSharePermission(e.target.value)}>
+                    <option value="use">Can use (run workflows)</option>
+                    <option value="manage">Can manage (edit, share, delete)</option>
+                  </select>
+                </label>
+                <button className="primary" type="submit" disabled={shareBusy || (shareKind === 'workspace' ? !shareWorkspaceId : !shareUserId)}>
+                  {shareBusy ? 'Saving…' : 'Add access'}
+                </button>
+              </form>
+
+              <h3 style={{ fontSize: 13, margin: '0 0 8px' }}>People and workspaces with access</h3>
+              {shareRows.length === 0 ? (
+                <p className="hint">Only you can use this credential.</p>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {shareRows.map(row => (
+                    <div key={row.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8 }}>
+                      <span style={{ minWidth: 0 }}>
+                        <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.target || row.target_user_id || row.target_workspace_id}</strong>
+                        <span className="hint" style={{ fontSize: 11 }}>{row.kind} · {row.permission === 'manage' ? 'Can manage' : 'Can use'}</span>
+                      </span>
+                      <button type="button" className="ghost small" onClick={() => handleRemoveShare(row.id)} disabled={shareBusy}>Remove</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog open={Boolean(deleteTarget)} title={`Delete “${deleteTarget?.name}”?`} description={deleteTarget && ['database','postgres','mysql','redis','mongodb'].includes(deleteTarget.type) ? 'The connection string will be permanently deleted. Workflows using this connection will fail until updated.' : 'This credential will be disconnected. Workflows referencing it will fail until updated.'} confirmLabel={deleteTarget && ['database','postgres','mysql','redis','mongodb'].includes(deleteTarget.type) ? 'Delete connection string' : 'Delete'} variant="danger" onCancel={() => setDeleteTarget(null)} onConfirm={async () => { try { await remove(deleteTarget.id); setNotice(deleteTarget && ['database','postgres','mysql','redis','mongodb'].includes(deleteTarget.type) ? 'Connection string deleted.' : 'Deleted.'); } catch(e){ setError(e.message)} finally{ setDeleteTarget(null) } }} />
 

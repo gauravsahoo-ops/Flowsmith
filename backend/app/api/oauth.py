@@ -256,7 +256,9 @@ def connect_provider(
         from app.models.credential import Credential
         from app.security.crypto import decrypt_text
         target_cred = db.get(Credential, body.credential_id)
-        if target_cred and target_cred.user_id == user.id:
+        from app.credentials import access
+
+        if target_cred and access.can_use(db, user.id, target_cred):
             try:
                 c_data = json.loads(decrypt_text(target_cred.data))
                 body_cid = body_cid or (c_data.get("client_id") or "").strip()

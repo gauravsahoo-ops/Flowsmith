@@ -27,7 +27,6 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -115,21 +114,20 @@ async def _run_salesforce_op(
 
 
 async def _resolve_creds(user: User, db: Session, credential_id: str | None = None) -> dict[str, Any]:
-    """Decrypt the user's Salesforce credential (latest by default)."""
+    """Decrypt an accessible Salesforce credential (latest by default)."""
+    from app.credentials import access
+
     if credential_id:
         rec = db.get(Credential, credential_id)
-        if rec is None or rec.user_id != user.id or rec.type != "salesforce":
+        if rec is None or rec.type != "salesforce" or not access.can_use(db, user.id, rec):
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND,
                 detail={"code": "NO_CREDENTIAL",
-                        "message": "Salesforce credential not found or not yours."},
+                        "message": "Salesforce credential not found or not accessible."},
             )
     else:
-        rec = db.scalars(
-            select(Credential)
-            .where(Credential.user_id == user.id, Credential.type == "salesforce")
-            .order_by(Credential.created_at.desc())
-        ).first()
+        candidates = [r for r in access.list_accessible(db, user.id) if r.type == "salesforce"]
+        rec = candidates[0] if candidates else None
         if rec is None:
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND,
@@ -146,6 +144,21 @@ async def _resolve_creds(user: User, db: Session, credential_id: str | None = No
             detail={"code": exc.code, "message": exc.message},
         ) from exc
     return resolved["salesforce"]
+
+
+def _latest_credential_id(user: User, db: Session) -> str:
+    from app.credentials import access
+
+    candidates = [r for r in access.list_accessible(db, user.id) if r.type == "salesforce"]
+    if not candidates:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            detail={
+                "code": "NO_CREDENTIAL",
+                "message": "No Salesforce credential connected. Connect Salesforce first.",
+            },
+        )
+    return candidates[0].id
 
 
 @router.get("/resources")
@@ -171,20 +184,7 @@ async def list_objects(
     if credential_id:
         cred_id = credential_id
     else:
-        latest = db.scalars(
-            select(Credential.id)
-            .where(Credential.user_id == user.id, Credential.type == "salesforce")
-            .order_by(Credential.created_at.desc())
-        ).first()
-        if latest is None:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND,
-                detail={
-                    "code": "NO_CREDENTIAL",
-                    "message": "No Salesforce credential connected. Connect Salesforce first.",
-                },
-            )
-        cred_id = latest
+        cred_id = _latest_credential_id(user, db)
 
     key = _discovery_key(user.id, cred_id, "objects")
     if not refresh:
@@ -216,20 +216,7 @@ async def describe_object_schema(
     if credential_id:
         cred_id = credential_id
     else:
-        latest = db.scalars(
-            select(Credential.id)
-            .where(Credential.user_id == user.id, Credential.type == "salesforce")
-            .order_by(Credential.created_at.desc())
-        ).first()
-        if latest is None:
-            raise HTTPException(
-                status.HTTP_404_NOT_FOUND,
-                detail={
-                    "code": "NO_CREDENTIAL",
-                    "message": "No Salesforce credential connected. Connect Salesforce first.",
-                },
-            )
-        cred_id = latest
+        cred_id = _latest_credential_id(user, db)
 
     key = _discovery_key(user.id, cred_id, "schema", object_name)
     if not refresh:

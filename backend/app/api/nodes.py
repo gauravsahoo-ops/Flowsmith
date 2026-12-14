@@ -411,6 +411,12 @@ def _connector_catalog_entries() -> list[dict]:
                 f.model_dump()
                 for f in ParameterSchemaBuilder.extract_from_json_schema(param_schema, operations_meta)
             ]
+            from app.connectors.option_sources import source_for
+
+            for field in fields:
+                source = source_for(connector.connector_id, field["name"])
+                if source:
+                    field["options_source"] = source
 
             entries.append({
                 "type": node_type,
@@ -459,6 +465,12 @@ def _build_and_cache_full_catalog() -> list[dict]:
                     schema, operations_meta, selector=node.get("operation_selector")
                 )
             ]
+            from app.connectors.option_sources import source_for
+
+            for field in node_copy["fields"]:
+                source = source_for(node.get("type") or "", field["name"])
+                if source:
+                    field["options_source"] = source
             enriched_nodes.append(node_copy)
 
             ntype = node.get("type")

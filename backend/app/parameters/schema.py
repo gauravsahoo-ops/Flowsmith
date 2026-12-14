@@ -86,6 +86,10 @@ class ParameterField(BaseModel):
         default=None,
         description="Label/value options for a select dropdown: [{'label':..,'value':..}].",
     )
+    options_source: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Provider-backed option source metadata; the UI calls the connector options endpoint.",
+    )
     show_if: Optional[Dict[str, Any]] = Field(
         default=None,
         description=(

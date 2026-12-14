@@ -176,8 +176,12 @@ async def reconnect_credential(db: Session, user_id: int, credential_id: str) ->
     Returns a status dict: {"ok": bool, "message": str, "refreshed": bool, ...}
     """
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user_id:
-        return {"ok": False, "code": "NOT_FOUND", "message": "Credential not found or not owned by user."}
+    if rec is None:
+        return {"ok": False, "code": "NOT_FOUND", "message": "Credential not found."}
+    from app.credentials import access
+
+    if not access.can_manage(db, user_id, rec):
+        return {"ok": False, "code": "NOT_FOUND", "message": "Credential not found or not accessible."}
 
     try:
         data = json.loads(decrypt_text(rec.data))

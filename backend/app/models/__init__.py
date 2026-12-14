@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models (spec 17: models/, mirroring spec 5 schema)."""
 
 from app.models.audit import AuditEvent
-from app.models.credential import Credential
+from app.models.credential import Credential, CredentialShare
 from app.models.environment import Environment, UserAPIKey, WorkflowTemplate
 from app.models.execution import Execution
 from app.models.execution_event import ExecutionEvent
@@ -67,6 +67,7 @@ __all__ = [
     "ScimGroupMember",
     "Execution",
     "Credential",
+    "CredentialShare",
     "WebhookTrigger",
     "PollingTrigger",
     "ScheduleTrigger",

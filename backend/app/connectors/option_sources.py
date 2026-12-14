@@ -1,0 +1,248 @@
+"""Provider-backed option sources for node parameter pickers.
+
+The connector declares which fields can be populated live. Handlers call the
+connector's own operation (single source of API truth) and return a small,
+secret-free ``[{label, value}]`` list.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# connector key -> field -> frontend metadata
+OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
+    "google_sheets": {
+        "spreadsheet_id": {
+            "depends_on": [],
+            "placeholder": "Search spreadsheets",
+            "searchable": True,
+        },
+    },
+    "mailchimp": {
+        "list_id": {
+            "depends_on": [],
+            "placeholder": "Search audiences",
+            "searchable": True,
+        },
+    },
+    "dynamics_crm": {
+        "entity": {
+            "depends_on": [],
+            "placeholder": "Search tables",
+            "searchable": True,
+        },
+    },
+    "salesforce": {
+        "object_name": {
+            "depends_on": [],
+            "placeholder": "Search Salesforce objects",
+            "searchable": True,
+        },
+        "search_field": {
+            "depends_on": ["object_name"],
+            "placeholder": "Search fields",
+            "searchable": True,
+        },
+    },
+    "hubspot": {
+        "object_type": {
+            "depends_on": [],
+            "placeholder": "Search HubSpot objects",
+            "searchable": True,
+        },
+        "from_object_type": {
+            "depends_on": [],
+            "placeholder": "Search HubSpot objects",
+            "searchable": True,
+        },
+        "to_object_type": {
+            "depends_on": [],
+            "placeholder": "Search HubSpot objects",
+            "searchable": True,
+        },
+        "property_names": {
+            "depends_on": ["object_type"],
+            "placeholder": "Search properties",
+            "searchable": True,
+        },
+    },
+}
+
+
+def source_for(connector_key: str, field: str) -> dict[str, Any] | None:
+    return (OPTION_SOURCES.get(connector_key) or {}).get(field)
+
+
+def _items(payload: Any, *keys: str) -> list[dict[str, Any]]:
+    """Find the first list under any of ``keys``, tolerating nested data."""
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if not isinstance(payload, dict):
+        return []
+    for key in keys:
+        value = payload.get(key)
+        if isinstance(value, list):
+            return [item for item in value if isinstance(item, dict)]
+    for container in ("data", "output", "result"):
+        nested = payload.get(container)
+        found = _items(nested, *keys)
+        if found:
+            return found
+    return []
+
+
+def _option(label: Any, value: Any) -> dict[str, str] | None:
+    if value is None or str(value).strip() == "":
+        return None
+    return {"label": str(label or value), "value": str(value)}
+
+
+async def load_options(
+    *,
+    connector_key: str,
+    field: str,
+    connector: Any,
+    credentials: dict[str, Any],
+    depends: dict[str, Any],
+) -> list[dict[str, str]]:
+    """Return provider-backed options for one field."""
+    from app.connectors.option_sources import _items, _option  # self-import keeps patching easy
+
+    async def run(operation: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return await connector.op_execute(
+            operation, payload, {"credentials": {connector_key: credentials}}
+        )
+
+    if connector_key == "google_sheets" and field == "spreadsheet_id":
+        client = connector._http_factory() if hasattr(connector, "_http_factory") else None
+        if client is None:
+            from app.security.safe_http_client import get_safe_http_client
+
+            client = get_safe_http_client()
+        token = await connector._get_access_token(credentials)
+        async with client as http:
+            response = await http.get(
+                "https://www.googleapis.com/drive/v3/files",
+                params={
+                    "q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+                    "fields": "files(id,name)",
+                    "pageSize": 100,
+                    "orderBy": "modifiedTime desc",
+                },
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        response.raise_for_status()
+        return [
+            opt
+            for opt in (_option(item.get("name"), item.get("id")) for item in response.json().get("files", []))
+            if opt
+        ]
+
+    if connector_key == "google_sheets" and field == "range":
+        spreadsheet_id = str(depends.get("spreadsheet_id") or "").strip()
+        if not spreadsheet_id:
+            return []
+        result = await run("get_info", {"spreadsheet_id": spreadsheet_id})
+        sheets = _items(result, "sheets")
+        out = []
+        for sheet in sheets:
+            props = sheet.get("properties") or {}
+            title = props.get("title")
+            if title:
+                out.append({"label": str(title), "value": str(title)})
+        return out
+
+    if connector_key == "mailchimp":
+        result = await run("list_lists", {"limit": 100})
+        return [
+            opt
+            for opt in (_option(item.get("name"), item.get("id")) for item in _items(result, "lists"))
+            if opt
+        ]
+
+    if connector_key == "meta_ads":
+        if field == "page_id":
+            result = await run("list_pages", {})
+            return [
+                opt
+                for opt in (_option(item.get("name"), item.get("id")) for item in _items(result, "data"))
+                if opt
+            ]
+        if field in ("form_id", "leadgen_form_id"):
+            page_id = str(depends.get("page_id") or "").strip()
+            if not page_id:
+                return []
+            result = await run("list_leadgen_forms", {"page_id": page_id})
+            return [
+                opt
+                for opt in (_option(item.get("name"), item.get("id")) for item in _items(result, "data"))
+                if opt
+            ]
+
+    if connector_key == "dynamics_crm" and field == "entity":
+        result = await run("list_tables", {})
+        return [
+            opt
+            for opt in (
+                _option(
+                    (item.get("display_name") or {}).get("user_localized_label", {}).get("label")
+                    if isinstance(item.get("display_name"), dict)
+                    else item.get("display_name"),
+                    item.get("logical_name") or item.get("entity_set"),
+                )
+                for item in _items(result, "tables")
+            )
+            if opt
+        ]
+
+    if connector_key == "salesforce":
+        if field == "object_name":
+            result = await run("list", {"resource": "Search"})
+            return [
+                opt
+                for opt in (
+                    _option(item.get("label") or item.get("name"), item.get("name"))
+                    for item in _items(result, "sobjects")
+                )
+                if opt
+            ]
+        if field == "search_field":
+            object_name = str(depends.get("object_name") or "").strip()
+            if not object_name:
+                return []
+            result = await run("describe", {"object_name": object_name})
+            return [
+                opt
+                for opt in (
+                    _option(item.get("label") or item.get("name"), item.get("name"))
+                    for item in _items(result, "fields")
+                )
+                if opt
+            ]
+
+    if connector_key == "hubspot":
+        if field in ("object_type", "from_object_type", "to_object_type"):
+            result = await run("list_object_types", {})
+            return [
+                opt
+                for opt in (
+                    _option(item.get("label") or item.get("name"), item.get("key") or item.get("name"))
+                    for item in _items(result, "objects")
+                )
+                if opt
+            ]
+        if field == "property_names":
+            object_type = str(depends.get("object_type") or "").strip()
+            if not object_type:
+                return []
+            result = await run("get_properties", {"object_type": object_type})
+            return [
+                opt
+                for opt in (
+                    _option(item.get("label") or item.get("name"), item.get("name"))
+                    for item in _items(result, "properties")
+                )
+                if opt
+            ]
+
+    return []
