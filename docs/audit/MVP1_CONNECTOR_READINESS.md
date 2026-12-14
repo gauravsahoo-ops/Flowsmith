@@ -122,6 +122,24 @@ Defer:
 
 10. LinkedIn Ads - implemented read-only (`linkedin_ads`, 11 ops) but partner-gated; live validation requires Marketing Developer Platform + Lead Sync approval.
 
+## Current live probe (2026-12-14)
+
+Local credential vault contains only `http`, `salesforce`, and `salesforce_oauth_config`.
+
+```text
+Live success        0
+Live failed         1
+Live unavailable    9
+```
+
+- **Salesforce** — live query failed: `HTTP 400 expired access/refresh token`. Reconnect required.
+- **HubSpot** — no local credential; prior live evidence from 2026-11-19 remains valid to 2027-02-17.
+- **Google Sheets, WordPress, Mailchimp, Meta Ads, Google Ads, Dynamics 365, LinkedIn Ads, GA4** — no credential in the local vault.
+- Evidence: `docs/integration-platform/MVP1_LIVE_EVIDENCE.json`.
+- Probe: `backend/scripts/mvp1_live_check.py`.
+
+Live testing cannot proceed until credentials are provided or reconnected.
+
 ## Critical path
 
 - All ten connectors now have dedicated code; the remaining gap is live validation, not implementation.
