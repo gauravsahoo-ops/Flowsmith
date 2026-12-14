@@ -26,6 +26,7 @@ BATCH34_CATALOG_KEYS = frozenset({
     "facebook_graph_api",
     "halo_p_s_a",
     "high_level",
+    "linkedin_ads",
     "meta_ads",
     "pay_pal",
     "venafi_tls_protect_datacenter",
@@ -152,6 +153,101 @@ VENDOR_SPECS: dict[str, OAuth2Batch2Spec] = {
                     "Get one lead by id, including field_data, form_id, "
                     "ad_id, adset_id, campaign_id, and created_time."
                 ),
+            ),
+        },
+    ),
+    "linkedin_ads": OAuth2Batch2Spec(
+        key="linkedin_ads",
+        display_name="LinkedIn Ads",
+        description=(
+            "Read-only LinkedIn Advertising and Lead Sync API operations: "
+            "ad accounts, campaigns, campaign groups, analytics, lead forms, "
+            "and lead form responses. Requires Marketing Developer Platform "
+            "access; lead responses need the separate Lead Sync program."
+        ),
+        category="marketing",
+        base_url="https://api.linkedin.com/rest",
+        token_url="https://www.linkedin.com/oauth/v2/accessToken",
+        grant_type="refresh_token",
+        credential_fields=(
+            "access_token",
+            "client_id",
+            "client_secret",
+            "refresh_token",
+            "expires_at",
+        ),
+        secret_fields=("access_token", "client_secret", "refresh_token"),
+        required_credential_fields=("access_token",),
+        extra_headers=(
+            ("LinkedIn-Version", "202601"),
+            ("X-Restli-Protocol-Version", "2.0.0"),
+        ),
+        operations={
+            "list_ad_accounts": OAuth2Operation(
+                "list_ad_accounts", "List Ad Accounts", "GET", "/adAccounts",
+                static_query=(("q", "search"),),
+                description="Search ad accounts; pass search, pageSize, or start as params.",
+            ),
+            "get_ad_account": OAuth2Operation(
+                "get_ad_account", "Get Ad Account", "GET",
+                "/adAccounts/{ad_account_id}", ("ad_account_id",),
+            ),
+            "list_campaigns": OAuth2Operation(
+                "list_campaigns", "List Campaigns", "GET",
+                "/adAccounts/{ad_account_id}/adCampaigns", ("ad_account_id",),
+                static_query=(("q", "search"),),
+                description="Search campaigns for an ad account; pass search/pageSize/start.",
+            ),
+            "get_campaign": OAuth2Operation(
+                "get_campaign", "Get Campaign", "GET",
+                "/adAccounts/{ad_account_id}/adCampaigns/{campaign_id}",
+                ("ad_account_id", "campaign_id"),
+            ),
+            "list_campaign_groups": OAuth2Operation(
+                "list_campaign_groups", "List Campaign Groups", "GET",
+                "/adAccounts/{ad_account_id}/adCampaignGroups",
+                ("ad_account_id",),
+                static_query=(("q", "search"),),
+                description="Search campaign groups; pass search/pageSize/start.",
+            ),
+            "get_campaign_group": OAuth2Operation(
+                "get_campaign_group", "Get Campaign Group", "GET",
+                "/adAccounts/{ad_account_id}/adCampaignGroups/{campaign_group_id}",
+                ("ad_account_id", "campaign_group_id"),
+            ),
+            "get_ad_analytics": OAuth2Operation(
+                "get_ad_analytics", "Get Ad Analytics", "GET", "/adAnalytics",
+                static_query=(("q", "analytics"),),
+                description=(
+                    "Read campaign analytics; pass dateRange, accounts, fields, "
+                    "timeGranularity, and optional pivots as params."
+                ),
+            ),
+            "list_lead_forms": OAuth2Operation(
+                "list_lead_forms", "List Lead Forms", "GET", "/leadForms",
+                static_query=(("q", "owner"),),
+                description=(
+                    "Find lead forms by owner; pass owner (sponsoredAccount or "
+                    "organization URN), count, and start as params."
+                ),
+            ),
+            "get_lead_form": OAuth2Operation(
+                "get_lead_form", "Get Lead Form", "GET",
+                "/leadForms/{lead_form_id}", ("lead_form_id",),
+            ),
+            "list_lead_form_responses": OAuth2Operation(
+                "list_lead_form_responses", "List Lead Responses", "GET",
+                "/leadFormResponses",
+                static_query=(("q", "owner"),),
+                description=(
+                    "Find lead responses by owner; pass owner, leadType, "
+                    "versionedLeadGenFormUrn, submittedAtTimeRange, and "
+                    "limitedToTestLeads as params."
+                ),
+            ),
+            "get_lead_form_response": OAuth2Operation(
+                "get_lead_form_response", "Get Lead Response", "GET",
+                "/leadFormResponses/{lead_response_id}", ("lead_response_id",),
             ),
         },
     ),
