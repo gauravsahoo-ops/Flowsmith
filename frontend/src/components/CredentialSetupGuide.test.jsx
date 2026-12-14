@@ -95,6 +95,71 @@ describe('CredentialSetupGuide', () => {
     expect(html).toContain('https://cloud.google.com/translate/docs/setup')
   })
 
+  it('renders Meta Lead Ads Page-token guidance', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'meta_ads',
+          name: 'Meta Lead Ads Credentials',
+          auth_method: 'OAuth 2.0',
+          parameters_schema: {
+            type: 'object',
+            properties: {
+              access_token: { type: 'string', title: 'Access Token' },
+            },
+          },
+        },
+      })
+    )
+    expect(html).toContain('Page access token')
+    expect(html).toContain('static_token=true')
+    expect(html).toContain('Lead Ads Testing Tool')
+    expect(html).toContain('https://developers.facebook.com/docs/marketing-api/guides/lead-ads/')
+  })
+
+  it('renders WordPress application-password guidance', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'wordpress',
+          name: 'WordPress Credentials',
+          auth_method: 'API Key',
+          parameters_schema: {
+            type: 'object',
+            properties: {
+              username: { type: 'string', title: 'Username' },
+              password: { type: 'string', title: 'Password' },
+            },
+          },
+        },
+      })
+    )
+    expect(html).toContain('Application Password')
+    expect(html).toContain('self-hosted')
+    expect(html).toContain('https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/')
+  })
+
+  it('renders LinkedIn Ads partner-approval guidance', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'linkedin_ads',
+          name: 'LinkedIn Ads Credentials',
+          auth_method: 'OAuth 2.0',
+          parameters_schema: {
+            type: 'object',
+            properties: {
+              access_token: { type: 'string', title: 'Access Token' },
+            },
+          },
+        },
+      })
+    )
+    expect(html).toContain('Marketing Developer Platform')
+    expect(html).toContain('r_marketing_leadgen_automation')
+    expect(html).toContain('https://learn.microsoft.com/en-us/linkedin/marketing/')
+  })
+
   it('renders nothing without a selected credential type', () => {
     expect(renderToStaticMarkup(React.createElement(CredentialSetupGuide, { credentialType: null }))).toBe('')
   })
