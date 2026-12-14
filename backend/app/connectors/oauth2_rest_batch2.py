@@ -500,6 +500,18 @@ class OAuth2RESTBatch2Connector(OAuth2RESTConnector):
         params = payload.get("params") if isinstance(payload, dict) else None
         values = {**creds, **(params if isinstance(params, dict) else {})}
         self._validate_tenant_host(values)
+        # Path parameters may be supplied as first-class fields by the UI (for
+        # example Meta page_id/form_id). Promote them into the params object the
+        # base connector expects, without overwriting an explicit params value.
+        if isinstance(payload, dict):
+            op = self.spec.operations.get((operation or "").lower())
+            if op is not None and op.requires:
+                merged = dict(payload.get("params") or {})
+                for name in op.requires:
+                    if name in payload and name not in merged:
+                        merged[name] = payload[name]
+                if merged:
+                    payload = {**payload, "params": merged}
         return await super().op_execute(operation, payload, context)
 
 
@@ -520,6 +532,14 @@ def build_batch2_definition(
             input_schema={
                 "type": "object",
                 "properties": {
+                    **{
+                        name: {
+                            "type": "string",
+                            "title": name.replace("_", " ").title(),
+                            "description": f"Provider path parameter '{name}'.",
+                        }
+                        for name in op.requires
+                    },
                     "params": {"type": "object"},
                     "body": {"type": "object"},
                 },

@@ -25,6 +25,23 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "searchable": True,
         },
     },
+    "meta_ads": {
+        "page_id": {
+            "depends_on": [],
+            "placeholder": "Search Meta Pages",
+            "searchable": True,
+        },
+        "form_id": {
+            "depends_on": ["page_id"],
+            "placeholder": "Search lead forms",
+            "searchable": True,
+        },
+        "leadgen_form_id": {
+            "depends_on": ["page_id"],
+            "placeholder": "Search lead forms",
+            "searchable": True,
+        },
+    },
     "dynamics_crm": {
         "entity": {
             "depends_on": [],

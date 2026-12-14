@@ -22,6 +22,10 @@ def test_node_catalog_marks_provider_backed_fields(client):
     assert mailchimp is not None
     list_field = next(f for f in mailchimp["fields"] if f["name"] == "list_id")
     assert list_field["options_source"]["placeholder"] == "Search audiences"
+    meta = next((n for n in nodes if n.get("type") == "meta_ads"), None)
+    assert meta is not None
+    page_field = next(f for f in meta["fields"] if f["name"] == "page_id")
+    assert page_field["options_source"]["searchable"] is True
 
 
 def test_connector_trust_is_factual_and_available(client):
