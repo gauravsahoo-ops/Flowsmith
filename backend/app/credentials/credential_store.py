@@ -52,8 +52,9 @@ class CredentialStore:
         return rec
 
     def decrypt(self, rec: Credential) -> Dict[str, Any]:
+        from app.credentials.external_secrets import resolve_refs
         raw = decrypt_text(rec.data)
-        return json.loads(raw)
+        return resolve_refs(json.loads(raw))
 
 
 _credential_store = CredentialStore()

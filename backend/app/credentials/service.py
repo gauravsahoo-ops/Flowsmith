@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.credentials import access
+from app.credentials.external_secrets import ExternalSecretError
 from app.credentials.registry import validate_data
 from app.models.credential import Credential
 from app.security.crypto import CredentialDecryptionError, decrypt_text, encrypt_text
@@ -412,6 +413,11 @@ def add_share(
             raise CredentialError("The owner already has full access.", code="INVALID_SHARE_TARGET")
     if target_workspace_id and db.get(Workspace, target_workspace_id) is None:
         raise CredentialError("Workspace not found.", code="SHARE_TARGET_NOT_FOUND")
+    if target_workspace_id and not access.workspace_can_use(db, target_workspace_id, actor_id):
+        raise CredentialError(
+            "You can only share with a workspace you belong to.",
+            code="SHARE_TARGET_NOT_FOUND",
+        )
 
     existing = db.scalars(
         select(CredentialShare).where(
@@ -517,9 +523,14 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
         db.flush()
         try:
             decrypted = json.loads(decrypt_text(rec.data))
+            from app.credentials.external_secrets import resolve_refs
+
+            decrypted = resolve_refs(decrypted)
             if isinstance(decrypted, dict):
                 decrypted["_credential_id"] = cred_id
             resolved[cred_type] = decrypted
+        except ExternalSecretError as exc:
+            raise CredentialError(str(exc), code="EXTERNAL_SECRET_MISSING") from exc
         except (CredentialDecryptionError, json.JSONDecodeError) as exc:
             logger.error("credential %s for user %s could not be decrypted", cred_id, user_id)
             raise CredentialError(

@@ -670,9 +670,9 @@ def get_connector_trust(
                 "operations": cert.get("operations") or {},
             },
             "live_evidence": {
-                "status": evidence.get("status"),
-                "checked_at": evidence.get("checked_at") or evidence.get("timestamp"),
-                "message": evidence.get("message") or evidence.get("error"),
+                "status": evidence.get("status") or evidence.get("result"),
+                "checked_at": evidence.get("checked_at") or evidence.get("validated_at") or evidence.get("timestamp"),
+                "message": evidence.get("message") or evidence.get("reason") or evidence.get("error"),
                 "environment": evidence.get("environment"),
             }
             if evidence

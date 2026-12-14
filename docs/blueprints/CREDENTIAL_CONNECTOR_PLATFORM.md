@@ -1,0 +1,120 @@
+# Credential & Connector Platform
+
+This document describes the credential and connector capabilities added to
+Flowsmith. It is an independent implementation; no n8n source code, node
+definitions, credential definitions, copy, or visual assets are used.
+
+## Credential health
+
+`credentials` now records safe health metadata:
+
+- `last_tested_at`, `last_test_ok`, `last_test_message`
+- `last_used_at` (stamped when a workflow resolves the credential)
+- `owner_scope` (`user` or `workspace`)
+- `workspace_id`
+
+`POST /api/credentials/{id}/test` persists the result and emits a
+`credential.test` audit event. The Credentials page shows Health, Last used,
+and Owner columns plus a **Test all** action.
+
+Secrets are never returned. The only stored test detail is a short, secret-safe
+message.
+
+## Team sharing
+
+A credential is private by default. It can be:
+
+- **Workspace-owned**: every member can use it; workspace editors/admins and
+  the creator can manage it.
+- **Shared directly** with a user or workspace at `use` or `manage` level.
+
+APIs:
+
+```text
+GET    /api/credentials/share-targets
+GET    /api/credentials/{id}/shares
+POST   /api/credentials/{id}/shares
+DELETE /api/credentials/{id}/shares/{share_id}
+```
+
+The resolver, test, reconnect, discovery, OAuth, LLM, and workflow-validation
+paths all use the same `app.credentials.access` rules. Cross-tenant direct
+sharing is rejected.
+
+## External secret references
+
+Credential fields may contain references instead of secret values:
+
+```text
+${secret:ENV_NAME}          environment first, then mounted file
+${secret:env/ENV_NAME}      environment only
+${secret:file/FILE_NAME}    file under EXTERNAL_SECRETS_DIR only
+```
+
+References are resolved immediately before use, are never stored in plaintext,
+and are never returned by the API. Mount Kubernetes/Docker secrets into
+`EXTERNAL_SECRETS_DIR` for the file form. Missing references fail with
+`EXTERNAL_SECRET_MISSING`.
+
+## Dynamic provider options
+
+Node parameter schemas can declare provider-backed option sources. The
+catalog annotates known fields, and the configuration panel loads values using
+the caller's credential:
+
+```text
+GET /api/connectors/{connector}/options/{field}?credential_id=...&depends={}
+```
+
+Implemented sources include Google Sheets spreadsheets/ranges, Mailchimp
+audiences, Dynamics tables, Salesforce objects/fields, and HubSpot
+objects/properties. Values are returned as label/value pairs without secrets.
+
+## Revenue field mapper
+
+```text
+GET /api/connectors/{connector}/objects/{object}/fields
+```
+
+Returns normalized name, label, type, required/createable flags, and picklist
+options. HubSpot and Salesforce use live provider metadata; Dynamics currently
+returns a clearly labelled standard fallback until entity metadata is exposed.
+
+The node panel's **Map fields** action builds the operation payload
+(`properties` for HubSpot, `record` for Salesforce, `data` for Dynamics) from
+provider fields and upstream `{{ }}` mappings.
+
+## Trust center
+
+```text
+GET /api/connectors                         (certification summary per card)
+GET /api/connectors/{connector}/trust       (trust card)
+```
+
+The trust card reports lifecycle, versions, operation/trigger counts,
+credential requirements, probe support, certification tier, stale/expired
+evidence, and the last live evidence. It never upgrades a connector:
+`0 production-certified` remains explicit until real live evidence exists.
+
+## Connector operations as AI tools
+
+```text
+GET  /api/connector-tools
+POST /api/connector-tools/execute
+```
+
+Every catalog operation is exposed with its declared JSON Schema. Read
+operations may run directly. Write operations return `CONFIRM_WRITE_REQUIRED`
+unless `confirm_write=true`; this lets an approval gateway pause the call.
+The AI runtime also exposes `platform_execute_connector_operation` under the
+same rule.
+
+## Definition pinning and builder
+
+Saving a workflow pins each connector node to the active definition version
+(`connector_version`). A later save verifies that the pinned version and the
+selected operation still exist, so an upgrade cannot silently remove an
+operation. The registry retains definition history for introspection.
+
+Custom connectors continue to use the signed connector-pack and OpenAPI
+importer path. There is deliberately no in-process npm/community-code loader.

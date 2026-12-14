@@ -15,6 +15,8 @@ test('credential UI is consistent, guided, and validates required fields', async
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token)
   await page.goto('/credentials')
   await expect(page.locator('#new-credential-section')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Test all' })).toBeVisible()
+  await expect(page.getByLabel('Owner')).toBeVisible()
 
   // Meta Lead Ads: token flow, setup guide, checkbox + epoch widget, required validation.
   await selectCredentialType(page, 'Meta Lead Ads', 'Meta Lead Ads')
@@ -34,6 +36,13 @@ test('credential UI is consistent, guided, and validates required fields', async
   await metaSection.locator('button[type="submit"]').click()
   await expect(page.locator('.banner-inline.ok')).toContainText('Credential created')
   await expect(page.locator('table')).toContainText('Meta Lead Ads Connection')
+  await expect(page.locator('th', { hasText: 'Health' })).toBeVisible()
+  await expect(page.locator('th', { hasText: 'Last used' })).toBeVisible()
+  await expect(page.locator('th', { hasText: 'Owner' })).toBeVisible()
+  await page.locator('tr', { hasText: 'Meta Lead Ads Connection' }).locator('button[aria-label="Credential actions"]').click()
+  await page.getByRole('menuitem', { name: /Share Credential/i }).click()
+  await expect(page.getByRole('heading', { name: 'Share credential' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close share dialog' }).click()
   await page.screenshot({ path: test.info().outputPath('credentials-meta.png'), fullPage: true })
 
   // WordPress: application password guide, no Connected App modal.

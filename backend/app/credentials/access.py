@@ -136,7 +136,7 @@ def require_manage(db: Session, user_id: int, rec: Credential) -> None:
         raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
 
 
-def list_accessible(db: Session, user_id: int) -> list[Credential]:
+def list_accessible(db: Session, user_id: int, *, include_oauth_config: bool = False) -> list[Credential]:
     """All credentials the user can use, newest first.
 
     Query is intentionally broad (owned, workspace, shared) and then filtered
@@ -169,6 +169,7 @@ def list_accessible(db: Session, user_id: int) -> list[Credential]:
     visible = [
         rec
         for rec in rows
-        if not rec.type.endswith("_oauth_config") and can_use(db, user_id, rec)
+        if (include_oauth_config or not rec.type.endswith("_oauth_config"))
+        and can_use(db, user_id, rec)
     ]
     return sorted(visible, key=lambda r: r.created_at, reverse=True)

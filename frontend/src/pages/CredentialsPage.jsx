@@ -188,7 +188,8 @@ export default function CredentialsPage() {
 
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
-  const [form, setForm] = useState({ name: '', type: '', data: {} })
+  const [form, setForm] = useState({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '' })
+  const [workspaces, setWorkspaces] = useState([])
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -271,6 +272,17 @@ export default function CredentialsPage() {
     setHsModalTab(tab)
     setHsModalOpen(true)
   }
+
+  useEffect(() => {
+    let alive = true
+    api
+      .listWorkspaces()
+      .then((rows) => {
+        if (alive) setWorkspaces(Array.isArray(rows) ? rows : [])
+      })
+      .catch(() => { if (alive) setWorkspaces([]) })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     const requestedType = searchParams.get('type')
@@ -876,8 +888,14 @@ export default function CredentialsPage() {
     setBusy(true)
     setError(null)
     try {
-      await create({ name: form.name.trim(), type: form.type, data: form.data })
-      setForm({ name: '', type: '', data: {} })
+      await create({
+        name: form.name.trim(),
+        type: form.type,
+        data: form.data,
+        owner_scope: form.owner_scope || 'user',
+        workspace_id: form.owner_scope === 'workspace' ? form.workspace_id : null,
+      })
+      setForm({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '' })
       setNotice('Credential created.')
     } catch (err) {
       setError((err && err.message) || 'Failed to save credential.')
@@ -2202,6 +2220,31 @@ export default function CredentialsPage() {
                 </span>
               )}
             </label>
+            <label>
+              Owner
+              <select
+                className="glass-select"
+                value={form.owner_scope}
+                onChange={e => setForm({ ...form, owner_scope: e.target.value, workspace_id: e.target.value === 'user' ? '' : form.workspace_id })}
+              >
+                <option value="user">Personal (only you)</option>
+                <option value="workspace">Shared workspace credential</option>
+              </select>
+            </label>
+            {form.owner_scope === 'workspace' && (
+              <label>
+                Workspace
+                <select
+                  className="glass-select"
+                  value={form.workspace_id}
+                  onChange={e => setForm({ ...form, workspace_id: e.target.value })}
+                  required
+                >
+                  <option value="">Choose a workspace</option>
+                  {workspaces.map(ws => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
+                </select>
+              </label>
+            )}
             <CredentialSetupGuide credentialType={selectedTypeMeta} />
             {schema && Object.entries(schema.properties || {}).map(([key, prop]) => {
               const isConnStr = ['dsn','uri','connection_string','connectionString'].includes(key) || (prop.description && prop.description.toLowerCase().includes('connection string'))
@@ -2245,10 +2288,13 @@ export default function CredentialsPage() {
               </label>
               )
             })}
+            <p className="hint" style={{ fontSize: 11, margin: '4px 0 0' }}>
+              Tip: paste <code>{'${secret:ENV_NAME}'}</code> or <code>{'${secret:file/name}'}</code> instead of a secret to keep it in your deployment vault or mounted secret file.
+            </p>
             <button
               className="primary"
               type="submit"
-              disabled={busy || !form.type}
+              disabled={busy || !form.type || (form.owner_scope === 'workspace' && !form.workspace_id)}
               title={!form.name.trim() ? 'Please enter a name for this credential' : ''}
               style={{ marginTop: 8 }}
             >

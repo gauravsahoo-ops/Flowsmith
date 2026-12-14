@@ -822,6 +822,57 @@ def _platform_list_connectors_handler(ctx: NodeContext, args: dict[str, Any]) ->
     }
 
 
+async def _platform_execute_connector_operation_handler(ctx: NodeContext, args: dict[str, Any]) -> Any:
+    """Execute a connector operation under the same credential access rules."""
+    from app.connectors import get_registry
+    from app.credentials import access
+    from app.credentials.service import resolve_credentials
+    from app.db import SessionLocal
+    from app.models import Credential
+
+    connector_key = str(args.get("connector_key") or "").strip()
+    operation = str(args.get("operation") or "").strip()
+    params = args.get("params") if isinstance(args.get("params"), dict) else {}
+    if not connector_key or not operation:
+        return {"error": "connector_key and operation are required."}
+    definition = get_registry().get_definition(connector_key)
+    if definition is None or operation not in (definition.operations or {}):
+        return {"error": f"Connector operation '{connector_key}.{operation}' not found."}
+    read_prefixes = ("list", "get", "search", "query", "describe", "whoami", "read", "download", "preview")
+    risk = "read" if operation.lower().startswith(read_prefixes) else "write"
+    if risk == "write" and not bool(args.get("confirm_write")):
+        return {
+            "status": "pending_approval",
+            "message": "This connector operation mutates remote data. Ask a human to approve it, then repeat with confirm_write=true.",
+            "connector_key": connector_key,
+            "operation": operation,
+        }
+    if not ctx.user_id:
+        return {"error": "No execution user is available for credential resolution."}
+    credential_id = str(args.get("credential_id") or "").strip()
+    with SessionLocal() as db:
+        rec = db.get(Credential, credential_id) if credential_id else None
+        if rec is None:
+            candidates = [
+                row for row in access.list_accessible(db, ctx.user_id)
+                if row.type in (definition.credential_types or {})
+            ]
+            rec = candidates[0] if candidates else None
+        if rec is None or not access.can_use(db, ctx.user_id, rec):
+            return {"error": "No accessible credential for this connector."}
+        resolved = resolve_credentials(db, ctx.user_id, {rec.type: rec.id})[rec.type]
+        connector = get_registry().get(connector_key)
+        if connector is None:
+            return {"error": "Connector runtime not found."}
+        try:
+            result = await connector.op_execute(
+                operation, params, {"credentials": {rec.type: resolved}}
+            )
+        except Exception as exc:
+            return {"error": f"Connector operation failed: {exc}"}
+    return {"result": result, "risk": risk, "operation": operation}
+
+
 def _platform_system_health_handler(ctx: NodeContext, args: dict[str, Any]) -> Any:
     import os
     status = {
@@ -1035,6 +1086,20 @@ TOOLS: dict[str, ToolSpec] = {
         [],
         _platform_system_health_handler,
         category="platform",
+    ),
+    "platform_execute_connector_operation": _tool(
+        "platform_execute_connector_operation",
+        "Run a connector operation as a tool. Read operations run directly; write operations require confirm_write=true.",
+        {
+            "connector_key": {"type": "string", "description": "Connector key, for example hubspot or google_sheets."},
+            "operation": {"type": "string", "description": "Operation key from the connector catalog."},
+            "params": {"type": "object", "description": "Operation input parameters."},
+            "credential_id": {"type": "string", "description": "Optional credential ID; defaults to the caller's accessible credential."},
+            "confirm_write": {"type": "boolean", "description": "Set true only after a human approved a mutating operation."},
+        },
+        ["connector_key", "operation"],
+        _platform_execute_connector_operation_handler,
+        category="connector",
     ),
 }
 

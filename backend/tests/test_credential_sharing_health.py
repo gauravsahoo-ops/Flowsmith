@@ -75,6 +75,59 @@ def test_credential_share_can_grant_management(client):
         db.close()
 
 
+def test_workspace_credential_is_usable_by_members_and_manageable_by_editors(client):
+    import uuid
+
+    from app.models import Workspace, WorkspaceMember
+
+    owner = _register(client, "ws-owner@example.com")
+    viewer = _register(client, "ws-viewer@example.com")
+    move_user_to_org(viewer["user"]["id"], owner["user"]["organization_id"])
+    db = get_session()
+    try:
+        workspace = Workspace(
+            id=f"ws_{uuid.uuid4().hex[:8]}",
+            name="Revenue Ops",
+            organization_id=owner["user"]["organization_id"],
+            creator_id=owner["user"]["id"],
+            is_private=True,
+        )
+        db.add(workspace)
+        db.flush()
+        db.add(WorkspaceMember(
+            workspace_id=workspace.id,
+            user_id=owner["user"]["id"],
+            role="admin",
+            permission="admin",
+        ))
+        db.add(WorkspaceMember(
+            workspace_id=workspace.id,
+            user_id=viewer["user"]["id"],
+            role="member",
+            permission="view",
+        ))
+        db.commit()
+        cred = create_for_user(
+            db,
+            owner["user"]["id"],
+            "Workspace SMTP",
+            "smtp",
+            {"host": "smtp.example.com", "port": 587, "username": "u", "password": "p"},
+            owner_scope="workspace",
+            workspace_id=workspace.id,
+        )
+        from app.models import Credential
+
+        rec = db.get(Credential, cred["id"])
+        assert access.can_use(db, viewer["user"]["id"], rec) is True
+        assert access.can_manage(db, viewer["user"]["id"], rec) is False
+        assert access.can_manage(db, owner["user"]["id"], rec) is True
+        resolved = resolve_credentials(db, viewer["user"]["id"], {"smtp": cred["id"]})
+        assert resolved["smtp"]["host"] == "smtp.example.com"
+    finally:
+        db.close()
+
+
 def test_health_metadata_persists_without_secrets(client):
     from app.credentials.service import record_test_result
 

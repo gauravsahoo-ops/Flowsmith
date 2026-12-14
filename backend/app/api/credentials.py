@@ -277,6 +277,7 @@ class OAuthConfigPayload(BaseModel):
     client_secret: str
     login_url: str | None = None
     redirect_uri: str | None = None
+    workspace_id: str | None = None
 
 
 @router.get("/oauth-config/{provider}")
@@ -306,12 +307,13 @@ def get_oauth_provider_config(
         provider,
         prefix,
     ]
-    query = select(Credential).where(
-        Credential.type.in_(types_to_check)
-    )
-    candidates = list(
-        db.scalars(query.where(Credential.user_id == user.id).order_by(Credential.created_at.desc())).all()
-    )
+    from app.credentials import access as credential_access
+
+    candidates = [
+        rec
+        for rec in credential_access.list_accessible(db, user.id, include_oauth_config=True)
+        if rec.type in types_to_check
+    ]
     if not candidates:
         # Fallback to connected-app config from the SAME organization only -
         # the save endpoint stores rows per user, so an unfiltered fallback
@@ -320,7 +322,8 @@ def get_oauth_provider_config(
         config_types = [t for t in types_to_check if t.endswith("_oauth_config")]
         if user.organization_id:
             org_q = (
-                query.where(Credential.type.in_(config_types))
+                select(Credential)
+                .where(Credential.type.in_(config_types))
                 .join(User, Credential.user_id == User.id)
                 .where(User.organization_id == user.organization_id)
             )
@@ -422,12 +425,25 @@ def save_oauth_provider_config(
     if provider.startswith("google_") or provider == "google":
         config_type = "google_oauth_config"
 
-    existing = db.scalars(
-        select(Credential).where(
-            Credential.type == config_type,
-            Credential.user_id == user.id,
+    from app.credentials import access as credential_access
+
+    workspace_id = (body.workspace_id or "").strip() or None
+    if workspace_id and not credential_access.workspace_can_manage(db, workspace_id, user.id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Workspace edit access is required.")
+    owner_scope = "workspace" if workspace_id else "user"
+
+    existing_query = select(Credential).where(Credential.type == config_type)
+    if owner_scope == "workspace":
+        existing_query = existing_query.where(
+            Credential.owner_scope == "workspace",
+            Credential.workspace_id == workspace_id,
         )
-    ).first()
+    else:
+        existing_query = existing_query.where(
+            Credential.user_id == user.id,
+            Credential.owner_scope == "user",
+        )
+    existing = db.scalars(existing_query.order_by(Credential.created_at.desc())).first()
 
     data_payload = {
         "client_id": cid,
@@ -447,6 +463,8 @@ def save_oauth_provider_config(
             name=f"{spec.display_name} Connected App (Database Config)",
             type=config_type,
             data=encrypt_text(json.dumps(data_payload, ensure_ascii=False)),
+            owner_scope=owner_scope,
+            workspace_id=workspace_id,
         )
         db.add(new_rec)
         db.commit()
