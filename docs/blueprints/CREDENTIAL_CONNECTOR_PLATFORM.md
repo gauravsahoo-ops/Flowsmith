@@ -61,6 +61,12 @@ DELETE /api/credentials/{template_id}/end-user-connections/{connection_id}
 The Credentials page shows template status and lets managers inspect/remove
 user connections without exposing tokens.
 
+Webhook executions can run as a specific user by sending a user API key in
+the `X-Flowsmith-User-Key` header (or `?user_key=`). The key must belong to a
+user with access to the workflow; otherwise the webhook is rejected. This lets
+end-user templates resolve the caller's own connection. Form/chat trigger
+identity coverage remains a separate follow-up.
+
 ## External secret references
 
 Credential fields may contain references instead of secret values:
@@ -83,6 +89,17 @@ and are never returned by the API. Mount Kubernetes/Docker secrets into
 environment configuration (`VAULT_*`, `AWS_*`, `AZURE_*`, `GCP_*`,
 `ONEPASSWORD_CONNECT_*`, `INFISICAL_*`). Missing references fail with
 `EXTERNAL_SECRET_MISSING`.
+
+Workspace-scoped vaults can override instance configuration:
+
+```text
+GET    /api/secret-vaults?workspace_id=...
+PUT    /api/secret-vaults
+DELETE /api/secret-vaults/{provider}?workspace_id=...
+```
+
+The UI is at `/secret-vaults`. Credential resolution checks the credential's
+workspace vault configuration first, then falls back to instance settings.
 
 ## Dynamic provider options
 

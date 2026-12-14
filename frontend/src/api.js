@@ -591,6 +591,8 @@ export const api = {
   },
   // Monitoring
   getMonitoringStats: (opts) => request('GET', '/monitoring/stats', undefined, opts),
+  getDeadLetterQueue: (page = 1, pageSize = 50) => request('GET', `/monitoring/dlq?page=${page}&pageSize=${pageSize}`),
+  retryDeadLetter: (executionId) => request('POST', `/monitoring/dlq/${encodeURIComponent(executionId)}/retry`, {}),
   createDataTable: (payload) => request('POST', '/data-tables', payload),
   getDataTable: (id) => request('GET', `/data-tables/${id}`),
   updateDataTable: (id, payload) => request('PATCH', `/data-tables/${id}`, payload),
@@ -666,6 +668,9 @@ export const api = {
   listConnectorTools: () => request('GET', '/connector-tools'),
   executeConnectorTool: (payload) => request('POST', '/connector-tools/execute', payload),
   getSourceControlConfig: (workspaceId) => request('GET', `/source-control/config?workspace_id=${encodeURIComponent(workspaceId)}`),
+  listSecretVaults: (workspaceId) => request('GET', `/secret-vaults?workspace_id=${encodeURIComponent(workspaceId)}`),
+  saveSecretVault: (payload) => request('PUT', '/secret-vaults', payload),
+  deleteSecretVault: (provider, workspaceId) => request('DELETE', `/secret-vaults/${encodeURIComponent(provider)}?workspace_id=${encodeURIComponent(workspaceId)}`),
   saveSourceControlConfig: (payload) => request('PUT', '/source-control/config', payload),
   exportSourceControl: (workspaceId) => request('POST', '/source-control/export', { workspace_id: workspaceId }),
   importSourceControl: (workspaceId) => request('POST', '/source-control/import', { workspace_id: workspaceId }),

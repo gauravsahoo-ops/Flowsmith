@@ -46,7 +46,9 @@ class CredentialResolver:
         rec = store.get_encrypted(db, user_id, cred_id)
         if rec.type != cred_type:
             raise CredentialError(f"Credential '{rec.name}' is type '{rec.type}', expected '{cred_type}'.", code="CREDENTIALS_REQUIRED")
-        data = store.decrypt(rec)
+        from app.credentials.external_secrets import workspace_secret_configs
+
+        data = store.decrypt(rec, workspace_secret_configs(db, rec.workspace_id))
 
         # Provider lookup: try provider_id, then auth_type
         prov_reg = get_provider_registry()

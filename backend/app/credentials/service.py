@@ -19,7 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.credentials import access
-from app.credentials.external_secrets import ExternalSecretError
+from app.credentials.external_secrets import ExternalSecretError, workspace_secret_configs
 from app.credentials.registry import validate_data
 from app.models.credential import Credential, CredentialUserConnection
 from app.security.crypto import CredentialDecryptionError, decrypt_text, encrypt_text
@@ -754,7 +754,8 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
             connected_data = {**merged_template, **connected_data}
             from app.credentials.external_secrets import resolve_refs
 
-            connected_data = resolve_refs(connected_data)
+            configs = workspace_secret_configs(db, rec.workspace_id)
+            connected_data = resolve_refs(connected_data, configs)
             connected_data["_credential_id"] = rec.id
             resolved[cred_type] = connected_data
             continue
@@ -764,7 +765,7 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
             decrypted = json.loads(decrypt_text(rec.data))
             from app.credentials.external_secrets import resolve_refs
 
-            decrypted = resolve_refs(decrypted)
+            decrypted = resolve_refs(decrypted, workspace_secret_configs(db, rec.workspace_id))
             if isinstance(decrypted, dict):
                 decrypted["_credential_id"] = cred_id
             resolved[cred_type] = decrypted

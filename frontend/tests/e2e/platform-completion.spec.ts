@@ -14,6 +14,10 @@ test('platform completion pages and end-user template form render', async ({ pag
   await expect(page.getByRole('heading', { name: 'Source Control' })).toBeVisible({ timeout: 15000 })
   await expect(page.getByPlaceholder('https://github.com/org/repo.git')).toBeVisible()
 
+  await page.goto('/secret-vaults')
+  await expect(page.getByRole('heading', { name: 'Secret Vaults' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('Configuration (JSON, encrypted at rest)')).toBeVisible()
+
   await page.goto('/credentials')
   await expect(page.locator('#new-credential-section')).toBeVisible({ timeout: 15000 })
   await page.locator('#credential-type-select-wrap button[aria-haspopup="listbox"]').click()
