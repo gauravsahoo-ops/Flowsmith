@@ -106,6 +106,7 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                         "refresh_token": {"type": "string", "title": "Refresh Token"},
                         "oauth": {"type": "boolean", "title": "OAuth-connected", "default": False},
                     },
+                    "required": ["refresh_token"],
                 },
                 encryption_required=True,
             )

@@ -70,6 +70,8 @@ class VendorSpec:
     # Values injected into POST/PUT/PATCH bodies (API keys, tokens, user IDs).
     extra_body: dict[str, str] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Credential fields that must be present before saving.
+    required_fields: tuple[str, ...] = ()
 
 
 BATCH1_KEYS = frozenset({
@@ -984,7 +986,11 @@ def build_vendor_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefini
                     display_name=f"{spec.display_name} Credentials",
                     description=f"Credentials for {spec.display_name}.",
                     secret_fields=list(spec.credential_fields),
-                    validation_schema={"type": "object", "properties": credential_properties},
+                    validation_schema={
+                "type": "object",
+                "properties": credential_properties,
+                "required": list(spec.required_fields),
+            },
                     encryption_required=True,
                 )
             },

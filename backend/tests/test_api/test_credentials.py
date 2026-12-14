@@ -35,6 +35,10 @@ def test_types_include_declarative_ui_metadata(client):
     assert types["meta_ads"]["ui"]["flow"] == "oauth_token"
     assert types["meta_ads"]["ui"]["field_widgets"]["static_token"] == "boolean"
     assert "leads_retrieval" in types["meta_ads"]["ui"]["scopes"]
+    assert types["meta_ads"]["parameters_schema"]["required"] == ["access_token"]
+    assert types["linkedin_ads"]["parameters_schema"]["required"] == ["access_token"]
+    assert types["wordpress"]["parameters_schema"]["required"] == ["username", "password"]
+    assert types["google_sheets"]["parameters_schema"]["required"] == ["refresh_token"]
     assert types["wordpress"]["ui"]["flow"] == "basic"
     assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
 

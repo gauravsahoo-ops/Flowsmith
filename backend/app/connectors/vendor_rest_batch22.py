@@ -175,6 +175,7 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         basic_password_field="password",
         credential_fields=("username", "password"),
         extra_required=("host",),
+        required_fields=("username", "password"),
         operations={
             "create_post": VendorOperation(
                 "create_post", "Create Post", "POST", "/posts", (),
@@ -393,7 +394,11 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
                 display_name=f"{spec.display_name} Credentials",
                 description=f"Credentials for {spec.display_name}.",
                 secret_fields=list(spec.credential_fields),
-                validation_schema={"type": "object", "properties": credential_properties},
+                validation_schema={
+                    "type": "object",
+                    "properties": credential_properties,
+                    "required": list(spec.required_fields),
+                },
                 encryption_required=True,
             )
         },

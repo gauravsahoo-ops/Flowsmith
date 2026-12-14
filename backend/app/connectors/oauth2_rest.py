@@ -663,6 +663,7 @@ def build_oauth2_definition(spec: OAuth2Spec) -> ConnectorDefinitionV1:
                 validation_schema={
                     "type": "object",
                     "properties": credential_properties,
+                    "required": list(spec.required_credential_fields),
                 },
                 encryption_required=True,
             )

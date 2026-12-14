@@ -245,7 +245,7 @@ class GoogleSheetsCredential(BaseModel):
     """Google Sheets connection (Phase 39). OAuth-only, like Calendar."""
 
     user: str = Field(default="", description="Authorizing account email (display label).")
-    refresh_token: str = Field(default="", description="OAuth2 refresh token from the authorization flow.")
+    refresh_token: str = Field(description="OAuth2 refresh token from the authorization flow.")
     oauth: bool = Field(default=False, description="True when created by the 'Connect Google Sheets' flow.")
 
     @model_validator(mode="after")
