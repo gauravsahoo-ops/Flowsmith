@@ -558,6 +558,7 @@ def build_batch2_definition(
                 validation_schema={
                     "type": "object",
                     "properties": credential_properties,
+                    "required": list(spec.required_credential_fields),
                 },
                 encryption_required=True,
             )
