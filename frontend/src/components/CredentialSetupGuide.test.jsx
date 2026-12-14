@@ -160,6 +160,27 @@ describe('CredentialSetupGuide', () => {
     expect(html).toContain('https://learn.microsoft.com/en-us/linkedin/marketing/')
   })
 
+  it('uses declarative UI metadata for flow, scopes, and docs', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'meta_ads',
+          name: 'Meta Lead Ads Credentials',
+          auth_method: 'OAuth 2.0',
+          parameters_schema: { type: 'object', properties: {} },
+          ui: {
+            flow_label: 'Page Token',
+            docs_url: 'https://example.test/meta-docs',
+            scopes: ['leads_retrieval', 'pages_show_list'],
+          },
+        },
+      })
+    )
+    expect(html).toContain('Page Token')
+    expect(html).toContain('leads_retrieval')
+    expect(html).toContain('https://example.test/meta-docs')
+  })
+
   it('renders nothing without a selected credential type', () => {
     expect(renderToStaticMarkup(React.createElement(CredentialSetupGuide, { credentialType: null }))).toBe('')
   })

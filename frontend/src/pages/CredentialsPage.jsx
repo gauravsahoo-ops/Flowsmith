@@ -405,7 +405,8 @@ export default function CredentialsPage() {
   const schema = types.find(t => t.type === form.type)?.parameters_schema
   const secretFields = new Set(types.find(t => t.type === form.type)?.secret_fields || [])
   const selectedTypeMeta = types.find(t => t.type === form.type)
-  const isOAuthType = ['salesforce','hubspot','dynamics_crm'].includes(form.type) || isGoogleManagedOAuth(form.type)
+  const selectedUi = selectedTypeMeta?.ui || {}
+  const isOAuthType = selectedUi.supports_connect ?? (['salesforce','hubspot','dynamics_crm'].includes(form.type) || isGoogleManagedOAuth(form.type))
 
   function openConnectedAppModal(providerKey) {
     if (providerKey === 'salesforce') {
@@ -1996,6 +1997,9 @@ export default function CredentialsPage() {
             <CredentialSetupGuide credentialType={selectedTypeMeta} />
             {schema && Object.entries(schema.properties || {}).map(([key, prop]) => {
               const isConnStr = ['dsn','uri','connection_string','connectionString'].includes(key) || (prop.description && prop.description.toLowerCase().includes('connection string'))
+              const widget = selectedUi.field_widgets?.[key]
+              const isBoolean = widget === 'boolean' || prop.type === 'boolean'
+              const isEpoch = widget === 'epoch'
               return (
               <label key={key}>
                 {prop.title || key}
@@ -2014,11 +2018,11 @@ export default function CredentialsPage() {
                     )}
                   </span>
                 )}
-                {prop.type === 'boolean' ? (
+                {isBoolean ? (
                   <input type="checkbox" checked={Boolean(form.data[key])} onChange={e => setForm({ ...form, data: { ...form.data, [key]: e.target.checked } })} />
                 ) : (
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input style={{ flex: 1 }} type={secretFields.has(key) ? 'password' : prop.type === 'number' || prop.type === 'integer' ? 'number' : 'text'} value={form.data[key] ?? ''} onChange={e => setForm({ ...form, data: { ...form.data, [key]: prop.type === 'number' || prop.type === 'integer' ? Number(e.target.value) : e.target.value } })} />
+                    <input style={{ flex: 1 }} type={secretFields.has(key) ? 'password' : (isEpoch || prop.type === 'number' || prop.type === 'integer') ? 'number' : 'text'} step={isEpoch ? 1 : undefined} value={form.data[key] ?? ''} onChange={e => setForm({ ...form, data: { ...form.data, [key]: (isEpoch || prop.type === 'number' || prop.type === 'integer') ? Number(e.target.value) : e.target.value } })} />
                     {isConnStr && form.data[key] && (
                       <button type="button" className="ghost small" onClick={() => setForm({ ...form, data: { ...form.data, [key]: '' } })} title="Clear connection string" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
