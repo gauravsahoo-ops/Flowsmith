@@ -32,5 +32,5 @@
     "list_leadgen_forms fields and form question schema"
   ],
   "expected_certification": "LIVE_API_VALIDATED",
-  "notes": "Read-only lead retrieval. Real-time leadgen webhooks are not implemented yet; use a Schedule trigger to poll list_leads."
+  "notes": "Read-only lead retrieval. Supply a Page access token with static_token=true and a future expires_at. Real-time leadgen webhooks use the existing facebook_lead_ads_trigger; polling via list_leads is the fallback."
 }

@@ -100,6 +100,7 @@ def _creds(spec) -> dict[str, str]:
         "redirect_uri": "https://app.example/oauth/callback",
         "refresh_token": "test-refresh-token",
         "scope": "certificate:manage",
+        "static_token": "false",
         "tenant": "acme",
         "user_type": "Location",
         "username": "api-user",
