@@ -832,7 +832,8 @@ async def _platform_execute_connector_operation_handler(ctx: NodeContext, args: 
 
     connector_key = str(args.get("connector_key") or "").strip()
     operation = str(args.get("operation") or "").strip()
-    params = args.get("params") if isinstance(args.get("params"), dict) else {}
+    raw_params = args.get("params")
+    params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
     if not connector_key or not operation:
         return {"error": "connector_key and operation are required."}
     definition = get_registry().get_definition(connector_key)
