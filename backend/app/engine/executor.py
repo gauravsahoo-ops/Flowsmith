@@ -732,7 +732,9 @@ async def _run_one(
     if node_cls is None:
         from app.nodes.registry import get as get_node_cls
         node_cls = get_node_cls(node.type)
-    connector = None if node_cls is not None else connector_registry.primary_for_node_type(node.type)
+    connector = None if node_cls is not None else connector_registry.connector_for_node_type(
+        node.type, getattr(node, "connector_version", None)
+    )
     if node_cls is None and connector is None:
         # A connector pack may have been installed after this worker started.
         # Materialize it from PostgreSQL and retry the registry lookup.
@@ -740,12 +742,18 @@ async def _run_one(
             from app.services.connector_pack_runtime import ensure_pack_connector
 
             if ensure_pack_connector(node.type):
-                connector = connector_registry.primary_for_node_type(node.type)
+                connector = connector_registry.connector_for_node_type(
+                    node.type, getattr(node, "connector_version", None)
+                )
         except Exception:
             logger.exception("connector pack lazy load failed for %s", node.type)
     if node_cls is None and connector is None:
+        pinned_version = str(getattr(node, "connector_version", "") or "").strip()
         definition = connector_registry.get_definition(node.type)
-        if definition is not None and getattr(definition, "lifecycle_status", "") in ("draft", "coming_soon", "not_implemented"):
+        if pinned_version:
+            msg = f"Connector '{node.type}' version {pinned_version} is unavailable in this worker."
+            code = "CONNECTOR_VERSION_UNAVAILABLE"
+        elif definition is not None and getattr(definition, "lifecycle_status", "") in ("draft", "coming_soon", "not_implemented"):
             msg = f"Connector '{node.type}' unavailable — implementation pending."
             code = "CONNECTOR_UNAVAILABLE"
         else:

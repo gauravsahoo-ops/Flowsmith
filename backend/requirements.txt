@@ -53,6 +53,14 @@ oracledb>=2.0
 defusedxml>=0.7
 pypdf>=5.0,<8
 
+# External credential secret stores (optional providers; env/file/Vault always work)
+boto3>=1.34
+azure-identity>=1.17
+azure-keyvault-secrets>=4.8
+google-cloud-secret-manager>=2.20
+onepasswordconnectsdk>=2.1
+infisicalsdk>=1.4
+
 # LDAP authentication and group-to-role mapping (pure Python).
 ldap3>=2.9,<3
 

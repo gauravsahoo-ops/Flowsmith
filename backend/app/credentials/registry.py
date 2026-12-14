@@ -1543,6 +1543,15 @@ def list_types() -> list[dict[str, Any]]:
             supports_oauth=bool(item.get("supportsOAuth")),
         )
 
+    try:
+        from app.oauth_providers import PROVIDERS
+
+        end_user_types = {spec.credential_type for spec in PROVIDERS.values()}
+    except Exception:
+        end_user_types = set()
+    for item in out:
+        item["supports_end_user"] = str(item.get("type") or "") in end_user_types
+
     return out
 
 

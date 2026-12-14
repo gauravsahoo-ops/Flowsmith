@@ -41,22 +41,48 @@ The resolver, test, reconnect, discovery, OAuth, LLM, and workflow-validation
 paths all use the same `app.credentials.access` rules. Cross-tenant direct
 sharing is rejected.
 
+## End-user credentials
+
+Create a credential template with `is_template: true` (or the **End-user
+credential template** toggle). The template stores only OAuth app
+configuration. Each user connects their own account through the normal OAuth
+flow with `template_id`; Flowsmith stores a private
+`CredentialUserConnection` and resolves that user's tokens at execution time.
+Templates are shareable with users/workspaces; connection tokens are never
+shared.
+
+Manage connections with:
+
+```text
+GET    /api/credentials/{template_id}/end-user-connections
+DELETE /api/credentials/{template_id}/end-user-connections/{connection_id}
+```
+
+The Credentials page shows template status and lets managers inspect/remove
+user connections without exposing tokens.
+
 ## External secret references
 
 Credential fields may contain references instead of secret values:
 
 ```text
-${secret:ENV_NAME}          environment first, then mounted file
-${secret:env/ENV_NAME}      environment only
-${secret:file/FILE_NAME}    file under EXTERNAL_SECRETS_DIR only
-${secret:vault/PATH#FIELD}  HashiCorp Vault KV v2 (VAULT_ADDR/VAULT_TOKEN)
+${secret:ENV_NAME}                    environment first, then mounted file
+${secret:env/ENV_NAME}                environment only
+${secret:file/FILE_NAME}              file under EXTERNAL_SECRETS_DIR only
+${secret:vault/PATH#FIELD}            HashiCorp Vault KV v2
+${secret:aws/SECRET#FIELD}            AWS Secrets Manager
+${secret:azure/SECRET#FIELD}          Azure Key Vault
+${secret:gcp/SECRET#FIELD}            GCP Secret Manager
+${secret:1password/VAULT/ITEM#FIELD}  1Password Connect
+${secret:infisical/SECRET#FIELD}      Infisical
 ```
 
 References are resolved immediately before use, are never stored in plaintext,
 and are never returned by the API. Mount Kubernetes/Docker secrets into
-`EXTERNAL_SECRETS_DIR` for the file form. Vault references require `VAULT_ADDR`
-and `VAULT_TOKEN` (and optionally `VAULT_NAMESPACE`/`VAULT_MOUNT`). Missing
-references fail with `EXTERNAL_SECRET_MISSING`.
+`EXTERNAL_SECRETS_DIR` for the file form. Cloud providers read their standard
+environment configuration (`VAULT_*`, `AWS_*`, `AZURE_*`, `GCP_*`,
+`ONEPASSWORD_CONNECT_*`, `INFISICAL_*`). Missing references fail with
+`EXTERNAL_SECRET_MISSING`.
 
 ## Dynamic provider options
 
@@ -81,10 +107,11 @@ GET /api/connectors/{connector}/objects/{object}/fields
 Returns normalized name, label, type, required/createable flags, and picklist
 options. HubSpot and Salesforce use live provider metadata; Dynamics currently
 returns a clearly labelled standard fallback until entity metadata is exposed.
+PostgreSQL/MySQL/MSSQL use `describe_table`/`describe` column metadata.
 
 The node panel's **Map fields** action builds the operation payload
-(`properties` for HubSpot, `record` for Salesforce, `data` for Dynamics) from
-provider fields and upstream `{{ }}` mappings.
+(`properties` for HubSpot, `record` for Salesforce, `data` for Dynamics/MSSQL,
+`rows` for PostgreSQL/MySQL) from provider fields and upstream `{{ }}` mappings.
 
 ## Trust center
 
@@ -109,14 +136,32 @@ Every catalog operation is exposed with its declared JSON Schema. Read
 operations may run directly. Write operations return `CONFIRM_WRITE_REQUIRED`
 unless `confirm_write=true`; this lets an approval gateway pause the call.
 The AI runtime also exposes `platform_execute_connector_operation` under the
-same rule.
+same rule. The UI is available at `/connector-tools`.
 
 ## Definition pinning and builder
 
 Saving a workflow pins each connector node to the active definition version
 (`connector_version`). A later save verifies that the pinned version and the
-selected operation still exist, so an upgrade cannot silently remove an
-operation. The registry retains definition history for introspection.
+selected operation still exist. The registry retains historical definitions
+and connector instances, so a worker that has served both versions executes a
+pinned workflow on the retained instance. After a process restart only the
+active implementation is re-registered; persistent multi-version artifacts
+require keeping versioned connector packages.
 
 Custom connectors continue to use the signed connector-pack and OpenAPI
 importer path. There is deliberately no in-process npm/community-code loader.
+
+## Git source control
+
+Workspace workflows can be exported to and imported from Git:
+
+```text
+GET  /api/source-control/config?workspace_id=...
+PUT  /api/source-control/config
+POST /api/source-control/export
+POST /api/source-control/import
+```
+
+Exports are sanitized: credentials, secrets, runtime state, and execution data
+are stripped. Imports create inactive draft workflows and never overwrite an
+existing workflow ID. The UI is at `/source-control`.

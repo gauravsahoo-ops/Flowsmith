@@ -1118,6 +1118,7 @@ def get_existing_oauth_credential(
         select(credential_service.Credential).where(
             credential_service.Credential.user_id == user.id,
             credential_service.Credential.type == cred_type,
+            credential_service.Credential.is_template.is_(False),
         ).order_by(credential_service.Credential.created_at.desc())
     ).all()
 
@@ -1202,6 +1203,7 @@ def replace_oauth_credential(
         select(credential_service.Credential).where(
             credential_service.Credential.user_id == user.id,
             credential_service.Credential.type == cred_type,
+            credential_service.Credential.is_template.is_(False),
         )
     ).all()
     for rec in previous:
