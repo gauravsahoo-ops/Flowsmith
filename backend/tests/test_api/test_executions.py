@@ -65,7 +65,7 @@ def test_run_workflow_succeeds(client):
     assert outputs == [{"greeting": "hi", "name": "Ada"}]
 
 
-def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
+def test_manual_run_auto_activates_when_trigger_exists(client, monkeypatch):
     headers = _setup(client)
     client.post("/api/workflows", json=WF_OK, headers=headers)
     captured = {}
@@ -75,19 +75,45 @@ def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
         return "exec_preview"
 
     monkeypatch.setattr("app.api.executions.start_execution", fake_start)
-    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+
+    # A triggerless workflow stays a draft preview even when the UI asks for
+    # auto-activation.
+    resp = client.post(
+        "/api/workflows/wf_1/run", json={"auto_activate": True}, headers=headers
+    )
     assert resp.status_code == 202
     assert captured["extra_payload"] == {"_single_item": True}
+    body = resp.json()["data"]
+    assert body["active"] is False
+    assert body["auto_activated"] is False
 
     assert client.put(
         "/api/workflows/wf_1",
         json=with_activation_trigger(WF_OK),
         headers=headers,
     ).status_code == 200
-    client.patch("/api/workflows/wf_1/active", json={"active": True}, headers=headers)
-    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+
+    # With an event trigger saved, the UI Run activates first and executes
+    # the full payload in the same request.
+    resp = client.post(
+        "/api/workflows/wf_1/run", json={"auto_activate": True}, headers=headers
+    )
     assert resp.status_code == 202
     assert captured["extra_payload"] == {"_single_item": False}
+    body = resp.json()["data"]
+    assert body["active"] is True
+    assert body["auto_activated"] is True
+    saved = client.get("/api/workflows/wf_1", headers=headers).json()["data"]
+    assert saved["active"] is True
+
+    # Raw API runs without the opt-in keep the historical preview semantics.
+    assert client.patch(
+        "/api/workflows/wf_1/active", json={"active": False}, headers=headers
+    ).status_code == 200
+    resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
+    assert resp.status_code == 202
+    assert captured["extra_payload"] == {"_single_item": True}
+    assert resp.json()["data"]["active"] is False
 
 def test_run_without_token_rejected(client):
     assert client.post("/api/workflows/wf_1/run", json={}).status_code == 401

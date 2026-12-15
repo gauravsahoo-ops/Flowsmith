@@ -38,6 +38,10 @@ graph contains at least one event trigger. A Manual Trigger does not count.
   trigger and the new trigger is wired to the same entry step.
 - Removing the last event trigger from an active workflow deactivates it on
   save or rollback so the active flag always means "armed automation".
+- The editor's Run action sends `auto_activate: true`. If a saved event trigger
+  exists, the workflow is armed first and then runs the full payload; a
+  triggerless draft keeps the single-item preview behavior. Raw API runs must
+  opt in with the same field.
 - Error-handler workflows should use the Error Trigger node. A Manual Trigger
   alone does not arm an error handler.
 

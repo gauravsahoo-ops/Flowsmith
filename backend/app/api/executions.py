@@ -54,7 +54,9 @@ from app.models.workflow import WorkflowRecord
 from app.orchestration.checkpoint import ancestor_ids
 from app.queue.worker import ensure_embedded_consumer
 from app.repositories import ExecutionFilters, ExecutionRepository
+from app.schemas.workflow import Workflow
 from app.services.execution_service import ExecutionService, ExecutionServiceError
+from app.triggers.activation import has_activation_trigger
 
 router = APIRouter(tags=["executions"])
 logger = logging.getLogger("api.executions")
@@ -106,6 +108,10 @@ def _preview_trace_rows(trace: list[dict[str, Any]] | None) -> list[dict[str, An
 
 class RunRequest(BaseModel):
     data: dict[str, Any] | list[dict[str, Any]] | None = None
+    # UI Run sends this so a saved event trigger arms the workflow before the
+    # full-data manual run. Raw API clients keep draft-preview semantics unless
+    # they opt in.
+    auto_activate: bool = False
 
 
 class RetryRequest(BaseModel):
@@ -384,6 +390,35 @@ def workflow_workspace(db: Session, workflow_id: str) -> str | None:
     return rec.workspace_id if rec is not None else None
 
 
+def _auto_activate_for_run(db: Session, rec: WorkflowRecord, user: User) -> bool:
+    """Arm a trigger-bearing workflow before a UI manual run.
+
+    A saved event trigger means this is a real automation, not a triggerless
+    draft preview, so pressing Run should make the workflow active.  Invalid
+    trigger configuration falls back to the existing draft-preview behavior
+    instead of blocking the manual run.
+    """
+    if rec.active:
+        return False
+    try:
+        workflow = Workflow.model_validate(rec.data)
+    except Exception:
+        return False
+    if not has_activation_trigger(workflow):
+        return False
+    try:
+        from app.api.workflows import _set_active_impl
+
+        _set_active_impl(db, rec, user, True)
+        db.refresh(rec)
+        return True
+    except HTTPException as exc:
+        db.rollback()
+        db.refresh(rec)
+        logger.info("run auto-activation skipped workflow=%s: %s", rec.id, exc.detail)
+        return False
+
+
 @router.post("/api/workflows/{workflow_id}/run", tags=["workflows"], status_code=status.HTTP_202_ACCEPTED)
 def run_workflow(
     workflow_id: str,
@@ -393,6 +428,9 @@ def run_workflow(
 ) -> dict:
     rec = get_workflow(db, workflow_id, user, require_edit=True)
     raw = body.data if body is not None else None
+    auto_activated = False
+    if body is not None and body.auto_activate:
+        auto_activated = _auto_activate_for_run(db, rec, user)
     trigger_items: list[dict[str, Any]]
     if isinstance(raw, dict):
         trigger_items = [raw]
@@ -415,8 +453,12 @@ def run_workflow(
     except WorkflowValidationError as ve:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ve.to_dict())
     log_event(db, EXECUTION_RUN, target_type="workflow", target_id=workflow_id, user_id=user.id,
-              detail={"execution_id": execution_id})
-    return ok({"execution_id": execution_id})
+              detail={"execution_id": execution_id, "auto_activated": auto_activated})
+    return ok({
+        "execution_id": execution_id,
+        "active": rec.active,
+        "auto_activated": auto_activated,
+    })
 
 
 def _can_view_execution(db: Session, rec: Execution, user: User) -> bool:

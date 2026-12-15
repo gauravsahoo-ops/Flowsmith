@@ -251,6 +251,15 @@ describe('api.run', () => {
       body: JSON.stringify({}),
     }))
   })
+
+  it('opts into auto-activation from the UI run path', async () => {
+    mockFetchSuccess({ execution_id: 'exec2', active: true, auto_activated: true })
+    await api.run('wf1', undefined, { autoActivate: true })
+    expect(fetchMock).toHaveBeenCalledWith('/api/workflows/wf1/run', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ auto_activate: true }),
+    }))
+  })
 })
 
 describe('api.cancel', () => {
