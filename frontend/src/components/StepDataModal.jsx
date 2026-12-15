@@ -183,7 +183,7 @@ export default function StepDataModal() {
               </h2>
               <p>
                 {runs.length
-                  ? `Showing the last ${runs.length} transaction${runs.length === 1 ? '' : 's'} for this step.`
+                  ? `Showing ${runs.length} of ${total || runs.length} transaction${(total || runs.length) === 1 ? '' : 's'} for this step.`
                   : 'Transaction history for this step.'}
               </p>
             </div>
