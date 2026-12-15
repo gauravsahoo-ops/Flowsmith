@@ -1142,7 +1142,17 @@ def get_execution(
     if include_trace_payload and not full:
         data["trace_pagination"] = trace_pagination
     elif not include_trace_payload:
-        data["run_preview"] = redact_sensitive(repo.get_run_preview(execution_id))
+        preview = repo.get_run_preview(execution_id)
+        for node_id, node_status in node_statuses.items():
+            preview.setdefault(node_id, {
+                "status": node_status,
+                "durationMs": None,
+                "inputCount": 0,
+                "outputCount": 0,
+                "note": None,
+                "error": None,
+            })
+        data["run_preview"] = redact_sensitive(preview)
     return ok(data)
 
 

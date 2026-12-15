@@ -378,6 +378,89 @@ class ExecutionRepository:
                 "note": note,
                 "error": error,
             }
+        if preview:
+            return preview
+        return self._run_preview_from_trace(execution_id)
+
+    def _run_preview_from_trace(self, execution_id: str) -> dict[str, dict[str, Any]]:
+        """Last status/timing per node for pre-telemetry executions.
+
+        Rows finalized before the ``execution_steps`` table existed only have
+        the stored JSON trace. Project just the display fields server-side so
+        the summary endpoint still paints canvas chips without loading trace
+        payloads.
+        """
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql":
+            rows = self._db.execute(
+                text(
+                    """
+                    WITH src AS (
+                        SELECT CASE
+                            WHEN trace IS NULL THEN '[]'::json
+                            WHEN json_typeof(trace) = 'array' THEN trace
+                            ELSE '[]'::json
+                        END AS trace
+                        FROM executions
+                        WHERE id = :execution_id
+                    )
+                    SELECT DISTINCT ON (node_id)
+                        node_id, status, duration_ms, note, error
+                    FROM (
+                        SELECT elem->>'node_id' AS node_id,
+                               elem->>'status' AS status,
+                               NULLIF(elem->>'duration_ms', '')::float
+                                   AS duration_ms,
+                               elem->>'note' AS note,
+                               elem->'error' AS error,
+                               ord
+                        FROM src
+                        CROSS JOIN LATERAL json_array_elements(src.trace)
+                            WITH ORDINALITY AS t(elem, ord)
+                        WHERE elem->>'node_id' IS NOT NULL
+                    ) projected
+                    ORDER BY node_id, ord DESC
+                    """
+                ),
+                {"execution_id": execution_id},
+            ).all()
+            preview: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                node_id = str(row.node_id or "")
+                if not node_id:
+                    continue
+                error = row.error
+                if isinstance(error, dict):
+                    error = error.get("message") or error.get("code") or str(error)
+                preview[node_id] = {
+                    "status": row.status,
+                    "durationMs": row.duration_ms,
+                    "inputCount": 0,
+                    "outputCount": 0,
+                    "note": row.note,
+                    "error": str(error) if error else None,
+                }
+            return preview
+
+        trace = self.get_trace_value(execution_id) or []
+        preview = {}
+        for step in trace:
+            if not isinstance(step, dict):
+                continue
+            node_id = str(step.get("node_id") or "")
+            if not node_id:
+                continue
+            error = step.get("error")
+            if isinstance(error, dict):
+                error = error.get("message") or error.get("code") or str(error)
+            preview[node_id] = {
+                "status": step.get("status"),
+                "durationMs": step.get("duration_ms"),
+                "inputCount": 0,
+                "outputCount": 0,
+                "note": step.get("note"),
+                "error": str(error) if error else None,
+            }
         return preview
 
     def count_trace_rows(self, execution_id: str) -> int:
@@ -418,9 +501,10 @@ class ExecutionRepository:
         """Return a bounded page of stored trace steps.
 
         Single-row payload lookups use PostgreSQL's native JSON integer index
-        (``trace -> offset``), avoiding both a full-column JSONB cast and
-        transferring the multi-MB trace. Larger slices fetch/decode the array
-        once and slice in Python; metadata-only requests strip the heavy
+        (``trace -> offset``). Bounded multi-row pages are projected with
+        ``json_array_elements`` + ``json_agg`` so only the requested rows
+        cross the wire; the full column is decoded in Python only for
+        unbounded/all-row requests. Metadata-only requests strip the heavy
         input/output keys from just the requested rows.
         """
         start = max(0, offset)
@@ -451,6 +535,51 @@ class ExecutionRepository:
                 for key in ("inputs", "outputs", "full_inputs", "full_outputs"):
                     step = {k: v for k, v in step.items() if k != key}
             return [step]
+
+        if dialect == "postgresql" and limit is not None:
+            page = self._db.scalar(
+                text(
+                    """
+                    WITH src AS (
+                        SELECT CASE
+                            WHEN trace IS NULL THEN '[]'::json
+                            WHEN json_typeof(trace) = 'array' THEN trace
+                            ELSE '[]'::json
+                        END AS trace
+                        FROM executions
+                        WHERE id = :execution_id
+                    )
+                    SELECT COALESCE(
+                        json_agg(elem ORDER BY ord),
+                        '[]'::json
+                    )
+                    FROM src
+                    CROSS JOIN LATERAL json_array_elements(src.trace)
+                        WITH ORDINALITY AS t(elem, ord)
+                    WHERE ord > :start AND ord <= :end
+                    """
+                ),
+                {
+                    "execution_id": execution_id,
+                    "start": start,
+                    "end": start + limit,
+                },
+            )
+            if isinstance(page, str):
+                try:
+                    page = json.loads(page)
+                except ValueError:
+                    page = []
+            sliced = [
+                dict(step)
+                for step in (page or [])
+                if isinstance(step, dict)
+            ]
+            if not include_payloads:
+                for step in sliced:
+                    for key in ("inputs", "outputs", "full_inputs", "full_outputs"):
+                        step.pop(key, None)
+            return sliced
 
         trace = self.get_trace_value(execution_id) or []
         end = None if limit is None else start + max(0, limit)

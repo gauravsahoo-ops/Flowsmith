@@ -202,6 +202,37 @@ def test_trace_default_caps_and_summary_run_preview(client, monkeypatch):
     assert isinstance(summary.get("run_preview"), dict)
 
 
+def test_summary_run_preview_falls_back_to_stored_trace(client):
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    # Simulate a pre-telemetry execution: only the JSON trace remains.
+    from sqlalchemy import delete
+
+    from app.db import get_session
+    from app.models.monitoring_telemetry import ExecutionStep
+
+    db = get_session()
+    try:
+        db.execute(
+            delete(ExecutionStep).where(
+                ExecutionStep.execution_id == execution_id
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    summary = client.get(
+        f"/api/executions/{execution_id}?include_trace=false", headers=headers
+    ).json()["data"]
+    assert summary["trace"] == []
+    assert summary["run_preview"]["a"]["status"] == "success"
+    assert summary["run_preview"]["b"]["status"] == "success"
+    assert summary["run_preview"]["a"]["durationMs"] is not None
+
+
 def test_trace_404_for_other_user(client):
     headers = _setup(client)
     execution_id = _run(client, headers, WF_OK)
