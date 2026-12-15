@@ -2,7 +2,7 @@
 // envelope, and redirects to login on 401.
 
 const TOKEN_KEY = 'mat_token'
-const DEFAULT_TIMEOUT_MS = 30000
+const DEFAULT_TIMEOUT_MS = 60000
 
 export function getToken() {
   if (typeof localStorage === 'undefined') return null
