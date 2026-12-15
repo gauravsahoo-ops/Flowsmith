@@ -11,6 +11,7 @@ from tests.test_api.conftest import (
     make_workflow,
     move_user_to_org,
     register,
+    with_activation_trigger,
 )
 
 
@@ -359,7 +360,7 @@ def test_audit_log_is_private_inside_the_same_organization(client):
 
 def test_workflow_actions_are_audited(client):
     admin = register(client, "admin@x.com")
-    wf = make_workflow()
+    wf = with_activation_trigger(make_workflow())
     client.post("/api/workflows", json=wf, headers=auth_headers(admin["token"]))
     client.patch(f"/api/workflows/{wf['id']}/active", json={"active": True}, headers=auth_headers(admin["token"]))
     client.delete(f"/api/workflows/{wf['id']}", headers=auth_headers(admin["token"]))

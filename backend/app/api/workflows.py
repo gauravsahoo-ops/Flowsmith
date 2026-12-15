@@ -67,6 +67,11 @@ from app.repositories.workflows import WorkflowRepository
 from app.schemas.workflow import Workflow
 from app.engine.expressions import resolve as resolve_expression, build_node_name_map
 from app.engine.redact import redact_sensitive
+from app.triggers.activation import (
+    add_activation_trigger,
+    build_activation_readiness,
+    has_activation_trigger,
+)
 from app.triggers.paths import (
     PATH_TRIGGER_TYPES,
     PROVIDER_TRIGGER_TYPES,
@@ -690,12 +695,30 @@ def update_workflow(
     existing_static = (rec.data or {}).get("static_data")
     if isinstance(existing_static, dict) and existing_static:
         latest_data["static_data"] = existing_static
+    # Invariant: an active workflow must keep at least one event trigger.
+    # Removing the last trigger from a live workflow therefore disarms it
+    # instead of leaving an "active" graph that can only be run manually.
+    deactivated_for_missing_trigger = rec.active and not has_activation_trigger(workflow)
+    if deactivated_for_missing_trigger:
+        rec.active = False
     rec.data = latest_data
     db.commit()
     db.refresh(rec)
     log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
+    if deactivated_for_missing_trigger:
+        log_event(
+            db, WORKFLOW_DEACTIVATE,
+            target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id,
+        )
     _sync_triggers(db)
-    return ok(_to_dict(rec, get_permission(db, workflow_id, user) or "edit"), meta={"version_id": ver_id, "version": new_version})
+    return ok(
+        _to_dict(rec, get_permission(db, workflow_id, user) or "edit"),
+        meta={
+            "version_id": ver_id,
+            "version": new_version,
+            "deactivated_for_missing_trigger": deactivated_for_missing_trigger,
+        },
+    )
 
 
 @router.patch("/{workflow_id}/active")
@@ -728,9 +751,25 @@ def set_pinned(
 
 
 def _validate_activation_triggers(workflow: Workflow) -> None:
-    """Validate trigger parameters before persisting active=True."""
+    """Require an activation trigger and validate trigger parameters."""
     from pydantic import ValidationError
     from app.nodes.schedule import ScheduleTriggerParams
+
+    readiness = build_activation_readiness(workflow)
+    if not readiness["can_activate"]:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            {
+                "error": "trigger_required",
+                "code": "TRIGGER_REQUIRED",
+                "message": (
+                    "Add a trigger before activating this workflow. Until then it "
+                    "can only be run manually."
+                ),
+                "manual_run_available": True,
+                "recommended_triggers": readiness["recommended_triggers"],
+            },
+        )
 
     for node in workflow.nodes:
         if node.type == "schedule":
@@ -759,6 +798,107 @@ def _set_active_impl(db: Session, rec: WorkflowRecord, user: User, active: bool)
     )
     _sync_triggers(db)
     return {"id": rec.id, "active": rec.active}
+
+
+@router.get("/{workflow_id}/activation-readiness")
+def get_activation_readiness(
+    workflow_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Whether this workflow can be armed, plus ranked trigger suggestions."""
+    rec = get_workflow(db, workflow_id, user, require_edit=True)
+    try:
+        workflow = Workflow.model_validate(rec.data)
+    except Exception as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Workflow data is invalid: {exc}",
+        ) from exc
+    readiness = build_activation_readiness(workflow)
+    readiness.update({
+        "workflow_id": rec.id,
+        "workflow_name": workflow.name,
+        "active": rec.active,
+    })
+    return ok(readiness)
+
+
+@router.post("/{workflow_id}/activation-trigger")
+def create_activation_trigger(
+    workflow_id: str,
+    body: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Add the chosen event trigger to the graph, save a version, and activate."""
+    rec = get_workflow(db, workflow_id, user, require_edit=True, for_update=True)
+    raw_type = (body or {}).get("trigger_type")
+    trigger_type = str(raw_type or "").strip().lower()
+    if not trigger_type:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Field 'trigger_type' is required.",
+        )
+    if trigger_type not in {"schedule", "webhook", "form_trigger", "chat_trigger", "error_trigger"}:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Unsupported activation trigger '{trigger_type}'.",
+        )
+    try:
+        workflow = Workflow.model_validate(rec.data)
+    except Exception as exc:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Workflow data is invalid: {exc}",
+        ) from exc
+
+    trigger_info: dict[str, Any] | None = None
+    if not has_activation_trigger(workflow):
+        try:
+            workflow, trigger_info = add_activation_trigger(workflow, trigger_type)
+        except ValueError as exc:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                str(exc),
+            ) from exc
+        workflow = validate_workflow_payload(workflow.model_dump(mode="json"))
+        _validate_webhook_paths(workflow, db, exclude_id=rec.id)
+        _validate_activation_triggers(workflow)
+
+        new_version = rec.version + 1
+        workflow.version = new_version
+        latest_data = workflow.model_dump(mode="json")
+        existing_static = (rec.data or {}).get("static_data")
+        if isinstance(existing_static, dict) and existing_static:
+            latest_data["static_data"] = existing_static
+        ver_id = f"ver_{uuid.uuid4().hex[:12]}"
+        db.add(WorkflowVersionRecord(
+            id=ver_id,
+            workflow_id=rec.id,
+            version=new_version,
+            data=latest_data,
+            user_id=user.id,
+            is_active=True,
+        ))
+        db.query(WorkflowVersionRecord).filter(
+            WorkflowVersionRecord.workflow_id == rec.id,
+            WorkflowVersionRecord.version != new_version,
+        ).update({"is_active": False})
+        rec.name = workflow.name
+        rec.description = workflow.settings.get("description", "")
+        rec.version = new_version
+        rec.data = latest_data
+
+    _set_active_impl(db, rec, user, True)
+    if trigger_info is not None:
+        log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
+    db.refresh(rec)
+    return ok({
+        "workflow": _to_dict(rec, get_permission(db, workflow_id, user) or "owner"),
+        "trigger": trigger_info,
+        "active": rec.active,
+    }, meta={"version": rec.version})
 
 
 @router.get("/{workflow_id}/upstream-fields")
@@ -1450,12 +1590,33 @@ def rollback_workflow(
     existing_static = (rec.data or {}).get("static_data")
     if isinstance(existing_static, dict) and existing_static:
         rolled_back_data["static_data"] = existing_static
+    try:
+        rolled_back_workflow = Workflow.model_validate(rolled_back_data)
+        deactivated_for_missing_trigger = (
+            rec.active and not has_activation_trigger(rolled_back_workflow)
+        )
+    except Exception:
+        deactivated_for_missing_trigger = False
+    if deactivated_for_missing_trigger:
+        rec.active = False
     rec.data = rolled_back_data
     db.commit()
     db.refresh(rec)
     log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
+    if deactivated_for_missing_trigger:
+        log_event(
+            db, WORKFLOW_DEACTIVATE,
+            target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id,
+        )
     _sync_triggers(db)
-    return ok(_to_dict(rec, get_permission(db, workflow_id, user) or "edit"), meta={"version_id": ver_id, "version": new_version})
+    return ok(
+        _to_dict(rec, get_permission(db, workflow_id, user) or "edit"),
+        meta={
+            "version_id": ver_id,
+            "version": new_version,
+            "deactivated_for_missing_trigger": deactivated_for_missing_trigger,
+        },
+    )
 
 
 @router.get("/{workflow_id}/auth-state")

@@ -8,6 +8,7 @@ import FlowsmithBrandMark from './FlowsmithBrandMark'
 import { toWorkflowJson, withDecorations } from '../mappers'
 import { api } from '../api'
 import WorkflowDocModal from './WorkflowDocModal'
+import ActivationTriggerModal from './ActivationTriggerModal'
 import './TopBar.css'
 
 const STATUS_LABEL = {
@@ -62,6 +63,7 @@ export default function TopBar({
   const [ioError, setIoError] = useState(null)
   const [downloading, setDownloading] = useState(false)
   const [docModalOpen, setDocModalOpen] = useState(false)
+  const [activationPrompt, setActivationPrompt] = useState(null)
   const fileRef = useRef(null)
 
   // Branding store for default/custom logo
@@ -235,6 +237,7 @@ export default function TopBar({
   const handleToggleActive = async () => {
     const workflowId = workflow?.id
     if (!workflowId) return
+    setIoError(null)
     // Activation arms the configured triggers; it must never perform a run
     // itself. Save pending edits first so the armed snapshot is current.
     if (!workflow?.active && useWorkflowStore.getState()._dirty) {
@@ -249,8 +252,57 @@ export default function TopBar({
         return
       }
     }
-    await toggleActive()
+
+    if (!workflow?.active) {
+      try {
+        const readiness = await api.getActivationReadiness(workflowId)
+        if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+        if (!readiness?.can_activate) {
+          setActivationPrompt({ ...readiness, workflow_id: workflowId, workflow_name: workflow?.name })
+          return
+        }
+      } catch (err) {
+        setIoError(err?.message || 'Could not check activation readiness.')
+        return
+      }
+    }
+
+    try {
+      await toggleActive()
+    } catch (err) {
+      const detail = err?.detail
+      if (detail?.code === 'TRIGGER_REQUIRED') {
+        setActivationPrompt({
+          ...detail,
+          can_activate: false,
+          workflow_id: workflowId,
+          workflow_name: workflow?.name,
+        })
+        return
+      }
+      setIoError(err?.message || 'Could not change activation state.')
+      return
+    }
     if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+    try {
+      const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
+      if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+      if (Array.isArray(data) && data[0]?.id) {
+        useExecutionStore.getState().load(data[0].id).catch(() => {})
+      }
+    } catch {}
+  }
+
+  const handleTriggerActivated = async (result) => {
+    const workflowId = result?.workflow?.id || workflow?.id
+    setActivationPrompt(null)
+    if (result?.workflow?.id) {
+      useWorkflowStore.getState().adoptServerWorkflow(result.workflow)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('flowsmith:fit-view'))
+      }
+    }
+    if (!workflowId) return
     try {
       const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
       if (useWorkflowStore.getState().workflow?.id !== workflowId) return
@@ -764,6 +816,15 @@ export default function TopBar({
           onClose={() => setDocModalOpen(false)}
           workflowId={workflow?.id}
           workflowName={workflow?.name}
+        />
+
+        <ActivationTriggerModal
+          open={Boolean(activationPrompt)}
+          workflowId={workflow?.id}
+          workflowName={workflow?.name}
+          readiness={activationPrompt}
+          onClose={() => setActivationPrompt(null)}
+          onActivated={handleTriggerActivated}
         />
       </div>
       {running && <div className="execution-progress-beam" />}

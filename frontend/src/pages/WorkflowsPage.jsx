@@ -6,6 +6,7 @@ import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
+import ActivationTriggerModal from '../components/ActivationTriggerModal'
 import WorkspaceTabs from '../components/shared/WorkspaceTabs'
 import { useWorkflowStore } from '../stores/workflowStore'
 
@@ -232,6 +233,7 @@ export default function WorkflowsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [importError, setImportError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [activationPrompt, setActivationPrompt] = useState(null)
   const [busy, setBusy] = useState(false)
   const [pinnedIds, setPinnedIds] = useState(() => {
     try {
@@ -441,13 +443,55 @@ export default function WorkflowsPage() {
   }
 
   async function handleToggleActive(wf) {
+    const nextActive = !wf.active
+    setError(null)
+    if (nextActive) {
+      try {
+        const readiness = await api.getActivationReadiness(wf.id)
+        if (!readiness?.can_activate) {
+          setActivationPrompt({ ...readiness, workflow_id: wf.id, workflow_name: wf.name })
+          return
+        }
+      } catch (e) {
+        setError(e.message)
+        return
+      }
+    }
     try {
-      const nextActive = !wf.active
       await api.setActive(wf.id, nextActive)
       setWorkflows((prev) => prev.map((item) => (
         item.id === wf.id ? { ...item, active: nextActive } : item
       )))
-    } catch (e) { setError(e.message) }
+    } catch (e) {
+      if (nextActive && e?.detail?.code === 'TRIGGER_REQUIRED') {
+        setActivationPrompt({
+          ...e.detail,
+          can_activate: false,
+          workflow_id: wf.id,
+          workflow_name: wf.name,
+        })
+        return
+      }
+      setError(e.message)
+    }
+  }
+
+  function handleTriggerActivated(result) {
+    const updated = result?.workflow
+    if (updated?.id) {
+      setWorkflows((prev) => prev.map((item) => (
+        item.id === updated.id
+          ? {
+            ...item,
+            active: updated.active,
+            version: updated.version,
+            node_count: updated.node_count,
+            updated_at: updated.updated_at,
+          }
+          : item
+      )))
+    }
+    setActivationPrompt(null)
   }
 
   async function handleExport(wf) {
@@ -640,12 +684,21 @@ export default function WorkflowsPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`Delete “${deleteTarget?.name}”?`}
+        title={`Delete "${deleteTarget?.name}"?`}
         description="This cannot be undone. Executions and versions remain for audit."
         confirmLabel="Delete"
         variant="danger"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => handleDelete(deleteTarget)}
+      />
+
+      <ActivationTriggerModal
+        open={Boolean(activationPrompt)}
+        workflowId={activationPrompt?.workflow_id}
+        workflowName={activationPrompt?.workflow_name}
+        readiness={activationPrompt}
+        onClose={() => setActivationPrompt(null)}
+        onActivated={handleTriggerActivated}
       />
     </div>
   )

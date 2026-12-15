@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from tests.test_api.conftest import auth_headers, make_workflow, register
+from tests.test_api.conftest import auth_headers, make_workflow, register, with_activation_trigger
 
 pytestmark = pytest.mark.usefixtures("slow_node")
 
@@ -56,6 +56,8 @@ def _setup(client):
 
 
 def _run(client, headers, wf, data=None, active=False):
+    if active:
+        wf = with_activation_trigger(wf)
     client.post("/api/workflows", json=wf, headers=headers)
     if active:
         client.patch(f"/api/workflows/{wf['id']}/active", json={"active": True}, headers=headers)

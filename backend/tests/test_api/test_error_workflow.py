@@ -74,7 +74,7 @@ def test_error_workflow_fires_with_failure_context(client):
         "id": handler_id,
         "name": "ErrHandler",
         "nodes": [
-            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {"id": "trigger", "type": "error_trigger", "parameters": {}},
             {"id": "echo", "type": "set_data", "parameters": {
                 "mode": "replace",
                 "fields": {"got": "{{ $json.failed_execution_id }}"},
@@ -128,7 +128,7 @@ def test_error_workflow_does_not_cascade(client):
         "id": handler_id,
         "name": "ErrCascadeHandler",
         "nodes": [
-            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {"id": "trigger", "type": "error_trigger", "parameters": {}},
             {"id": "boom", "type": "stop_and_error", "parameters": {}},
         ],
         "connections": [{"source": "trigger", "target": "boom"}],
@@ -186,12 +186,12 @@ def test_error_workflow_skipped_in_test_mode():
         db.close()
 
 
-def _boom_workflow(workflow_id, settings):
+def _boom_workflow(workflow_id, settings, trigger_type="manual_trigger"):
     return {
         "id": workflow_id,
         "name": workflow_id,
         "nodes": [
-            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {"id": "trigger", "type": trigger_type, "parameters": {}},
             {"id": "boom", "type": "stop_and_error", "parameters": {}},
         ],
         "connections": [{"source": "trigger", "target": "boom"}],
@@ -233,7 +233,12 @@ def test_error_workflow_self_reference_does_not_loop(client):
     headers = _setup(client)
     suffix = uuid.uuid4().hex[:8]
     loop_id = f"wf_err_loop_{suffix}"
-    _make(client, headers, _boom_workflow(loop_id, {"on_error_workflow_id": loop_id}), active=True)
+    _make(
+        client,
+        headers,
+        _boom_workflow(loop_id, {"on_error_workflow_id": loop_id}, trigger_type="error_trigger"),
+        active=True,
+    )
     main_exec = _run(client, headers, loop_id)
     assert _poll_execution(client, headers, main_exec)["status"] == "failed"
     time.sleep(1.0)  # let any cascade start

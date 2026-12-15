@@ -233,6 +233,30 @@ export const useWorkflowStore = create((set, get) => ({
     }
   },
 
+  /** Adopt a workflow document the server already saved (e.g. trigger add). */
+  adoptServerWorkflow(data) {
+    if (!data?.id) return
+    const { nodes, edges } = toReactFlow(data)
+    const decor = readDecorations(data)
+    useUiStore.getState().selectNode(null)
+    useUiStore.getState().closeNodeEditor()
+    set({
+      workflow: data,
+      hydratedId: data.id,
+      nodes,
+      edges,
+      ...decor,
+      previewVersion: null,
+      previewLoading: false,
+      loading: false,
+      savedAt: new Date(),
+      _dirty: false,
+      error: null,
+    })
+    get()._history.reset()
+    set({ canUndo: false, canRedo: false })
+  },
+
   // Clear the editor to the empty state without creating a workflow.
   // Used when the user has no workflows (fresh tenant, or last one deleted).
   resetCanvas() {

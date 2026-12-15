@@ -285,6 +285,22 @@ function CanvasInner() {
     }
   }, [nodesInitialized, workflow?.id, nodes.length, fitView, setViewport])
 
+  // A server-side graph change (for example, adding a recommended trigger)
+  // replaces the canvas in place; refit so the new node is visible.
+  useEffect(() => {
+    const onFitRequest = () => {
+      requestAnimationFrame(() => {
+        fitView({
+          padding: 0.25,
+          duration: 350,
+          maxZoom: nodes.length <= 2 ? 1.05 : 1.0,
+        })
+      })
+    }
+    window.addEventListener('flowsmith:fit-view', onFitRequest)
+    return () => window.removeEventListener('flowsmith:fit-view', onFitRequest)
+  }, [fitView, nodes.length])
+
   const previewGraph = useMemo(() => {
     if (!previewVersion?.data) return null
     try {
