@@ -3,7 +3,7 @@
 > [`CONNECTOR_STATUS.md`](CONNECTOR_STATUS.md). The registry contains 76 native,
 > 17 generated, and 435 catalog-only reference entries; catalog-only entries are
 > not native vendor integrations. See also
-> [`../AUDIT_REPORT_2026-10-22.md`](../AUDIT_REPORT_2026-10-22.md).
+> [`archive/AUDIT_REPORT_2026-10-22.md`](archive/AUDIT_REPORT_2026-10-22.md).
 
 # Flowsmith Production Readiness Assessment
 

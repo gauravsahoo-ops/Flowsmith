@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dateutil import parser as date_parser
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engine.redact import (
@@ -751,29 +752,41 @@ def _format_step_match_label(ntitle: str, path: str, key: str, is_output: bool =
     return f"Step: {ntitle} › {direction}.{path}"
 
 
+# Bound the trigram-indexed search blob. Per-record loops can have thousands
+# of trace rows; repeating full step payloads produced multi-MB search_text
+# values on every execution, bloating rows and GIN indexes. Step/telemetry
+# tables are searched separately for exact record matches, so the execution
+# index only needs metadata plus representative per-node extracts.
+MAX_EXECUTION_SEARCH_TEXT_CHARS = 32_768
+
+
 def build_execution_search_text(
     rec: Any,
     workflow_name: str | None = None,
     user_email: str | None = None,
 ) -> str:
     """Build a consolidated, lowercase-searchable text index entry for an execution."""
-    parts = []
+    parts: list[str] = []
+    used = 0
 
-    rec_id = getattr(rec, "id", None) or ""
-    if rec_id:
-        parts.append(rec_id)
+    def add(part: Any, limit: int = MAX_EXECUTION_SEARCH_TEXT_CHARS) -> bool:
+        nonlocal used
+        if not part or used >= limit:
+            return used < limit
+        piece = str(part)
+        if not piece:
+            return True
+        remaining = limit - used
+        if len(piece) > remaining:
+            piece = piece[:remaining]
+        parts.append(piece)
+        used += len(piece) + 3
+        return used < limit
 
-    wf_name = workflow_name or getattr(rec, "workflow_name", None) or ""
-    if wf_name:
-        parts.append(wf_name)
-
-    wf_id = getattr(rec, "workflow_id", None) or ""
-    if wf_id:
-        parts.append(wf_id)
-
-    u_email = user_email or getattr(rec, "user_email", None) or ""
-    if u_email:
-        parts.append(u_email)
+    add(getattr(rec, "id", None))
+    add(workflow_name or getattr(rec, "workflow_name", None))
+    add(getattr(rec, "workflow_id", None))
+    add(user_email or getattr(rec, "user_email", None))
 
     for attr in (
         "trigger",
@@ -792,49 +805,56 @@ def build_execution_search_text(
     ):
         v = getattr(rec, attr, None)
         if v:
-            parts.append(str(v))
+            add(v)
 
     # Timestamp indexing across human, ordinal, ISO, and natural date variations
     if getattr(rec, "started_at", None):
-        parts.extend(format_datetime_variants(rec.started_at))
+        for variant in format_datetime_variants(rec.started_at):
+            add(variant)
     if getattr(rec, "finished_at", None):
-        parts.extend(format_datetime_variants(rec.finished_at))
+        for variant in format_datetime_variants(rec.finished_at):
+            add(variant)
 
     sc = getattr(rec, "http_status_code", None)
     if sc:
-        parts.append(str(sc))
+        add(sc)
 
     err = getattr(rec, "error", None)
     if err:
-        parts.append(extract_search_strings(err, max_chars=1000))
+        add(extract_search_strings(err, max_chars=1000))
 
     pause = getattr(rec, "pause_state", None)
     if pause:
-        parts.append(extract_search_strings(pause, max_chars=500))
+        add(extract_search_strings(pause, max_chars=500))
 
     td = getattr(rec, "trigger_data", None)
     if td:
-        parts.append(extract_search_strings(td, max_chars=2000))
+        add(extract_search_strings(td, max_chars=2000))
 
     tr = getattr(rec, "trace", None)
     if tr and isinstance(tr, list):
+        seen_nodes: set[str] = set()
         for step in tr:
-            if isinstance(step, dict):
-                parts.append(str(step.get("node_id") or ""))
-                parts.append(str(step.get("node_title") or ""))
-                parts.append(str(step.get("node_type") or ""))
-                if step.get("started_at"):
-                    parts.extend(format_datetime_variants(step["started_at"]))
-                if step.get("error"):
-                    parts.append(extract_search_strings(step["error"], max_chars=500))
+            if not isinstance(step, dict) or used >= MAX_EXECUTION_SEARCH_TEXT_CHARS:
+                if used >= MAX_EXECUTION_SEARCH_TEXT_CHARS:
+                    break
+                continue
+            node_id = str(step.get("node_id") or "")
+            if node_id and node_id not in seen_nodes:
+                seen_nodes.add(node_id)
+                add(node_id)
+                add(step.get("node_title") or "")
+                add(step.get("node_type") or "")
                 if step.get("inputs"):
-                    parts.append(extract_search_strings(step["inputs"], max_chars=1000))
+                    add(extract_search_strings(step.get("inputs"), max_chars=500))
                 if step.get("outputs"):
-                    parts.append(extract_search_strings(step["outputs"], max_chars=1500))
+                    add(extract_search_strings(step.get("outputs"), max_chars=800))
+            if step.get("error"):
+                add(extract_search_strings(step["error"], max_chars=300))
     elif getattr(rec, "results", None):
-        parts.append(extract_search_strings(rec.results, max_chars=2000))
+        add(extract_search_strings(rec.results, max_chars=2000))
 
-    return " | ".join(p for p in parts if p)
+    return " | ".join(p for p in parts if p)[:MAX_EXECUTION_SEARCH_TEXT_CHARS]
 
 
 def find_structured_snippet(data: Any, term: str, max_len: int = 140) -> str | None:
@@ -2267,12 +2287,38 @@ def finalize_execution_telemetry(
         u_email = getattr(job, "user_email", None) or getattr(rec, "user_email", None)
         rec.search_text = build_execution_search_text(rec, workflow_name=wf_name, user_email=u_email)
 
-        # 10. Batch add to session with layered fallback
+        # 10. Batch add to session with layered fallback. Fresh executions
+        # have no existing rows, so avoid db.merge()'s per-row identity lookup
+        # (thousands of SELECTs on per-record runs); merge only existing ids.
         try:
+            existing_step_ids = (
+                set(db.scalars(
+                    select(ExecutionStep.id).where(
+                        ExecutionStep.execution_id == execution_id
+                    )
+                ).all())
+                if step_db_rows
+                else set()
+            )
             for s_row in step_db_rows:
-                db.merge(s_row)
+                if s_row.id in existing_step_ids:
+                    db.merge(s_row)
+                else:
+                    db.add(s_row)
+            existing_api_ids = (
+                set(db.scalars(
+                    select(ApiRequestTelemetry.id).where(
+                        ApiRequestTelemetry.execution_id == execution_id
+                    )
+                ).all())
+                if api_db_rows
+                else set()
+            )
             for a_row in api_db_rows:
-                db.merge(a_row)
+                if a_row.id in existing_api_ids:
+                    db.merge(a_row)
+                else:
+                    db.add(a_row)
             db.commit()
         except Exception as exc:
             db.rollback()

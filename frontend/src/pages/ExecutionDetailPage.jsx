@@ -21,6 +21,8 @@ const STATUS_LABEL = {
   retrying: 'Retrying…',
 }
 
+const TRACE_TABS = new Set(['timeline', 'steps', 'trace'])
+
 function fmtTime(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleString()
@@ -50,6 +52,8 @@ export default function ExecutionDetailPage() {
   const [tab, setTab] = useState(initialTab)
   const [selected, setSelected] = useState(targetNodeId || null)
   const [copiedId, setCopiedId] = useState(false)
+  const traceWantedRef = useRef(TRACE_TABS.has(initialTab))
+  const traceLoadIdRef = useRef(null)
 
   // AI explanation state
   const [explain, setExplain] = useState(null)
@@ -80,13 +84,16 @@ export default function ExecutionDetailPage() {
     targetRequestFocusRef.current = Boolean(targetRequestId)
   }, [id, targetRequestId])
 
-  // Load execution core payload
+  // Load execution core payload. Trace-heavy tabs opt into the full trace;
+  // the default transaction view only needs the compact execution summary.
   const fetchExecution = useCallback((silent = false) => {
     if (!silent) setLoading(true)
-    return api
-      .getExecution(id)
+    const withTrace = traceWantedRef.current
+    const request = withTrace ? api.getExecution(id) : api.getExecutionSummary(id)
+    return request
       .then((d) => {
         setData(d)
+        if (withTrace) traceLoadIdRef.current = id
         if (d?.trace?.length) {
           if (targetNodeId && d.trace.some((s) => s.node_id === targetNodeId)) {
             setSelected(targetNodeId)
@@ -126,6 +133,31 @@ export default function ExecutionDetailPage() {
     if (targetNodeId) setSelected(targetNodeId)
     if (targetRequestId) setSelectedRequestId(targetRequestId)
   }, [initialTab, targetNodeId, targetRequestId])
+
+  // Lazy-load trace once the user opens a trace-dependent tab; leaving those
+  // tabs drops the marker so revisiting refreshes the trace.
+  useEffect(() => {
+    const needsTrace = TRACE_TABS.has(tab)
+    traceWantedRef.current = needsTrace
+    if (!needsTrace) traceLoadIdRef.current = null
+  }, [tab])
+
+  const loadedDataId = data?.id || null
+  const hasLoadedData = Boolean(data)
+  useEffect(() => {
+    if (
+      traceWantedRef.current
+      && hasLoadedData
+      && loadedDataId === id
+      && traceLoadIdRef.current !== id
+    ) {
+      fetchExecution(true)
+    }
+  }, [id, tab, hasLoadedData, loadedDataId, fetchExecution])
+
+  useEffect(() => {
+    traceLoadIdRef.current = null
+  }, [id])
 
   // Live auto-poll while running, queued, or retrying
   const isRunning = Boolean(
@@ -727,7 +759,7 @@ export default function ExecutionDetailPage() {
                   height="min(70vh, 640px)"
                   ariaLabel="Execution steps"
                   getKey={(s, index) => `${s.node_id}-${s.item_index ?? index}`}
-                  renderRow={(s, index) => (
+                  renderRow={(s) => (
                 <button
                   className={`step-row ${selected === s.node_id ? 'selected' : ''}`}
                   onClick={() => setSelected(s.node_id)}

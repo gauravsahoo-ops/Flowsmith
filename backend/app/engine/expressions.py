@@ -35,6 +35,7 @@ import operator
 import re
 from collections.abc import Callable
 from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any
 from urllib.parse import quote_plus
 
@@ -46,6 +47,7 @@ MAX_PATH_DEPTH = 32
 MAX_EXPR_DEPTH = 64
 _UNRESOLVED = object()
 _PIPE_CALL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)(?:\((.*)\))?$", re.DOTALL)
+_FLOAT_LIT_RE = re.compile(r"(?:\d+\.\d*|\.\d+|\d+(?:\.\d+)?[eE][+-]?\d+)")
 _COMPARE_TOKENS = ("==", "!=", ">=", "<=", ">", "<")
 _UNARY_PREDECESSORS = frozenset("([{}?:,+-*/%!=<>&|")
 # Named node reference: $('Node Name').item.json.field, $('Node Name').first.json.field, or $('Node Name').json.field
@@ -66,8 +68,7 @@ _ARITH_OPS = {
 
 def _lookup(path: str, context: dict[str, Any]) -> Any:
     """Resolve a dotted path with optional array index, e.g. 'items[0]' or 'a.b[2]'."""
-    clean_path = path.replace("?.", ".").replace("?[", "[")
-    return _resolve_path(clean_path, context)
+    return _resolve_path(path, context)
 
 
 def _split_path_segments(path: str) -> list[str]:
@@ -100,6 +101,7 @@ def _split_path_segments(path: str) -> list[str]:
     return parts
 
 
+@lru_cache(maxsize=4096)
 def _path_keys(path: str) -> list[Any] | None:
     """Tokenize 'a.b[0]["My Node"].c' into ['a','b',0,'My Node','c'].
 
@@ -596,6 +598,8 @@ def _edit_distance(a: str, b: str) -> int:
 
 def _convert_named_node_expressions(expr: str, context: dict[str, Any]) -> str:
     """Convert named node $('Node Name').item.json.field to $node.id.json.field."""
+    if "$(" not in expr:
+        return expr
     name_map = context.get("_node_name_map", {})
     if not name_map:
         return expr
@@ -687,6 +691,8 @@ def _has_matching_outer_parens(expr: str) -> bool:
 
 def _find_ternary_split(expr: str) -> tuple[int, int] | None:
     """Find top-level `cond ? a : b` split indices outside quotes/brackets/parens."""
+    if "?" not in expr:
+        return None
     state: list[Any] = [None, 0, 0, 0]
     i = 0
     n = len(expr)
@@ -723,6 +729,17 @@ def _find_top_level_token(
     guard: Callable[[str, int, str], bool] | None = None,
 ) -> tuple[int, str] | None:
     """Locate a top-level operator token outside quotes, parens, brackets, and braces."""
+    if len(tokens) == 1:
+        if tokens[0] not in expr:
+            return None
+    else:
+        present = False
+        for tok in tokens:
+            if tok in expr:
+                present = True
+                break
+        if not present:
+            return None
     state: list[Any] = [None, 0, 0, 0]
     matches: list[tuple[int, str]] = []
     i = 0
@@ -871,7 +888,7 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
             return _UNRESOLVED, "unresolved"
 
     # 1. Ternary: cond ? a : b
-    ternary_split = _find_ternary_split(expr)
+    ternary_split = _find_ternary_split(expr) if "?" in expr else None
     if ternary_split is not None:
         q_idx, c_idx = ternary_split
         cond_str = expr[:q_idx].strip()
@@ -887,7 +904,10 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return res, ("ternary" if res is None else kind)
 
     # 2. Coalesce: a ?? b
-    coalesce_hit = _find_top_level_token(expr, ("??",), from_right=False)
+    coalesce_hit = (
+        _find_top_level_token(expr, ("??",), from_right=False)
+        if "??" in expr else None
+    )
     if coalesce_hit is not None:
         idx, tok = coalesce_hit
         left_str = expr[:idx].strip()
@@ -903,7 +923,10 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return right_val, ("coalesce" if right_val is None else right_kind)
 
     # 3. Logical OR: a || b
-    or_hit = _find_top_level_token(expr, ("||",), from_right=True)
+    or_hit = (
+        _find_top_level_token(expr, ("||",), from_right=True)
+        if "||" in expr else None
+    )
     if or_hit is not None:
         idx, tok = or_hit
         left_str = expr[:idx].strip()
@@ -919,7 +942,10 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return right_val, ("logic" if right_val is None else right_kind)
 
     # 4. Logical AND: a && b
-    and_hit = _find_top_level_token(expr, ("&&",), from_right=True)
+    and_hit = (
+        _find_top_level_token(expr, ("&&",), from_right=True)
+        if "&&" in expr else None
+    )
     if and_hit is not None:
         idx, tok = and_hit
         left_str = expr[:idx].strip()
@@ -935,7 +961,11 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return right_val, ("logic" if right_val is None else right_kind)
 
     # 5. Comparisons: ==, !=, >=, <=, >, <
-    cmp_hit = _find_top_level_token(expr, _COMPARE_TOKENS, from_right=False)
+    cmp_hit = (
+        _find_top_level_token(expr, _COMPARE_TOKENS, from_right=False)
+        if ("=" in expr or "!" in expr or "<" in expr or ">" in expr)
+        else None
+    )
     if cmp_hit is not None:
         idx, op_str = cmp_hit
         left_str = expr[:idx].strip()
@@ -951,7 +981,11 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         ), "cmp"
 
     # 6. Additive: +, - (left-associative, lower precedence than *, /, %)
-    add_hit = _find_top_level_token(expr, ("+", "-"), from_right=True, guard=_is_binary_additive)
+    add_hit = (
+        _find_top_level_token(expr, ("+", "-"), from_right=True, guard=_is_binary_additive)
+        if ("+" in expr or "-" in expr)
+        else None
+    )
     if add_hit is not None:
         idx, op_char = add_hit
         left_val, _ = _eval_internal(expr[:idx], context, _depth + 1)
@@ -964,7 +998,11 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return (_UNRESOLVED, "unresolved") if res is None else (res, "arith")
 
     # 7. Multiplicative: *, /, % (left-associative, higher precedence)
-    mul_hit = _find_top_level_token(expr, ("*", "/", "%"), from_right=True)
+    mul_hit = (
+        _find_top_level_token(expr, ("*", "/", "%"), from_right=True)
+        if ("*" in expr or "/" in expr or "%" in expr)
+        else None
+    )
     if mul_hit is not None:
         idx, op_char = mul_hit
         left_val, _ = _eval_internal(expr[:idx], context, _depth + 1)
@@ -986,7 +1024,7 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
 
     if expr[0] in ("-", "+") and len(expr) > 1:
         decoded_num: Any = None
-        if re.fullmatch(r"[+-]\d+", expr):
+        if expr[1:].isascii() and expr[1:].isdigit():
             decoded_num = int(expr)
         else:
             inner_val, _ = _eval_internal(expr[1:], context, _depth + 1)
@@ -999,7 +1037,10 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
         return _UNRESOLVED, "unresolved"
 
     # 9. Pipe operations: value | func(args)
-    pipe_hit = _find_top_level_token(expr, ("|",), from_right=True, guard=_is_single_pipe)
+    pipe_hit = (
+        _find_top_level_token(expr, ("|",), from_right=True, guard=_is_single_pipe)
+        if "|" in expr else None
+    )
     if pipe_hit is not None:
         idx, _ = pipe_hit
         base_str = expr[:idx].strip()
@@ -1021,9 +1062,12 @@ def _eval_internal(expr: str, context: dict[str, Any], _depth: int = 0) -> tuple
     if lit_str is not _SENTINEL:
         return lit_str, "literal"
 
-    if re.fullmatch(r"\d+", expr):
+    if expr.isascii() and expr.isdigit():
         return int(expr), "literal"
-    if re.fullmatch(r"(?:\d+\.\d*|\.\d+|\d+(?:\.\d+)?[eE][+-]?\d+)", expr):
+    if (
+        (expr[0].isdigit() or expr[0] == ".")
+        and _FLOAT_LIT_RE.fullmatch(expr)
+    ):
         try:
             f = float(expr)
             if math.isfinite(f):

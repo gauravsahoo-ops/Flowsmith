@@ -171,8 +171,10 @@ def _add_step(
         "status": status,
         "started_at": started_at,
         "duration_ms": round(duration_ms, 1),
-        "inputs": _cap(inputs, max_items=500, max_str=1000) if inputs is not None else None,
-        "outputs": _cap(outputs, max_items=500, max_str=1000) if outputs is not None else None,
+        # Callers pass already-_cap()'d payloads; re-capping here was a
+        # redundant full tree copy on every per-item trace row.
+        "inputs": inputs,
+        "outputs": outputs,
         "error": error,
         "note": note,
         "attempts": max(1, attempts),
@@ -276,6 +278,7 @@ async def execute_workflow(
     validate_graph(workflow, skip_param_nodes=skip_params)
     graph = build_graph(workflow)
     order = topological_sort(graph)
+    node_name_map = expressions.build_node_name_map(graph)
     trigger_items = trigger_items if trigger_items is not None else [{}]
 
     workflow_timeout = _setting_float(workflow.settings, "timeout_seconds")
@@ -307,6 +310,9 @@ async def execute_workflow(
         user_id=user_id,
         approval_owner=approval_owner,
     )
+    # $('Node Name') alias map is immutable for the run; build once instead
+    # of rebuilding per node (and per loop iteration).
+    ctx._node_name_map = node_name_map
     # Publish each trace step as it is recorded (inputs/outputs/metadata).
     result.emit_event = ctx.emit_event
     owns_client = http_client is None
@@ -852,8 +858,12 @@ async def _run_one(
     # Phase 8: store the resolver on the context so sub-workflow nodes
     # can propagate credential resolution to child executions.
     ctx._credential_resolver = credential_resolver
-    # Build node name→id mapping for $('Node Name') expressions
-    node_name_map = expressions.build_node_name_map(graph)
+    # Build node name→id mapping for $('Node Name') expressions (cached per
+    # execution on the context; fall back for direct _run_nodes callers).
+    node_name_map = ctx._node_name_map
+    if node_name_map is None:
+        node_name_map = expressions.build_node_name_map(graph)
+        ctx._node_name_map = node_name_map
     context = expressions.build_context(
         input_items, results, ctx.workflow_id, ctx.execution_id, ctx.credentials,
         ctx.env_vars, node_name_map,

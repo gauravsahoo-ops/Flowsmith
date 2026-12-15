@@ -882,7 +882,7 @@ def get_execution_status(
     results. A canvas polling every run does not need those on every tick;
     this endpoint keeps terminal-state polling cheap under concurrency.
     """
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     return ok({
@@ -945,11 +945,17 @@ def _live_progress_from_events(
 def get_execution(
     execution_id: str,
     full: bool = False,
+    include_trace: bool = True,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id) if full else repo.get_light(execution_id)
+    if full:
+        rec = repo.get(execution_id)
+    elif include_trace:
+        rec = repo.get_light(execution_id)
+    else:
+        rec = repo.get_without_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -982,15 +988,19 @@ def get_execution(
         if isinstance(results_payload, dict)
         else {}
     )
-    trace = [dict(s) for s in (rec.trace or [])]
+    include_trace_payload = full or include_trace
+    trace = [dict(s) for s in (rec.trace or [])] if include_trace_payload else []
     node_statuses = dict(rec.node_statuses or {})
     if rec.status in ("queued", "running", "cancelling") and not trace:
         live_trace, live_statuses = _live_progress_from_events(db, execution_id)
-        if live_trace:
+        if live_trace and include_trace_payload:
             trace = live_trace
         if not node_statuses and live_statuses:
             node_statuses = live_statuses
-    if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
+    if include_trace_payload and (
+        (results_outputs and isinstance(results_outputs, dict))
+        or (results_inputs and isinstance(results_inputs, dict))
+    ):
         for step in trace:
             nid = step.get("node_id")
             if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
@@ -1002,11 +1012,12 @@ def get_execution(
     raw_wf_data = rec.workflow_data
 
     if not full:
-        trace = _preview_trace_rows(trace)
+        if include_trace_payload:
+            trace = _preview_trace_rows(trace)
         # results_payload is already a bounded preview (or None).
         raw_wf_data = preview_sanitize(raw_wf_data)
 
-    trace = redact_trace_steps(trace)
+    trace = redact_trace_steps(trace) if trace else []
 
     data = {
         **_to_dict(rec, wf_name=workflow_name),
@@ -1102,20 +1113,26 @@ def get_execution_items(
     pageSize: int = 50,
 ) -> dict:
     """Paginated per-node snapshots (spec 9; polled by the canvas in M5)."""
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_with_results(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     outputs: dict = (rec.results or {}).get("outputs", {})
     statuses: dict = rec.node_statuses or {}
-    snapshots = [
-        {"node_id": nid, "status": statuses.get(nid, "success"), "outputs": redact_sensitive(outputs.get(nid, {}))}
-        for nid in outputs
-    ]
-    total = len(snapshots)
+    total = len(outputs)
     page, size = page_params(page=page, pageSize=pageSize)
     start = (page - 1) * size
+    # Redact only the requested page; redacting every node before slicing
+    # wasted work proportional to the whole execution payload.
+    snapshots = [
+        {
+            "node_id": nid,
+            "status": statuses.get(nid, "success"),
+            "outputs": redact_sensitive(outputs.get(nid, {})),
+        }
+        for nid in list(outputs)[start : start + size]
+    ]
     return ok(
-        snapshots[start : start + size],
+        snapshots,
         {"page": page, "pageSize": size, "total": total},
     )
 
@@ -1169,12 +1186,12 @@ def get_execution_node_output(
     rendering.  This endpoint is the explicit, per-node escape hatch used by
     the output panel when the user asks to inspect the untruncated records.
     """
-    rec = ExecutionRepository(db).get(execution_id)
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
-    outputs = (rec.results or {}).get("outputs", {}) if isinstance(rec.results, dict) else {}
-    if node_id in outputs:
-        raw_out = outputs[node_id]
+    found_output, raw_out = repo.get_node_output(execution_id, node_id)
+    if found_output:
         is_spilled = isinstance(raw_out, dict) and bool(raw_out.get("_spilled_to_object_store"))
         if not is_spilled and not _has_truncation_marker(raw_out):
             return ok({
@@ -1273,19 +1290,28 @@ def get_execution_trace(
     """Step-by-step run log for the debugger (M8 + Phase 13): each step
     records the node's inputs, outputs, error, status, duration and the
     structured attempt/retry counts. Sensitive-looking keys are masked."""
-    rec = ExecutionRepository(db).get(execution_id)
+    repo = ExecutionRepository(db)
+    rec = repo.get_with_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
-    results_outputs = (rec.results or {}).get("outputs") if isinstance(rec.results, dict) else {}
-    results_inputs = (rec.results or {}).get("inputs") if isinstance(rec.results, dict) else {}
     trace = [dict(s) for s in (rec.trace or [])]
-    if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
-        for step in trace:
-            nid = step.get("node_id")
-            if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
-                step["outputs"] = results_outputs[nid]
-            if not step.get("inputs") and results_inputs and isinstance(results_inputs, dict) and nid in results_inputs:
-                step["inputs"] = results_inputs[nid]
+    # Only decode the full results envelope when a stored trace row actually
+    # lacks inputs/outputs that the legacy fallback needs to fill in.
+    if any(
+        isinstance(step, dict)
+        and (not step.get("outputs") or not step.get("inputs"))
+        for step in trace
+    ):
+        results = repo.get_results_value(execution_id)
+        if isinstance(results, dict):
+            results_outputs = results.get("outputs")
+            results_inputs = results.get("inputs")
+            for step in trace:
+                nid = step.get("node_id")
+                if not step.get("outputs") and isinstance(results_outputs, dict) and nid in results_outputs:
+                    step["outputs"] = results_outputs[nid]
+                if not step.get("inputs") and isinstance(results_inputs, dict) and nid in results_inputs:
+                    step["inputs"] = results_inputs[nid]
     if not full:
         trace = _preview_trace_rows(trace)
     return ok({"steps": redact_trace_steps(trace)})
@@ -1300,7 +1326,7 @@ def get_execution_flamegraph_endpoint(
     """Return hierarchical waterfall/flamegraph data structure for the execution (Roadmap Initiative C)."""
     from app.telemetry.flamegraph import generate_execution_flamegraph
 
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_with_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     trace = [dict(s) for s in (rec.trace or [])]
@@ -1316,11 +1342,11 @@ def get_execution_steps(
 ) -> dict:
     """Return structured DAG step telemetry for an execution."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
-    step_rows = repo.list_steps(execution_id)
+    step_rows = repo.list_steps(execution_id, include_payload=can_edit)
 
     if step_rows:
         data = [
@@ -1353,7 +1379,8 @@ def get_execution_steps(
         return ok([preview_sanitize(row) for row in data])
 
     # Fallback to rec.trace for runs executed prior to telemetry table migration
-    trace = redact_trace_steps(_preview_trace_rows([dict(s) for s in (rec.trace or [])]))
+    stored_trace = repo.get_trace_value(execution_id) or []
+    trace = redact_trace_steps(_preview_trace_rows([dict(s) for s in stored_trace]))
     return ok(trace)
 
 
@@ -1371,7 +1398,7 @@ def get_execution_transaction(
     view, not the full debugger/export path.
     """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_for_transaction(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
@@ -1382,7 +1409,16 @@ def get_execution_transaction(
         for n in (workflow_data.get("nodes") or [])
         if isinstance(n, dict) and n.get("id")
     }
-    results = rec.results if isinstance(rec.results, dict) else {}
+    # Interactive log view: prefer the stored bounded results preview instead
+    # of decoding/sanitizing a multi-MB full results envelope. Legacy rows
+    # without a preview fall back to the full results column.
+    preview_results = rec.results_preview
+    used_preview = preview_results is not None
+    if used_preview:
+        results = preview_results if isinstance(preview_results, dict) else {}
+    else:
+        full_results = repo.get_results_value(execution_id)
+        results = full_results if isinstance(full_results, dict) else {}
     result_inputs = results.get("inputs") if isinstance(results.get("inputs"), dict) else {}
     result_outputs = results.get("outputs") if isinstance(results.get("outputs"), dict) else {}
 
@@ -1395,9 +1431,10 @@ def get_execution_transaction(
 
     grouped: dict[str, dict[str, Any]] = {}
     order: list[str] = []
+    trace_metadata = repo.list_trace_metadata(execution_id)
 
-    for raw_step in rec.trace or []:
-        if not isinstance(raw_step, dict):
+    for raw_step in trace_metadata:
+        if not isinstance(raw_step, dict) and not hasattr(raw_step, "get"):
             continue
         node_id = raw_step.get("node_id")
         if not node_id:
@@ -1451,24 +1488,14 @@ def get_execution_transaction(
             ).all()
             if nid
         }
-        # One query for every node instead of one query per node. Keep at
-        # most the first 10 captures per node, matching the previous limit.
-        for req in db.scalars(
-            select(ApiRequestTelemetry)
-            .where(
-                ApiRequestTelemetry.execution_id == execution_id,
-                ApiRequestTelemetry.node_id.in_(recent_node_ids),
-            )
-            .order_by(
-                ApiRequestTelemetry.node_id,
-                ApiRequestTelemetry.created_at.asc(),
-            )
-        ).all():
+        # One bounded query for every node: windowed in SQL to the earliest
+        # 10 captures per node instead of loading thousands of loop payloads.
+        for req in repo.list_api_request_heads(
+            execution_id, recent_node_ids, per_node=10
+        ):
             if not req.node_id:
                 continue
-            bucket = request_rows_by_node.setdefault(req.node_id, [])
-            if len(bucket) < 10:
-                bucket.append(req)
+            request_rows_by_node.setdefault(req.node_id, []).append(req)
 
     safe_inputs = result_inputs if isinstance(result_inputs, dict) else {}
     safe_outputs = result_outputs if isinstance(result_outputs, dict) else {}
@@ -1498,13 +1525,24 @@ def get_execution_transaction(
             for req in request_rows
         ]
 
+    needs_trace_payload = (
+        can_edit
+        and not used_preview
+        and any(
+            grouped[nid]["inputs"] is None or grouped[nid]["outputs"] is None
+            for nid in recent_node_ids
+        )
+    )
+    full_trace = (
+        (repo.get_trace_value(execution_id) or []) if needs_trace_payload else []
+    )
     steps = []
     for node_id in recent_node_ids:
         entry = grouped[node_id]
         # Fall back to the final trace row's payload when the results map
         # does not carry this node (older executions).
         if can_edit and (entry["inputs"] is None or entry["outputs"] is None):
-            for raw_step in reversed(rec.trace or []):
+            for raw_step in reversed(full_trace):
                 if isinstance(raw_step, dict) and raw_step.get("node_id") == node_id:
                     if entry["inputs"] is None:
                         entry["inputs"] = safe(raw_step.get("inputs"))
@@ -1532,7 +1570,7 @@ def get_execution_timeline(
 ) -> dict:
     """Return chronological DAG timeline events for execution inspection."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
@@ -1554,10 +1592,10 @@ def get_execution_timeline(
         })
 
     # 2. Step traces & API calls
-    steps = repo.list_steps(execution_id)
+    steps = repo.list_step_summaries(execution_id)
 
-    api_calls = repo.list_api_calls(execution_id)
-    api_by_step: dict[str, list[ApiRequestTelemetry]] = {}
+    api_calls = repo.list_api_call_summaries(execution_id)
+    api_by_step: dict[str, list[Any]] = {}
     for a in api_calls:
         if a.step_id:
             api_by_step.setdefault(a.step_id, []).append(a)
@@ -1602,7 +1640,7 @@ def get_execution_timeline(
             })
     else:
         # Fallback from trace
-        trace = rec.trace or []
+        trace = repo.get_trace_value(execution_id) or []
         for s in trace:
             events.append({
                 "type": "step",
@@ -1643,7 +1681,7 @@ def list_execution_requests(
 ) -> dict:
     """Return a lightweight page of outbound API calls for API inspector."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -1692,7 +1730,7 @@ def list_execution_transactions(
     the middle page between the executions list and a request/response detail.
     """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_with_workflow_data(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -1827,7 +1865,7 @@ def get_execution_request_detail(
 ) -> dict:
     """Lazy-load full payload and headers for one specific API call."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_with_workflow_data(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     # Full payloads/query params can contain credentials or tokens echoed by
@@ -1851,7 +1889,13 @@ def get_execution_request_detail(
         or (node_snapshot.get("settings") or {}).get("label")
         or req.node_id
     )
-    step = db.get(ExecutionStep, req.step_id) if req.step_id else None
+    step_status = (
+        db.scalar(
+            select(ExecutionStep.status).where(ExecutionStep.id == req.step_id)
+        )
+        if req.step_id
+        else None
+    )
 
     return ok({
         "id": req.id,
@@ -1860,7 +1904,7 @@ def get_execution_request_detail(
         "node_id": req.node_id,
         "node_name": node_name,
         "node_type": node_snapshot.get("type"),
-        "step_status": step.status if step is not None else None,
+        "step_status": step_status,
         "execution": {
             "id": rec.id,
             "workflow_id": rec.workflow_id,
@@ -1896,7 +1940,7 @@ def get_execution_retries(
 ) -> dict:
     """Return historical retry attempts linked to this execution."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -2734,18 +2778,10 @@ def get_workflow_step_data(
         # every evaluated record with its true/false branch.
         newest_execution_id = runs[0].get("execution_id")
         if newest_execution_id:
-            full_results = db.execute(
-                select(Execution.results).where(Execution.id == newest_execution_id)
-            ).scalar_one_or_none()
-            outputs = (
-                full_results.get("outputs")
-                if isinstance(full_results, dict)
-                else None
+            found_output, node_output = ExecutionRepository(db).get_node_output(
+                newest_execution_id, node_id
             )
-            node_output = (
-                outputs.get(node_id) if isinstance(outputs, dict) else None
-            )
-            if node_output is not None:
+            if found_output and node_output is not None:
                 from app.orchestration.run_coordinator import _hydrate_spilled_outputs
 
                 hydrated = _hydrate_spilled_outputs(
@@ -2794,18 +2830,10 @@ def get_workflow_step_data(
         # transaction in the inspector.
         newest_execution_id = runs[0].get("execution_id")
         if newest_execution_id:
-            full_results = db.execute(
-                select(Execution.results).where(Execution.id == newest_execution_id)
-            ).scalar_one_or_none()
-            outputs = (
-                full_results.get("outputs")
-                if isinstance(full_results, dict)
-                else None
+            found_output, node_output = ExecutionRepository(db).get_node_output(
+                newest_execution_id, node_id
             )
-            node_output = (
-                outputs.get(node_id) if isinstance(outputs, dict) else None
-            )
-            if node_output is not None:
+            if found_output and node_output is not None:
                 from app.orchestration.run_coordinator import _hydrate_spilled_outputs
 
                 hydrated = _hydrate_spilled_outputs(

@@ -57,9 +57,11 @@ export default function ExecutionInspector({ onClose }) {
   const error = useExecutionStore((s) => s.error)
   const pauseState = useExecutionStore((s) => s.pauseState)
   const approval = useExecutionStore((s) => s.approval)
+  const results = useExecutionStore((s) => s.results)
   const retry = useExecutionStore((s) => s.retry)
   const clear = useExecutionStore((s) => s.clear)
   const nodeNamesKey = useWorkflowStore((s) => s.nodes.map((n) => `${n.id}:${n.data?.node?.id || ''}`).join('|'))
+  const workflowNodes = useWorkflowStore((s) => s.nodes)
   const workflow = useWorkflowStore((s) => s.workflow)
   const workflowActive = Boolean(workflow?.active)
   const run = useExecutionStore((s) => s.run)
@@ -85,9 +87,6 @@ export default function ExecutionInspector({ onClose }) {
     setTimeout(() => setCopiedId(false), 1800)
   }
 
-  // Full payload of THIS execution (results.outputs drive branch chips
-  // and the compare baseline); fetched once per terminal state.
-  const [fullExec, setFullExec] = useState(null)
   // Sibling executions for the compare picker.
   const [siblings, setSiblings] = useState([])
   const [compareWith, setCompareWith] = useState('')
@@ -149,20 +148,20 @@ export default function ExecutionInspector({ onClose }) {
   const durationMs =
     startedAt && finishedAt ? new Date(finishedAt) - new Date(startedAt) : null
 
-  // Pull the complete payload once the run settles (masked server-side).
-  useEffect(() => {
-    if (!executionId || !terminal) {
-      setFullExec(null)
-      return
-    }
-    let alive = true
-    api.getExecution(executionId).then((data) => {
-      if (alive) setFullExec(data)
-    }).catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [executionId, terminal])
+  // Reuse the execution payload already loaded into the store (masked
+  // server-side) instead of re-fetching the same heavy response when the
+  // console opens for a terminal run.
+  const executionData = useMemo(() => (
+    executionId
+      ? {
+          id: executionId,
+          results: results ?? null,
+          trace,
+          node_statuses: nodeStatuses,
+          workflow_data: { nodes: workflowNodes || [] },
+        }
+      : null
+  ), [executionId, results, trace, nodeStatuses, workflowNodes])
 
   // Reset per-execution UI state when switching runs.
   useEffect(() => {
@@ -370,8 +369,13 @@ export default function ExecutionInspector({ onClose }) {
     )
   }
 
-  const basePayload = fullExec
-    ? { id: executionId, trace: fullExec.trace, node_statuses: fullExec.node_statuses, results: fullExec.results }
+  const basePayload = executionData
+    ? {
+        id: executionId,
+        trace,
+        node_statuses: nodeStatuses,
+        results: results || {},
+      }
     : null
 
   return (
@@ -656,7 +660,7 @@ export default function ExecutionInspector({ onClose }) {
             </div>
           )}
           <StepDetail
-            execution={fullExec}
+            execution={executionData}
             step={selectedStep}
             onRetryNode={onRetryNode}
           />

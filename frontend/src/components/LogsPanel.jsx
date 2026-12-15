@@ -38,7 +38,7 @@ function fmtDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
-const MAX_VISIBLE_LOG_ROWS = 250
+const MAX_VISIBLE_LOG_ROWS = 100
 
 function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   const handleOpenConsole = onOpenConsole || onOpenDebugger
@@ -358,7 +358,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
 
   useEffect(() => {
     if (!preview || hydratedRaw != null || activeTab !== 'output' || !executionId) return
-    if (preview.total > 1000) return
+    if (preview.total > 100) return
     const key = `${executionId}:${activeStep?.node_id}:${preview.total}:${preview.returned}`
     if (autoLoadKeyRef.current === key) return
     autoLoadKeyRef.current = key

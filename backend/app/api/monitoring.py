@@ -72,133 +72,129 @@ def get_stats(
     db: Session = Depends(get_db),
 ) -> dict:
     """Return execution statistics, queue depth, and system health."""
-    from app.api.access import accessible_ids
+    from app.api.access import accessible_ids_select
 
     now = datetime.now(timezone.utc)
     hour_ago = now - timedelta(hours=1)
     day_ago = now - timedelta(days=1)
-    ids = list(accessible_ids(db, user))
+    ids = accessible_ids_select(db, user)
 
     # Every aggregate is scoped to workflows the caller can access. The
     # dashboard is not an installation-wide admin surface. Each table gets
     # one conditional aggregate instead of one COUNT round-trip per card.
-    if ids:
-        wf_row = db.execute(
-            select(
-                func.count(WorkflowRecord.id),
-                func.coalesce(
-                    func.sum(case((WorkflowRecord.active.is_(True), 1), else_=0)),
-                    0,
-                ),
-            ).where(WorkflowRecord.id.in_(ids))
-        ).one()
-        exec_row = db.execute(
-            select(
-                func.count(Execution.id),
-                func.coalesce(
-                    func.sum(case((Execution.status == "running", 1), else_=0)),
-                    0,
-                ),
-                func.coalesce(
-                    func.sum(case((Execution.status == "queued", 1), else_=0)),
-                    0,
-                ),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (
-                                and_(
-                                    Execution.status.in_(("success", "completed")),
-                                    Execution.started_at >= hour_ago,
-                                ),
-                                1,
+    # Use the access subquery directly: materializing thousands of workflow
+    # ids into an expanding IN list dominated request CPU for superadmins.
+    wf_row = db.execute(
+        select(
+            func.count(WorkflowRecord.id),
+            func.coalesce(
+                func.sum(case((WorkflowRecord.active.is_(True), 1), else_=0)),
+                0,
+            ),
+        ).where(WorkflowRecord.id.in_(ids))
+    ).one()
+    exec_row = db.execute(
+        select(
+            func.count(Execution.id),
+            func.coalesce(
+                func.sum(case((Execution.status == "running", 1), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(case((Execution.status == "queued", 1), else_=0)),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Execution.status.in_(("success", "completed")),
+                                Execution.started_at >= hour_ago,
                             ),
-                            else_=0,
-                        )
-                    ),
-                    0,
+                            1,
+                        ),
+                        else_=0,
+                    )
                 ),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (
-                                and_(
-                                    Execution.status.in_(("failed", "error", "timeout")),
-                                    Execution.started_at >= hour_ago,
-                                ),
-                                1,
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Execution.status.in_(("failed", "error", "timeout")),
+                                Execution.started_at >= hour_ago,
                             ),
-                            else_=0,
-                        )
-                    ),
-                    0,
+                            1,
+                        ),
+                        else_=0,
+                    )
                 ),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (
-                                and_(
-                                    Execution.status.in_(("success", "completed")),
-                                    Execution.started_at >= day_ago,
-                                ),
-                                1,
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Execution.status.in_(("success", "completed")),
+                                Execution.started_at >= day_ago,
                             ),
-                            else_=0,
-                        )
-                    ),
-                    0,
+                            1,
+                        ),
+                        else_=0,
+                    )
                 ),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (
-                                and_(
-                                    Execution.status.in_(("failed", "error", "timeout")),
-                                    Execution.started_at >= day_ago,
-                                ),
-                                1,
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Execution.status.in_(("failed", "error", "timeout")),
+                                Execution.started_at >= day_ago,
                             ),
-                            else_=0,
-                        )
-                    ),
-                    0,
+                            1,
+                        ),
+                        else_=0,
+                    )
                 ),
-            ).where(Execution.workflow_id.in_(ids))
-        ).one()
-        delivery_row = db.execute(
-            select(
-                func.count(WebhookDelivery.id),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (WebhookDelivery.received_at >= hour_ago, 1),
-                            else_=0,
-                        )
-                    ),
-                    0,
+                0,
+            ),
+        ).where(Execution.workflow_id.in_(ids))
+    ).one()
+    delivery_row = db.execute(
+        select(
+            func.count(WebhookDelivery.id),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (WebhookDelivery.received_at >= hour_ago, 1),
+                        else_=0,
+                    )
                 ),
-            ).where(WebhookDelivery.workflow_id.in_(ids))
-        ).one()
+                0,
+            ),
+        ).where(WebhookDelivery.workflow_id.in_(ids))
+    ).one()
 
-        total_workflows, active_workflows = (int(wf_row[0]), int(wf_row[1]))
-        (
-            total_executions,
-            running_executions,
-            queued_executions,
-            hour_success,
-            hour_failed,
-            day_success,
-            day_failed,
-        ) = (int(value) for value in exec_row)
-        total_deliveries, recent_deliveries = (
-            int(delivery_row[0]),
-            int(delivery_row[1]),
-        )
-    else:
-        total_workflows = active_workflows = 0
-        total_executions = running_executions = queued_executions = 0
-        hour_success = hour_failed = day_success = day_failed = 0
-        total_deliveries = recent_deliveries = 0
+    total_workflows, active_workflows = (int(wf_row[0]), int(wf_row[1]))
+    (
+        total_executions,
+        running_executions,
+        queued_executions,
+        hour_success,
+        hour_failed,
+        day_success,
+        day_failed,
+    ) = (int(value) for value in exec_row)
+    total_deliveries, recent_deliveries = (
+        int(delivery_row[0]),
+        int(delivery_row[1]),
+    )
 
     # System uptime
     uptime_seconds = time.monotonic() - _PROCESS_START
@@ -223,24 +219,21 @@ def get_metrics(
     db: Session = Depends(get_db),
 ) -> dict:
     """Return Prometheus-style metrics as JSON, scoped to the caller."""
-    from app.api.access import accessible_ids
+    from app.api.access import accessible_ids_select
 
-    ids = list(accessible_ids(db, user))
-    if ids:
-        total_workflows = db.scalar(
-            select(func.count()).select_from(WorkflowRecord)
-            .where(WorkflowRecord.id.in_(ids))
-        ) or 0
-        total_executions = db.scalar(
-            select(func.count()).select_from(Execution)
-            .where(Execution.workflow_id.in_(ids))
-        ) or 0
-        running = db.scalar(
-            select(func.count()).select_from(Execution)
-            .where(Execution.workflow_id.in_(ids), Execution.status == "running")
-        ) or 0
-    else:
-        total_workflows = total_executions = running = 0
+    ids = accessible_ids_select(db, user)
+    total_workflows = db.scalar(
+        select(func.count()).select_from(WorkflowRecord)
+        .where(WorkflowRecord.id.in_(ids))
+    ) or 0
+    total_executions = db.scalar(
+        select(func.count()).select_from(Execution)
+        .where(Execution.workflow_id.in_(ids))
+    ) or 0
+    running = db.scalar(
+        select(func.count()).select_from(Execution)
+        .where(Execution.workflow_id.in_(ids), Execution.status == "running")
+    ) or 0
     uptime = round(time.monotonic() - _PROCESS_START, 1)
 
     return ok({
@@ -259,9 +252,9 @@ def get_dead_letter_queue(
     pageSize: int = 50,
 ) -> dict:
     """Return failed or poison executions for Dead Letter Queue inspection."""
-    from app.api.access import accessible_ids
+    from app.api.access import accessible_ids_select
 
-    allowed_wfs = accessible_ids(db, user)
+    allowed_wfs = accessible_ids_select(db, user)
     stmt = (
         select(Execution)
         .where(Execution.status.in_(["failed", "error"]))
@@ -330,12 +323,9 @@ def get_monitoring_summary(
     db: Session = Depends(get_db),
 ) -> dict:
     """Return comprehensive monitoring summary cards, error distribution, and activity metrics."""
-    from app.api.access import accessible_ids
+    from app.api.access import accessible_ids_select
 
-    allowed_wfs = list(accessible_ids(db, user))
-    if not allowed_wfs:
-        return ok(_empty_summary())
-
+    allowed_wfs = accessible_ids_select(db, user)
     filters: list[Any] = [Execution.workflow_id.in_(allowed_wfs)]
     if workflow_id:
         filters.append(Execution.workflow_id == workflow_id)

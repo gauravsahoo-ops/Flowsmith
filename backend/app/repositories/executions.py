@@ -7,6 +7,7 @@ the workflow ids they are allowed to see and translate bad input themselves.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -66,6 +67,40 @@ class ExecutionFilters:
     started_before: datetime | None = None
 
 
+_HEAVY_EXECUTION_COLUMNS = (
+    "workflow_data",
+    "trigger_data",
+    "results",
+    "results_preview",
+    "node_statuses",
+    "trace",
+    "error",
+    "pause_state",
+)
+
+
+def _execution_load_options(*keep: str) -> tuple[Any, ...]:
+    """Defer heavy JSON columns not explicitly needed by a read endpoint."""
+    kept = set(keep)
+    return tuple(
+        defer(getattr(Execution, name))
+        for name in _HEAVY_EXECUTION_COLUMNS
+        if name not in kept
+    )
+
+
+_CORE_EXECUTION_OPTIONS = _execution_load_options()
+_WORKFLOW_DATA_EXECUTION_OPTIONS = _execution_load_options("workflow_data")
+_WITHOUT_TRACE_EXECUTION_OPTIONS = _execution_load_options(
+    "workflow_data", "results_preview", "node_statuses", "error", "pause_state"
+)
+_RESULTS_EXECUTION_OPTIONS = _execution_load_options("results", "node_statuses")
+_TRACE_EXECUTION_OPTIONS = _execution_load_options("trace")
+_TRANSACTION_EXECUTION_OPTIONS = _execution_load_options(
+    "workflow_data", "results_preview"
+)
+
+
 class ExecutionRepository:
     """Read queries for ``Execution`` rows."""
 
@@ -81,6 +116,141 @@ class ExecutionRepository:
         return self._db.get(
             Execution, execution_id, options=[defer(Execution.results)]
         )
+
+    def get_core(self, execution_id: str) -> Execution | None:
+        """Load scalar execution metadata without any heavy JSON payloads."""
+        return self._db.get(Execution, execution_id, options=_CORE_EXECUTION_OPTIONS)
+
+    def get_with_workflow_data(self, execution_id: str) -> Execution | None:
+        """Load execution metadata plus only the workflow snapshot."""
+        return self._db.get(
+            Execution, execution_id, options=_WORKFLOW_DATA_EXECUTION_OPTIONS
+        )
+
+    def get_without_trace(self, execution_id: str) -> Execution | None:
+        """Load interactive detail payload without the trace/results blobs."""
+        return self._db.get(
+            Execution, execution_id, options=_WITHOUT_TRACE_EXECUTION_OPTIONS
+        )
+
+    def get_with_results(self, execution_id: str) -> Execution | None:
+        """Load execution metadata, full results and node statuses only."""
+        return self._db.get(
+            Execution, execution_id, options=_RESULTS_EXECUTION_OPTIONS
+        )
+
+    def get_with_trace(self, execution_id: str) -> Execution | None:
+        """Load execution metadata plus only the stored trace."""
+        return self._db.get(Execution, execution_id, options=_TRACE_EXECUTION_OPTIONS)
+
+    def get_for_transaction(self, execution_id: str) -> Execution | None:
+        """Load execution metadata, workflow snapshot and results preview."""
+        return self._db.get(
+            Execution, execution_id, options=_TRANSACTION_EXECUTION_OPTIONS
+        )
+
+    def get_results_value(self, execution_id: str) -> dict[str, Any] | None:
+        """Fetch only ``executions.results`` for one row."""
+        return self._db.scalar(
+            select(Execution.results).where(Execution.id == execution_id)
+        )
+
+    def get_trace_value(self, execution_id: str) -> list[dict[str, Any]] | None:
+        """Fetch only ``executions.trace`` for one row."""
+        return self._db.scalar(
+            select(Execution.trace).where(Execution.id == execution_id)
+        )
+
+    def list_trace_metadata(self, execution_id: str) -> list[Any]:
+        """Return compact trace fields without transferring node payloads.
+
+        Transaction cards only need grouping/timing/status metadata. On
+        PostgreSQL each trace element is projected server-side so multi-MB
+        stored inputs/outputs never reach Python; other dialects fall back
+        to a full trace scan for test/local compatibility.
+        """
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql":
+            rows = self._db.execute(
+                text(
+                    """
+                    SELECT elem->>'node_id' AS node_id,
+                           elem->>'node_type' AS node_type,
+                           elem->>'status' AS status,
+                           elem->>'started_at' AS started_at,
+                           elem->>'duration_ms' AS duration_ms,
+                           elem->>'error' AS error_text,
+                           elem->>'error_message' AS error_message,
+                           elem->>'note' AS note
+                    FROM executions
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        COALESCE(executions.trace::jsonb, '[]'::jsonb)
+                    ) AS elem
+                    WHERE executions.id = :execution_id
+                    """
+                ),
+                {"execution_id": execution_id},
+            ).mappings().all()
+            metadata: list[dict[str, Any]] = []
+            for row in rows:
+                error_text = row["error_text"]
+                error: Any = None
+                if error_text and error_text != "null":
+                    try:
+                        error = json.loads(error_text)
+                    except Exception:
+                        error = error_text
+                metadata.append({
+                    "node_id": row["node_id"],
+                    "node_type": row["node_type"],
+                    "status": row["status"],
+                    "started_at": row["started_at"],
+                    "duration_ms": row["duration_ms"],
+                    "error": error,
+                    "error_message": row["error_message"],
+                    "note": row["note"],
+                })
+            return metadata
+        trace = self.get_trace_value(execution_id) or []
+        return [
+            {
+                key: step.get(key)
+                for key in (
+                    "node_id",
+                    "node_type",
+                    "status",
+                    "started_at",
+                    "duration_ms",
+                    "error",
+                    "error_message",
+                    "note",
+                )
+            }
+            for step in trace
+            if isinstance(step, dict)
+        ]
+
+    def get_node_output(
+        self, execution_id: str, node_id: str
+    ) -> tuple[bool, Any]:
+        """Fetch one node's stored output without decoding sibling outputs.
+
+        On PostgreSQL the JSON path is evaluated in-database so a multi-MB
+        results envelope is never transferred or decoded for one node.
+        """
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql":
+            value = self._db.scalar(
+                select(Execution.results["outputs"][node_id]).where(
+                    Execution.id == execution_id
+                )
+            )
+            return value is not None, value
+        results = self.get_results_value(execution_id)
+        outputs = results.get("outputs") if isinstance(results, dict) else None
+        if isinstance(outputs, dict) and node_id in outputs:
+            return True, outputs[node_id]
+        return False, None
 
     def count_error_types(
         self, workflow_ids: Iterable[str]
@@ -105,11 +275,50 @@ class ExecutionRepository:
             if error_type
         ]
 
-    def list_steps(self, execution_id: str) -> list[ExecutionStep]:
+    def list_steps(
+        self, execution_id: str, *, include_payload: bool = True
+    ) -> list[ExecutionStep]:
         """Structured step telemetry for one execution, in DAG order."""
+        stmt = (
+            select(ExecutionStep)
+            .where(ExecutionStep.execution_id == execution_id)
+            .order_by(ExecutionStep.sequence_number.asc())
+        )
+        if not include_payload:
+            stmt = stmt.options(
+                defer(ExecutionStep.inputs),
+                defer(ExecutionStep.outputs),
+                defer(ExecutionStep.error_details),
+            )
+        return list(self._db.scalars(stmt).all())
+
+    def list_step_summaries(self, execution_id: str) -> list[Any]:
+        """Payload-free step metadata rows for the timeline endpoint.
+
+        ``ExecutionStep.inputs``/``outputs`` are multi-MB JSON documents on
+        per-record runs; timeline events only need timing/count/error columns.
+        """
         return list(
-            self._db.scalars(
-                select(ExecutionStep)
+            self._db.execute(
+                select(
+                    ExecutionStep.id,
+                    ExecutionStep.node_id,
+                    ExecutionStep.node_type,
+                    ExecutionStep.step_name,
+                    ExecutionStep.status,
+                    ExecutionStep.started_at,
+                    ExecutionStep.completed_at,
+                    ExecutionStep.duration_ms,
+                    ExecutionStep.input_record_count,
+                    ExecutionStep.output_record_count,
+                    ExecutionStep.created_record_count,
+                    ExecutionStep.updated_record_count,
+                    ExecutionStep.skipped_record_count,
+                    ExecutionStep.failed_record_count,
+                    ExecutionStep.error_type,
+                    ExecutionStep.error_code,
+                    ExecutionStep.error_message,
+                )
                 .where(ExecutionStep.execution_id == execution_id)
                 .order_by(ExecutionStep.sequence_number.asc())
             ).all()
@@ -190,6 +399,68 @@ class ExecutionRepository:
             self._db.scalars(
                 self._api_requests_statement(execution_id).order_by(
                     ApiRequestTelemetry.created_at.asc()
+                )
+            ).all()
+        )
+
+    def list_api_call_summaries(self, execution_id: str) -> list[Any]:
+        """Minimal API-call fields needed to decorate timeline step events."""
+        return list(
+            self._db.execute(
+                select(
+                    ApiRequestTelemetry.id,
+                    ApiRequestTelemetry.step_id,
+                    ApiRequestTelemetry.http_method,
+                    ApiRequestTelemetry.endpoint_url,
+                    ApiRequestTelemetry.http_status_code,
+                    ApiRequestTelemetry.duration_ms,
+                )
+                .where(ApiRequestTelemetry.execution_id == execution_id)
+                .order_by(
+                    ApiRequestTelemetry.created_at.asc(),
+                    ApiRequestTelemetry.id.asc(),
+                )
+            ).all()
+        )
+
+    def list_api_request_heads(
+        self, execution_id: str, node_ids: Sequence[str], *, per_node: int = 10
+    ) -> list[ApiRequestTelemetry]:
+        """First ``per_node`` captured requests per node, payloads included.
+
+        Windowed in SQL so a loop node with thousands of captured requests
+        does not load every payload just to keep the newest/first ten.
+        """
+        if not node_ids:
+            return []
+        ranked = (
+            select(
+                ApiRequestTelemetry.id.label("request_id"),
+                func.row_number()
+                .over(
+                    partition_by=ApiRequestTelemetry.node_id,
+                    order_by=(
+                        ApiRequestTelemetry.created_at.asc(),
+                        ApiRequestTelemetry.id.asc(),
+                    ),
+                )
+                .label("row_num"),
+            )
+            .where(
+                ApiRequestTelemetry.execution_id == execution_id,
+                ApiRequestTelemetry.node_id.in_(list(node_ids)),
+            )
+            .subquery()
+        )
+        return list(
+            self._db.scalars(
+                select(ApiRequestTelemetry)
+                .join(ranked, ApiRequestTelemetry.id == ranked.c.request_id)
+                .where(ranked.c.row_num <= per_node)
+                .order_by(
+                    ApiRequestTelemetry.node_id,
+                    ApiRequestTelemetry.created_at.asc(),
+                    ApiRequestTelemetry.id.asc(),
                 )
             ).all()
         )

@@ -335,6 +335,8 @@ export const api = {
   resume: (id, approved = true) => request('POST', `/executions/${id}/resume`, { approved }),
   getExecution: (id, full = false) =>
     request('GET', `/executions/${id}${full ? '?full=true' : ''}`),
+  getExecutionSummary: (id) =>
+    request('GET', `/executions/${id}?include_trace=false`),
   getExecutionStatus: (id) => request('GET', `/executions/${id}/status`),
   getExecutionNodeOutput: (id, nodeId) =>
     request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output`),
