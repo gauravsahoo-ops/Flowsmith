@@ -280,8 +280,10 @@ export const api = {
   importWorkflow: (doc) => request('POST', '/workflows/import', doc),
   setActive: (id, active) => request('PATCH', `/workflows/${id}/active`, { active }),
   getActivationReadiness: (id) => request('GET', `/workflows/${id}/activation-readiness`),
-  addActivationTrigger: (id, triggerType) =>
-    request('POST', `/workflows/${id}/activation-trigger`, { trigger_type: triggerType }),
+  addActivationTrigger: (id, triggerType, parameters = null) =>
+    request('POST', `/workflows/${id}/activation-trigger`, parameters
+      ? { trigger_type: triggerType, parameters }
+      : { trigger_type: triggerType }),
   setPinned: (id, pinned) => request('PATCH', `/workflows/${id}/pinned`, { pinned }),
   rollbackVersion: (workflowId, body) => request('POST', `/workflows/${workflowId}/rollback`, body),
   listVersions: (workflowId) => request('GET', `/workflows/${workflowId}/versions`),

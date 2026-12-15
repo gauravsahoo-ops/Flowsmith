@@ -845,6 +845,17 @@ def create_activation_trigger(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Unsupported activation trigger '{trigger_type}'.",
         )
+    raw_parameters = (body or {}).get("parameters")
+    if raw_parameters is not None and not isinstance(raw_parameters, dict):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Field 'parameters' must be an object.",
+        )
+    if raw_parameters is not None and trigger_type != "schedule":
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Field 'parameters' is only supported for schedule triggers.",
+        )
     try:
         workflow = Workflow.model_validate(rec.data)
     except Exception as exc:
@@ -856,7 +867,11 @@ def create_activation_trigger(
     trigger_info: dict[str, Any] | None = None
     if not has_activation_trigger(workflow):
         try:
-            workflow, trigger_info = add_activation_trigger(workflow, trigger_type)
+            workflow, trigger_info = add_activation_trigger(
+                workflow,
+                trigger_type,
+                parameters=raw_parameters,
+            )
         except ValueError as exc:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
