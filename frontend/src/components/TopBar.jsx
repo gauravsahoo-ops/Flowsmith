@@ -312,8 +312,11 @@ export default function TopBar({
     } catch {}
   }
 
+  const workflowActive = Boolean(workflow?.active)
+  const runDisabled = !workflow?.id || workflowActive
+
   const handleRun = async () => {
-    if (!workflow?.id) return
+    if (runDisabled) return
     if (useWorkflowStore.getState()._dirty) {
       try {
         await save()
@@ -574,11 +577,15 @@ export default function TopBar({
           </button>
         ) : (
           <button
-            className={`primary primary--run ${workflow?.active ? 'is-active' : ''}`}
-            disabled={!workflow?.id}
+            className="primary primary--run"
+            disabled={runDisabled}
             onClick={handleRun}
-            aria-label="Run workflow"
-            title="Run workflow manually once"
+            aria-label={workflowActive ? 'Run workflow (deactivate first)' : 'Run workflow'}
+            title={
+              workflowActive
+                ? 'Workflow is active — deactivate it to run manually'
+                : 'Run workflow manually once'
+            }
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">

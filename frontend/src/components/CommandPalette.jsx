@@ -49,10 +49,10 @@ export function CommandPaletteModal({ open, onClose }) {
     const commands = [
       {
         id: 'cmd-run',
-        title: workflow?.active ? 'Run workflow' : 'Activate workflow',
+        title: 'Run workflow',
         svgIcon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3" /></svg>,
-        hint: 'Ctrl+Enter',
-        enabled: Boolean(workflow?.id),
+        hint: workflow?.active ? 'Deactivate first' : 'Ctrl+Enter',
+        enabled: Boolean(workflow?.id) && !workflow?.active,
         perform: () => run(workflow.id),
       },
       {
@@ -225,6 +225,7 @@ export function CommandPaletteModal({ open, onClose }) {
   ])
 
   function choose(item) {
+    if (!item || item.enabled === false) return
     onClose()
     // Let the modal unmount before actions that open popups.
     setTimeout(() => item.perform(), 10)

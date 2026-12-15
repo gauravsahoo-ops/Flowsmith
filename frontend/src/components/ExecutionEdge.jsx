@@ -181,14 +181,8 @@ function ExecutionEdge({
         className={`exec-edge exec-${state}`}
       />
 
-      {/* Next-to-run state: a slower amber packet points at the queued node */}
-      {state === 'next' && (
-        <circle r={3.2} fill="#fbbf24" style={{ filter: 'drop-shadow(0 0 7px #fbbf24)' }} pointerEvents="none">
-          <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
-        </circle>
-      )}
-
-      {/* 1. Actively running state: rapid dual flowing glowing particles */}
+      {/* Data-flow animation: only while data is moving from a completed
+          upstream node into a running downstream node. */}
       {(state === 'active' || state === 'running') && (
         <>
           <circle r={4.5} fill="#38bdf8" style={{ filter: 'drop-shadow(0 0 8px #38bdf8)' }} pointerEvents="none">
@@ -200,23 +194,6 @@ function ExecutionEdge({
         </>
       )}
 
-      {/* 2. Completed execution: continuous smooth eye-catching emerald data stream packet */}
-      {state === 'completed' && (
-        <circle r={3.5} fill="#10b981" style={{ filter: 'drop-shadow(0 0 6px #34d399)' }} pointerEvents="none">
-          <animateMotion dur="2s" repeatCount="indefinite" path={path} />
-        </circle>
-      )}
-
-
-
-
-
-      {/* 4. Waiting state: continuous glowing amber pulse packet */}
-      {state === 'waiting' && (
-        <circle r={3.5} fill="#f59e0b" style={{ filter: 'drop-shadow(0 0 6px #fcd34d)' }} pointerEvents="none">
-          <animateMotion dur="1.6s" repeatCount="indefinite" path={path} />
-        </circle>
-      )}
 
       <EdgeLabelRenderer>
         <div

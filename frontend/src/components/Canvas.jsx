@@ -20,6 +20,7 @@ import CommandPalette from './CommandPalette'
 import FlowsmithBrandMark from './FlowsmithBrandMark'
 import { draggedNodeType } from '../utils/drag'
 import { edgeKey } from '../utils/graphUtils'
+import { deriveEdgeState } from '../utils/executionFlow'
 import { toReactFlow, readDecorations } from '../mappers'
 
 const nodeTypes = {
@@ -74,46 +75,13 @@ function useLabeledStatefulEdges(edges, edgeLabels, nodeStatuses, running) {
         return { ...e, type: 'exec', label, data: { ...e.data, state: 'idle' } }
       }
 
-      let state = 'idle'
       const sourceStatus = nodeStatuses[e.source]
       const targetStatus = nodeStatuses[e.target]
-
-      if (
-        targetStatus === 'failed' ||
-        targetStatus === 'error' ||
-        sourceStatus === 'failed' ||
-        sourceStatus === 'error'
-      ) {
-        state = 'error'
-      } else if (targetStatus === 'skipped') {
-        state = 'skipped'
-      } else if (
-        targetStatus === 'waiting_approval' ||
-        targetStatus === 'waiting' ||
-        sourceStatus === 'waiting_approval'
-      ) {
-        state = 'waiting'
-      } else if (anyRunning) {
-        // While running: animate active data flow leading into running nodes or between active steps
-        if (
-          targetStatus === 'running' ||
-          (sourceStatus === 'running' && targetStatus !== 'success') ||
-          (sourceStatus === 'success' && targetStatus === 'running')
-        ) {
-          state = 'active'
-        } else if (sourceStatus === 'success' && targetStatus == null) {
-          // Parent finished and the target has not started: show the wire
-          // that the scheduler will traverse next.
-          state = 'next'
-        } else if (sourceStatus === 'success' && targetStatus === 'success') {
-          state = 'completed'
-        }
-      } else if (hasAnyStatus) {
-        // After run finishes: cleanly show completed edges with static glow
-        if (sourceStatus === 'success' && (targetStatus === 'success' || targetStatus === 'skipped')) {
-          state = 'completed'
-        }
-      }
+      const state = deriveEdgeState({
+        sourceStatus,
+        targetStatus,
+        running: Boolean(running),
+      })
 
       const label = edgeLabels[edgeKey(e)]
       const prevData = e.data || {}
