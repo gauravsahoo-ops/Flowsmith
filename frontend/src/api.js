@@ -335,8 +335,16 @@ export const api = {
     return request('POST', `/executions/${id}/retry`, body)
   },
   resume: (id, approved = true) => request('POST', `/executions/${id}/resume`, { approved }),
-  getExecution: (id, full = false) =>
-    request('GET', `/executions/${id}${full ? '?full=true' : ''}`),
+  getExecution: (id, full = false, params = {}) => {
+    const q = new URLSearchParams()
+    if (full) q.set('full', 'true')
+    if (params.traceAll) q.set('trace_all', 'true')
+    if (params.traceOffset != null) q.set('trace_offset', String(params.traceOffset))
+    if (params.traceLimit != null) q.set('trace_limit', String(params.traceLimit))
+    if (params.includeTrace === false) q.set('include_trace', 'false')
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return request('GET', `/executions/${id}${suffix}`)
+  },
   getExecutionSummary: (id) =>
     request('GET', `/executions/${id}?include_trace=false`),
   getExecutionTrace: (id, params = {}, opts) => {
@@ -345,6 +353,7 @@ export const api = {
     if (params.offset != null) q.set('offset', String(params.offset))
     if (params.limit != null) q.set('limit', String(params.limit))
     if (params.includePayloads === false) q.set('include_payloads', 'false')
+    if (params.all) q.set('all', 'true')
     const suffix = q.size ? `?${q.toString()}` : ''
     return request('GET', `/executions/${id}/trace${suffix}`, undefined, opts)
   },

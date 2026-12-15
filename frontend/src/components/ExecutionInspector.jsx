@@ -216,7 +216,7 @@ export default function ExecutionInspector({ onClose }) {
       return
     }
     let alive = true
-    api.getExecution(compareWith).then((data) => {
+    api.getExecution(compareWith, false, { traceAll: true }).then((data) => {
       if (alive) setCompareData(data)
     }).catch(() => {})
     return () => {

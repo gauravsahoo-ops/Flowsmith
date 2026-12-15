@@ -214,13 +214,33 @@ def get_current_span_id() -> str | None:
     return None
 
 
+def _memory_tracking_enabled() -> bool:
+    """Whether per-span tracemalloc profiling is opted in.
+
+    Starting/stopping tracemalloc around every request costs seconds on a
+    worker's first request and adds latency to every later span. The memory
+    delta is only needed for local flamegraph/debug sessions, so it is opt-in
+    via ``OTEL_MEMORY_TRACKING_ENABLED=true``.
+    """
+    return os.getenv("OTEL_MEMORY_TRACKING_ENABLED", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 @contextlib.contextmanager
 def start_trace_span(
     name: str,
     attributes: dict[str, Any] | None = None,
     parent_context: Any = None,
 ) -> Iterator[Any]:
-    """Context manager creating a new OpenTelemetry span with memory tracking."""
+    """Context manager creating a new OpenTelemetry span.
+
+    Memory-delta attributes are measured only when explicitly enabled;
+    tracing itself is always on.
+    """
     if not HAS_OTEL:
         yield _NoOpSpan()
         return
@@ -228,11 +248,15 @@ def start_trace_span(
     tracer = get_tracer()
     attrs = dict(attributes or {})
 
-    # Memory allocation snapshot (cross-platform via tracemalloc)
-    tracking_mem = not tracemalloc.is_tracing()
-    if tracking_mem:
-        tracemalloc.start()
-    mem_before = tracemalloc.get_traced_memory()[0]
+    # Memory allocation snapshot (cross-platform via tracemalloc), opt-in.
+    track_memory = _memory_tracking_enabled()
+    tracking_mem = False
+    mem_before = 0
+    if track_memory:
+        tracking_mem = not tracemalloc.is_tracing()
+        if tracking_mem:
+            tracemalloc.start()
+        mem_before = tracemalloc.get_traced_memory()[0]
 
     with tracer.start_as_current_span(name, context=parent_context, attributes=attrs) as span:
         try:
@@ -242,8 +266,9 @@ def start_trace_span(
             span.set_status(Status(StatusCode.ERROR, str(exc)))
             raise
         finally:
-            mem_after = tracemalloc.get_traced_memory()[0]
-            mem_delta_kb = round(max(0, mem_after - mem_before) / 1024, 2)
-            span.set_attribute("memory.delta_kb", mem_delta_kb)
-            if tracking_mem:
-                tracemalloc.stop()
+            if track_memory:
+                mem_after = tracemalloc.get_traced_memory()[0]
+                mem_delta_kb = round(max(0, mem_after - mem_before) / 1024, 2)
+                span.set_attribute("memory.delta_kb", mem_delta_kb)
+                if tracking_mem:
+                    tracemalloc.stop()

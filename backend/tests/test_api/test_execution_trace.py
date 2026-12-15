@@ -165,6 +165,43 @@ def test_trace_pagination_and_metadata_mode(client):
     assert metadata_data["steps"][0]["status"] == "success"
 
 
+def test_trace_default_caps_and_summary_run_preview(client, monkeypatch):
+    from app.api import executions as exec_api
+
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    monkeypatch.setattr(exec_api, "TRACE_DEFAULT_PAGE_LIMIT", 1)
+    default_trace = client.get(
+        f"/api/executions/{execution_id}/trace", headers=headers
+    ).json()["data"]
+    assert len(default_trace["steps"]) == 1
+    assert default_trace["pagination"]["limit"] == 1
+    assert default_trace["pagination"]["total"] == 2
+    assert default_trace["pagination"]["has_more"] is True
+
+    all_trace = client.get(
+        f"/api/executions/{execution_id}/trace?all=true", headers=headers
+    ).json()["data"]
+    assert len(all_trace["steps"]) == 2
+    assert all_trace["pagination"]["has_more"] is False
+
+    detail = client.get(
+        f"/api/executions/{execution_id}", headers=headers
+    ).json()["data"]
+    assert len(detail["trace"]) == 1
+    assert detail["trace_pagination"]["total"] == 2
+    assert detail["trace_pagination"]["has_more"] is True
+
+    summary = client.get(
+        f"/api/executions/{execution_id}?include_trace=false", headers=headers
+    ).json()["data"]
+    assert summary["trace"] == []
+    assert "trace_pagination" not in summary
+    assert isinstance(summary.get("run_preview"), dict)
+
+
 def test_trace_404_for_other_user(client):
     headers = _setup(client)
     execution_id = _run(client, headers, WF_OK)

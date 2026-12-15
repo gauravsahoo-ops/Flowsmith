@@ -160,6 +160,7 @@ describe('load', () => {
       trace: [],
       node_statuses: { n1: 'success' },
       results: { outputs: {} },
+      run_preview: { n1: { status: 'success', durationMs: 12, outputCount: 3 } },
     })
     await useExecutionStore.getState().load('exec_1', { summaryOnly: true })
     const afterLoad = useExecutionStore.getState()
@@ -168,6 +169,7 @@ describe('load', () => {
     expect(afterLoad.trace).toEqual([])
     expect(afterLoad.traceLoaded).toBe(false)
     expect(afterLoad.nodeStatuses).toEqual({ n1: 'success' })
+    expect(afterLoad.runPreview).toEqual({ n1: { status: 'success', durationMs: 12, outputCount: 3 } })
 
     mockApi.getExecutionTrace.mockResolvedValue({
       steps: [{ node_id: 'n1', status: 'success', duration_ms: 12 }],
@@ -175,7 +177,7 @@ describe('load', () => {
     })
     await useExecutionStore.getState().ensureTrace()
     const afterTrace = useExecutionStore.getState()
-    expect(mockApi.getExecutionTrace).toHaveBeenCalledWith('exec_1')
+    expect(mockApi.getExecutionTrace).toHaveBeenCalledWith('exec_1', { all: true })
     expect(afterTrace.trace).toHaveLength(1)
     expect(afterTrace.traceLoaded).toBe(true)
     expect(afterTrace.traceLoading).toBe(false)
@@ -410,7 +412,7 @@ describe('clear', () => {
       data: JSON.stringify({ type: 'execution.terminal', status: 'success', error: null }),
     })
 
-    await vi.waitFor(() => expect(mockApi.getExecution).toHaveBeenCalledWith('exec_prog'))
+    await vi.waitFor(() => expect(mockApi.getExecution).toHaveBeenCalledWith('exec_prog', false, { traceAll: true }))
     expect(useExecutionStore.getState().status).toBe('success')
     expect(useExecutionStore.getState().trace).toHaveLength(1)
   })

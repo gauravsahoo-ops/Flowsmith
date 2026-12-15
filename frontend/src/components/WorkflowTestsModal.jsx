@@ -183,7 +183,7 @@ export default function WorkflowTestsModal({ isOpen, onClose, workflowId, workfl
         setError('No successful non-test execution found to snapshot.')
         return
       }
-      const full = await api.getExecution(done.id)
+      const full = await api.getExecutionSummary(done.id)
       const outputs = full?.results?.outputs
       if (!outputs || !Object.keys(outputs).length) {
         setError('That execution has no node outputs to snapshot.')
@@ -213,7 +213,7 @@ export default function WorkflowTestsModal({ isOpen, onClose, workflowId, workfl
 
       pollRef.current = setInterval(async () => {
         try {
-          const rec = await api.getExecution(executionId)
+          const rec = await api.getExecutionSummary(executionId)
           if (!TERMINAL_STATUSES.has(rec.status)) return
           clearInterval(pollRef.current)
           setRunningTestId(null)

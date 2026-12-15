@@ -312,6 +312,74 @@ class ExecutionRepository:
             or 0
         )
 
+    def get_run_preview(self, execution_id: str) -> dict[str, dict[str, Any]]:
+        """Compact last-step-per-node summary for canvas previews.
+
+        The full trace can be multi-MB; workflow editor startup only needs
+        per-node status/duration/counts/errors, which fit in a small map from
+        the existing telemetry rows without transferring trace payloads.
+        """
+        ranked = (
+            select(
+                ExecutionStep.node_id.label("node_id"),
+                ExecutionStep.status.label("status"),
+                ExecutionStep.duration_ms.label("duration_ms"),
+                ExecutionStep.input_record_count.label("input_count"),
+                ExecutionStep.output_record_count.label("output_count"),
+                ExecutionStep.error_code.label("error_code"),
+                ExecutionStep.error_message.label("error_message"),
+                ExecutionStep.error_details.label("error_details"),
+                func.row_number()
+                .over(
+                    partition_by=ExecutionStep.node_id,
+                    order_by=(
+                        ExecutionStep.sequence_number.desc(),
+                        ExecutionStep.id.desc(),
+                    ),
+                )
+                .label("row_num"),
+            )
+            .where(ExecutionStep.execution_id == execution_id)
+            .subquery()
+        )
+        rows = self._db.execute(
+            select(
+                ranked.c.node_id,
+                ranked.c.status,
+                ranked.c.duration_ms,
+                ranked.c.input_count,
+                ranked.c.output_count,
+                ranked.c.error_code,
+                ranked.c.error_message,
+                ranked.c.error_details,
+            ).where(ranked.c.row_num == 1)
+        ).all()
+        preview: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            node_id = str(row.node_id) if row.node_id else ""
+            if not node_id:
+                continue
+            details = row.error_details if isinstance(row.error_details, dict) else None
+            note = details.get("note") if details else None
+            error = None
+            if row.error_message:
+                error = str(row.error_message)
+            elif details:
+                raw_error = details.get("error") or details.get("message")
+                if raw_error:
+                    error = str(raw_error)
+            elif row.error_code:
+                error = str(row.error_code)
+            preview[node_id] = {
+                "status": row.status,
+                "durationMs": row.duration_ms,
+                "inputCount": int(row.input_count or 0),
+                "outputCount": int(row.output_count or 0),
+                "note": note,
+                "error": error,
+            }
+        return preview
+
     def count_trace_rows(self, execution_id: str) -> int:
         """Count stored trace steps without transferring their payloads.
 

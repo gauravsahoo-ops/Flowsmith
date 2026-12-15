@@ -66,6 +66,8 @@ export default function ExecutionDetailPage() {
   const [rawTraceRows, setRawTraceRows] = useState([])
   const [rawTraceLoading, setRawTraceLoading] = useState(false)
   const [rawTraceError, setRawTraceError] = useState(null)
+  const [rawTracePagination, setRawTracePagination] = useState(null)
+  const [rawTraceAll, setRawTraceAll] = useState(false)
   const traceMetaLoadedKeyRef = useRef(null)
   const traceMetaRequestRef = useRef(0)
   const rawTraceRequestRef = useRef(0)
@@ -152,6 +154,8 @@ export default function ExecutionDetailPage() {
     setRawTraceRows([])
     setRawTraceLoading(false)
     setRawTraceError(null)
+    setRawTracePagination(null)
+    setRawTraceAll(false)
   }, [id])
 
   // Steps/Timeline only need compact step metadata. Per-step inputs/outputs
@@ -233,10 +237,11 @@ export default function ExecutionDetailPage() {
     let active = true
     setRawTraceLoading(true)
     setRawTraceError(null)
-    api.getExecutionTrace(id)
+    api.getExecutionTrace(id, rawTraceAll ? { all: true } : {})
       .then((res) => {
         if (!active || rawTraceRequestRef.current !== requestId) return
         setRawTraceRows(Array.isArray(res?.steps) ? res.steps : [])
+        setRawTracePagination(res?.pagination || null)
         setRawTraceLoading(false)
       })
       .catch((err) => {
@@ -245,7 +250,7 @@ export default function ExecutionDetailPage() {
         setRawTraceLoading(false)
       })
     return () => { active = false }
-  }, [id, tab, traceLoadKey])
+  }, [id, tab, traceLoadKey, rawTraceAll])
 
   // Live auto-poll while running, queued, or retrying
   const isRunning = Boolean(
@@ -1295,9 +1300,29 @@ export default function ExecutionDetailPage() {
             ) : rawTraceError ? (
               <div className="banner-inline err">{rawTraceError}</div>
             ) : (
-              <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 8, maxHeight: 600, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <JsonTree value={rawTraceRows} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
-              </div>
+              <>
+                {rawTracePagination?.has_more && (
+                  <div className="banner-inline info" style={{ marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <span>
+                      Showing first {rawTracePagination.limit?.toLocaleString()} of {rawTracePagination.total?.toLocaleString()} trace steps.
+                      {rawTraceAll ? ' Use Export for the complete trace.' : ''}
+                    </span>
+                    {!rawTraceAll && (
+                      <button
+                        type="button"
+                        className="ghost small"
+                        onClick={() => setRawTraceAll(true)}
+                        style={{ flexShrink: 0 }}
+                      >
+                        Load all steps
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 8, maxHeight: 600, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <JsonTree value={rawTraceRows} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
+                </div>
+              </>
             )}
           </div>
         )}

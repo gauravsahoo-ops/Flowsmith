@@ -2385,11 +2385,15 @@ def backfill_oversized_execution_search_text(
         db = get_session()
         close_db = True
 
+    length_expr = func.length(Execution.search_text)
+    candidate_condition = (
+        length_expr >= max_chars if mode == "rebuild" else length_expr > max_chars
+    )
     totals = db.execute(
         select(
             func.count(Execution.id),
-            func.coalesce(func.sum(func.length(Execution.search_text)), 0),
-        ).where(func.length(Execution.search_text) > max_chars)
+            func.coalesce(func.sum(length_expr), 0),
+        ).where(candidate_condition)
     ).one()
     candidates = int(totals[0] or 0)
     total_chars_before = int(totals[1] or 0)
@@ -2402,8 +2406,8 @@ def backfill_oversized_execution_search_text(
         while max_rows is None or processed < max_rows:
             remaining = batch_size if max_rows is None else min(batch_size, max_rows - processed)
             stmt = (
-                select(Execution.id, func.length(Execution.search_text))
-                .where(func.length(Execution.search_text) > max_chars)
+                select(Execution.id, length_expr)
+                .where(candidate_condition)
                 .order_by(Execution.id.asc())
                 .limit(remaining)
             )

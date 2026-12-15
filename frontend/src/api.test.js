@@ -299,6 +299,20 @@ describe('api.listExecutions', () => {
   })
 })
 
+describe('api.getExecution', () => {
+  it('keeps the default bounded summary and opts into full trace explicitly', async () => {
+    mockFetchSuccess({ id: 'exec1' })
+    await api.getExecution('exec1')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/executions/exec1')
+
+    await api.getExecution('exec1', false, { traceAll: true })
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/executions/exec1?trace_all=true')
+
+    await api.getExecution('exec1', true)
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/executions/exec1?full=true')
+  })
+})
+
 describe('api.getExecutionTrace', () => {
   it('builds lightweight and paginated trace queries', async () => {
     mockFetchSuccess({ steps: [], pagination: { total: 0 } })
@@ -308,8 +322,11 @@ describe('api.getExecutionTrace', () => {
     await api.getExecutionTrace('exec1', { offset: 200, limit: 200 })
     expect(fetchMock.mock.calls[1][0]).toBe('/api/executions/exec1/trace?offset=200&limit=200')
 
+    await api.getExecutionTrace('exec1', { all: true })
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/executions/exec1/trace?all=true')
+
     await api.getExecutionTrace('exec1')
-    expect(fetchMock.mock.calls[2][0]).toBe('/api/executions/exec1/trace')
+    expect(fetchMock.mock.calls[3][0]).toBe('/api/executions/exec1/trace')
   })
 })
 

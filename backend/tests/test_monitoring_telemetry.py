@@ -164,7 +164,7 @@ def test_error_taxonomy_categorization():
     assert cat == "NETWORK_ERROR"
 
 
-def test_execution_telemetry_persistence_and_api(client):
+def test_execution_telemetry_persistence_and_api(client, monkeypatch):
     """Test full telemetry persistence: steps, API calls, record counts, and API inspection endpoints."""
     headers, user = _setup_user(client)
     wf_id = f"wf_telemetry_{uuid.uuid4().hex[:6]}"
@@ -259,6 +259,13 @@ def test_execution_telemetry_persistence_and_api(client):
     assert data["destination_connector"] == "salesforce"
     assert data["http_status_code"] == 201
 
+    summary = client.get(
+        f"/api/executions/{exec_id}?include_trace=false", headers=headers
+    ).json()["data"]
+    assert summary["trace"] == []
+    assert summary["run_preview"]["salesforce_write"]["outputCount"] == 48
+    assert summary["run_preview"]["salesforce_write"]["status"] == "success"
+
     # 3. Test GET /api/executions/{id}/steps
     res = client.get(f"/api/executions/{exec_id}/steps", headers=headers)
     assert res.status_code == 200
@@ -285,6 +292,21 @@ def test_execution_telemetry_persistence_and_api(client):
     assert [row["node_id"] for row in paged_next["data"]] == ["salesforce_write"]
     assert paged_next["meta"]["has_more"] is False
     assert paged_next["meta"]["next_offset"] is None
+
+    from app.api import executions as exec_api
+
+    monkeypatch.setattr(exec_api, "TRACE_DEFAULT_PAGE_LIMIT", 1)
+    default_steps = client.get(
+        f"/api/executions/{exec_id}/steps", headers=headers
+    ).json()
+    assert len(default_steps["data"]) == 1
+    assert default_steps["meta"]["total"] == 2
+    assert default_steps["meta"]["has_more"] is True
+    all_steps = client.get(
+        f"/api/executions/{exec_id}/steps?all=true", headers=headers
+    ).json()
+    assert len(all_steps["data"]) == 2
+    assert all_steps["meta"]["has_more"] is False
 
     # 4. Test GET /api/executions/{id}/timeline
     res = client.get(f"/api/executions/{exec_id}/timeline", headers=headers)
@@ -994,14 +1016,18 @@ def test_backfill_oversized_execution_search_text(client):
     # Rebuilding recomputes the compact per-node index from stored trace.
     db = get_session()
     try:
+        # The row is exactly at the cap after truncation; rebuild must still
+        # select it (>=) so the prefix-only slice is replaced by the compact
+        # per-node index.
         rebuilt = backfill_oversized_execution_search_text(
             db,
             mode="rebuild",
-            max_chars=500,
             batch_size=1,
             dry_run=False,
         )
         assert rebuilt["mode"] == "rebuild"
+        assert rebuilt["candidates"] >= 1
+        assert rebuilt["processed"] >= 1
     finally:
         db.close()
     with session_scope() as session:

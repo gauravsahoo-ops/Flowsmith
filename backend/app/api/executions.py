@@ -71,6 +71,7 @@ EXPORT_ROW_LIMIT = 10_000
 TRACE_PREVIEW_MAX_ITEMS = 10
 TRACE_PREVIEW_MAX_ROWS = 5000
 TRACE_PAGE_MAX_LIMIT = 500
+TRACE_DEFAULT_PAGE_LIMIT = 200
 
 
 def _trace_pagination(
@@ -1001,15 +1002,27 @@ def get_execution(
     execution_id: str,
     full: bool = False,
     include_trace: bool = True,
+    trace_offset: int = Query(default=0, ge=0),
+    trace_limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    trace_all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    """Execution detail with a bounded trace by default.
+
+    Non-full responses return at most 200 trace rows plus
+    ``trace_pagination``; page with ``trace_offset``/``trace_limit`` or pass
+    ``trace_all=true`` to opt into the legacy full preview. ``full=true``
+    keeps the audit payload. ``include_trace=false`` returns ``run_preview``
+    (per-node status/duration/counts) so canvases can render without loading
+    the trace at all.
+    """
     repo = ExecutionRepository(db)
     if full:
         rec = repo.get(execution_id)
-    elif include_trace:
-        rec = repo.get_light(execution_id)
     else:
+        # Avoid loading the multi-MB trace/results columns; the non-full
+        # response uses bounded results_preview and a paged trace slice.
         rec = repo.get_without_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
@@ -1044,12 +1057,57 @@ def get_execution(
         else {}
     )
     include_trace_payload = full or include_trace
-    trace = [dict(s) for s in (rec.trace or [])] if include_trace_payload else []
+    trace_pagination: dict[str, Any] | None = None
+    if include_trace_payload and full:
+        trace = [dict(s) for s in (rec.trace or [])]
+    elif include_trace_payload:
+        total_trace = repo.count_trace_rows(execution_id)
+        remaining = max(total_trace - trace_offset, 0)
+        if trace_all:
+            effective_limit = min(remaining, TRACE_PREVIEW_MAX_ROWS)
+        elif trace_limit is not None:
+            effective_limit = min(trace_limit, TRACE_PREVIEW_MAX_ROWS)
+        else:
+            effective_limit = min(remaining, TRACE_DEFAULT_PAGE_LIMIT)
+        trace = (
+            repo.get_trace_page(
+                execution_id,
+                offset=trace_offset,
+                limit=effective_limit,
+                include_payloads=True,
+            )
+            if effective_limit > 0
+            else []
+        )
+        trace_pagination = _trace_pagination(
+            total=total_trace,
+            offset=trace_offset,
+            returned=len(trace),
+            limit=effective_limit,
+        )
+    else:
+        trace = []
+
     node_statuses = dict(rec.node_statuses or {})
     if rec.status in ("queued", "running", "cancelling") and not trace:
         live_trace, live_statuses = _live_progress_from_events(db, execution_id)
         if live_trace and include_trace_payload:
-            trace = live_trace
+            if not full and trace_offset == 0:
+                live_limit = (
+                    TRACE_PREVIEW_MAX_ROWS
+                    if trace_all
+                    else (trace_limit or TRACE_DEFAULT_PAGE_LIMIT)
+                )
+                trace = live_trace[:live_limit]
+                if trace_pagination is None:
+                    trace_pagination = _trace_pagination(
+                        total=len(live_trace),
+                        offset=0,
+                        returned=len(trace),
+                        limit=live_limit,
+                    )
+            elif full:
+                trace = live_trace
         if not node_statuses and live_statuses:
             node_statuses = live_statuses
     if include_trace_payload and (
@@ -1081,6 +1139,10 @@ def get_execution(
         "trace": trace,
         "workflow_data": redact_sensitive(raw_wf_data),
     }
+    if include_trace_payload and not full:
+        data["trace_pagination"] = trace_pagination
+    elif not include_trace_payload:
+        data["run_preview"] = redact_sensitive(repo.get_run_preview(execution_id))
     return ok(data)
 
 
@@ -1342,6 +1404,7 @@ def get_execution_trace(
     offset: int = Query(default=0, ge=0),
     limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
     include_payloads: bool = True,
+    all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -1349,61 +1412,47 @@ def get_execution_trace(
     records the node's inputs, outputs, error, status, duration and the
     structured attempt/retry counts. Sensitive-looking keys are masked.
 
-    Callers can stream large per-record traces with ``offset``/``limit`` and
-    request lightweight metadata-only rows (``include_payloads=false``) for
-    timelines and step indexes. Without these parameters the historical full
-    preview response is preserved.
+    Large traces are paginated by default (200 rows) so legacy callers never
+    pull multi-MB per-record responses unexpectedly. Use ``offset``/``limit``
+    to stream pages, ``include_payloads=false`` for lightweight metadata,
+    ``full=true`` to keep every row's full payloads, or ``all=true`` to
+    explicitly request every preview row (both capped at 5000).
     """
     repo = ExecutionRepository(db)
-    paginated = limit is not None or offset > 0 or not include_payloads
-    if paginated:
-        rec = repo.get_core(execution_id)
-    else:
-        rec = repo.get_with_trace(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
-    if paginated:
-        total = repo.count_trace_rows(execution_id)
-        remaining = max(total - offset, 0)
-        effective_limit = min(
-            limit if limit is not None else remaining,
-            TRACE_PREVIEW_MAX_ROWS,
+    total = repo.count_trace_rows(execution_id)
+    remaining = max(total - offset, 0)
+    if limit is not None:
+        effective_limit = min(limit, TRACE_PREVIEW_MAX_ROWS)
+    elif all or full or not include_payloads:
+        effective_limit = min(remaining, TRACE_PREVIEW_MAX_ROWS)
+    else:
+        effective_limit = min(remaining, TRACE_DEFAULT_PAGE_LIMIT)
+
+    if effective_limit <= 0:
+        rows: list[dict[str, Any]] = []
+    else:
+        rows = repo.get_trace_page(
+            execution_id,
+            offset=offset,
+            limit=effective_limit,
+            include_payloads=include_payloads,
         )
-        if effective_limit <= 0:
-            rows: list[dict[str, Any]] = []
-        else:
-            rows = repo.get_trace_page(
-                execution_id,
-                offset=offset,
-                limit=effective_limit,
-                include_payloads=include_payloads,
-            )
-        if include_payloads:
-            if not full:
-                rows = _preview_trace_rows(rows)
-            rows = _fill_trace_payloads_from_results(repo, execution_id, rows)
-        trace = redact_trace_steps(rows) if rows else []
-        pagination = _trace_pagination(
+    if include_payloads:
+        if not full:
+            rows = _preview_trace_rows(rows)
+        rows = _fill_trace_payloads_from_results(repo, execution_id, rows)
+    trace = redact_trace_steps(rows) if rows else []
+    return ok({
+        "steps": trace,
+        "pagination": _trace_pagination(
             total=total,
             offset=offset,
             returned=len(trace),
             limit=effective_limit,
-        )
-        return ok({"steps": trace, "pagination": pagination})
-
-    trace = [dict(s) for s in (rec.trace or [])]
-    trace = _fill_trace_payloads_from_results(repo, execution_id, trace)
-    if not full:
-        trace = _preview_trace_rows(trace)
-    trace = redact_trace_steps(trace)
-    return ok({
-        "steps": trace,
-        "pagination": _trace_pagination(
-            total=len(trace),
-            offset=0,
-            returned=len(trace),
-            limit=None,
         ),
     })
 
@@ -1430,37 +1479,35 @@ def get_execution_steps(
     execution_id: str,
     offset: int = Query(default=0, ge=0),
     limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """Return structured DAG step telemetry for an execution.
 
-    Pass ``offset``/``limit`` to page large per-record runs; the response
-    carries ``meta.total``/``has_more``/``next_offset`` so clients can stream
-    or virtualize without loading every step payload.
+    Per-record runs are capped at 200 rows by default; pass
+    ``offset``/``limit`` to page or ``all=true`` for the legacy full list.
+    The response always carries ``meta.total``/``has_more``/``next_offset``.
     """
     repo = ExecutionRepository(db)
     rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
-    paginated = offset > 0 or limit is not None
-    total_steps = repo.count_steps(execution_id) if paginated else None
-    if paginated:
-        step_rows = (
-            repo.list_steps(
-                execution_id,
-                include_payload=can_edit,
-                offset=offset,
-                limit=limit,
-            )
-            if total_steps
-            else []
-        )
-    else:
-        step_rows = repo.list_steps(execution_id, include_payload=can_edit)
+    total_steps = repo.count_steps(execution_id)
+    effective_limit = (
+        None
+        if all
+        else (limit if limit is not None else TRACE_DEFAULT_PAGE_LIMIT)
+    )
 
-    if step_rows:
+    if total_steps:
+        step_rows = repo.list_steps(
+            execution_id,
+            include_payload=can_edit,
+            offset=offset,
+            limit=effective_limit,
+        )
         data = [
             {
                 "id": s.id,
@@ -1489,52 +1536,33 @@ def get_execution_steps(
             for s in step_rows
         ]
         payload = [preview_sanitize(row) for row in data]
-        if paginated:
-            assert total_steps is not None
-            return ok(
-                payload,
-                _trace_pagination(
-                    total=total_steps,
-                    offset=offset,
-                    returned=len(payload),
-                    limit=limit,
-                ),
-            )
-        return ok(payload)
-
-    if paginated and total_steps:
-        # The table has rows, but the requested offset is past the last page.
         return ok(
-            [],
+            payload,
             _trace_pagination(
                 total=total_steps,
                 offset=offset,
-                returned=0,
-                limit=limit,
+                returned=len(payload),
+                limit=effective_limit,
             ),
         )
 
     # Fallback to rec.trace for runs executed prior to telemetry table migration
     stored_trace = repo.get_trace_value(execution_id) or []
     original_total = len(stored_trace)
-    if offset:
-        stored_trace = stored_trace[offset:]
-    if limit is not None:
-        stored_trace = stored_trace[:limit]
+    end = None if effective_limit is None else offset + effective_limit
+    selected = stored_trace[offset:end]
     trace = redact_trace_steps(
-        _preview_trace_rows([dict(s) for s in stored_trace if isinstance(s, dict)])
+        _preview_trace_rows([dict(s) for s in selected if isinstance(s, dict)])
     )
-    if paginated:
-        return ok(
-            trace,
-            _trace_pagination(
-                total=original_total,
-                offset=offset,
-                returned=len(trace),
-                limit=limit,
-            ),
-        )
-    return ok(trace)
+    return ok(
+        trace,
+        _trace_pagination(
+            total=original_total,
+            offset=offset,
+            returned=len(trace),
+            limit=effective_limit,
+        ),
+    )
 
 
 @router.get("/api/executions/{execution_id}/transaction")

@@ -247,7 +247,9 @@ export const useExecutionStore = create((set, get) => ({
     })
     let data
     try {
-      data = summaryOnly ? await api.getExecutionSummary(id) : await api.getExecution(id)
+      data = summaryOnly
+        ? await api.getExecutionSummary(id)
+        : await api.getExecution(id, false, { traceAll: true })
     } catch (err) {
       if (get()._loadSeq !== requestId) return
       set({ status: 'failed', error: { code: 'LOAD_FAILED', message: err.message } })
@@ -265,12 +267,17 @@ export const useExecutionStore = create((set, get) => ({
     const existingTrace = get().trace || []
     const preserveLoadedTrace = summaryOnly && get().traceLoaded && existingTrace.length > 0
     const nextTrace = preserveLoadedTrace ? existingTrace : (data.trace || [])
+    const summaryPreview = summaryOnly && data.run_preview && typeof data.run_preview === 'object'
+      ? data.run_preview
+      : null
     set({
       workflowId: data.workflow_id || expectedWorkflowId || null,
       status: data.status,
       nodeStatuses: data.node_statuses || {},
       trace: nextTrace,
-      runPreview: preserveLoadedTrace ? get().runPreview : deriveRunPreview(nextTrace),
+      runPreview: preserveLoadedTrace
+        ? get().runPreview
+        : (summaryPreview || deriveRunPreview(nextTrace)),
       startedAt: data.started_at,
       finishedAt: data.finished_at,
       version: data.workflow_version,
@@ -310,7 +317,7 @@ export const useExecutionStore = create((set, get) => ({
     const seq = get()._loadSeq
     set({ traceLoading: true, _traceLoadingId: targetId })
     try {
-      const result = await api.getExecutionTrace(targetId)
+      const result = await api.getExecutionTrace(targetId, { all: true })
       if (get().executionId !== targetId || get()._loadSeq !== seq) return
       const trace = Array.isArray(result?.steps) ? result.steps : []
       set({
@@ -571,7 +578,7 @@ export const useExecutionStore = create((set, get) => ({
     const seq = expectedSeq ?? get()._loadSeq
     if (get().executionId !== id || get()._loadSeq !== seq) return
     try {
-      const data = await api.getExecution(id)
+      const data = await api.getExecution(id, false, { traceAll: true })
       if (get().executionId !== id || get()._loadSeq !== seq) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {

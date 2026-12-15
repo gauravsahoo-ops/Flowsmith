@@ -34,7 +34,7 @@ def main() -> int:
         "--mode",
         choices=("truncate", "rebuild"),
         default="truncate",
-        help="truncate: fast SQL slice of the existing prefix; rebuild: recompute compact index from stored trace.",
+        help="truncate: fast SQL slice of the existing prefix; rebuild: recompute compact index from stored trace (includes rows already at the limit).",
     )
     parser.add_argument(
         "--batch-size",
