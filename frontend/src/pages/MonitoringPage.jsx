@@ -4,6 +4,7 @@ import { api, getToken, setToken } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import Tabs from '../components/shared/Tabs'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
+import EmptyState from '../components/shared/EmptyState'
 import ErrorAlertsList from '../components/ErrorAlertsList'
 import UniversalExecutionSearch from '../components/UniversalExecutionSearch'
 
@@ -204,7 +205,7 @@ export default function MonitoringPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const qTab = searchParams.get('tab')
-  const defaultTab = qTab === 'telemetry' || qTab === 'alerts' ? qTab : 'summary'
+  const defaultTab = qTab === 'telemetry' || qTab === 'alerts' || qTab === 'dlq' ? qTab : 'summary'
   const [tab, setTab] = useState(defaultTab)
 
   const [datePreset, setDatePreset] = useState(searchParams.get('range') || '24h')
@@ -219,13 +220,17 @@ export default function MonitoringPage() {
   // Cluster Runtime Stats & Alert Stats
   const [stats, setStats] = useState(null)
   const [alertStats, setAlertStats] = useState({ unresolved_count: 0, critical_count: 0 })
+  const [dlq, setDlq] = useState([])
+  const [dlqLoading, setDlqLoading] = useState(false)
+  const [dlqError, setDlqError] = useState(null)
+  const [dlqPage, setDlqPage] = useState(1)
   const [_loadingCluster, setLoadingCluster] = useState(true)
   const [error, setError] = useState(null)
   const statsAbortRef = useRef(null)
 
   useEffect(() => {
     const t = searchParams.get('tab')
-    if (t === 'telemetry' || t === 'alerts') {
+    if (t === 'telemetry' || t === 'alerts' || t === 'dlq') {
       setTab(t)
     } else if (t === 'summary' || !t) {
       setTab('summary')
@@ -283,11 +288,24 @@ export default function MonitoringPage() {
       .catch(() => {})
   }, [])
 
+  const fetchDlq = useCallback(() => {
+    setDlqLoading(true)
+    api
+      .getDeadLetterQueue(dlqPage, 50)
+      .then((data) => {
+        setDlq(Array.isArray(data) ? data : (data?.items || []))
+        setDlqError(null)
+      })
+      .catch((err) => setDlqError(err.message || 'Dead letter queue is unavailable.'))
+      .finally(() => setDlqLoading(false))
+  }, [dlqPage])
+
   useEffect(() => {
     const refresh = () => {
       if (typeof document !== 'undefined' && document.hidden) return
       if (tab === 'summary') fetchSummary()
       if (tab === 'telemetry') fetchClusterStats()
+      if (tab === 'dlq') fetchDlq()
       fetchAlertStats()
     }
 
@@ -305,7 +323,7 @@ export default function MonitoringPage() {
       if (tab === 'summary') summaryAbortRef.current?.abort()
       if (tab === 'telemetry') statsAbortRef.current?.abort()
     }
-  }, [tab, fetchSummary, fetchClusterStats, fetchAlertStats])
+  }, [tab, fetchSummary, fetchClusterStats, fetchAlertStats, fetchDlq])
 
   const openMetricsExporter = async (e) => {
     e.preventDefault()
@@ -422,6 +440,7 @@ export default function MonitoringPage() {
           tabs={[
             { id: 'summary', label: 'Integration Health' },
             { id: 'telemetry', label: 'Cluster & Runtime' },
+            { id: 'dlq', label: 'Dead Letter Queue' },
             {
               id: 'alerts',
               label: (
@@ -790,6 +809,73 @@ export default function MonitoringPage() {
       )}
 
       {/* Tab 3: Error Alerts & Notifications (Existing Alerts List) */}
+      {tab === 'dlq' && (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 15 }}>Dead Letter Queue</h3>
+              <p className="hint" style={{ margin: '4px 0 0', fontSize: 12 }}>
+                Failed and poison executions. Retry requeues the execution with the current workflow version.
+              </p>
+            </div>
+            <button className="ghost small" onClick={fetchDlq} disabled={dlqLoading}>Refresh</button>
+          </div>
+          {dlqError && <div className="banner-inline err">{dlqError}</div>}
+          {dlqLoading && dlq.length === 0 ? (
+            <LoadingSkeleton rows={5} />
+          ) : dlq.length === 0 ? (
+            <EmptyState title="No dead-letter executions" description="Failed executions will appear here." />
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr><th>Workflow</th><th>Status</th><th>Error</th><th>Failed nodes</th><th>Started</th><th style={{ textAlign: 'right' }}>Actions</th></tr>
+                </thead>
+                <tbody>
+                  {dlq.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <strong>{row.workflow_name || row.workflow_id}</strong>
+                        <div className="hint" style={{ fontSize: 11 }}>{row.id}</div>
+                      </td>
+                      <td><span className="badge" style={{ color: '#f87171' }}>{row.status}</span></td>
+                      <td style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={typeof row.error === 'string' ? row.error : JSON.stringify(row.error)}>
+                        {typeof row.error === 'string' ? row.error : JSON.stringify(row.error || {})}
+                      </td>
+                      <td>{Array.isArray(row.failed_nodes) ? row.failed_nodes.join(', ') : '—'}</td>
+                      <td>{row.started_at ? new Date(row.started_at).toLocaleString() : '—'}</td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button type="button" className="ghost small" onClick={() => navigate(`/executions/${row.id}`)}>Open</button>
+                        <button
+                          type="button"
+                          className="primary small"
+                          style={{ marginLeft: 6 }}
+                          onClick={async () => {
+                            try {
+                              await api.retryDeadLetter(row.id)
+                              fetchDlq()
+                            } catch (err) {
+                              setDlqError(err.message || 'Retry failed.')
+                            }
+                          }}
+                        >
+                          Retry
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+                <button className="ghost small" disabled={dlqPage <= 1 || dlqLoading} onClick={() => setDlqPage((p) => Math.max(1, p - 1))}>Previous</button>
+                <span className="hint" style={{ alignSelf: 'center' }}>Page {dlqPage}</span>
+                <button className="ghost small" disabled={dlq.length < 50 || dlqLoading} onClick={() => setDlqPage((p) => p + 1)}>Next</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {tab === 'alerts' && (
         <ErrorAlertsList highlightedEventId={highlightedEventId} />
       )}

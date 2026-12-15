@@ -109,6 +109,16 @@ describe('ApiError', () => {
     expect(err.message).toContain('"error"')
   })
 
+  it('formats stringified rate limit payload into a readable message', () => {
+    const err = new ApiError(429, JSON.stringify({ error: 'rate_limit_exceeded', retry_after: 7 }))
+    expect(err.message).toBe('Too many requests. Please try again in 7s.')
+  })
+
+  it('formats object rate limit payload into a readable message', () => {
+    const err = new ApiError(429, { error: 'rate_limit_exceeded', retry_after: 2.2 })
+    expect(err.message).toBe('Too many requests. Please try again in 3s.')
+  })
+
   it('is an instance of Error', () => {
     const err = new ApiError(400, 'x')
     expect(err).toBeInstanceOf(Error)

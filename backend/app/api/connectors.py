@@ -18,10 +18,11 @@ writable operations require proper authorization.
 from __future__ import annotations
 
 import ast
+import logging
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -37,6 +38,7 @@ from app.connectors import get_registry as _get_registry, ensure_builtin_connect
 from app.connectors.naming import is_hidden_in_catalog
 
 router = APIRouter(prefix="/api/connectors", tags=["connectors"])
+logger = logging.getLogger("connectors.api")
 
 
 def get_registry() -> ConnectorRegistry:
@@ -107,6 +109,10 @@ def list_connectors(
     definitions = _visible_definitions(
         registry, _hidden_connector_keys(db, user), include_aliases
     )
+    certification_rows = {
+        str(row.get("connector")): row
+        for row in (_read_json_file("CONNECTOR_CERTIFICATION_V2.json").get("connectors") or [])
+    }
     return ok(
         [
             {
@@ -121,6 +127,7 @@ def list_connectors(
                 "triggers": list(d.triggers.keys()),
                 "credential_types": list(d.credential_types.keys()),
                 "metadata": d.metadata,
+                "certification": certification_rows.get(d.connector_key) or {},
             }
             for d in definitions
         ]
@@ -575,3 +582,348 @@ async def diagnose_connector_endpoint(
     if not result.get("ok"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, result.get("error", "Connector not found"))
     return ok(result)
+
+
+def _read_json_file(relative: str) -> dict:
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    path = root / "docs" / "integration-platform" / relative
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _connector_certification_row(connector_key: str) -> dict | None:
+    data = _read_json_file("CONNECTOR_CERTIFICATION_V2.json")
+    for row in data.get("connectors") or []:
+        if str(row.get("connector")) == connector_key:
+            return row
+    return None
+
+
+def _connector_live_evidence(connector_key: str) -> dict | None:
+    data = _read_json_file("LIVE_CERTIFICATION_EVIDENCE.json")
+    for row in data.get("evidence") or []:
+        if str(row.get("connector")) == connector_key:
+            return row
+    return None
+
+
+@router.get("/{connector_key}/trust")
+def get_connector_trust(
+    connector_key: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Per-connector trust card: certification, live evidence, scopes, limits.
+
+    This is a factual surface. It never upgrades a connector: a missing or
+    stale live probe remains visibly unverified.
+    """
+    from app.connectors import get_registry
+    from app.credentials.registry import list_types
+
+    registry = get_registry()
+    definition = registry.get_definition(connector_key)
+    if definition is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    instance = registry.get(connector_key)
+    credential_types = []
+    type_catalog = {entry["type"]: entry for entry in list_types()}
+    for key, ct in (definition.credential_types or {}).items():
+        catalog = type_catalog.get(key) or {}
+        credential_types.append(
+            {
+                "type": key,
+                "display_name": getattr(ct, "display_name", key),
+                "required": (getattr(ct, "validation_schema", {}) or {}).get("required") or [],
+                "secret_fields": list(getattr(ct, "secret_fields", []) or []),
+                "auth_method": catalog.get("auth_method"),
+                "ui": catalog.get("ui") or {},
+            }
+        )
+    cert = _connector_certification_row(connector_key) or {}
+    evidence = _connector_live_evidence(connector_key) or {}
+    return ok(
+        {
+            "connector": connector_key,
+            "display_name": definition.display_name,
+            "description": definition.description,
+            "category": definition.category,
+            "version": definition.connector_version,
+            "lifecycle": definition.lifecycle_status,
+            "operations": len(definition.operations or {}),
+            "triggers": len(definition.triggers or {}),
+            "credential_types": credential_types,
+            "probe_supported": callable(getattr(instance, "test_connection", None)),
+            "certification": {
+                "state": cert.get("certification") or "STATIC_VALIDATED",
+                "availability": cert.get("availability") or "LIVE_TEST_UNAVAILABLE",
+                "evidence_timestamp": cert.get("evidence_timestamp"),
+                "expires_at": cert.get("expires_at"),
+                "is_stale": bool(cert.get("is_stale")),
+                "is_expired": bool(cert.get("is_expired")),
+                "authentication": cert.get("authentication") or {},
+                "operations": cert.get("operations") or {},
+            },
+            "live_evidence": {
+                "status": evidence.get("status") or evidence.get("result"),
+                "checked_at": evidence.get("checked_at") or evidence.get("validated_at") or evidence.get("timestamp"),
+                "message": evidence.get("message") or evidence.get("reason") or evidence.get("error"),
+                "environment": evidence.get("environment"),
+            }
+            if evidence
+            else None,
+            "claim": "No production certification is implied. Live evidence is required before any live claim.",
+        }
+    )
+
+
+@router.get("/{connector_key}/options/{field}")
+async def connector_field_options(
+    connector_key: str,
+    field: str,
+    credential_id: str | None = Query(default=None, max_length=64),
+    depends: str = Query(default="{}", max_length=4000),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Provider-backed values for one parameter field."""
+    import json
+
+    from app.connectors import get_registry
+    from app.connectors.option_sources import load_options, source_for
+    from app.credentials import access as credential_access
+    from app.credentials.service import CredentialError, resolve_credentials
+    from app.models import Credential
+
+    definition = get_registry().get_definition(connector_key)
+    if definition is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    source = source_for(connector_key, field)
+    if source is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No dynamic option source for this field.")
+    try:
+        dependency_values = json.loads(depends or "{}")
+        if not isinstance(dependency_values, dict):
+            dependency_values = {}
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "depends must be a JSON object.")
+
+    rec = db.get(Credential, credential_id) if credential_id else None
+    if rec is None:
+        candidates = [
+            r
+            for r in credential_access.list_accessible(db, user.id)
+            if r.type in (definition.credential_types or {})
+        ]
+        rec = candidates[0] if candidates else None
+    if rec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No accessible credential for this connector.")
+    if rec.type not in (definition.credential_types or {}):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Credential type does not match connector.")
+    if not credential_access.can_use(db, user.id, rec):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
+
+    connector = get_registry().get(connector_key)
+    if connector is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector runtime not found.")
+
+    try:
+        creds = resolve_credentials(db, user.id, {rec.type: rec.id})[rec.type]
+        options = await load_options(
+            connector_key=connector_key,
+            field=field,
+            connector=connector,
+            credentials=creds,
+            depends=dependency_values,
+        )
+    except CredentialError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.message)
+    except Exception as exc:
+        logger.warning("option load failed for %s.%s: %s", connector_key, field, exc)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not load options from the provider.")
+    return ok({"options": options, "source": source})
+
+
+def _normalize_field_rows(connector_key: str, payload: dict) -> list[dict]:
+    rows: list[dict] = []
+
+    def collect(items):
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("name") or item.get("logical_name")
+            if not name:
+                continue
+            options = []
+            for pick in item.get("picklistValues") or item.get("options") or []:
+                if isinstance(pick, dict):
+                    options.append({"label": pick.get("label") or pick.get("value"), "value": pick.get("value")})
+                else:
+                    options.append({"label": str(pick), "value": pick})
+            rows.append(
+                {
+                    "name": name,
+                    "label": item.get("label") or item.get("display_name") or name,
+                    "type": item.get("type") or item.get("fieldType") or item.get("attribute_type") or "string",
+                    "required": bool(item.get("required") or item.get("createable") is False),
+                    "updateable": item.get("updateable", True),
+                    "createable": item.get("createable", True),
+                    "description": item.get("description") or item.get("help_text") or "",
+                    "options": options,
+                }
+            )
+
+    if connector_key == "hubspot":
+        collect(payload.get("properties") or (payload.get("data") or {}).get("results"))
+    elif connector_key == "salesforce":
+        collect(payload.get("fields") or (payload.get("data") or {}).get("fields"))
+    elif connector_key == "dynamics_crm":
+        collect(payload.get("fields") or payload.get("attributes"))
+    elif connector_key in ("postgres", "mysql", "mssql"):
+        raw = payload.get("columns") or (payload.get("data") or {}).get("columns") or []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            name = item.get("column_name") or item.get("name")
+            if not name:
+                continue
+            rows.append(
+                {
+                    "name": name,
+                    "label": item.get("label") or name,
+                    "type": item.get("data_type") or item.get("type") or "string",
+                    "required": bool(item.get("required") or item.get("is_nullable") == "NO"),
+                    "updateable": True,
+                    "createable": True,
+                    "description": item.get("description") or "",
+                    "options": [],
+                }
+            )
+    return rows
+
+
+@router.get("/{connector_key}/objects/{object_name}/fields")
+async def get_connector_object_fields(
+    connector_key: str,
+    object_name: str,
+    credential_id: str | None = Query(default=None, max_length=64),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Field schema for the revenue field mapper (HubSpot/Salesforce/Dynamics)."""
+    from app.connectors import get_registry
+    from app.credentials import access as credential_access
+    from app.credentials.service import CredentialError, resolve_credentials
+    from app.models import Credential
+
+    if connector_key not in ("hubspot", "salesforce", "dynamics_crm", "postgres", "mysql", "mssql"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Field mapping is supported for CRM and relational connectors.")
+    definition = get_registry().get_definition(connector_key)
+    if definition is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    rec = db.get(Credential, credential_id) if credential_id else None
+    if rec is None:
+        candidates = [
+            r for r in credential_access.list_accessible(db, user.id)
+            if r.type in (definition.credential_types or {})
+        ]
+        rec = candidates[0] if candidates else None
+    if rec is None or not credential_access.can_use(db, user.id, rec):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No accessible credential for this connector.")
+    connector = get_registry().get(connector_key)
+    if connector is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector runtime not found.")
+
+    try:
+        creds = resolve_credentials(db, user.id, {rec.type: rec.id})[rec.type]
+        if connector_key == "hubspot":
+            result = await connector.op_execute(
+                "get_properties",
+                {"object_type": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        elif connector_key == "salesforce":
+            result = await connector.op_execute(
+                "describe",
+                {"object_name": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        elif connector_key in ("postgres", "mysql"):
+            result = await connector.op_execute(
+                "describe_table",
+                {"table": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        elif connector_key == "mssql":
+            result = await connector.op_execute(
+                "describe",
+                {"table": object_name},
+                {"credentials": {connector_key: creds}},
+            )
+        else:
+            # Dynamics metadata requires an entity definition call; until that
+            # operation exists, expose the common contact/account fields and be
+            # explicit that the list is not provider-discovered.
+            return ok({
+                "connector": connector_key,
+                "object": object_name,
+                "fields": [
+                    {"name": "name", "label": "Name", "type": "string", "required": False, "options": []},
+                    {"name": "emailaddress1", "label": "Email", "type": "email", "required": False, "options": []},
+                    {"name": "telephone1", "label": "Phone", "type": "phone", "required": False, "options": []},
+                    {"name": "firstname", "label": "First Name", "type": "string", "required": False, "options": []},
+                    {"name": "lastname", "label": "Last Name", "type": "string", "required": False, "options": []},
+                ],
+                "source": "standard_fallback",
+            })
+    except CredentialError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.message)
+    except Exception as exc:
+        logger.warning("field schema load failed for %s/%s: %s", connector_key, object_name, exc)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not load the object schema from the provider.")
+    return ok({
+        "connector": connector_key,
+        "object": object_name,
+        "fields": _normalize_field_rows(connector_key, result),
+        "source": "provider",
+    })
+
+
+@router.get("/{connector_key}/versions")
+def get_connector_versions(
+    connector_key: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Persistent version artifacts and current executability."""
+    from app.connectors import get_registry
+    from app.models import ConnectorVersionArtifact
+
+    registry = get_registry()
+    active = registry.get_definition(connector_key)
+    if active is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    rows = db.scalars(
+        select(ConnectorVersionArtifact)
+        .where(ConnectorVersionArtifact.connector_key == connector_key)
+        .order_by(ConnectorVersionArtifact.created_at.desc())
+    ).all()
+    return ok({
+        "connector": connector_key,
+        "active": active.connector_version,
+        "versions": [
+            {
+                "version": row.version,
+                "implementation": row.implementation,
+                "has_source": bool(row.source_json),
+                "executable": registry.get_versioned(connector_key, row.version) is not None,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in rows
+        ],
+    })

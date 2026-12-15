@@ -231,17 +231,20 @@ def _validate_credential_refs(
                     )
 
             rec = None if is_placeholder else db.get(Credential, cred_id)
-            if rec is not None and rec.user_id == user.id:
-                # Valid existing credential owned by this user
-                continue
+            if rec is not None:
+                from app.credentials import access
 
-            # Auto-heal: if user has a valid credential of this type, link it
-            user_cred = (
-                db.query(Credential)
-                .filter(Credential.user_id == user.id, Credential.type == cred_type)
-                .order_by(Credential.created_at.desc())
-                .first()
-            )
+                if access.can_use(db, user.id, rec):
+                    # Valid existing credential accessible to this user
+                    continue
+
+            # Auto-heal: if user has an accessible credential of this type, link it
+            from app.credentials import access
+
+            candidates = [
+                c for c in access.list_accessible(db, user.id) if c.type == cred_type
+            ]
+            user_cred = candidates[0] if candidates else None
             if user_cred is not None:
                 node.credentials[cred_type] = user_cred.id
             elif is_placeholder:

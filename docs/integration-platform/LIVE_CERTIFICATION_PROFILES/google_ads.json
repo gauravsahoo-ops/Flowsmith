@@ -1,0 +1,31 @@
+{
+  "connector": "google_ads",
+  "vendor": "Google LLC",
+  "wave": 2,
+  "sandbox": "Google Ads test manager account",
+  "required_credentials": [
+    "GOOGLE_ADS_CLIENT_ID",
+    "GOOGLE_ADS_CLIENT_SECRET",
+    "GOOGLE_ADS_REFRESH_TOKEN",
+    "GOOGLE_ADS_DEVELOPER_TOKEN",
+    "GOOGLE_ADS_CUSTOMER_ID"
+  ],
+  "required_scopes": [
+    "https://www.googleapis.com/auth/adwords"
+  ],
+  "operations_to_test": [
+    "list_accessible_customers",
+    "search"
+  ],
+  "searches_to_test": [
+    "GAQL SELECT customer.id, customer.descriptive_name FROM customer LIMIT 1"
+  ],
+  "triggers_to_test": [],
+  "webhooks_to_test": [],
+  "pagination_to_test": [
+    "GAQL pageToken / searchStream"
+  ],
+  "dynamic_schema_to_test": [],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Read-only. Developer token approval is required. Mutations are not implemented."
+}

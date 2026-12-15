@@ -170,6 +170,8 @@ class ConnectorRegistry:
         self._definitions: Dict[str, ConnectorDefinitionV1] = (
             {}
         )  # connector_key -> active ConnectorDefinitionV1
+        self._definition_history: Dict[tuple[str, str], ConnectorDefinitionV1] = {}
+        self._instance_history: Dict[tuple[str, str], ConnectorSDK] = {}
         self._versions: Dict[str, List[str]] = {}  # connector_key -> registered versions (ascending)
         self._diagnostics: Dict[str, int] = {
             "attempts": 0,
@@ -191,6 +193,8 @@ class ConnectorRegistry:
         self._by_category.clear()
         self._by_lifecycle.clear()
         self._definitions.clear()
+        self._definition_history.clear()
+        self._instance_history.clear()
         self._versions.clear()
         self._diagnostics = {
             "attempts": 0,
@@ -203,6 +207,30 @@ class ConnectorRegistry:
 
     def is_initialized(self) -> bool:
         return self._initialized
+
+    def register_historical(
+        self, connector: ConnectorSDK, definition: ConnectorDefinitionV1
+    ) -> None:
+        """Retain a non-active connector version for pinned execution.
+
+        The active definition/indexes are not changed. Duplicate historical
+        versions are ignored; validation still runs.
+        """
+        normalize_definition_names(definition)
+        validate_definition(definition)
+        cid = definition.connector_key
+        active = self._definitions.get(cid)
+        if active is not None and active.connector_version == definition.connector_version:
+            return
+        key = (cid, definition.connector_version)
+        if key in self._instance_history:
+            return
+        self._definition_history[key] = definition
+        self._instance_history[key] = connector
+        versions = self._versions.setdefault(cid, [])
+        if definition.connector_version not in versions:
+            versions.append(definition.connector_version)
+            versions.sort(key=_version_tuple)
 
     def get_diagnostics(self) -> Dict[str, int]:
         """Return registration diagnostics (attempts, unique, duplicates, conflicts, upgrades)."""
@@ -264,6 +292,7 @@ class ConnectorRegistry:
         normalize_definition_names(definition)
         validate_definition(definition)
         cid = definition.connector_key
+        self._definition_history[(cid, definition.connector_version)] = definition
 
         active = self._definitions.get(cid)
         if active is not None:
@@ -299,13 +328,18 @@ class ConnectorRegistry:
         """Retrieve a connector definition by key.
 
         Without *version* the active (latest) definition is returned;
-        with *version* the definition is returned only if it is the
-        active version (older registered versions are not active).
+        with *version* the registered snapshot for that version is returned
+        (execution still uses the active connector implementation, but the
+        pinned definition is available for compatibility checks).
         """
         definition = self._definitions.get(connector_key)
-        if definition is None or version is None:
+        if definition is None:
+            return None
+        if version is None:
             return definition
-        return definition if definition.connector_version == version else None
+        if definition.connector_version == version:
+            return definition
+        return self._definition_history.get((connector_key, version))
 
     def list_definitions(self) -> List[ConnectorDefinitionV1]:
         """Return all active connector definitions."""
@@ -367,6 +401,7 @@ class ConnectorRegistry:
                 )
             # Unindex the outgoing instance's node types before replacing it.
             old_instance = self._connectors[cid]
+            self._instance_history[(cid, active.connector_version)] = old_instance
             for nt in old_instance.node_types:
                 self._by_node_type.get(nt, set()).discard(cid)
                 if not self._by_node_type.get(nt):
@@ -428,6 +463,32 @@ class ConnectorRegistry:
 
     def get(self, connector_id: ConnectorID) -> Optional[ConnectorSDK]:
         return self._connectors.get(connector_id)
+
+    def get_versioned(
+        self, connector_id: ConnectorID, version: str | None = None
+    ) -> Optional[ConnectorSDK]:
+        """Return the active instance or a retained historical instance."""
+        if version is None:
+            return self._connectors.get(connector_id)
+        active_definition = self._definitions.get(connector_id)
+        if active_definition is not None and active_definition.connector_version == version:
+            return self._connectors.get(connector_id)
+        return self._instance_history.get((connector_id, version))
+
+    def connector_for_node_type(
+        self, node_type: str, version: str | None = None
+    ) -> Optional[ConnectorSDK]:
+        """Resolve a node type to its active or pinned connector instance."""
+        candidates = self.get_by_node_type(node_type)
+        if version is None:
+            return candidates[0] if candidates else None
+        for connector in candidates:
+            if str(getattr(connector, "version", "")) == version:
+                return connector
+        for (connector_id, retained_version), connector in self._instance_history.items():
+            if retained_version == version and node_type in connector.node_types:
+                return connector
+        return None
 
     def get_by_node_type(self, node_type: str) -> List[ConnectorSDK]:
         """Return all connectors that claim to support *node_type*."""

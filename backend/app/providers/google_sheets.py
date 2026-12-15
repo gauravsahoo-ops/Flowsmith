@@ -111,6 +111,61 @@ class GoogleSheetsProviderClient(BaseProviderClient):
         data = response.json()
         return {"cleared": True, "range": data.get("clearedRange", range_)}
 
+    async def batch_update(self, creds, spreadsheet_id: str, requests: list[dict], timeout: float = 30.0) -> dict:
+        sid = self._spreadsheet_id(spreadsheet_id)
+        if not isinstance(requests, list) or not requests:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=batch_update requires a non-empty requests list.",
+                retryable=False,
+            )
+        response = await self.authorized_request(
+            creds=self._creds(creds),
+            method="POST",
+            url=f"{SHEETS_API_BASE}/spreadsheets/{sid}:batchUpdate",
+            json_body={"requests": requests},
+            timeout=timeout,
+            what="batch update",
+            extract_error_message=_sheets_error_message,
+        )
+        data = response.json()
+        return {
+            "spreadsheet_id": sid,
+            "replies": data.get("replies", []),
+            "success": True,
+        }
+
+    async def add_sheet(self, creds, spreadsheet_id: str, title: str, timeout: float = 30.0) -> dict:
+        name = str(title or "").strip()
+        if not name:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=add_sheet requires a title.",
+                retryable=False,
+            )
+        result = await self.batch_update(
+            creds,
+            spreadsheet_id,
+            [{"addSheet": {"properties": {"title": name}}}],
+            timeout=timeout,
+        )
+        reply = (result.get("replies") or [{}])[0].get("addSheet", {})
+        props = reply.get("properties", {})
+        return {
+            "sheet_id": props.get("sheetId"),
+            "title": props.get("title", name),
+            "success": True,
+        }
+
+    async def delete_sheet(self, creds, spreadsheet_id: str, sheet_id: int, timeout: float = 30.0) -> dict:
+        result = await self.batch_update(
+            creds,
+            spreadsheet_id,
+            [{"deleteSheet": {"sheetId": int(sheet_id)}}],
+            timeout=timeout,
+        )
+        return {"deleted_sheet_id": int(sheet_id), "success": True, "replies": result.get("replies", [])}
+
     async def create_spreadsheet(self, creds, title: str, timeout: float = 30.0) -> dict:
         name = str(title or "").strip()
         if not name:

@@ -17,6 +17,7 @@ execution failure, or on timeout, the caller gets the normal 202 envelope
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
 import uuid
@@ -32,7 +33,8 @@ from app.api.auth import get_current_user
 from app.config import get_settings
 from app.db import get_db, get_session
 from app.metrics import ratelimit_rejected, webhook_deliveries
-from app.models import User, WebhookDelivery
+from app.models import TriggerSubscription, User, UserAPIKey, WebhookDelivery
+from app.services.trigger_subscriptions import verify_google_channel, verify_graph_client_state
 from app.security.ratelimit import get_webhook_limiter
 from app.triggers.native_providers import (
     NativeProviderVerificationError,
@@ -636,6 +638,38 @@ def _webhook_allows_queue(wh: Any, workflow_data: dict[str, Any] | None, queue_o
     return False
 
 
+def _end_user_id(request: Request, db: Session, workflow_id: str) -> int | None:
+    """Optional caller identity for end-user credential templates.
+
+    A user API key is hashed at rest. The key must belong to a user who can
+    access the workflow; otherwise the webhook is rejected.
+    """
+    raw = (request.headers.get("X-Flowsmith-User-Key") or request.query_params.get("user_key") or "").strip()
+    if not raw:
+        return None
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    key = db.scalar(
+        select(UserAPIKey).where(
+            UserAPIKey.key_hash == digest,
+            UserAPIKey.is_active.is_(True),
+        )
+    )
+    if key is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid end-user key.")
+    from app.api.access import permission_for_user_id
+    from datetime import UTC, datetime
+
+    if key.expires_at is not None:
+        expires = key.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        if expires <= datetime.now(UTC):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "End-user key expired.")
+    if permission_for_user_id(db, workflow_id, key.user_id) is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "End-user key cannot access this workflow.")
+    return key.user_id
+
+
 @router.post("/{path}", status_code=status.HTTP_202_ACCEPTED)
 async def webhook_receive(
     path: str,
@@ -658,8 +692,36 @@ async def webhook_receive(
         # pooled request session for up to two minutes.
         workflow_id = wh.workflow_id
         owner_id = wh.user_id
+        executor_id = _end_user_id(request, db, workflow_id) or owner_id
         workflow_data = wh.workflow_data
         allow_queue = _webhook_allows_queue(wh, workflow_data, queue)
+
+        # Provider subscription verification. Google sends a channel id/token;
+        # Microsoft sends a validationToken handshake and clientState payloads.
+        channel_id = request.headers.get("x-goog-channel-id")
+        if channel_id:
+            subscription = verify_google_channel(
+                db,
+                path,
+                channel_id,
+                request.headers.get("x-goog-channel-token", ""),
+            )
+            if subscription is None:
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid channel token.")
+            if request.headers.get("x-goog-resource-state", "").lower() == "sync":
+                return Response(status_code=status.HTTP_200_OK)
+        validation_token = request.query_params.get("validationToken")
+        if validation_token:
+            graph_subscription = db.scalar(
+                select(TriggerSubscription).where(
+                    TriggerSubscription.webhook_path == path,
+                    TriggerSubscription.provider == "microsoft_graph",
+                    TriggerSubscription.status == "active",
+                )
+            )
+            if graph_subscription is None:
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown subscription.")
+            return PlainTextResponse(validation_token, status_code=status.HTTP_200_OK)
 
         idempotency_key = request.headers.get("idempotency-key")
         allowed, retry_after = _limiter.allow(f"webhook:{path}")
@@ -682,6 +744,26 @@ async def webhook_receive(
         raw = await request.body()
         if len(raw) > MAX_WEBHOOK_BODY:
             raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Body exceeds 5 MB limit.")
+
+        graph_subscription = db.scalar(
+            select(TriggerSubscription).where(
+                TriggerSubscription.webhook_path == path,
+                TriggerSubscription.provider == "microsoft_graph",
+                TriggerSubscription.status == "active",
+            )
+        )
+        if graph_subscription is not None:
+            try:
+                graph_body = json.loads(raw or b"{}")
+            except (ValueError, TypeError):
+                graph_body = {}
+            states = [
+                item.get("clientState")
+                for item in (graph_body.get("value") or [])
+                if isinstance(item, dict)
+            ]
+            if not any(verify_graph_client_state(db, path, state or "") for state in states):
+                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid client state.")
 
         # Phase 44/45/48: preset webhooks carry their own verifier and optional
         # handshake.  Run them against the raw bytes before JSON parsing or
@@ -781,7 +863,7 @@ async def webhook_receive(
                 start_execution,
                 db,
                 workflow_id=workflow_id,
-                user_id=owner_id,
+                user_id=executor_id,
                 version=wh.workflow_version,
                 workflow_data=workflow_data,
                 trigger="webhook",

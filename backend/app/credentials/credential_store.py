@@ -20,8 +20,8 @@ class CredentialStore:
     """
 
     def list_for_user(self, db: Session, user_id: int) -> List[Dict[str, str]]:
-        from sqlalchemy import select
-        recs = db.scalars(select(Credential).where(Credential.user_id == user_id).order_by(Credential.created_at.desc())).all()
+        from app.credentials import access
+        recs = access.list_accessible(db, user_id)
         return [{"id": r.id, "name": r.name, "type": r.type} for r in recs]
 
     def create(self, db: Session, user_id: int, name: str, cred_type: str, data: Dict[str, Any]) -> Dict[str, str]:
@@ -35,23 +35,26 @@ class CredentialStore:
         return {"id": rec.id, "name": rec.name, "type": rec.type}
 
     def delete(self, db: Session, user_id: int, credential_id: str) -> None:
+        from app.credentials import access
         from app.credentials.service import CredentialError
         rec = db.get(Credential, credential_id)
-        if rec is None or rec.user_id != user_id:
+        if rec is None or not access.can_manage(db, user_id, rec):
             raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
         db.delete(rec)
         db.commit()
 
     def get_encrypted(self, db: Session, user_id: int, credential_id: str) -> Credential:
+        from app.credentials import access
         from app.credentials.service import CredentialError
         rec = db.get(Credential, credential_id)
-        if rec is None or rec.user_id != user_id:
+        if rec is None or not access.can_use(db, user_id, rec):
             raise CredentialError(f"Credential '{credential_id}' not found.", code="CREDENTIAL_NOT_FOUND")
         return rec
 
-    def decrypt(self, rec: Credential) -> Dict[str, Any]:
+    def decrypt(self, rec: Credential, workspace_configs=None) -> Dict[str, Any]:
+        from app.credentials.external_secrets import resolve_refs
         raw = decrypt_text(rec.data)
-        return json.loads(raw)
+        return resolve_refs(json.loads(raw), workspace_configs)
 
 
 _credential_store = CredentialStore()

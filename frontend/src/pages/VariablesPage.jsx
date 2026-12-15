@@ -78,7 +78,7 @@ export default function VariablesPage() {
 
       <div className="toolbar">
         <label className="toolbar-select">Workspace
-          <select value={wsId} onChange={e => setWsId(e.target.value)} style={{ marginLeft: 8 }}>
+          <select value={wsId} onChange={e => setWsId(e.target.value)} aria-label="Variables workspace">
             {workspaces.length === 0 && <option value="">No workspaces</option>}
             {workspaces.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
@@ -90,9 +90,9 @@ export default function VariablesPage() {
       {notice && <div className="banner-inline ok">{notice}</div>}
 
       {wsId && (
-        <form className="env-form" onSubmit={handleSave} style={{ margin: '16px 0' }}>
-          <input placeholder="KEY" value={form.key} onChange={e => setForm({ ...form, key: e.target.value.toUpperCase() })} disabled={busy} required />
-          <input placeholder="value" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} disabled={busy} required />
+        <form className="env-form" onSubmit={handleSave} style={{ marginTop: 16, marginBottom: 16 }}>
+          <input placeholder="KEY" aria-label="Variable key" value={form.key} onChange={e => setForm({ ...form, key: e.target.value.toUpperCase() })} disabled={busy} required />
+          <input placeholder="value" aria-label="Variable value" value={form.value} onChange={e => setForm({ ...form, value: e.target.value })} disabled={busy} required />
           <label className="env-secret" style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 6, cursor: 'pointer' }}><input type="checkbox" checked={form.is_secret} onChange={e => setForm({ ...form, is_secret: e.target.checked })} /> <span>secret</span></label>
           <button className="primary" type="submit" disabled={busy || !form.key.trim()}>Save</button>
         </form>

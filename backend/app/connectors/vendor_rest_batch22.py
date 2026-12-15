@@ -175,6 +175,7 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         basic_password_field="password",
         credential_fields=("username", "password"),
         extra_required=("host",),
+        required_fields=("username", "password"),
         operations={
             "create_post": VendorOperation(
                 "create_post", "Create Post", "POST", "/posts", (),
@@ -238,6 +239,24 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
             "delete_current_user": VendorOperation(
                 "delete_current_user", "Delete Current User", "DELETE", "/users/me",
                 description="Delete the authenticated user; pass force=true to reassign content.",
+            ),
+            "list_categories": VendorOperation(
+                "list_categories", "List Categories", "GET", "/categories",
+                description="List post categories; pass search, per_page, and page as query parameters.",
+            ),
+            "create_category": VendorOperation(
+                "create_category", "Create Category", "POST", "/categories", (),
+                retryable=False, idempotency="non_idempotent",
+                description="Create a category from a WordPress category object.",
+            ),
+            "list_tags": VendorOperation(
+                "list_tags", "List Tags", "GET", "/tags",
+                description="List post tags; pass search, per_page, and page as query parameters.",
+            ),
+            "create_tag": VendorOperation(
+                "create_tag", "Create Tag", "POST", "/tags", (),
+                retryable=False, idempotency="non_idempotent",
+                description="Create a tag from a WordPress tag object.",
             ),
         },
     ),
@@ -393,7 +412,11 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
                 display_name=f"{spec.display_name} Credentials",
                 description=f"Credentials for {spec.display_name}.",
                 secret_fields=list(spec.credential_fields),
-                validation_schema={"type": "object", "properties": credential_properties},
+                validation_schema={
+                    "type": "object",
+                    "properties": credential_properties,
+                    "required": list(spec.required_fields),
+                },
                 encryption_required=True,
             )
         },

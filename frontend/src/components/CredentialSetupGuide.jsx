@@ -29,7 +29,11 @@ const PROVIDER_DOCS = {
   google_translate: 'https://cloud.google.com/translate/docs/setup',
   hubspot: 'https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth',
   jira: 'https://id.atlassian.com/manage-profile/security/api-tokens',
+  linkedin_ads: 'https://learn.microsoft.com/en-us/linkedin/marketing/',
+  linked_in: 'https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2',
   mailchimp: 'https://us1.admin.mailchimp.com/account/api/',
+  meta_ads: 'https://developers.facebook.com/docs/marketing-api/guides/lead-ads/',
+  facebook_graph_api: 'https://developers.facebook.com/docs/graph-api/',
   mongodb: 'https://www.mongodb.com/docs/manual/reference/connection-string/',
   mysql: 'https://dev.mysql.com/doc/refman/8.0/en/connecting.html',
   notion: 'https://www.notion.so/my-integrations',
@@ -44,7 +48,81 @@ const PROVIDER_DOCS = {
   telegram: 'https://core.telegram.org/bots#how-do-i-create-a-bot',
   twilio: 'https://console.twilio.com',
   whatsapp: 'https://developers.facebook.com/apps/',
+  wordpress: 'https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/',
   zendesk: 'https://support.zendesk.com/hc/en-us/articles/4408889192858',
+}
+
+const PROVIDER_STEPS = {
+  hubspot: [
+    'Use Connect HubSpot for OAuth, or create a private app in the test portal.',
+    'Grant CRM contact/company/deal read and write scopes plus schema read.',
+    'For a private app, copy the access token into private_token and set oauth=false.',
+  ],
+  salesforce: [
+    'Use a fresh Developer Edition or Scratch Org; the current dev org may be out of storage.',
+    'Create a Connected App with callback https://<PUBLIC_URL>/api/auth/salesforce/callback and scopes api, refresh_token, offline_access.',
+    'Use Connect Salesforce, or paste instance_url, client_id, client_secret, and refresh_token manually.',
+    'Run Test Connection, then a small SOQL query before any write test.',
+  ],
+  google_sheets: [
+    'Enable the Google Sheets API in a Google Cloud project and create an OAuth web client.',
+    'Use the spreadsheets scope and authorize with the test Google account.',
+    'Paste the refresh token (the connector does not use a service-account JSON), then set a test spreadsheet ID.',
+    'If the OAuth app is in Testing mode, refresh tokens can expire after 7 days.',
+  ],
+  wordpress: [
+    'Use a self-hosted WordPress staging site over HTTPS with the REST API enabled.',
+    'Create a dedicated user and an Application Password (Users > Profile > Application Passwords).',
+    'Enter username and the application password here; set host (without https://) in the WordPress node.',
+    'Use Editor for posts/pages; Administrator only if user operations are required.',
+  ],
+  mailchimp: [
+    'Mailchimp > Account > Extras > API keys > Create A Key.',
+    'The key ends with -usXX; the datacenter is inferred but can be overridden.',
+    'Use a dedicated test audience and copy its list ID for workflow tests.',
+  ],
+  meta_ads: [
+    'Create a Meta app for the test Page and request leads_retrieval, pages_show_list, and pages_read_engagement.',
+    'Obtain a Page access token from GET /me/accounts and use it as access_token.',
+    'Set static_token=true and a future epoch in expires_at so the Page token is used directly.',
+    'For real-time leads, add the Facebook Lead Ads Trigger and subscribe the Page webhook to leadgen.',
+    'Use the Lead Ads Testing Tool to submit a test lead before production review.',
+  ],
+  facebook_graph_api: [
+    'Create a Meta app and obtain a user access token with the Page permissions you need.',
+    'For Page operations, use the Page access token from GET /me/accounts.',
+    'Use static_token=true and a future expires_at for a long-lived Page token.',
+  ],
+  google_ads: [
+    'Apply for a Google Ads developer token in the Google Ads API Center.',
+    'Create a Google Cloud OAuth client with the adwords scope and obtain a refresh token.',
+    'Enter client_id, client_secret, refresh_token, developer_token, and the customer ID.',
+    'Start read-only: list_accessible_customers and a small GAQL SELECT.',
+  ],
+  dynamics_crm: [
+    'Create a Dynamics 365 trial and an Azure Entra app registration.',
+    'Grant Dynamics CRM user_impersonation (delegated) or application permission with admin consent.',
+    'Assign an application user and a least-privilege security role in Dataverse.',
+    'Use auth_type=client_credentials with tenant_id, client_id, client_secret, and instance_url.',
+  ],
+  linkedin_ads: [
+    'Marketing Developer Platform access is required; Lead Sync is a separate approval.',
+    'Request scopes r_ads, rw_ads for ads, and r_marketing_leadgen_automation for lead responses.',
+    'Complete the OAuth flow and paste the access token, plus client_id/client_secret/refresh_token where available.',
+    'The connector sends LinkedIn-Version and X-Restli-Protocol-Version automatically.',
+    'Start read-only: list_ad_accounts, list_campaigns, then list_lead_form_responses.',
+  ],
+  linked_in: [
+    'Create a LinkedIn app and request the openid and profile scopes.',
+    'Complete the OAuth flow outside Flowsmith and paste the access token.',
+    'This connector is read-only OIDC userinfo; LinkedIn Ads is a separate connector and requires partner approval.',
+  ],
+  google_analytics: [
+    'Enable the Google Analytics Data API and create an OAuth web client.',
+    'Use the analytics.readonly scope and authorize with an account that can read the GA4 property.',
+    'Paste the refresh token and set the numeric GA4 property ID (not the G- measurement ID).',
+    'Start with get_metadata, then run a small report.',
+  ],
 }
 
 function requiredFieldNames(schema) {
@@ -123,12 +201,13 @@ export default function CredentialSetupGuide({ credentialType }) {
   const type = credentialType.type || ''
   const name = credentialType.name || type.replace(/_/g, ' ')
   const schema = credentialType.parameters_schema
-  const docsUrl = PROVIDER_DOCS[type] || ''
+  const ui = credentialType.ui || {}
+  const docsUrl = ui.docs_url || PROVIDER_DOCS[type] || ''
   const fields = requiredFieldNames(schema)
   const isServiceAccount = fields.includes('client_email') && fields.includes('private_key')
-  const steps = isServiceAccount
+  const steps = PROVIDER_STEPS[type] || (isServiceAccount
     ? serviceAccountSteps(name, docsUrl)
-    : genericSteps(credentialType.auth_method, name, docsUrl)
+    : genericSteps(credentialType.auth_method, name, docsUrl))
 
   return (
     <section
@@ -145,7 +224,7 @@ export default function CredentialSetupGuide({ credentialType }) {
           <strong style={{ fontSize: 13 }}>Setup guide: {name}</strong>
         </div>
         <span className="badge" style={{ fontSize: 10 }}>
-          Setup checklist
+          {ui.flow_label || 'Setup checklist'}
         </span>
       </div>
 
@@ -166,6 +245,17 @@ export default function CredentialSetupGuide({ credentialType }) {
           <ul style={{ margin: '4px 0 0 18px', padding: 0, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
             {fields.map((field) => (
               <li key={field}>{fieldLabel(schema, field)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {Array.isArray(ui.scopes) && ui.scopes.length > 0 && (
+        <div style={{ fontSize: 12, marginBottom: 8 }}>
+          <strong>Required scopes / permissions</strong>
+          <ul style={{ margin: '4px 0 0 18px', padding: 0, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+            {ui.scopes.map((scope) => (
+              <li key={scope}><code>{scope}</code></li>
             ))}
           </ul>
         </div>

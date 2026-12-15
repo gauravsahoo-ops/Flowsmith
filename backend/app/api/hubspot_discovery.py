@@ -21,7 +21,6 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -61,12 +60,10 @@ def _cached(key: tuple[str, int, str]) -> Any | None:
 
 
 def _latest_credential_id(user: User, db: Session) -> str:
-    latest = db.scalars(
-        select(Credential.id)
-        .where(Credential.user_id == user.id, Credential.type == "hubspot")
-        .order_by(Credential.created_at.desc())
-    ).first()
-    if latest is None:
+    from app.credentials import access
+
+    candidates = [r for r in access.list_accessible(db, user.id) if r.type == "hubspot"]
+    if not candidates:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             detail={
@@ -74,17 +71,19 @@ def _latest_credential_id(user: User, db: Session) -> str:
                 "message": "No HubSpot credential connected. Connect HubSpot first.",
             },
         )
-    return latest
+    return candidates[0].id
 
 
 def _resolve_creds(user: User, db: Session, credential_id: str) -> dict[str, Any]:
+    from app.credentials import access
+
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id or rec.type != "hubspot":
+    if rec is None or rec.type != "hubspot" or not access.can_use(db, user.id, rec):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             detail={
                 "code": "NO_CREDENTIAL",
-                "message": "HubSpot credential not found or not yours.",
+                "message": "HubSpot credential not found or not accessible.",
             },
         )
     try:

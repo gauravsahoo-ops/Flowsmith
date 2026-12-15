@@ -25,6 +25,47 @@ def _create(client, headers, name="My SMTP", type_="smtp", data=SMTP_DATA):
     return resp.json()["data"]
 
 
+def test_types_include_declarative_ui_metadata(client):
+    headers = _setup(client)
+    resp = client.get("/api/credentials/types", headers=headers)
+    assert resp.status_code == 200, resp.text
+    types = {item["type"]: item for item in resp.json()["data"]}
+    assert types["hubspot"]["ui"]["flow"] == "connected_app"
+    assert types["hubspot"]["ui"]["supports_connect"] is True
+    assert types["meta_ads"]["ui"]["flow"] == "oauth_token"
+    assert types["meta_ads"]["ui"]["field_widgets"]["static_token"] == "boolean"
+    assert "leads_retrieval" in types["meta_ads"]["ui"]["scopes"]
+    assert types["meta_ads"]["parameters_schema"]["required"] == ["access_token"]
+    assert types["linkedin_ads"]["parameters_schema"]["required"] == ["access_token"]
+    assert types["wordpress"]["parameters_schema"]["required"] == ["username", "password"]
+    assert types["google_sheets"]["parameters_schema"]["required"] == ["refresh_token"]
+    assert types["wordpress"]["ui"]["flow"] == "basic"
+    assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
+
+
+def test_connector_credential_required_fields_enforced(client):
+    headers = _setup(client)
+    for type_ in ("meta_ads", "linkedin_ads", "wordpress", "google_ads"):
+        resp = client.post(
+            "/api/credentials",
+            json={"name": f"empty {type_}", "type": type_, "data": {}},
+            headers=headers,
+        )
+        assert resp.status_code == 422, (type_, resp.text)
+        assert "Missing required credential field" in resp.text, (type_, resp.text)
+
+    valid = client.post(
+        "/api/credentials",
+        json={
+            "name": "Meta test",
+            "type": "meta_ads",
+            "data": {"access_token": "test-page-token"},
+        },
+        headers=headers,
+    )
+    assert valid.status_code == 201, valid.text
+
+
 def test_create_and_list_returns_metadata_only(client):
     headers = _setup(client)
     meta = _create(client, headers)
@@ -32,7 +73,10 @@ def test_create_and_list_returns_metadata_only(client):
     assert set(meta).issubset({
         "id", "name", "type", "expired", "state", "mode",
         "auth_method", "credential_mode", "can_reconnect", "supports_refresh",
-        "token_expired", "reauth_required",
+        "token_expired", "reauth_required", "owner_scope", "workspace_id",
+        "last_tested_at", "last_test_ok", "last_test_message", "last_used_at",
+        "created_at", "updated_at", "permission", "is_owner", "is_template",
+        "end_user_connected", "end_user_connection_id", "end_user_connection_credential_id",
     })
     assert "data" not in meta
     assert meta["name"] == "My SMTP"
@@ -154,7 +198,10 @@ def test_create_salesforce_credential_roundtrip(client):
     assert set(meta).issubset({
         "id", "name", "type", "expired", "state", "mode",
         "auth_method", "credential_mode", "can_reconnect", "supports_refresh",
-        "token_expired", "reauth_required",
+        "token_expired", "reauth_required", "owner_scope", "workspace_id",
+        "last_tested_at", "last_test_ok", "last_test_message", "last_used_at",
+        "created_at", "updated_at", "permission", "is_owner", "is_template",
+        "end_user_connected", "end_user_connection_id", "end_user_connection_credential_id",
     })
     assert "data" not in meta
 

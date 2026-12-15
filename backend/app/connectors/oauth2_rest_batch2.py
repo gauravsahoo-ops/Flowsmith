@@ -65,7 +65,7 @@ class OAuth2Batch2Spec(OAuth2Spec):
 class OAuth2RESTBatch2Connector(OAuth2RESTConnector):
     """OAuth2 connector with tenant hosts, password grant, and Meta exchange."""
 
-    spec: OAuth2Batch2Spec
+    spec: OAuth2Batch2Spec  # pyrefly: ignore[bad-override-mutable-attribute]
 
     # ------------------------------------------------------------------
     # Credential / token lifecycle
@@ -174,13 +174,15 @@ class OAuth2RESTBatch2Connector(OAuth2RESTConnector):
 
         grant = self.spec.grant_type
         static_token = str(creds.get("access_token") or "").strip()
-        # Meta's flow starts from a short-lived token and replaces it with the
-        # long-lived token, so the stored token is always exchanged once.
+        static_flag = creds.get("static_token") in (True, 1, "1", "true", "True", "yes")
+        # Meta's flow normally starts from a short-lived token and exchanges it
+        # for a long-lived token. A Page access token is already long-lived and
+        # must be used directly; callers opt in with static_token=true.
         if (
-            grant != "fb_exchange_token"
-            and static_token
+            static_token
             and not force_refresh
             and not self._is_expired(creds)
+            and (grant != "fb_exchange_token" or static_flag)
         ):
             return static_token
 
@@ -498,6 +500,18 @@ class OAuth2RESTBatch2Connector(OAuth2RESTConnector):
         params = payload.get("params") if isinstance(payload, dict) else None
         values = {**creds, **(params if isinstance(params, dict) else {})}
         self._validate_tenant_host(values)
+        # Path parameters may be supplied as first-class fields by the UI (for
+        # example Meta page_id/form_id). Promote them into the params object the
+        # base connector expects, without overwriting an explicit params value.
+        if isinstance(payload, dict):
+            op = self.spec.operations.get((operation or "").lower())
+            if op is not None and op.requires:
+                merged = dict(payload.get("params") or {})
+                for name in op.requires:
+                    if name in payload and name not in merged:
+                        merged[name] = payload[name]
+                if merged:
+                    payload = {**payload, "params": merged}
         return await super().op_execute(operation, payload, context)
 
 
@@ -518,6 +532,14 @@ def build_batch2_definition(
             input_schema={
                 "type": "object",
                 "properties": {
+                    **{
+                        name: {
+                            "type": "string",
+                            "title": name.replace("_", " ").title(),
+                            "description": f"Provider path parameter '{name}'.",
+                        }
+                        for name in op.requires
+                    },
                     "params": {"type": "object"},
                     "body": {"type": "object"},
                 },
@@ -556,6 +578,7 @@ def build_batch2_definition(
                 validation_schema={
                     "type": "object",
                     "properties": credential_properties,
+                    "required": list(spec.required_credential_fields),
                 },
                 encryption_required=True,
             )

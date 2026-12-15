@@ -1,0 +1,43 @@
+{
+  "connector": "linkedin_ads",
+  "vendor": "LinkedIn Corporation",
+  "wave": 3,
+  "sandbox": "LinkedIn Marketing Developer Platform ad account + Lead Sync program",
+  "required_credentials": [
+    "LINKEDIN_ADS_ACCESS_TOKEN",
+    "LINKEDIN_ADS_CLIENT_ID",
+    "LINKEDIN_ADS_CLIENT_SECRET",
+    "LINKEDIN_ADS_REFRESH_TOKEN"
+  ],
+  "required_scopes": [
+    "r_ads",
+    "r_marketing_leadgen_automation",
+    "rw_ads"
+  ],
+  "operations_to_test": [
+    "list_ad_accounts",
+    "get_ad_account",
+    "list_campaigns",
+    "list_campaign_groups",
+    "get_ad_analytics",
+    "list_lead_forms",
+    "list_lead_form_responses",
+    "get_lead_form_response"
+  ],
+  "searches_to_test": [
+    "ad account and campaign search with q=search",
+    "lead form and response finder with q=owner"
+  ],
+  "triggers_to_test": [],
+  "webhooks_to_test": [
+    "leadNotifications webhook validation (requires approved HTTPS callback)"
+  ],
+  "pagination_to_test": [
+    "start/count page pagination"
+  ],
+  "dynamic_schema_to_test": [
+    "leadForms content.questions schema"
+  ],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Read-only Ads + Lead Sync. Requires Marketing Developer Platform access and separate Lead Sync API approval. LinkedIn-Version 202601 and X-Restli-Protocol-Version 2.0.0 are sent automatically."
+}

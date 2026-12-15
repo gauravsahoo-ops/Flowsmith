@@ -65,6 +65,13 @@ class MailchimpConnector(ConnectorSDK):
             op = params.operation.lower()
         timeout = params.timeout_seconds
         try:
+            if op == "list_campaigns":
+                return await self._provider.list_campaigns(
+                    creds,
+                    int(raw.get("limit") or params.limit),
+                    str(raw.get("campaign_status") or ""),
+                    timeout=timeout,
+                )
             if op == "list_lists":
                 return await self._provider.list_lists(
                     creds, int(raw.get("limit") or params.limit), timeout=timeout)

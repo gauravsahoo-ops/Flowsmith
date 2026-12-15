@@ -27,7 +27,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import Message
 
-from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, sso, tenants, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
+from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connector_tools, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, secret_vaults, source_control, sso, tenants, trigger_subscriptions, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
 from app.api.auth import get_metrics_user
 from app.api.common import ok
 from app.config import get_settings
@@ -114,6 +114,16 @@ async def lifespan(_app: FastAPI):
             load_installed_packs()
         except Exception:
             logger.exception("installed connector packs could not be loaded during startup")
+        try:
+            from app.services.connector_version_artifacts import (
+                restore_generated_artifacts,
+                snapshot_active_versions,
+            )
+
+            restore_generated_artifacts()
+            snapshot_active_versions()
+        except Exception:
+            logger.exception("connector version artifacts could not be restored")
         registry = get_registry()
         lifecycle.set_metadata("connectors_count", len(registry.list_definitions()))
         lifecycle.set_metadata("connector_diagnostics", registry.get_diagnostics())
@@ -610,6 +620,10 @@ app.include_router(audit.router)
 app.include_router(ws.router)
 app.include_router(connectors.router)
 app.include_router(connector_packs.router)
+app.include_router(connector_tools.router)
+app.include_router(source_control.router)
+app.include_router(secret_vaults.router)
+app.include_router(trigger_subscriptions.router)
 app.include_router(provider_webhooks.router)
 app.include_router(integrations.router)
 app.include_router(code.router)

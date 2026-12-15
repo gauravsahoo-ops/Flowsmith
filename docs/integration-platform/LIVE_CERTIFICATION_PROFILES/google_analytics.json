@@ -1,0 +1,31 @@
+{
+  "connector": "google_analytics",
+  "vendor": "Google LLC",
+  "wave": 2,
+  "sandbox": "GA4 test property",
+  "required_credentials": [
+    "GOOGLE_ANALYTICS_CLIENT_ID",
+    "GOOGLE_ANALYTICS_CLIENT_SECRET",
+    "GOOGLE_ANALYTICS_REFRESH_TOKEN",
+    "GA4_PROPERTY_ID"
+  ],
+  "required_scopes": [
+    "https://www.googleapis.com/auth/analytics.readonly"
+  ],
+  "operations_to_test": [
+    "run_report",
+    "run_realtime_report",
+    "get_metadata"
+  ],
+  "searches_to_test": [],
+  "triggers_to_test": [],
+  "webhooks_to_test": [],
+  "pagination_to_test": [
+    "limit/offset report pagination"
+  ],
+  "dynamic_schema_to_test": [
+    "get_metadata dimensions and metrics"
+  ],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Read-only GA4 Data API. Property ID is required; Admin API and streaming export are not implemented."
+}

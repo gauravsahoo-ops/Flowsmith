@@ -12,13 +12,16 @@ import json
 import logging
 import time
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.credentials import access
+from app.credentials.external_secrets import ExternalSecretError, workspace_secret_configs
 from app.credentials.registry import validate_data
-from app.models.credential import Credential
+from app.models.credential import Credential, CredentialUserConnection
 from app.security.crypto import CredentialDecryptionError, decrypt_text, encrypt_text
 from app.security.safe_http_client import get_safe_http_client
 
@@ -35,7 +38,20 @@ class CredentialError(Exception):
 
 
 def to_meta(rec: Credential, policy: Any = None) -> dict[str, Any]:
-    meta: dict[str, Any] = {"id": rec.id, "name": rec.name, "type": rec.type}
+    meta: dict[str, Any] = {
+        "id": rec.id,
+        "name": rec.name,
+        "type": rec.type,
+        "owner_scope": rec.owner_scope or "user",
+        "workspace_id": rec.workspace_id,
+        "is_template": bool(getattr(rec, "is_template", False)),
+        "last_tested_at": rec.last_tested_at.isoformat() if rec.last_tested_at else None,
+        "last_test_ok": rec.last_test_ok,
+        "last_test_message": rec.last_test_message,
+        "last_used_at": rec.last_used_at.isoformat() if rec.last_used_at else None,
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
     if policy is not None:
         meta["state"] = policy.state
         meta["mode"] = policy.mode
@@ -110,12 +126,20 @@ def _auth_metadata(rec: Credential) -> dict[str, Any]:
 
 
 def list_for_user(db: Session, user_id: int) -> list[dict[str, Any]]:
-    recs = db.scalars(
-        select(Credential).where(
-            Credential.user_id == user_id,
-            ~Credential.type.endswith("_oauth_config"),
-        ).order_by(Credential.created_at.desc())
-    ).all()
+    """List every credential the user may use (owned, workspace, shared).
+
+    Returns metadata only; secrets are never serialized.
+    """
+    recs = access.list_accessible(db, user_id)
+    if recs:
+        connection_ids = set(
+            db.scalars(
+                select(CredentialUserConnection.credential_id).where(
+                    CredentialUserConnection.user_id == user_id
+                )
+            ).all()
+        )
+        recs = [rec for rec in recs if rec.id not in connection_ids]
     if not recs:
         return []
 
@@ -131,6 +155,13 @@ def list_for_user(db: Session, user_id: int) -> list[dict[str, Any]]:
     result = []
     for rec in recs:
         meta = {**to_meta(rec, policies.get(rec.id)), **_auth_metadata(rec)}
+        meta["permission"] = access.credential_permission(db, user_id, rec)
+        meta["is_owner"] = rec.user_id == user_id
+        if getattr(rec, "is_template", False):
+            conn = connection_for(db, rec.id, user_id)
+            meta["end_user_connected"] = conn is not None
+            meta["end_user_connection_id"] = conn.id if conn else None
+            meta["end_user_connection_credential_id"] = conn.credential_id if conn else None
         if meta.get("reauth_required"):
             meta["expired"] = True
         elif meta.get("token_expired") and meta.get("state") == "CONNECTED":
@@ -141,24 +172,248 @@ def list_for_user(db: Session, user_id: int) -> list[dict[str, Any]]:
     return result
 
 
-def create_for_user(db: Session, user_id: int, name: str, cred_type: str, data: dict[str, Any]) -> dict[str, Any]:
-    """Validate -> encrypt -> store. Returns metadata only."""
-    normalized = validate_data(cred_type, data)
-    blob = encrypt_text(json.dumps(normalized, ensure_ascii=False))
-    rec = Credential(id=f"cred_{uuid.uuid4().hex[:12]}", user_id=user_id, name=name, type=cred_type, data=blob)
+def create_template_for_user(
+    db: Session,
+    user_id: int,
+    name: str,
+    cred_type: str,
+    data: dict[str, Any],
+    *,
+    owner_scope: str = "user",
+    workspace_id: str | None = None,
+) -> dict[str, Any]:
+    """Create an end-user credential template (app config, no user tokens)."""
+    if not isinstance(data, dict) or not data:
+        raise CredentialError("Template configuration is required.", code="INVALID_TEMPLATE")
+    if any(str(data.get(key) or "").strip() for key in ("access_token", "refresh_token")):
+        raise CredentialError(
+            "End-user templates must not contain access or refresh tokens.",
+            code="INVALID_TEMPLATE",
+        )
+    try:
+        from app.oauth_providers import PROVIDERS
+
+        supported = {spec.credential_type for spec in PROVIDERS.values()}
+    except Exception:
+        supported = set()
+    if cred_type not in supported:
+        raise CredentialError(
+            "End-user credentials support OAuth connectors only.",
+            code="END_USER_OAUTH_ONLY",
+        )
+    if owner_scope not in ("user", "workspace"):
+        raise CredentialError("owner_scope must be 'user' or 'workspace'.", code="INVALID_OWNER_SCOPE")
+    if owner_scope == "workspace":
+        if not workspace_id or not access.workspace_can_manage(db, workspace_id, user_id):
+            raise CredentialError(
+                "Workspace credential requires workspace edit access.",
+                code="WORKSPACE_FORBIDDEN",
+            )
+    else:
+        workspace_id = None
+    blob = encrypt_text(json.dumps(data, ensure_ascii=False))
+    rec = Credential(
+        id=f"cred_{uuid.uuid4().hex[:12]}",
+        user_id=user_id,
+        name=name,
+        type=cred_type,
+        data=blob,
+        owner_scope=owner_scope,
+        workspace_id=workspace_id,
+        is_template=True,
+    )
     db.add(rec)
     db.commit()
     db.refresh(rec)
-    return {**to_meta(rec), **_auth_metadata(rec)}
+    return {
+        **to_meta(rec),
+        "permission": access.credential_permission(db, user_id, rec),
+        "is_owner": True,
+        "end_user_connected": False,
+    }
 
 
-def update_for_user(db: Session, user_id: int, credential_id: str, name: str | None = None, data: dict[str, Any] | None = None) -> dict[str, Any]:
+def connection_for(db: Session, template_id: str, user_id: int) -> CredentialUserConnection | None:
+    return db.scalar(
+        select(CredentialUserConnection).where(
+            CredentialUserConnection.template_id == template_id,
+            CredentialUserConnection.user_id == user_id,
+        )
+    )
+
+
+def connect_end_user(
+    db: Session,
+    template: Credential,
+    user_id: int,
+    data: dict[str, Any],
+    *,
+    name: str | None = None,
+) -> Credential:
+    """Create or update the caller's private connection to a template."""
+    if not template.is_template:
+        raise CredentialError("Credential is not an end-user template.", code="INVALID_TEMPLATE")
+    access.require_use(db, user_id, template)
+    try:
+        template_data = json.loads(decrypt_text(template.data))
+    except Exception:
+        template_data = {}
+    merged = {
+        key: value
+        for key, value in template_data.items()
+        if key in ("client_id", "client_secret", "login_url", "instance_url", "tenant_id", "host", "user_type", "redirect_uri")
+    }
+    merged.update(data)
+    normalized = validate_data(template.type, merged)
+    blob = encrypt_text(json.dumps(normalized, ensure_ascii=False))
+    connection = connection_for(db, template.id, user_id)
+    rec = None
+    if connection is not None:
+        rec = db.get(Credential, connection.credential_id)
+        if rec is None:
+            connection = None
+    if connection is not None and rec is not None:
+        rec.data = blob
+        if name:
+            rec.name = name
+    else:
+        rec = Credential(
+            id=f"cred_{uuid.uuid4().hex[:12]}",
+            user_id=user_id,
+            name=name or f"{template.name} ({user_id})",
+            type=template.type,
+            data=blob,
+        )
+        db.add(rec)
+        db.flush()
+        connection = CredentialUserConnection(
+            id=f"cuconn_{uuid.uuid4().hex[:12]}",
+            template_id=template.id,
+            user_id=user_id,
+            credential_id=rec.id,
+        )
+        db.add(connection)
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+def list_end_user_connections(db: Session, user_id: int, template_id: str) -> list[dict[str, Any]]:
+    from app.models import User
+
+    template = db.get(Credential, template_id)
+    if template is None:
+        raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, template)
+    rows = db.scalars(
+        select(CredentialUserConnection).where(CredentialUserConnection.template_id == template_id)
+    ).all()
+    out = []
+    for row in rows:
+        user = db.get(User, row.user_id)
+        out.append(
+            {
+                "id": row.id,
+                "user_id": row.user_id,
+                "email": user.email if user else None,
+                "credential_id": row.credential_id,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+        )
+    return out
+
+
+def remove_end_user_connection(
+    db: Session, user_id: int, template_id: str, connection_id: str
+) -> None:
+    template = db.get(Credential, template_id)
+    if template is None:
+        raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, template)
+    row = db.get(CredentialUserConnection, connection_id)
+    if row is None or row.template_id != template_id:
+        raise CredentialError("Connection not found.", code="CONNECTION_NOT_FOUND")
+    rec = db.get(Credential, row.credential_id)
+    db.delete(row)
+    if rec is not None:
+        db.delete(rec)
+    db.commit()
+
+
+def create_for_user(
+    db: Session,
+    user_id: int,
+    name: str,
+    cred_type: str,
+    data: dict[str, Any],
+    *,
+    owner_scope: str = "user",
+    workspace_id: str | None = None,
+) -> dict[str, Any]:
+    """Validate -> encrypt -> store. Returns metadata only."""
+    normalized = validate_data(cred_type, data)
+    if owner_scope not in ("user", "workspace"):
+        raise CredentialError("owner_scope must be 'user' or 'workspace'.", code="INVALID_OWNER_SCOPE")
+    if owner_scope == "workspace":
+        if not workspace_id or not access.workspace_can_manage(db, workspace_id, user_id):
+            raise CredentialError(
+                "Workspace credential requires workspace edit access.",
+                code="WORKSPACE_FORBIDDEN",
+            )
+    else:
+        workspace_id = None
+    blob = encrypt_text(json.dumps(normalized, ensure_ascii=False))
+    rec = Credential(
+        id=f"cred_{uuid.uuid4().hex[:12]}",
+        user_id=user_id,
+        name=name,
+        type=cred_type,
+        data=blob,
+        owner_scope=owner_scope,
+        workspace_id=workspace_id,
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return {
+        **to_meta(rec),
+        **_auth_metadata(rec),
+        "permission": access.credential_permission(db, user_id, rec),
+        "is_owner": True,
+    }
+
+
+def update_for_user(
+    db: Session,
+    user_id: int,
+    credential_id: str,
+    name: str | None = None,
+    data: dict[str, Any] | None = None,
+    *,
+    owner_scope: str | None = None,
+    workspace_id: str | None = None,
+) -> dict[str, Any]:
     """Rotate/update credential name or secrets without changing its credential ID, preserving workflows."""
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user_id:
+    if rec is None:
         raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, rec)
     if name is not None and name.strip():
         rec.name = name.strip()
+    if owner_scope is not None:
+        if owner_scope not in ("user", "workspace"):
+            raise CredentialError("owner_scope must be 'user' or 'workspace'.", code="INVALID_OWNER_SCOPE")
+        if owner_scope == "workspace":
+            if not workspace_id or not access.workspace_can_manage(db, workspace_id, user_id):
+                raise CredentialError(
+                    "Workspace credential requires workspace edit access.",
+                    code="WORKSPACE_FORBIDDEN",
+                )
+            rec.owner_scope = "workspace"
+            rec.workspace_id = workspace_id
+        else:
+            rec.owner_scope = "user"
+            rec.workspace_id = None
     if data is not None and data:
         try:
             existing = json.loads(decrypt_text(rec.data))
@@ -167,21 +422,40 @@ def update_for_user(db: Session, user_id: int, credential_id: str, name: str | N
         # Ignore masked placeholder dots so unchanged secrets are preserved
         cleaned_data = {
             k: v for k, v in data.items()
-            if not (isinstance(v, str) and ("••••" in v or v == "********"))
+            if not (isinstance(v, str) and ("\u2022" in v or v == "********"))
         }
         merged = {**existing, **cleaned_data}
         normalized = validate_data(rec.type, merged)
         rec.data = encrypt_text(json.dumps(normalized, ensure_ascii=False))
     db.commit()
     db.refresh(rec)
-    return {**to_meta(rec), **_auth_metadata(rec)}
+    return {
+        **to_meta(rec),
+        **_auth_metadata(rec),
+        "permission": access.credential_permission(db, user_id, rec),
+        "is_owner": rec.user_id == user_id,
+    }
 
+
+
+def _delete_template_connections(db: Session, template_id: str) -> None:
+    rows = db.scalars(
+        select(CredentialUserConnection).where(CredentialUserConnection.template_id == template_id)
+    ).all()
+    for row in rows:
+        credential = db.get(Credential, row.credential_id)
+        if credential is not None:
+            db.delete(credential)
+        db.delete(row)
 
 
 def delete_for_user(db: Session, user_id: int, credential_id: str) -> None:
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user_id:
+    if rec is None:
         raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, rec)
+    if getattr(rec, "is_template", False):
+        _delete_template_connections(db, rec.id)
     db.delete(rec)
     db.commit()
 
@@ -189,8 +463,9 @@ def delete_for_user(db: Session, user_id: int, credential_id: str) -> None:
 async def logout_for_user(db: Session, user_id: int, credential_id: str) -> dict[str, Any]:
     """Revoke tokens on the upstream provider (if supported) and delete the credential completely."""
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user_id:
+    if rec is None:
         raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, rec)
 
     cred_type = rec.type
     cred_name = rec.name
@@ -222,6 +497,9 @@ async def logout_for_user(db: Session, user_id: int, credential_id: str) -> dict
     elif "google" in cred_type:
         logout_url = "https://accounts.google.com/Logout"
 
+    if getattr(rec, "is_template", False):
+        _delete_template_connections(db, rec.id)
+
     db.delete(rec)
     db.commit()
 
@@ -234,6 +512,158 @@ async def logout_for_user(db: Session, user_id: int, credential_id: str) -> dict
         "logout_url": logout_url,
         "message": f"Credential '{cred_name}' logged out and revoked completely.",
     }
+
+
+def record_test_result(
+    db: Session, credential_id: str, *, ok: bool, message: str = ""
+) -> None:
+    """Persist safe health metadata after a credential probe."""
+    rec = db.get(Credential, credential_id)
+    if rec is None:
+        return
+    rec.last_tested_at = datetime.now(UTC)
+    rec.last_test_ok = bool(ok)
+    rec.last_test_message = (message or "")[:500]
+    db.commit()
+
+
+def list_shares(db: Session, user_id: int, credential_id: str) -> list[dict[str, Any]]:
+    from app.models import User, Workspace
+    from app.models.credential import CredentialShare
+
+    rec = db.get(Credential, credential_id)
+    if rec is None:
+        raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, user_id, rec)
+    rows = db.scalars(
+        select(CredentialShare).where(CredentialShare.credential_id == credential_id)
+    ).all()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        target = None
+        kind = "user" if row.target_user_id else "workspace"
+        if row.target_user_id:
+            user = db.get(User, row.target_user_id)
+            target = user.email if user else None
+        elif row.target_workspace_id:
+            workspace = db.get(Workspace, row.target_workspace_id)
+            target = workspace.name if workspace else None
+        out.append(
+            {
+                "id": row.id,
+                "kind": kind,
+                "target_user_id": row.target_user_id,
+                "target_workspace_id": row.target_workspace_id,
+                "target": target,
+                "permission": row.permission,
+            }
+        )
+    return out
+
+
+def add_share(
+    db: Session,
+    actor_id: int,
+    credential_id: str,
+    *,
+    target_user_id: int | None = None,
+    target_workspace_id: str | None = None,
+    permission: str = access.PERMISSION_USE,
+) -> dict[str, Any]:
+    from app.models import User, Workspace
+    from app.models.credential import CredentialShare
+
+    rec = db.get(Credential, credential_id)
+    if rec is None:
+        raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, actor_id, rec)
+    if bool(target_user_id) == bool(target_workspace_id):
+        raise CredentialError(
+            "Choose exactly one share target (user or workspace).",
+            code="INVALID_SHARE_TARGET",
+        )
+    if permission not in access.SHARE_PERMISSIONS:
+        raise CredentialError("Invalid share permission.", code="INVALID_SHARE_PERMISSION")
+    if target_user_id:
+        target = db.get(User, target_user_id)
+        if target is None:
+            raise CredentialError("User not found.", code="SHARE_TARGET_NOT_FOUND")
+        actor = db.get(User, actor_id)
+        if actor and actor.organization_id:
+            same_org = target.organization_id == actor.organization_id
+            if not same_org:
+                from app.models import OrganizationMember
+
+                same_org = (
+                    db.scalar(
+                        select(OrganizationMember).where(
+                            OrganizationMember.organization_id == actor.organization_id,
+                            OrganizationMember.user_id == target_user_id,
+                        )
+                    )
+                    is not None
+                )
+            if not same_org:
+                raise CredentialError(
+                    "You can only share with users in your organization.",
+                    code="SHARE_TARGET_NOT_FOUND",
+                )
+        if target_user_id == rec.user_id:
+            raise CredentialError("The owner already has full access.", code="INVALID_SHARE_TARGET")
+    if target_workspace_id and db.get(Workspace, target_workspace_id) is None:
+        raise CredentialError("Workspace not found.", code="SHARE_TARGET_NOT_FOUND")
+    if target_workspace_id and not access.workspace_can_use(db, target_workspace_id, actor_id):
+        raise CredentialError(
+            "You can only share with a workspace you belong to.",
+            code="SHARE_TARGET_NOT_FOUND",
+        )
+
+    existing = db.scalars(
+        select(CredentialShare).where(
+            CredentialShare.credential_id == credential_id,
+            *(
+                [CredentialShare.target_user_id == target_user_id]
+                if target_user_id
+                else [CredentialShare.target_workspace_id == target_workspace_id]
+            ),
+        )
+    ).first()
+    if existing is not None:
+        existing.permission = permission
+        row = existing
+    else:
+        row = CredentialShare(
+            id=f"cshare_{uuid.uuid4().hex[:12]}",
+            credential_id=credential_id,
+            target_user_id=target_user_id,
+            target_workspace_id=target_workspace_id,
+            permission=permission,
+            created_by=actor_id,
+        )
+        db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "credential_id": row.credential_id,
+        "target_user_id": row.target_user_id,
+        "target_workspace_id": row.target_workspace_id,
+        "permission": row.permission,
+    }
+
+
+def remove_share(db: Session, actor_id: int, credential_id: str, share_id: str) -> None:
+    from app.models.credential import CredentialShare
+
+    rec = db.get(Credential, credential_id)
+    if rec is None:
+        raise CredentialError("Credential not found.", code="CREDENTIAL_NOT_FOUND")
+    access.require_manage(db, actor_id, rec)
+    row = db.get(CredentialShare, share_id)
+    if row is None or row.credential_id != credential_id:
+        raise CredentialError("Share not found.", code="SHARE_NOT_FOUND")
+    db.delete(row)
+    db.commit()
 
 
 def reencrypt_all(db: Session) -> int:
@@ -273,9 +703,14 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
                 code="CONNECTOR_UNAVAILABLE",
             )
         rec = db.get(Credential, cred_id)
-        if rec is None or rec.user_id != user_id:
+        if rec is None:
             raise CredentialError(
-                f"Credential '{cred_id}' for '{cred_type}' not found or not yours.",
+                f"Credential '{cred_id}' for '{cred_type}' not found or not accessible.",
+                code="CREDENTIALS_REQUIRED",
+            )
+        if not access.can_use(db, user_id, rec):
+            raise CredentialError(
+                f"Credential '{cred_id}' for '{cred_type}' not found or not accessible.",
                 code="CREDENTIALS_REQUIRED",
             )
         if rec.type != cred_type:
@@ -283,11 +718,59 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
                 f"Credential '{rec.name}' is type '{rec.type}', expected '{cred_type}'.",
                 code="CREDENTIALS_REQUIRED",
             )
+        if getattr(rec, "is_template", False):
+            connection = connection_for(db, rec.id, user_id)
+            if connection is None:
+                raise CredentialError(
+                    f"Credential '{rec.name}' is an end-user template. Connect your account first.",
+                    code="END_USER_CONNECTION_REQUIRED",
+                )
+            connected = db.get(Credential, connection.credential_id)
+            if connected is None or not access.can_use(db, user_id, connected):
+                raise CredentialError(
+                    f"Credential '{rec.name}' has no usable connection for this user.",
+                    code="END_USER_CONNECTION_REQUIRED",
+                )
+            try:
+                template_data = json.loads(decrypt_text(rec.data))
+            except Exception:
+                template_data = {}
+            rec = connected
+            merged_template = {
+                key: value
+                for key, value in template_data.items()
+                if key in ("client_id", "client_secret", "login_url", "instance_url", "tenant_id", "host", "user_type", "redirect_uri")
+            }
+            # Connection token data wins; template app config fills gaps.
+            rec.last_used_at = datetime.now(UTC)
+            db.flush()
+            try:
+                connected_data = json.loads(decrypt_text(rec.data))
+            except Exception as exc:
+                raise CredentialError(
+                    f"Credential '{rec.name}' could not be decrypted.",
+                    code="CREDENTIALS_REQUIRED",
+                ) from exc
+            connected_data = {**merged_template, **connected_data}
+            from app.credentials.external_secrets import resolve_refs
+
+            configs = workspace_secret_configs(db, rec.workspace_id)
+            connected_data = resolve_refs(connected_data, configs)
+            connected_data["_credential_id"] = rec.id
+            resolved[cred_type] = connected_data
+            continue
+        rec.last_used_at = datetime.now(UTC)
+        db.flush()
         try:
             decrypted = json.loads(decrypt_text(rec.data))
+            from app.credentials.external_secrets import resolve_refs
+
+            decrypted = resolve_refs(decrypted, workspace_secret_configs(db, rec.workspace_id))
             if isinstance(decrypted, dict):
                 decrypted["_credential_id"] = cred_id
             resolved[cred_type] = decrypted
+        except ExternalSecretError as exc:
+            raise CredentialError(str(exc), code="EXTERNAL_SECRET_MISSING") from exc
         except (CredentialDecryptionError, json.JSONDecodeError) as exc:
             logger.error("credential %s for user %s could not be decrypted", cred_id, user_id)
             raise CredentialError(

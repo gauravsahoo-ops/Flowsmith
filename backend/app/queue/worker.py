@@ -242,6 +242,7 @@ class QueueWorker:
         self._stop = asyncio.Event()
         self._last_sweep = 0.0
         self._last_orphan_sweep = 0.0
+        self._last_subscription_sweep = 0.0
 
     def stop(self) -> None:
         self._stop.set()
@@ -364,6 +365,18 @@ class QueueWorker:
                 if mark_alive and now - last_hb_write >= 15.0:
                     hb.write_text(str(os.getpid()))
                     last_hb_write = now
+                if now - self._last_subscription_sweep >= 300.0:
+                    self._last_subscription_sweep = now
+                    try:
+                        from app.db import get_session
+                        from app.services.trigger_subscriptions import renew_due_subscriptions
+
+                        with get_session() as sdb:
+                            renewed = await renew_due_subscriptions(sdb)
+                        if renewed:
+                            logger.info("renewed %d trigger subscriptions", renewed)
+                    except Exception:
+                        logger.exception("trigger subscription renewal sweep failed")
 
                 if self.concurrency <= 1:
                     had_job = False

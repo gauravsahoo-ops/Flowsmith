@@ -1,0 +1,96 @@
+"""Connector trust card and provider-backed option metadata tests."""
+
+from __future__ import annotations
+
+from tests.test_api.conftest import auth_headers, register
+
+
+def _headers(client):
+    return auth_headers(register(client)["token"])
+
+
+def test_node_catalog_marks_provider_backed_fields(client):
+    headers = _headers(client)
+    resp = client.get("/api/nodes", headers=headers)
+    assert resp.status_code == 200, resp.text
+    nodes = resp.json()["data"]
+    sheets = next((n for n in nodes if n.get("type") == "google_sheets"), None)
+    assert sheets is not None
+    field = next(f for f in sheets["fields"] if f["name"] == "spreadsheet_id")
+    assert field["options_source"]["searchable"] is True
+    mailchimp = next((n for n in nodes if n.get("type") == "mailchimp"), None)
+    assert mailchimp is not None
+    list_field = next(f for f in mailchimp["fields"] if f["name"] == "list_id")
+    assert list_field["options_source"]["placeholder"] == "Search audiences"
+    meta = next((n for n in nodes if n.get("type") == "meta_ads"), None)
+    assert meta is not None
+    page_field = next(f for f in meta["fields"] if f["name"] == "page_id")
+    assert page_field["options_source"]["searchable"] is True
+
+
+def test_connector_trust_is_factual_and_available(client):
+    headers = _headers(client)
+    resp = client.get("/api/connectors/google_sheets/trust", headers=headers)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["connector"] == "google_sheets"
+    assert data["operations"] >= 6
+    assert data["certification"]["state"] in {
+        "STATIC_VALIDATED",
+        "MOCK_VALIDATED",
+        "CONTRACT_VALIDATED",
+        "LIVE_API_VALIDATED",
+        "PRODUCTION_CERTIFIED",
+    }
+    assert "No production certification" in data["claim"]
+    assert data["credential_types"]
+    assert data["credential_types"][0]["required"]
+
+
+def test_options_endpoint_requires_an_accessible_credential(client):
+    headers = _headers(client)
+    resp = client.get(
+        "/api/connectors/google_sheets/options/spreadsheet_id",
+        headers=headers,
+    )
+    assert resp.status_code == 404
+    assert "credential" in resp.text.lower()
+
+
+def test_object_field_schema_rejects_non_crm_connectors(client):
+    headers = _headers(client)
+    resp = client.get(
+        "/api/connectors/google_sheets/objects/anything/fields",
+        headers=headers,
+    )
+    assert resp.status_code == 400
+
+
+def test_connector_versions_surface_artifacts_and_executability(client):
+    from app.db import get_session
+    from app.models import ConnectorVersionArtifact
+
+    headers = _headers(client)
+    db = get_session()
+    try:
+        db.add(
+            ConnectorVersionArtifact(
+                id="cva_test_history",
+                connector_key="hubspot",
+                version="0.9.0",
+                implementation="builtin",
+                definition_json={"connector_key": "hubspot", "connector_version": "0.9.0"},
+                source_json=None,
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+    resp = client.get("/api/connectors/hubspot/versions", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()["data"]
+    assert body["active"]
+    version = next(v for v in body["versions"] if v["version"] == "0.9.0")
+    assert version["executable"] is False
+    assert version["has_source"] is False
+

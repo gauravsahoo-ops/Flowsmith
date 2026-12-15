@@ -15,17 +15,41 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+function parseStructuredDetail(detail) {
+  if (typeof detail !== 'string') return null
+  const trimmed = detail.trim()
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null
+  try {
+    const parsed = JSON.parse(trimmed)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function formatErrorDetail(detail) {
+  if (typeof detail === 'string') {
+    const structured = parseStructuredDetail(detail)
+    return structured ? formatErrorDetail(structured) : detail
+  }
+  if (Array.isArray(detail)) {
+    return detail.map((d) => d.message || d.msg || JSON.stringify(d)).join('; ')
+  }
+  if (detail && typeof detail === 'object') {
+    if (detail.error === 'rate_limit_exceeded') {
+      const seconds = Number(detail.retry_after)
+      return Number.isFinite(seconds) && seconds > 0
+        ? `Too many requests. Please try again in ${Math.ceil(seconds)}s.`
+        : 'Too many requests. Please try again shortly.'
+    }
+    return detail.message || detail.detail || detail.msg || JSON.stringify(detail)
+  }
+  return 'Request failed'
+}
+
 export class ApiError extends Error {
   constructor(status, detail) {
-    let msg = 'Request failed'
-    if (typeof detail === 'string') {
-      msg = detail
-    } else if (Array.isArray(detail)) {
-      msg = detail.map((d) => d.message || d.msg || JSON.stringify(d)).join('; ')
-    } else if (detail && typeof detail === 'object') {
-      msg = detail.message || detail.detail || detail.msg || JSON.stringify(detail)
-    }
-    super(msg)
+    super(formatErrorDetail(detail))
     this.status = status
     this.detail = detail
   }
@@ -448,6 +472,12 @@ export const api = {
   listCredentialProviders: () => request('GET', '/credentials/providers'),
   listPredefinedCredentials: () => request('GET', '/credentials/predefined'),
   testCredential: (id) => request('POST', `/credentials/${id}/test`),
+  listCredentialShares: (id) => request('GET', `/credentials/${encodeURIComponent(id)}/shares`),
+  listEndUserConnections: (id) => request('GET', `/credentials/${encodeURIComponent(id)}/end-user-connections`),
+  deleteEndUserConnection: (id, connectionId) => request('DELETE', `/credentials/${encodeURIComponent(id)}/end-user-connections/${encodeURIComponent(connectionId)}`),
+  credentialShareTargets: () => request('GET', '/credentials/share-targets'),
+  createCredentialShare: (id, payload) => request('POST', `/credentials/${encodeURIComponent(id)}/shares`, payload),
+  deleteCredentialShare: (id, shareId) => request('DELETE', `/credentials/${encodeURIComponent(id)}/shares/${encodeURIComponent(shareId)}`),
   reconnectCredential: (id) => request('POST', `/credentials/${id}/reconnect`),
   updateCredentialConfig: (id, payload) => request('PATCH', `/credentials/${id}/config`, payload),
   updateCredential: (id, payload) => request('PUT', `/credentials/${id}`, payload),
@@ -530,6 +560,7 @@ export const api = {
       ...(actualExtra.clientId || actualExtra.client_id ? { client_id: actualExtra.clientId || actualExtra.client_id } : {}),
       ...(actualExtra.clientSecret || actualExtra.client_secret ? { client_secret: actualExtra.clientSecret || actualExtra.client_secret } : {}),
       ...(actualExtra.credentialId || actualExtra.credential_id ? { credential_id: actualExtra.credentialId || actualExtra.credential_id } : {}),
+      ...(actualExtra.templateId || actualExtra.template_id ? { template_id: actualExtra.templateId || actualExtra.template_id } : {}),
       ...(actualExtra.name ? { name: actualExtra.name } : {}),
       ...(actualExtra.allowedDomains || actualExtra.allowed_domains ? { allowed_domains: actualExtra.allowedDomains || actualExtra.allowed_domains } : {}),
       ...(actualExtra.tenantId || actualExtra.tenant_id ? { tenant_id: actualExtra.tenantId || actualExtra.tenant_id } : {}),
@@ -584,6 +615,8 @@ export const api = {
   },
   // Monitoring
   getMonitoringStats: (opts) => request('GET', '/monitoring/stats', undefined, opts),
+  getDeadLetterQueue: (page = 1, pageSize = 50) => request('GET', `/monitoring/dlq?page=${page}&pageSize=${pageSize}`),
+  retryDeadLetter: (executionId) => request('POST', `/monitoring/dlq/${encodeURIComponent(executionId)}/retry`, {}),
   createDataTable: (payload) => request('POST', '/data-tables', payload),
   getDataTable: (id) => request('GET', `/data-tables/${id}`),
   updateDataTable: (id, payload) => request('PATCH', `/data-tables/${id}`, payload),
@@ -655,6 +688,30 @@ export const api = {
   getConnectorStats: () =>
     dedupeRead('/connectors/stats', () => request('GET', '/connectors/stats')),
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
+  connectorTrust: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/trust`),
+  connectorVersions: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/versions`),
+  listConnectorTools: () => request('GET', '/connector-tools'),
+  executeConnectorTool: (payload) => request('POST', '/connector-tools/execute', payload),
+  getSourceControlConfig: (workspaceId) => request('GET', `/source-control/config?workspace_id=${encodeURIComponent(workspaceId)}`),
+  listTriggerSubscriptions: (workflowId = '') => request('GET', `/trigger-subscriptions${workflowId ? `?workflow_id=${encodeURIComponent(workflowId)}` : ''}`),
+  createTriggerSubscription: (payload) => request('POST', '/trigger-subscriptions', payload),
+  renewTriggerSubscription: (id) => request('POST', `/trigger-subscriptions/${encodeURIComponent(id)}/renew`),
+  deleteTriggerSubscription: (id) => request('DELETE', `/trigger-subscriptions/${encodeURIComponent(id)}`),
+  listSecretVaults: (workspaceId) => request('GET', `/secret-vaults?workspace_id=${encodeURIComponent(workspaceId)}`),
+  saveSecretVault: (payload) => request('PUT', '/secret-vaults', payload),
+  deleteSecretVault: (provider, workspaceId) => request('DELETE', `/secret-vaults/${encodeURIComponent(provider)}?workspace_id=${encodeURIComponent(workspaceId)}`),
+  saveSourceControlConfig: (payload) => request('PUT', '/source-control/config', payload),
+  exportSourceControl: (workspaceId) => request('POST', '/source-control/export', { workspace_id: workspaceId }),
+  importSourceControl: (workspaceId) => request('POST', '/source-control/import', { workspace_id: workspaceId }),
+  connectorFieldOptions: (key, field, credentialId = '', depends = {}) => {
+    const q = new URLSearchParams({ depends: JSON.stringify(depends || {}) })
+    if (credentialId) q.set('credential_id', credentialId)
+    return request('GET', `/connectors/${encodeURIComponent(key)}/options/${encodeURIComponent(field)}?${q.toString()}`)
+  },
+  connectorObjectFields: (key, objectName, credentialId = '') => {
+    const q = credentialId ? `?credential_id=${encodeURIComponent(credentialId)}` : ''
+    return request('GET', `/connectors/${encodeURIComponent(key)}/objects/${encodeURIComponent(objectName)}/fields${q}`)
+  },
   previewOpenApi: (payload) => request('POST', '/connectors/preview-openapi', payload),
   importOpenApi: (payload) => request('POST', '/connectors/import-openapi', payload),
   listProviderWebhooks: (workflowId) =>

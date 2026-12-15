@@ -53,6 +53,13 @@ _PATH_VALUES: dict[str, str] = {
     "member_id": "member-1",
     "order_id": "ORDER-1",
     "page_id": "page-1",
+    "form_id": "form-1",
+    "lead_id": "lead-1",
+    "ad_account_id": "12345",
+    "campaign_id": "67890",
+    "campaign_group_id": "11223",
+    "lead_form_id": "44556",
+    "lead_response_id": "lead-response-1",
     "subscription_id": "I-SUB-1",
     "ticket_id": "12345",
 }
@@ -93,6 +100,7 @@ def _creds(spec) -> dict[str, str]:
         "redirect_uri": "https://app.example/oauth/callback",
         "refresh_token": "test-refresh-token",
         "scope": "certificate:manage",
+        "static_token": "false",
         "tenant": "acme",
         "user_type": "Location",
         "username": "api-user",
@@ -764,7 +772,10 @@ def test_batch34_definitions_are_native_beta_without_endpoint_url() -> None:
 
     for connector, definition in pairs:
         key = connector.spec.key
-        assert 2 <= len(definition.operations) <= 5
+        # LinkedIn Ads exposes the 11 read-only Advertising + Lead Sync
+        # operations; the other batch-34 vendors stay deliberately small.
+        max_operations = 12 if key in ("linkedin_ads", "meta_ads") else 5
+        assert 2 <= len(definition.operations) <= max_operations
         assert set(definition.operations) == set(connector.spec.operations)
         assert definition.lifecycle_status == "beta"
         assert definition.metadata["implementation"] == "native"

@@ -129,6 +129,37 @@ function NavIcon({ name, size = 18 }) {
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       )
+    case 'connector-tools':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.1 2.1-2.9-2.9z" />
+        </svg>
+      )
+    case 'source-control':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="18" cy="18" r="3" />
+          <path d="M6 9v3a3 3 0 0 0 3 3h6" />
+          <path d="M18 15V9" />
+        </svg>
+      )
+    case 'secret-vaults':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 8v1M12 15v1M8 12h1M15 12h1" />
+        </svg>
+      )
+    case 'trigger-subscriptions':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          <path d="M12 2v2" />
+        </svg>
+      )
     case 'help':
     default:
       return (
@@ -168,6 +199,7 @@ const NAV = [
     section: 'Automate & AI',
     items: [
       { id: 'ai', label: 'AI Studio', path: '/ai', desc: 'Generative workflows', roles: BUILDER_ROLES },
+      { id: 'connector-tools', label: 'Connector Tools', path: '/connector-tools', desc: 'Agent-callable operations', roles: BUILDER_ROLES },
       { id: 'approvals', label: 'Approvals', path: '/approvals', desc: 'Awaiting decision', roles: BUILDER_ROLES },
       { id: 'templates', label: 'Templates', path: '/templates', desc: 'Gallery', roles: BUILDER_ROLES },
     ],
@@ -179,6 +211,9 @@ const NAV = [
       { id: 'tenants', label: 'Tenants', path: '/tenants', desc: 'All customers', roles: ['superadmin'] },
       { id: 'monitoring', label: 'Monitoring', path: '/monitoring', desc: 'System health', roles: BUILDER_ROLES },
       { id: 'settings', label: 'Settings', path: '/settings', desc: 'Tenant settings', roles: BUILDER_ROLES },
+      { id: 'source-control', label: 'Source Control', path: '/source-control', desc: 'Git versioning', roles: BUILDER_ROLES },
+      { id: 'secret-vaults', label: 'Secret Vaults', path: '/secret-vaults', desc: 'Workspace secrets', roles: BUILDER_ROLES },
+      { id: 'trigger-subscriptions', label: 'Trigger Subscriptions', path: '/trigger-subscriptions', desc: 'Provider renewals', roles: BUILDER_ROLES },
       { id: 'help', label: 'Help', path: '/help', desc: 'Docs & support', roles: BUILDER_ROLES },
     ],
   },

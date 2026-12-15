@@ -87,7 +87,9 @@ class CredentialRecoveryService:
         capability = get_provider_capability(rec.type)
         cred_store = get_credential_store()
         try:
-            cred_data = cred_store.decrypt(rec)
+            from app.credentials.external_secrets import workspace_secret_configs
+
+            cred_data = cred_store.decrypt(rec, workspace_secret_configs(db, rec.workspace_id))
         except Exception as exc:
             return {"ok": False, "code": "DECRYPTION_FAILED", "message": str(exc)}
 

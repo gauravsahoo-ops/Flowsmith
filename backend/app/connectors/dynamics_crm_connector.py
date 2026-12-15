@@ -277,6 +277,12 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
         if op == "list_tables":
             return await self._provider.list_tables(creds, timeout=parsed_params.timeout_seconds)
 
+        if op == "describe_entity":
+            entity = str(parsed_params.entity or "").strip()
+            return await self._provider.describe_entity(
+                creds, entity, timeout=parsed_params.timeout_seconds
+            )
+
         if op == "execute_action":
             payload = parsed_params.data or {}
             result = await self._provider.execute_action(

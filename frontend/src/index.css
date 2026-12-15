@@ -57,6 +57,9 @@
 /* 18. Responsive editorial grid and surface treatments */
 @import './styles/workspace-grid.css';
 
-/* 19. WCAG AA contrast guardrails (must load last) */
+/* 19. Cross-platform polish layer: forms, dialogs, tables, canvas, login */
+@import './styles/ui-polish.css';
+
+/* 20. WCAG AA contrast guardrails (must load last) */
 @import './styles/accessibility.css';
 

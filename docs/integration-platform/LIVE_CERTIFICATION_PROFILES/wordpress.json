@@ -1,0 +1,32 @@
+{
+  "connector": "wordpress",
+  "vendor": "WordPress.org / self-hosted WordPress",
+  "wave": 3,
+  "sandbox": "Self-hosted WordPress staging site with REST API enabled",
+  "required_credentials": [
+    "WORDPRESS_HOST",
+    "WORDPRESS_USERNAME",
+    "WORDPRESS_APP_PASSWORD"
+  ],
+  "required_scopes": [],
+  "operations_to_test": [
+    "list_posts",
+    "create_post",
+    "get_post",
+    "update_post",
+    "delete_post",
+    "list_pages",
+    "list_users"
+  ],
+  "searches_to_test": [
+    "list_posts with search/status filters"
+  ],
+  "triggers_to_test": [],
+  "webhooks_to_test": [],
+  "pagination_to_test": [
+    "page/per_page pagination"
+  ],
+  "dynamic_schema_to_test": [],
+  "expected_certification": "LIVE_API_VALIDATED",
+  "notes": "Use an application password, not the account password. WordPress.com is not supported; this connector targets self-hosted sites."
+}

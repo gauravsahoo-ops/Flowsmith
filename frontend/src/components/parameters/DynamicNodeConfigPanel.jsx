@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import MappingField from '../MappingField'
+import RevenueFieldMapper from './RevenueFieldMapper'
 import SearchableSelect from '../SearchableSelect'
 import { CollapsibleSection } from '../shared/CollapsibleSection'
 import { validateField, groupFields } from './parameterValidation'
@@ -67,6 +68,8 @@ export default function DynamicNodeConfigPanel({
   const [hubspotObjects, setHubspotObjects] = useState([])
   const [hubspotObjectsLoading, setHubspotObjectsLoading] = useState(false)
   const [hubspotObjectsError, setHubspotObjectsError] = useState(null)
+  const [dynamicOptions, setDynamicOptions] = useState({})
+  const [fieldMapperOpen, setFieldMapperOpen] = useState(false)
 
   const params = useMemo(() => node?.parameters || {}, [node?.parameters])
   const settings = useMemo(() => node?.settings || {}, [node?.settings])
@@ -280,6 +283,93 @@ export default function DynamicNodeConfigPanel({
     })
   }, [meta?.fields, meta?.parameters_schema, operationsMeta, selectorName])
 
+  // Provider-backed dropdowns: the backend declares `options_source` on a
+  // field, and this effect loads values from the connector after a credential
+  // is selected. Dependencies (for example object -> field) are sent along.
+  const sourcedFields = useMemo(
+    () => fields.filter((f) => f.options_source),
+    [fields],
+  )
+  const dynamicDependencySignature = useMemo(
+    () => JSON.stringify(sourcedFields.map((f) => [
+      f.name,
+      (f.options_source?.depends_on || []).map((dep) => [dep, params?.[dep] ?? '']),
+    ])),
+    [sourcedFields, params],
+  )
+  const credentialId = useMemo(() => {
+    const map = node?.credentials || {}
+    return map[node?.type] || map[meta?.type] || Object.values(map)[0] || ''
+  }, [node?.credentials, node?.type, meta?.type])
+
+  const crmObjectField = {
+    hubspot: 'object_type',
+    salesforce: 'object_name',
+    dynamics_crm: 'entity',
+    postgres: 'table',
+    mysql: 'table',
+    mssql: 'table',
+  }[node?.type]
+  const crmObjectName = crmObjectField ? params?.[crmObjectField] : ''
+  const fieldMapTarget = {
+    hubspot: 'properties',
+    salesforce: 'record',
+    dynamics_crm: 'data',
+    postgres: 'rows',
+    mysql: 'rows',
+    mssql: 'data',
+  }[node?.type]
+  const fieldMapIsRows = fieldMapTarget === 'rows'
+  const supportsFieldMapper = Boolean(
+    crmObjectField && crmObjectName && fieldMapTarget
+    && ['create', 'update', 'upsert', 'insert'].includes(currentOp),
+  )
+
+  useEffect(() => {
+    if (!node?.type || sourcedFields.length === 0) {
+      setDynamicOptions({})
+      return undefined
+    }
+    let active = true
+    const load = async () => {
+      const next = {}
+      await Promise.all(sourcedFields.map(async (field) => {
+        const dependsOn = field.options_source?.depends_on || []
+        const depends = {}
+        for (const dep of dependsOn) depends[dep] = params?.[dep]
+        const missingDependency = dependsOn.some((dep) => params?.[dep] === undefined || params?.[dep] === '')
+        if (missingDependency) {
+          next[field.name] = { options: [], loading: false, error: null }
+          return
+        }
+        next[field.name] = { options: [], loading: true, error: null }
+        try {
+          const result = await api.connectorFieldOptions(node.type, field.name, credentialId, depends)
+          next[field.name] = {
+            options: Array.isArray(result?.options) ? result.options : [],
+            loading: false,
+            error: null,
+          }
+        } catch (err) {
+          next[field.name] = {
+            options: [],
+            loading: false,
+            error: err?.message || 'Could not load options from the provider.',
+          }
+        }
+      }))
+      if (active) setDynamicOptions(next)
+    }
+    const timer = setTimeout(load, 250)
+    return () => { active = false; clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node?.type, credentialId, sourcedFields, dynamicDependencySignature])
+  const optionsForField = useCallback((field) => {
+    const dynamic = dynamicOptions[field.name]
+    if (dynamic?.options?.length) return dynamic.options
+    return field.options || (field.enum || []).map((v) => ({ label: String(v), value: v }))
+  }, [dynamicOptions])
+
   // Visibility state: the selected operation plus current parameter values.
   const visibilityState = useMemo(
     () => ({ ...params, [selectorName]: currentOp }),
@@ -443,6 +533,17 @@ export default function DynamicNodeConfigPanel({
 
       {/* 3. DYNAMIC PARAMETERS FORM */}
       <div className="dncp-params-form" data-testid="dncp-params-form">
+        {supportsFieldMapper && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', marginBottom: 10, border: '1px solid var(--border)', borderRadius: 8, background: 'rgba(52,211,153,0.04)' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ fontSize: 12 }}>Revenue field mapper</strong>
+              <div className="dncp-field-hint">Map upstream values to {crmObjectName} fields with type and required-field guidance.</div>
+            </div>
+            <button type="button" className="ghost small" onClick={() => setFieldMapperOpen(true)}>
+              Map fields
+            </button>
+          </div>
+        )}
         {mainFields.map((field) => {
           const propKey = field.name
           const propDef = field
@@ -450,9 +551,10 @@ export default function DynamicNodeConfigPanel({
           const effectiveVal = val === undefined ? field.default : val
           const isRequired = Boolean(field.required || (currentOpMeta.required || []).includes(propKey))
           const fieldType = field.type || 'string'
-          const enumVals = field.enum
           const error = fieldErrors[propKey]
-          const options = field.options || (enumVals || []).map((v) => ({ label: String(v), value: v }))
+          const options = optionsForField(field)
+          const dynamic = dynamicOptions[propKey]
+          const isDynamicField = Boolean(field.options_source)
           const isHubspotObjectField = Boolean(
             isHubspot
             && ['object_type', 'from_object_type', 'to_object_type'].includes(propKey)
@@ -462,7 +564,7 @@ export default function DynamicNodeConfigPanel({
           const selectOptions = isHubspotObjectField
             ? (hubspotObjectOptions.length > 0 ? hubspotObjectOptions : HUBSPOT_STANDARD_OBJECT_OPTIONS)
             : options
-          const isSelectField = fieldType === 'select' || isHubspotObjectField
+          const isSelectField = fieldType === 'select' || isHubspotObjectField || isDynamicField
 
           return (
             <div
@@ -486,15 +588,28 @@ export default function DynamicNodeConfigPanel({
                     value={val ?? field.default ?? ''}
                     onChange={(next) => handleParamChange(propKey, next)}
                     options={selectOptions}
-                    placeholder={isHubspotObjectField ? 'Select a HubSpot object…' : 'Select…'}
-                    searchPlaceholder={isHubspotObjectField ? 'Search standard or custom objects…' : 'Search…'}
+                    placeholder={
+                      isHubspotObjectField
+                        ? 'Select a HubSpot object…'
+                        : field.options_source?.placeholder || 'Select…'
+                    }
+                    searchPlaceholder={
+                      isHubspotObjectField
+                        ? 'Search standard or custom objects…'
+                        : 'Search provider values…'
+                    }
                     emptyMessage={isHubspotObjectField ? 'No object matches. Type a custom object API name.' : 'No matches'}
-                    clearable={isHubspotObjectField}
-                    allowCustom={isHubspotObjectField}
-                    customLabel="Use object API name"
-                    loading={isHubspotObjectField && hubspotObjectsLoading}
+                    clearable={isHubspotObjectField || isDynamicField}
+                    allowCustom={isHubspotObjectField || isDynamicField}
+                    customLabel={isHubspotObjectField ? 'Use object API name' : 'Use value'}
+                    loading={Boolean((isHubspotObjectField && hubspotObjectsLoading) || dynamic?.loading)}
                     maxDropdownHeight={260}
                   />
+                  {isDynamicField && dynamic?.error && (
+                    <span className="dncp-field-hint" style={{ color: '#f59e0b' }}>
+                      Live options unavailable: {dynamic.error} You can still paste the value.
+                    </span>
+                  )}
                   {isHubspotObjectField && hubspotObjectsError && (
                     <span className="dncp-field-hint">
                       Live object discovery is unavailable ({hubspotObjectsError}). You can still type a standard
@@ -652,7 +767,7 @@ export default function DynamicNodeConfigPanel({
                     }}
                     placeholder={field.placeholder || 'One item per line; object items as JSON'}
                   />
-                ) : field.type === 'select' && (field.options || []).length > 0 ? (
+                ) : field.type === 'select' && optionsForField(field).length > 0 ? (
                   <select
                     id={`dncp-input-${field.name}`}
                     className="dncp-input"
@@ -660,7 +775,7 @@ export default function DynamicNodeConfigPanel({
                     onChange={(e) => handleParamChange(field.name, e.target.value)}
                   >
                     <option value="">-- select --</option>
-                    {(field.options || []).map((opt) => (
+                    {optionsForField(field).map((opt) => (
                       <option key={String(opt.value)} value={opt.value}>
                         {opt.label}
                       </option>
@@ -780,6 +895,38 @@ export default function DynamicNodeConfigPanel({
           <pre>{JSON.stringify(testResult, null, 2)}</pre>
         </div>
       )}
+
+      <RevenueFieldMapper
+        open={fieldMapperOpen}
+        onClose={() => setFieldMapperOpen(false)}
+        connectorKey={node?.type}
+        objectName={crmObjectName}
+        credentialId={credentialId}
+        mapping={mapping}
+        value={
+          fieldMapIsRows
+            ? (Array.isArray(params?.[fieldMapTarget]) && params[fieldMapTarget][0] && typeof params[fieldMapTarget][0] === 'object'
+              ? params[fieldMapTarget][0]
+              : {})
+            : (params?.[fieldMapTarget] && typeof params[fieldMapTarget] === 'object' && !Array.isArray(params[fieldMapTarget])
+              ? params[fieldMapTarget]
+              : {})
+        }
+        targetLabel={fieldMapTarget}
+        onApply={(mapped) => {
+          if (fieldMapIsRows) {
+            handleParamChange(fieldMapTarget, [mapped])
+            return
+          }
+          const current = params?.[fieldMapTarget]
+          handleParamChange(
+            fieldMapTarget,
+            current && typeof current === 'object' && !Array.isArray(current)
+              ? { ...current, ...mapped }
+              : mapped,
+          )
+        }}
+      />
     </div>
   )
 }

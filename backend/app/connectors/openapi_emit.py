@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from app.connectors.openapi_import import ApiOperation, ApiSpec
@@ -491,6 +492,55 @@ def discover_generated(directory: str) -> list[tuple[Any, Any]]:
         except ValueError:
             pass
     return found
+
+
+def discover_generated_version(directory: Path, key: str, version: str) -> tuple[Any, Any] | None:
+    """Load one versioned generated connector package.
+
+    The directory must contain ``gen_{key}_provider.py``,
+    ``gen_{key}_definition.py`` and ``gen_{key}_connector.py`` plus an
+    ``__init__.py``. Relative imports in the generated connector module resolve
+    inside the versioned package, so several versions can coexist.
+    """
+    import importlib
+    import logging
+    import sys
+
+    from app.connectors import ConnectorSDK
+    from app.connectors.registry import validate_definition
+
+    log = logging.getLogger("openapi-import")
+    directory_path = Path(directory)
+    package_name = f"app.connectors.generated.versions.{directory_path.name}"
+    sys.path.insert(0, str(directory_path.parent))
+    try:
+        package = importlib.import_module(package_name)
+        importlib.reload(package)
+        connector_mod = importlib.import_module(f"{package_name}.gen_{key}_connector")
+        definition_mod = importlib.import_module(f"{package_name}.gen_{key}_definition")
+        builders = [
+            getattr(definition_mod, name) for name in dir(definition_mod)
+            if name.startswith("build_") and name.endswith("_definition")
+            and callable(getattr(definition_mod, name))
+        ]
+        classes = [
+            obj for _, obj in vars(connector_mod).items()
+            if isinstance(obj, type) and issubclass(obj, ConnectorSDK) and obj is not ConnectorSDK
+        ]
+        if len(builders) != 1 or len(classes) != 1:
+            log.warning("versioned generated connector %s@%s skipped (ambiguous contents)", key, version)
+            return None
+        definition = builders[0]()
+        validate_definition(definition)
+        return classes[0](), definition
+    except Exception as exc:
+        log.warning("versioned generated connector %s@%s skipped: %s", key, version, exc)
+        return None
+    finally:
+        try:
+            sys.path.remove(str(directory_path.parent))
+        except ValueError:
+            pass
 
 
 def register_generated(registry: Any, directory: str) -> int:

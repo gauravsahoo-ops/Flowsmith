@@ -34,6 +34,8 @@ export default function IntegrationsPage() {
   const [packsModalOpen, setPacksModalOpen] = useState(false)
   const [detailLoading, setDetailLoading] = useState(false)
   const [fullDetail, setFullDetail] = useState(null)
+  const [trustDetail, setTrustDetail] = useState(null)
+  const [versionDetail, setVersionDetail] = useState(null)
   const [mainTab, setMainTab] = useState('marketplace')
   const [includeAliases, setIncludeAliases] = useState(false)
 
@@ -151,10 +153,18 @@ export default function IntegrationsPage() {
   const handleSelectConnector = (conn) => {
     setSelectedConnector(conn)
     setDetailLoading(true)
-    api
-      .getConnector(conn.connector_key)
-      .then((data) => setFullDetail(data))
-      .catch(() => setFullDetail(null))
+    setTrustDetail(null)
+    setVersionDetail(null)
+    Promise.allSettled([
+      api.getConnector(conn.connector_key),
+      api.connectorTrust(conn.connector_key),
+      api.connectorVersions(conn.connector_key),
+    ])
+      .then(([detailResult, trustResult, versionResult]) => {
+        setFullDetail(detailResult.status === 'fulfilled' ? detailResult.value : null)
+        setTrustDetail(trustResult.status === 'fulfilled' ? trustResult.value : null)
+        setVersionDetail(versionResult.status === 'fulfilled' ? versionResult.value : null)
+      })
       .finally(() => setDetailLoading(false))
   }
 
@@ -519,6 +529,21 @@ export default function IntegrationsPage() {
                         {trigCount} trigger{trigCount !== 1 ? 's' : ''}
                       </span>
                     )}
+                    {conn.certification?.certification && (
+                      <span
+                        title="Implementation evidence level, not vendor certification"
+                        style={{
+                          color: String(conn.certification.certification).includes('LIVE')
+                            ? '#34d399'
+                            : String(conn.certification.certification).includes('CONTRACT')
+                              ? '#60a5fa'
+                              : '#94a3b8',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {String(conn.certification.certification).replaceAll('_', ' ')}
+                      </span>
+                    )}
                   </div>
                   <span style={{ color: '#34d399', fontWeight: 500 }}>Inspect →</span>
                 </div>
@@ -641,6 +666,62 @@ export default function IntegrationsPage() {
               <LoadingSkeleton lines={4} />
             ) : (
               <div>
+                {trustDetail && (
+                  <div style={{ marginBottom: '1.5rem', padding: '1rem', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(255,255,255,0.025)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+                      <h4 style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', margin: 0 }}>
+                        Trust &amp; certification
+                      </h4>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="badge" title="Implementation evidence level, not vendor certification">
+                          {String(trustDetail.certification?.state || 'STATIC_VALIDATED').replaceAll('_', ' ')}
+                        </span>
+                        <span className="badge" style={{ color: trustDetail.probe_supported ? '#34d399' : '#f59e0b' }}>
+                          {trustDetail.probe_supported ? 'Live probe available' : 'Schema-only probe'}
+                        </span>
+                        <span className="badge">{trustDetail.operations} ops · {trustDetail.triggers} triggers</span>
+                      </div>
+                    </div>
+                    <p className="hint" style={{ margin: '0 0 10px', fontSize: 12 }}>
+                      {trustDetail.claim}
+                    </p>
+                    <div style={{ display: 'grid', gap: 5, fontSize: 12, color: '#cbd5e1' }}>
+                      <div><strong>Lifecycle:</strong> {trustDetail.lifecycle} · <strong>Version:</strong> {trustDetail.version}</div>
+                      <div>
+                        <strong>Live evidence:</strong>{' '}
+                        {trustDetail.live_evidence?.status
+                          ? `${trustDetail.live_evidence.status}${trustDetail.live_evidence.checked_at ? ` · ${new Date(trustDetail.live_evidence.checked_at).toLocaleString()}` : ''}`
+                          : 'None recorded'}
+                      </div>
+                      {trustDetail.live_evidence?.message && (
+                        <div style={{ color: '#f87171' }}>{trustDetail.live_evidence.message}</div>
+                      )}
+                      {trustDetail.credential_types?.length > 0 && (
+                        <div>
+                          <strong>Credentials:</strong>{' '}
+                          {trustDetail.credential_types.map((ct) => (
+                            <span key={ct.type} style={{ marginRight: 8 }}>
+                              {ct.display_name || ct.type}
+                              {ct.required?.length ? ` (${ct.required.join(', ')})` : ''}
+                              {ct.ui?.scopes?.length ? ` · ${ct.ui.scopes.length} scopes` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {versionDetail?.versions?.length > 0 && (
+                        <div>
+                          <strong>Version artifacts:</strong>{' '}
+                          {versionDetail.versions.map((version) => (
+                            <span key={version.version} className="badge" style={{ marginRight: 6, color: version.executable ? '#34d399' : '#f59e0b' }} title={version.has_source ? 'Source retained' : 'Definition only'}>
+                              {version.version} {version.executable ? '✓' : '⚠'}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <h4 style={{ fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#94a3b8', marginBottom: '0.75rem' }}>
                   Supported Actions ({Object.keys((fullDetail && fullDetail.operations) || selectedConnector.operations || {}).length})
                 </h4>

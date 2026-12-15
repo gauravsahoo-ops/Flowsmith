@@ -285,10 +285,12 @@ export default function WorkflowEditorPage() {
     return (
       <div className="page">
         <PageHeader title="Workflow" description={id} />
-        <div className="banner-inline err">
-          {localError}
-          <button className="ghost" onClick={retryLoad} style={{ marginLeft: 8 }}>Retry</button>
-          <button className="ghost" onClick={() => navigate('/workflows')}>Back to list</button>
+        <div className="banner-inline err" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{localError}</span>
+          <span style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button className="ghost small" onClick={retryLoad}>Retry</button>
+            <button className="ghost small" onClick={() => navigate('/workflows')}>Back to list</button>
+          </span>
         </div>
       </div>
     )

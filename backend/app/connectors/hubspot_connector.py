@@ -213,6 +213,9 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
             if op == "get_owner":
                 owner_id = self._require(self._raw(payload, "owner_id") or params.owner_id, "operation=get_owner requires owner_id.")
                 return await self._provider.get_owner(creds, owner_id, timeout=params.timeout_seconds)
+            if op == "list_owners":
+                limit = int(self._raw(payload, "limit") or 100)
+                return await self._provider.list_owners(creds, limit=limit, timeout=params.timeout_seconds)
             if op == "list_pipelines":
                 object_type = str(self._raw(payload, "object_type") or params.object_type)
                 return await self._provider.list_pipelines(creds, object_type, timeout=params.timeout_seconds)
