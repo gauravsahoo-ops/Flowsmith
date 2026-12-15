@@ -26,6 +26,10 @@ test('platform completion pages and end-user template form render', async ({ pag
   await expect(page.getByRole('heading', { name: 'Trigger Subscriptions' })).toBeVisible({ timeout: 15000 })
   await expect(page.getByText('Workflow (must have an active webhook trigger)')).toBeVisible()
 
+  await page.goto('/trigger-center')
+  await expect(page.getByRole('heading', { name: 'Trigger Center' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('No triggers are armed')).toBeVisible()
+
   await page.goto('/credentials')
   await expect(page.locator('#new-credential-section')).toBeVisible({ timeout: 15000 })
   await page.locator('#credential-type-select-wrap button[aria-haspopup="listbox"]').click()
@@ -169,7 +173,7 @@ test('mobile login and platform pages stay inside the viewport', async ({ page }
   const token = await createTestToken(page.request)
   await page.evaluate((t) => localStorage.setItem('mat_token', t), token)
 
-  for (const route of ['/connector-tools', '/trigger-subscriptions', '/secret-vaults', '/source-control', '/credentials', '/workflows']) {
+  for (const route of ['/connector-tools', '/trigger-center', '/trigger-subscriptions', '/secret-vaults', '/source-control', '/credentials', '/workflows']) {
     await page.goto(route)
     await page.waitForLoadState('networkidle')
     const layout = await page.evaluate(() => {

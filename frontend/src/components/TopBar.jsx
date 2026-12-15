@@ -8,6 +8,7 @@ import FlowsmithBrandMark from './FlowsmithBrandMark'
 import { toWorkflowJson, withDecorations } from '../mappers'
 import { api } from '../api'
 import WorkflowDocModal from './WorkflowDocModal'
+import './TopBar.css'
 
 const STATUS_LABEL = {
   idle: 'idle',
@@ -35,6 +36,7 @@ export default function TopBar({
   onOpenSmith,
   onOpenAIChat,
   onOpenAICopilot,
+  collaborators = [],
 }) {
   const navigate = useNavigate()
   const workflow = useWorkflowStore((s) => s.workflow)
@@ -195,6 +197,19 @@ export default function TopBar({
   }
 
 
+
+  const currentUserId = (() => {
+    try {
+      if (typeof localStorage === 'undefined') return null
+      const raw = localStorage.getItem('flowsmith_user')
+      return raw ? JSON.parse(raw)?.id ?? null : null
+    } catch {
+      return null
+    }
+  })()
+  const otherEditors = (Array.isArray(collaborators) ? collaborators : []).filter(
+    (user) => String(user?.id) !== String(currentUserId ?? ''),
+  )
 
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
@@ -370,6 +385,29 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
+        {otherEditors.length > 0 && (
+          <div
+            className="topbar-presence"
+            aria-label={`${otherEditors.length} other ${otherEditors.length === 1 ? 'editor' : 'editors'} viewing this workflow`}
+          >
+            <span className="topbar-presence-live" aria-hidden="true" />
+            <span className="topbar-presence-avatars">
+              {otherEditors.slice(0, 3).map((user) => (
+                <span
+                  key={user.id}
+                  className="topbar-presence-avatar"
+                  style={{ '--presence-color': user.color || '#34d399' }}
+                  title={`${user.name || user.email || 'Editor'}${user.email ? ` · ${user.email}` : ''}`}
+                >
+                  {user.initials || '?'}
+                </span>
+              ))}
+              {otherEditors.length > 3 && (
+                <span className="topbar-presence-avatar topbar-presence-more">+{otherEditors.length - 3}</span>
+              )}
+            </span>
+          </div>
+        )}
         {setDebuggerOpen && (
           <button
             className={`ghost ghost--quiet ${debuggerOpen ? 'active' : ''}`}

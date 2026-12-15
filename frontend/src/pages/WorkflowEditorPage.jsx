@@ -15,7 +15,7 @@ import SmithDrawer from '../components/SmithDrawer'
 import WorkflowTestsModal from '../components/WorkflowTestsModal'
 import StepDataModal from '../components/StepDataModal'
 import { useStepDataStore } from '../stores/stepDataStore'
-import { setToken } from '../api'
+import { api, setToken } from '../api'
 
 class CanvasErrorBoundary extends Component {
   constructor(props) {
@@ -83,6 +83,7 @@ export default function WorkflowEditorPage() {
   const [debuggerOpen, setDebuggerOpen] = useState(false)
   const [smithOpen, setSmithOpen] = useState(false)
   const [testsOpen, setTestsOpen] = useState(false)
+  const [collaborators, setCollaborators] = useState([])
   // Set when the user cancels the discard prompt. Navigate back to the
   // current workflow without re-fetching it, otherwise the reload would
   // overwrite the edits the user just chose to keep.
@@ -252,6 +253,54 @@ export default function WorkflowEditorPage() {
     }
   }, [id, workflow?.active])
 
+  // Ephemeral editor presence. A single-use WS ticket keeps the session JWT
+  // out of the URL; reconnects fetch a fresh ticket.
+  useEffect(() => {
+    if (!workflow?.id) {
+      setCollaborators([])
+      return undefined
+    }
+    let cancelled = false
+    let socket = null
+    let reconnectTimer = null
+
+    const connect = async () => {
+      try {
+        const ticket = await api.wsTicket()
+        if (cancelled || !ticket?.ticket) return
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+        socket = new WebSocket(
+          `${proto}//${window.location.host}/api/ws/workflows/${encodeURIComponent(workflow.id)}/presence?ticket=${encodeURIComponent(ticket.ticket)}`,
+        )
+        socket.onmessage = (event) => {
+          try {
+            const message = JSON.parse(event.data)
+            if (message?.type === 'presence') setCollaborators(Array.isArray(message.users) ? message.users : [])
+          } catch {
+            // Ignore malformed presence frames; the editor remains functional.
+          }
+        }
+        socket.onclose = () => {
+          if (!cancelled) reconnectTimer = setTimeout(connect, 4000)
+        }
+        socket.onerror = () => socket?.close()
+      } catch {
+        if (!cancelled) reconnectTimer = setTimeout(connect, 8000)
+      }
+    }
+
+    connect()
+    return () => {
+      cancelled = true
+      clearTimeout(reconnectTimer)
+      if (socket) {
+        socket.onclose = null
+        socket.close()
+      }
+      setCollaborators([])
+    }
+  }, [workflow?.id])
+
   // Load which nodes have stored Step Data, and refresh after a run.
   useEffect(() => {
     if (workflow?.id) loadStepAvailability(workflow.id)
@@ -316,6 +365,7 @@ export default function WorkflowEditorPage() {
     <div className="workflow-editor-page">
       <div className="workflow-editor-shell">
         <TopBar
+          collaborators={collaborators}
           onBack={() => {
             leaveEditor('/workflows')
           }}

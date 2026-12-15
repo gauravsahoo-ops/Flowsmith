@@ -14,7 +14,6 @@ Verifies:
 """
 
 import pytest
-from typing import Any
 from app.connectors import register_builtin_connectors
 from app.ai.pipeline_validator import PipelineValidator
 from app.ai.simulator import WorkflowSimulator
@@ -236,6 +235,55 @@ class TestWorkflowImportExportAndDuplicationSafety:
         imported = parse_import(import_payload)
         assert imported["active"] is False
         assert imported["status"] == "draft"
+
+    def test_parse_import_accepts_n8n_core_workflow_with_decorations(self):
+        """n8n core nodes import best-effort; sticky notes never block migration."""
+        imported = parse_import(
+            {
+                "name": "n8n migration sample",
+                "nodes": [
+                    {
+                        "id": "note",
+                        "type": "n8n-nodes-base.stickyNote",
+                        "position": [20, 20],
+                        "parameters": {"content": "Migration note"},
+                    },
+                    {
+                        "id": "start",
+                        "type": "n8n-nodes-base.manualTrigger",
+                        "position": [200, 100],
+                        "parameters": {},
+                    },
+                    {
+                        "id": "pass",
+                        "type": "n8n-nodes-base.noOp",
+                        "position": [420, 100],
+                        "parameters": {},
+                    },
+                    {
+                        "id": "code",
+                        "type": "n8n-nodes-base.code",
+                        "position": [640, 100],
+                        "parameters": {"jsCode": "return $input.all();"},
+                    },
+                    {
+                        "id": "route",
+                        "type": "n8n-nodes-base.switch",
+                        "position": [860, 100],
+                        "parameters": {},
+                    },
+                ],
+                "connections": {
+                    "start": {"main": [[{"node": "pass", "type": "main", "index": 0}]]},
+                    "pass": {"main": [[{"node": "code", "type": "main", "index": 0}]]},
+                    "code": {"main": [[{"node": "route", "type": "main", "index": 0}]]},
+                },
+            }
+        )
+        types = [node["type"] for node in imported["nodes"]]
+        assert types == ["manual_trigger", "set_data", "code", "switch"]
+        assert len(imported["connections"]) == 3
+        assert all(edge["target"] in {"n2", "n3", "n4", "n5"} for edge in imported["connections"])
 
     def test_parse_import_rejects_unsupported_version(self):
         """Rejects export payloads with future or invalid format versions."""

@@ -306,7 +306,14 @@ _COMPAT_TYPE_MAP: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]
     "httpRequest": ("http_request", _compat_http_params),
     "webhook": ("webhook", _compat_webhook_params),
     "salesforce": ("salesforce", _compat_salesforce_params),
+    # n8n's no-op node is a pass-through; set_data with no fields preserves
+    # the item stream and keeps the surrounding graph importable.
+    "noOp": ("set_data", lambda p: {}),
 }
+
+# Canvas-only decorations from n8n. They have no execution semantics and must
+# not make an otherwise valid workflow fail to import.
+_IGNORED_EXTERNAL_TYPES = {"stickyNote", "sticky_note"}
 
 
 _KNOWN_NATIVE_TYPES = {
@@ -357,6 +364,8 @@ def _from_external(payload: dict[str, Any]) -> dict[str, Any]:
     for i, n in enumerate(payload.get("nodes") or []):
         raw_type = str(n.get("type", ""))
         short_type = raw_type.split(".")[-1] if "." in raw_type else raw_type
+        if raw_type in _IGNORED_EXTERNAL_TYPES or short_type in _IGNORED_EXTERNAL_TYPES:
+            continue
         mapped = _COMPAT_TYPE_MAP.get(raw_type) or _COMPAT_TYPE_MAP.get(short_type)
         if mapped is not None:
             native_type, params_fn = mapped

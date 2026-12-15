@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { api } from '../api'
+import './ScheduleTriggerEditor.css'
 
 const INTERVAL_OPTIONS = [
   { value: 'seconds', label: 'Seconds', hint: 'Seconds Between Triggers', min: 1, max: 59 },
@@ -47,9 +49,36 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
     rules.forEach((r) => { m[r.id] = !!r.collapsed })
     return m
   })
+  const [previews, setPreviews] = useState({})
+  const [previewBusy, setPreviewBusy] = useState(false)
+  const [previewError, setPreviewError] = useState(null)
 
   function updateRules(next) {
+    setPreviews({})
+    setPreviewError(null)
     onParamsChange({ ...params, rules: next, cron: undefined, timezone: undefined })
+  }
+
+  async function previewNextRuns() {
+    setPreviewBusy(true)
+    setPreviewError(null)
+    try {
+      const rows = await api.previewScheduleRules(
+        rules.map((rule) => ({
+          id: rule.id,
+          interval: rule.interval,
+          value: rule.value,
+          cron: rule.cron,
+          timezone: rule.timezone || 'UTC',
+        })),
+        3,
+      )
+      setPreviews(Object.fromEntries((rows || []).map((row) => [row.id, row])))
+    } catch (err) {
+      setPreviewError(err?.message || 'Could not preview this schedule.')
+    } finally {
+      setPreviewBusy(false)
+    }
   }
 
   function addRule() {
@@ -103,8 +132,14 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
 
       <div className="st-rules-head">
         <h4 style={{margin:0, fontSize:'13px', fontWeight:600}}>Trigger Rules</h4>
-        <button type="button" className="ghost small st-add-icon" onClick={addRule} title="Add rule" aria-label="Add rule">+</button>
+        <span className="st-preview-actions">
+          <button type="button" className="ghost small" onClick={previewNextRuns} disabled={previewBusy}>
+            {previewBusy ? 'Checking…' : 'Preview next runs'}
+          </button>
+          <button type="button" className="ghost small st-add-icon" onClick={addRule} title="Add rule" aria-label="Add rule">+</button>
+        </span>
       </div>
+      {previewError && <span className="field-error">{previewError}</span>}
 
       <div className="st-rules">
         {rules.map((rule, idx)=> {
@@ -157,6 +192,14 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
                       {(rule.timezone && !TIMEZONES.includes(rule.timezone) ? [rule.timezone, ...TIMEZONES] : TIMEZONES).map(t=> <option key={t} value={t}>{t}</option>)}
                     </select>
                   </label>
+                  {previews[rule.id]?.next_runs?.length > 0 && (
+                    <div className="st-next-runs">
+                      <span>Next runs</span>
+                      {previews[rule.id].next_runs.map((value) => (
+                        <time key={value} dateTime={value}>{new Date(value).toLocaleString()}</time>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
