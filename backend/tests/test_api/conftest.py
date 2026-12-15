@@ -60,3 +60,32 @@ def make_workflow(workflow_id: str = "wf_1", name: str = "My Workflow") -> dict:
         "connections": [{"source": "trigger", "target": "transform"}],
         "settings": {},
     }
+
+
+def with_activation_trigger(workflow: dict) -> dict:
+    """Add an unconnected schedule trigger for activation-only tests.
+
+    It stays disconnected so manual-execution tests keep using the existing
+    manual-trigger branch unchanged while the workflow satisfies the
+    "active requires a trigger" contract.
+    """
+    nodes = [dict(node) for node in workflow.get("nodes", [])]
+    has_trigger = any(
+        isinstance(node, dict)
+        and (
+            node.get("type") in {"schedule", "webhook"}
+            or str(node.get("type", "")).endswith("_trigger")
+        )
+        and node.get("type") != "manual_trigger"
+        for node in nodes
+    )
+    if not has_trigger:
+        nodes.append({
+            "id": "activation_schedule_trigger",
+            "type": "schedule",
+            "position": {"x": 0, "y": 180},
+            "parameters": {
+                "rules": [{"id": "activation", "interval": "days", "value": 1, "timezone": "UTC"}],
+            },
+        })
+    return {**workflow, "nodes": nodes}

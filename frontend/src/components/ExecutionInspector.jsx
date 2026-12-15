@@ -61,6 +61,7 @@ export default function ExecutionInspector({ onClose }) {
   const clear = useExecutionStore((s) => s.clear)
   const nodeNamesKey = useWorkflowStore((s) => s.nodes.map((n) => `${n.id}:${n.data?.node?.id || ''}`).join('|'))
   const workflow = useWorkflowStore((s) => s.workflow)
+  const workflowActive = Boolean(workflow?.active)
   const run = useExecutionStore((s) => s.run)
   const running = useExecutionStore((s) => s.running)
   const loadExecution = useExecutionStore((s) => s.load)
@@ -278,10 +279,15 @@ export default function ExecutionInspector({ onClose }) {
             </p>
             <button
               className="primary"
-              disabled={running || !workflow?.id}
+              disabled={running || !workflow?.id || workflowActive}
               onClick={() => {
-                if (workflow?.id) run(workflow.id)
+                if (workflow?.id && !workflowActive) run(workflow.id)
               }}
+              title={
+                workflowActive
+                  ? 'Workflow is active — deactivate it to run manually'
+                  : 'Run workflow manually once'
+              }
               style={{ marginTop: 14, display: 'inline-flex', alignItems: 'center', gap: 6, marginInline: 'auto' }}
             >
               {running ? (

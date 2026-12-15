@@ -6,7 +6,13 @@ import time
 
 import pytest
 
-from tests.test_api.conftest import SLOW_TYPE, auth_headers, make_workflow, register
+from tests.test_api.conftest import (
+    SLOW_TYPE,
+    auth_headers,
+    make_workflow,
+    register,
+    with_activation_trigger,
+)
 
 pytestmark = [pytest.mark.timing, pytest.mark.usefixtures("slow_node")]
 
@@ -73,6 +79,11 @@ def test_inactive_manual_run_requests_single_item_preview(client, monkeypatch):
     assert resp.status_code == 202
     assert captured["extra_payload"] == {"_single_item": True}
 
+    assert client.put(
+        "/api/workflows/wf_1",
+        json=with_activation_trigger(WF_OK),
+        headers=headers,
+    ).status_code == 200
     client.patch("/api/workflows/wf_1/active", json={"active": True}, headers=headers)
     resp = client.post("/api/workflows/wf_1/run", json={}, headers=headers)
     assert resp.status_code == 202

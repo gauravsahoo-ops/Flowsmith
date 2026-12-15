@@ -283,6 +283,37 @@ describe('load / refresh', () => {
     expect(state.loading).toBe(false)
   })
 
+  it('adopts a server-saved workflow document and clears dirty state', () => {
+    useWorkflowStore.setState({
+      workflow: { id: 'wf_old', name: 'Old', version: 1, nodes: [], connections: [], settings: {} },
+      nodes: [],
+      edges: [],
+      _dirty: true,
+    })
+    const saved = {
+      id: 'wf_1',
+      name: 'Saved Workflow',
+      version: 2,
+      active: true,
+      nodes: [
+        { id: 'schedule_1', type: 'schedule', position: { x: -280, y: 0 }, parameters: {}, settings: {} },
+        { id: 'transform', type: 'set_data', position: { x: 100, y: 0 }, parameters: { fields: {} }, settings: {} },
+      ],
+      connections: [{ source: 'schedule_1', sourceHandle: 'main', target: 'transform', targetHandle: 'main' }],
+      settings: {},
+    }
+
+    useWorkflowStore.getState().adoptServerWorkflow(saved)
+
+    const state = useWorkflowStore.getState()
+    expect(state.workflow).toBe(saved)
+    expect(state.hydratedId).toBe('wf_1')
+    expect(state.nodes.map((n) => n.data.node.type)).toEqual(['schedule', 'set_data'])
+    expect(state.edges).toHaveLength(1)
+    expect(state._dirty).toBe(false)
+    expect(state.savedAt).not.toBeNull()
+  })
+
   it('clears dirty state and stale editor selection when loading another workflow', async () => {
     const previous = { id: 'wf_old', name: 'Old', version: 1, nodes: [], connections: [], settings: {} }
     const next = { id: 'wf_new', name: 'New', version: 1, nodes: [], connections: [], settings: {} }

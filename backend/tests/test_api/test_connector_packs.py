@@ -646,6 +646,13 @@ def test_uninstall_blocked_by_active_workflow_then_succeeds(client):
             "name": "Uses connector pack",
             "nodes": [
                 {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+                {
+                    "id": "activation_schedule_trigger",
+                    "type": "schedule",
+                    "parameters": {
+                        "rules": [{"id": "activation", "interval": "days", "value": 1, "timezone": "UTC"}],
+                    },
+                },
                 {"id": "pack", "type": key, "parameters": {}},
             ],
             "connections": [{"source": "trigger", "target": "pack"}],

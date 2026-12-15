@@ -21,6 +21,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.access import get_permission
 from app.api.common import TERMINAL_STATUSES
 from app.db import get_session
 from app.eventbus import bus
@@ -46,6 +47,58 @@ _WS_MAX_LIFETIME_S = float(os.environ.get("WS_MAX_LIFETIME_S", "14400"))
 
 _ws_conns_total = 0
 _ws_conns_per_user: dict[int, int] = {}
+
+# Ephemeral editor presence. Rooms are intentionally process-local: presence
+# is a UI hint, not durable collaboration state, and never touches the DB.
+_presence_rooms: dict[str, dict[int, dict[str, Any]]] = {}
+_PRESENCE_COLORS = (
+    "#34d399",
+    "#38bdf8",
+    "#a78bfa",
+    "#fbbf24",
+    "#fb7185",
+    "#2dd4bf",
+    "#f97316",
+    "#818cf8",
+)
+
+
+def _presence_identity(user: User) -> dict[str, Any]:
+    email = user.email or ""
+    display = (getattr(user, "name", None) or email.split("@")[0] or f"User {user.id}").strip()
+    parts = [part for part in display.replace("_", " ").replace(".", " ").split() if part]
+    initials = "".join(part[0].upper() for part in parts[:2]) or str(user.id)[:2]
+    return {
+        "id": user.id,
+        "name": display,
+        "email": email,
+        "initials": initials,
+        "color": _PRESENCE_COLORS[user.id % len(_PRESENCE_COLORS)],
+    }
+
+
+async def _broadcast_presence(workflow_id: str) -> None:
+    room = _presence_rooms.get(workflow_id)
+    if not room:
+        _presence_rooms.pop(workflow_id, None)
+        return
+    users = [entry["user"] for entry in room.values()]
+    payload = {"type": "presence", "workflow_id": workflow_id, "users": users}
+    dead: list[WebSocket] = []
+    for entry in list(room.values()):
+        for socket in list(entry["sockets"]):
+            try:
+                await socket.send_json(payload)
+            except Exception:
+                dead.append(socket)
+    if dead:
+        for entry in list(room.values()):
+            for socket in dead:
+                entry["sockets"].discard(socket)
+            if not entry["sockets"]:
+                room.pop(entry["user"]["id"], None)
+        if not room:
+            _presence_rooms.pop(workflow_id, None)
 
 
 def _ws_try_acquire(user_id: int) -> bool:
@@ -120,6 +173,70 @@ def _drain_db_events(db: Session, execution_id: str, after_seq: int) -> tuple[li
         for row in rows
     ]
     return events, events[-1]["seq"] if events else after_seq
+
+
+@router.websocket("/api/ws/workflows/{workflow_id}/presence")
+async def ws_workflow_presence(
+    workflow_id: str,
+    websocket: WebSocket,
+    token: str | None = None,
+    ticket: str | None = None,
+) -> None:
+    """Broadcast the people currently viewing one workflow.
+
+    Any caller who can view the workflow may join. The payload contains only
+    display identity (name, email, initials, colour), never workflow data.
+    """
+    db = get_session()
+    try:
+        user = _auth_user(token, ticket, db)
+        if user is None:
+            await websocket.close(code=4401)
+            return
+        if get_permission(db, workflow_id, user) is None:
+            await websocket.close(code=4404)
+            return
+        identity = _presence_identity(user)
+        user_id = user.id
+    finally:
+        db.close()
+
+    await websocket.accept()
+    if not _ws_try_acquire(user_id):
+        try:
+            await websocket.send_json({"type": "error", "error": "Connection limit reached."})
+        finally:
+            await websocket.close(code=4429)
+        return
+
+    room = _presence_rooms.setdefault(workflow_id, {})
+    entry = room.get(user_id)
+    if entry is None:
+        entry = {"user": identity, "sockets": set()}
+        room[user_id] = entry
+    entry["sockets"].add(websocket)
+    await _broadcast_presence(workflow_id)
+
+    try:
+        while True:
+            message = await websocket.receive_text()
+            if message.strip().lower() == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        logger.debug("presence websocket closed unexpectedly workflow=%s", workflow_id, exc_info=True)
+    finally:
+        _ws_release(user_id)
+        room = _presence_rooms.get(workflow_id)
+        current = room.get(user_id) if room is not None else None
+        if room is not None and current is not None:
+            current["sockets"].discard(websocket)
+            if not current["sockets"]:
+                room.pop(user_id, None)
+        if room == {}:
+            _presence_rooms.pop(workflow_id, None)
+        await _broadcast_presence(workflow_id)
 
 
 @router.websocket("/api/ws/executions/{execution_id}")

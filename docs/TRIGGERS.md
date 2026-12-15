@@ -21,6 +21,26 @@ Flowsmith supports these trigger families:
 | Error | `error_trigger` | Error workflow dispatch. |
 | Sub-workflow | `execute_workflow_trigger` | Invoked by another workflow. |
 
+## Activation contract
+
+Manual runs are always available, including for inactive drafts. Automatic
+activation is stricter: a workflow can only be switched active when its saved
+graph contains at least one event trigger. A Manual Trigger does not count.
+
+- `GET /api/workflows/{id}/activation-readiness` returns `can_activate`, the
+  activation triggers already present, and ranked trigger suggestions for
+  trigger-less workflows.
+- `PATCH /api/workflows/{id}/active` rejects activation with HTTP 422 and
+  `code: "TRIGGER_REQUIRED"` when no event trigger exists.
+- `POST /api/workflows/{id}/activation-trigger` adds the chosen Schedule,
+  Webhook, Form, Chat, or Error trigger, saves a new workflow version, and
+  activates it in one step. Manual Trigger nodes are replaced by the event
+  trigger and the new trigger is wired to the same entry step.
+- Removing the last event trigger from an active workflow deactivates it on
+  save or rollback so the active flag always means "armed automation".
+- Error-handler workflows should use the Error Trigger node. A Manual Trigger
+  alone does not arm an error handler.
+
 ## Provider-side registration
 
 GitHub, GitLab, Stripe, Shopify, and Typeform can be registered directly through

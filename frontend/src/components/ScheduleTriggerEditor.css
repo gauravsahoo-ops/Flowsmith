@@ -1,0 +1,27 @@
+.st-preview-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-next-runs {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid rgba(16, 185, 129, 0.18);
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.045);
+}
+
+.st-next-runs > span {
+  margin-bottom: 2px;
+  color: var(--text-dim);
+  font: 600 9px/1.4 var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.st-next-runs time {
+  color: var(--text-secondary);
+  font: 10.5px/1.5 var(--font-mono);
+}

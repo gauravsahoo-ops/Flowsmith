@@ -8,6 +8,8 @@ import FlowsmithBrandMark from './FlowsmithBrandMark'
 import { toWorkflowJson, withDecorations } from '../mappers'
 import { api } from '../api'
 import WorkflowDocModal from './WorkflowDocModal'
+import ActivationTriggerModal from './ActivationTriggerModal'
+import './TopBar.css'
 
 const STATUS_LABEL = {
   idle: 'idle',
@@ -35,6 +37,7 @@ export default function TopBar({
   onOpenSmith,
   onOpenAIChat,
   onOpenAICopilot,
+  collaborators = [],
 }) {
   const navigate = useNavigate()
   const workflow = useWorkflowStore((s) => s.workflow)
@@ -60,6 +63,7 @@ export default function TopBar({
   const [ioError, setIoError] = useState(null)
   const [downloading, setDownloading] = useState(false)
   const [docModalOpen, setDocModalOpen] = useState(false)
+  const [activationPrompt, setActivationPrompt] = useState(null)
   const fileRef = useRef(null)
 
   // Branding store for default/custom logo
@@ -196,6 +200,19 @@ export default function TopBar({
 
 
 
+  const currentUserId = (() => {
+    try {
+      if (typeof localStorage === 'undefined') return null
+      const raw = localStorage.getItem('flowsmith_user')
+      return raw ? JSON.parse(raw)?.id ?? null : null
+    } catch {
+      return null
+    }
+  })()
+  const otherEditors = (Array.isArray(collaborators) ? collaborators : []).filter(
+    (user) => String(user?.id) !== String(currentUserId ?? ''),
+  )
+
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
   useEffect(() => {
@@ -220,6 +237,7 @@ export default function TopBar({
   const handleToggleActive = async () => {
     const workflowId = workflow?.id
     if (!workflowId) return
+    setIoError(null)
     // Activation arms the configured triggers; it must never perform a run
     // itself. Save pending edits first so the armed snapshot is current.
     if (!workflow?.active && useWorkflowStore.getState()._dirty) {
@@ -234,7 +252,37 @@ export default function TopBar({
         return
       }
     }
-    await toggleActive()
+
+    if (!workflow?.active) {
+      try {
+        const readiness = await api.getActivationReadiness(workflowId)
+        if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+        if (!readiness?.can_activate) {
+          setActivationPrompt({ ...readiness, workflow_id: workflowId, workflow_name: workflow?.name })
+          return
+        }
+      } catch (err) {
+        setIoError(err?.message || 'Could not check activation readiness.')
+        return
+      }
+    }
+
+    try {
+      await toggleActive()
+    } catch (err) {
+      const detail = err?.detail
+      if (detail?.code === 'TRIGGER_REQUIRED') {
+        setActivationPrompt({
+          ...detail,
+          can_activate: false,
+          workflow_id: workflowId,
+          workflow_name: workflow?.name,
+        })
+        return
+      }
+      setIoError(err?.message || 'Could not change activation state.')
+      return
+    }
     if (useWorkflowStore.getState().workflow?.id !== workflowId) return
     try {
       const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
@@ -245,8 +293,30 @@ export default function TopBar({
     } catch {}
   }
 
+  const handleTriggerActivated = async (result) => {
+    const workflowId = result?.workflow?.id || workflow?.id
+    setActivationPrompt(null)
+    if (result?.workflow?.id) {
+      useWorkflowStore.getState().adoptServerWorkflow(result.workflow)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('flowsmith:fit-view'))
+      }
+    }
+    if (!workflowId) return
+    try {
+      const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
+      if (useWorkflowStore.getState().workflow?.id !== workflowId) return
+      if (Array.isArray(data) && data[0]?.id) {
+        useExecutionStore.getState().load(data[0].id).catch(() => {})
+      }
+    } catch {}
+  }
+
+  const workflowActive = Boolean(workflow?.active)
+  const runDisabled = !workflow?.id || workflowActive
+
   const handleRun = async () => {
-    if (!workflow?.id) return
+    if (runDisabled) return
     if (useWorkflowStore.getState()._dirty) {
       try {
         await save()
@@ -370,6 +440,29 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
+        {otherEditors.length > 0 && (
+          <div
+            className="topbar-presence"
+            aria-label={`${otherEditors.length} other ${otherEditors.length === 1 ? 'editor' : 'editors'} viewing this workflow`}
+          >
+            <span className="topbar-presence-live" aria-hidden="true" />
+            <span className="topbar-presence-avatars">
+              {otherEditors.slice(0, 3).map((user) => (
+                <span
+                  key={user.id}
+                  className="topbar-presence-avatar"
+                  style={{ '--presence-color': user.color || '#34d399' }}
+                  title={`${user.name || user.email || 'Editor'}${user.email ? ` · ${user.email}` : ''}`}
+                >
+                  {user.initials || '?'}
+                </span>
+              ))}
+              {otherEditors.length > 3 && (
+                <span className="topbar-presence-avatar topbar-presence-more">+{otherEditors.length - 3}</span>
+              )}
+            </span>
+          </div>
+        )}
         {setDebuggerOpen && (
           <button
             className={`ghost ghost--quiet ${debuggerOpen ? 'active' : ''}`}
@@ -484,11 +577,15 @@ export default function TopBar({
           </button>
         ) : (
           <button
-            className={`primary primary--run ${workflow?.active ? 'is-active' : ''}`}
-            disabled={!workflow?.id}
+            className="primary primary--run"
+            disabled={runDisabled}
             onClick={handleRun}
-            aria-label="Run workflow"
-            title="Run workflow manually once"
+            aria-label={workflowActive ? 'Run workflow (deactivate first)' : 'Run workflow'}
+            title={
+              workflowActive
+                ? 'Workflow is active — deactivate it to run manually'
+                : 'Run workflow manually once'
+            }
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -726,6 +823,15 @@ export default function TopBar({
           onClose={() => setDocModalOpen(false)}
           workflowId={workflow?.id}
           workflowName={workflow?.name}
+        />
+
+        <ActivationTriggerModal
+          open={Boolean(activationPrompt)}
+          workflowId={workflow?.id}
+          workflowName={workflow?.name}
+          readiness={activationPrompt}
+          onClose={() => setActivationPrompt(null)}
+          onActivated={handleTriggerActivated}
         />
       </div>
       {running && <div className="execution-progress-beam" />}

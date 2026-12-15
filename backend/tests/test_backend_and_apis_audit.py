@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.db import get_session, get_engine, verify_schema_state, EXPECTED_ALEMBIC_HEAD
 from app.models import Execution, User, WorkflowRecord, Credential
-from tests.test_api.conftest import auth_headers, register, make_workflow
+from tests.test_api.conftest import auth_headers, register, make_workflow, with_activation_trigger
 
 
 # ==============================================================================
@@ -49,7 +49,7 @@ def test_api_endpoints_methods_and_response_schemas(client):
 
     # 2. POST - Workflow creation
     wf_id = f"wf_api_{uuid.uuid4().hex[:8]}"
-    wf_payload = make_workflow(workflow_id=wf_id, name="API Test Workflow")
+    wf_payload = with_activation_trigger(make_workflow(workflow_id=wf_id, name="API Test Workflow"))
     resp_create = client.post("/api/workflows", json=wf_payload, headers=headers)
     assert resp_create.status_code in (200, 201)
     body = resp_create.json()

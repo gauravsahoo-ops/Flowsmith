@@ -59,6 +59,7 @@ function ContextMenu({ x, y, nodeId, isPinned, onPin, onUnpin, onClose }) {
   const duplicateNodes = useWorkflowStore((s) => s.duplicateNodes)
   const openNodeEditor = useUiStore((s) => s.openNodeEditor)
   const workflowId = useWorkflowStore((s) => s.workflow?.id)
+  const workflowActive = useWorkflowStore((s) => Boolean(s.workflow?.active))
   const loadExecution = useExecutionStore((s) => s.load)
   const [runningStep, setRunningStep] = useState(false)
 
@@ -97,7 +98,7 @@ function ContextMenu({ x, y, nodeId, isPinned, onPin, onUnpin, onClose }) {
   }, [onClose])
 
   const handleTestStep = async () => {
-    if (!workflowId || runningStep) return
+    if (!workflowId || runningStep || workflowActive) return
     setRunningStep(true)
     try {
       try { await useWorkflowStore.getState().save() } catch {}
@@ -116,7 +117,7 @@ function ContextMenu({ x, y, nodeId, isPinned, onPin, onUnpin, onClose }) {
   }
 
   const handleRunToHere = async () => {
-    if (!workflowId || runningStep) return
+    if (!workflowId || runningStep || workflowActive) return
     setRunningStep(true)
     try {
       try { await useWorkflowStore.getState().save() } catch {}
@@ -155,14 +156,26 @@ function ContextMenu({ x, y, nodeId, isPinned, onPin, onUnpin, onClose }) {
 
       <div className="ctx-sep" role="separator" />
 
-      <button type="button" role="menuitem" onClick={handleTestStep} disabled={runningStep}>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={handleTestStep}
+        disabled={runningStep || workflowActive}
+        title={workflowActive ? 'Workflow is active — deactivate it to run steps manually' : undefined}
+      >
         <span className="ctx-icon" style={{ color: 'var(--primary, #10b981)' }}>
           ▶
         </span>
         <span className="ctx-label">{runningStep ? 'Testing…' : 'Test Step (Run Node)'}</span>
       </button>
 
-      <button type="button" role="menuitem" onClick={handleRunToHere} disabled={runningStep}>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={handleRunToHere}
+        disabled={runningStep || workflowActive}
+        title={workflowActive ? 'Workflow is active — deactivate it to run steps manually' : undefined}
+      >
         <span className="ctx-icon" style={{ color: '#10b981', display: 'flex', alignItems: 'center' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polygon points="13 19 22 12 13 5 13 19" />
@@ -435,7 +448,8 @@ function CustomNode({ id, data, selected }) {
 
   const failed = status === 'failed' || status === 'error'
   const skipped = status === 'skipped'
-  const running = status === 'running' || status === 'waiting' || status === 'waiting_approval'
+  const running = status === 'running'
+  const waiting = status === 'waiting' || status === 'waiting_approval'
   // A node is "next" when every parent has finished successfully/skipped and
   // this node has not started yet. This gives the canvas an explicit sign of
   // what the scheduler will run next, instead of looking idle.
@@ -450,6 +464,7 @@ function CustomNode({ id, data, selected }) {
   }))
   const showPreview =
     running ||
+    waiting ||
     Boolean(
       preview &&
       (status === 'success' || status === 'failed' || status === 'skipped' || status === 'error') &&
@@ -790,6 +805,11 @@ function CustomNode({ id, data, selected }) {
               <span className="running-spin-ring" />
               Running…
             </span>
+          ) : waiting ? (
+            <span className="preview-chip waiting-chip">
+              <span className="preview-chip-waiting-dot" />
+              Waiting…
+            </span>
           ) : skipped ? (
             <span
               className="preview-chip skip"
@@ -811,7 +831,7 @@ function CustomNode({ id, data, selected }) {
               </span>
             )
           )}
-          {!running && preview?.durationMs != null && (
+          {!running && !waiting && preview?.durationMs != null && (
             <span className="preview-chip time">
               {preview.durationMs < 1000
                 ? `${Math.round(preview.durationMs)}ms`

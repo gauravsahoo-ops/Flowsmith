@@ -383,6 +383,7 @@ export function NodeEditorModalDialog({ onClosed }) {
     }
   }, [node?.parameters?.resource, node?.parameters?.object_name, node?.parameters?.operation, node?.parameters?.soql, nodeEditorOpen, node, selectedId])
 
+  const workflowActive = Boolean(workflow?.active)
   const executionWideError = !trace.length && executionStatus === 'failed' ? executionError : null
   const nodeStatus = nodeStatuses[selectedId]
   const executionInProgress = !nodeStatus && (executionStatus === 'queued' || executionStatus === 'running')
@@ -508,7 +509,7 @@ export function NodeEditorModalDialog({ onClosed }) {
 
   // Execute single step — always use current workflow params (save first), run node fresh
   const handleExecuteStep = useCallback(async (_options = {}) => {
-    if (!workflow?.id || !selectedId) return null
+    if (!workflow?.id || !selectedId || Boolean(useWorkflowStore.getState().workflow?.active)) return null
     // One step execution at a time per editor. This guards rapid
     // double-clicks and secondary triggers (Test Step, Output panel,
     // self-healing retest) before React has re-rendered the disabled state.
@@ -578,10 +579,10 @@ export function NodeEditorModalDialog({ onClosed }) {
       onPreview: previewExpression,
       inputData: _upstreamData,
       executing,
-      onExecuteStep: workflow?.id && selectedId ? handleExecuteStep : undefined,
+      onExecuteStep: workflow?.id && selectedId && !workflowActive ? handleExecuteStep : undefined,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [node, meta, credentials, mapping, workflow?.id, selectedId, _upstreamData, executing, handleExecuteStep],
+    [node, meta, credentials, mapping, workflow?.id, workflowActive, selectedId, _upstreamData, executing, handleExecuteStep],
   )
 
   const handleClose = useCallback(() => {
@@ -627,7 +628,7 @@ export function NodeEditorModalDialog({ onClosed }) {
 
   // Execute all nodes up to this one (or up to specified upstream node)
   const handleExecutePrevious = useCallback(async (targetNodeId) => {
-    if (!workflow?.id || !selectedId) return
+    if (!workflow?.id || !selectedId || Boolean(useWorkflowStore.getState().workflow?.active)) return
     if (executingRef.current) return
     executingRef.current = true
     setExecuting(true)
@@ -749,8 +750,8 @@ export function NodeEditorModalDialog({ onClosed }) {
             <Button
               variant="ghost"
               onClick={handleExecutePrevious}
-              disabled={executing}
-              title="Execute all nodes up to this one"
+              disabled={executing || workflowActive}
+              title={workflowActive ? 'Workflow is active — deactivate it to run steps manually' : 'Execute all nodes up to this one'}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
               {executing ? (
@@ -763,8 +764,8 @@ export function NodeEditorModalDialog({ onClosed }) {
             <Button
               variant="primary"
               onClick={handleExecuteStep}
-              disabled={executing}
-              title="Execute this node only"
+              disabled={executing || workflowActive}
+              title={workflowActive ? 'Workflow is active — deactivate it to run steps manually' : 'Execute this node only'}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
               {executing ? (
@@ -1142,7 +1143,7 @@ export function NodeEditorModalDialog({ onClosed }) {
               workflowId={workflow?.id}
               executionId={executionId}
               node={node ? { ...node, id: node.id || selectedId } : null}
-              onExecuteStep={handleExecuteStep}
+              onExecuteStep={workflowActive ? undefined : handleExecuteStep}
               onAutoRepair={() => setShowAutoRepair(true)}
               onLoadFullOutput={handleLoadFullOutput}
             />

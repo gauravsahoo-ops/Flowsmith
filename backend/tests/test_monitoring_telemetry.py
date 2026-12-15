@@ -33,7 +33,7 @@ from app.engine.redact import (
     sanitize_error,
     sanitize_csv_cell,
 )
-from tests.test_api.conftest import auth_headers, register, make_workflow
+from tests.test_api.conftest import auth_headers, register, make_workflow, with_activation_trigger
 
 
 @contextmanager
@@ -575,7 +575,11 @@ def test_monitoring_stats_use_conditional_aggregates(client):
     """Runtime stats must preserve all counters after query consolidation."""
     headers, user = _setup_user(client)
     wf_id = f"wf_stats_{uuid.uuid4().hex[:6]}"
-    client.post("/api/workflows", json=make_workflow(wf_id, "Stats Flow"), headers=headers)
+    client.post(
+        "/api/workflows",
+        json=with_activation_trigger(make_workflow(wf_id, "Stats Flow")),
+        headers=headers,
+    )
     client.patch(f"/api/workflows/{wf_id}/active", json={"active": True}, headers=headers)
     now = datetime.now(timezone.utc)
 

@@ -152,6 +152,13 @@ function NavIcon({ name, size = 18 }) {
           <path d="M12 8v1M12 15v1M8 12h1M15 12h1" />
         </svg>
       )
+    case 'trigger-center':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+        </svg>
+      )
     case 'trigger-subscriptions':
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -190,6 +197,7 @@ const NAV = [
     items: [
       { id: 'credentials', label: 'Credentials', path: '/credentials', desc: 'Connections', roles: BUILDER_ROLES },
       { id: 'executions', label: 'Executions', path: '/executions', desc: 'Run history', roles: BUILDER_ROLES },
+      { id: 'trigger-center', label: 'Trigger Center', path: '/trigger-center', desc: 'Armed triggers', roles: BUILDER_ROLES },
       { id: 'variables', label: 'Variables', path: '/variables', desc: 'Environment', roles: BUILDER_ROLES },
       { id: 'data-tables', label: 'Data Tables', path: '/data-tables', desc: 'Structured data', roles: BUILDER_ROLES },
       { id: 'knowledge', label: 'Knowledge', path: '/knowledge', desc: 'RAG collections', roles: BUILDER_ROLES },

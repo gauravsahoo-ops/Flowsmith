@@ -8,7 +8,7 @@ from sqlalchemy import update
 
 from app.db import get_session
 from app.models import WorkflowRecord
-from tests.test_api.conftest import auth_headers, make_workflow, register
+from tests.test_api.conftest import auth_headers, make_workflow, register, with_activation_trigger
 
 
 def _setup(client):
@@ -114,6 +114,8 @@ def test_workflow_stats_reports_all_rows(client):
     headers = _setup(client)
     for i in range(3):
         wf = make_workflow(workflow_id=f"wf_stats_{i}", name=f"Stats {i}")
+        if i == 1:
+            wf = with_activation_trigger(wf)
         assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
     assert client.patch(
         "/api/workflows/wf_stats_1/active", json={"active": True}, headers=headers
@@ -276,7 +278,7 @@ def test_update_id_mismatch_conflicts(client):
 
 def test_patch_active(client):
     headers = _setup(client)
-    client.post("/api/workflows", json=make_workflow(), headers=headers)
+    client.post("/api/workflows", json=with_activation_trigger(make_workflow()), headers=headers)
     resp = client.patch("/api/workflows/wf_1/active", json={"active": True}, headers=headers)
     assert resp.status_code == 200
     assert resp.json()["data"]["active"] is True
@@ -345,8 +347,12 @@ def test_tenant_isolation(client):
     assert client.delete("/api/workflows/wf_1", headers=headers_b).status_code == 404
 def test_workflow_versions_and_history(client):
     headers = _setup(client)
-    client.post("/api/workflows", json=make_workflow(name="Original"), headers=headers)
-    wf2 = make_workflow(name="Updated")
+    client.post(
+        "/api/workflows",
+        json=with_activation_trigger(make_workflow(name="Original")),
+        headers=headers,
+    )
+    wf2 = with_activation_trigger(make_workflow(name="Updated"))
     client.put("/api/workflows/wf_1", json=wf2, headers=headers)
 
     # 1. list versions

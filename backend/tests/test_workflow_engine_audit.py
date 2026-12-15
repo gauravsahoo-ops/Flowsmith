@@ -50,7 +50,9 @@ def test_workflow_creation_editing_saving_publishing(client):
         "id": wf_id,
         "name": "Lifecycle Test Workflow",
         "nodes": [
-            {"id": "t1", "type": "manual_trigger", "parameters": {}},
+            {"id": "t1", "type": "schedule", "parameters": {
+                "rules": [{"id": "r1", "interval": "minutes", "value": 5, "timezone": "UTC"}],
+            }},
             {"id": "s1", "type": "set_data", "parameters": {"fields": {"v": 1}}},
         ],
         "connections": [{"source": "t1", "target": "s1"}],
@@ -69,7 +71,9 @@ def test_workflow_creation_editing_saving_publishing(client):
         **initial_payload,
         "name": "Lifecycle Test Workflow - Updated",
         "nodes": [
-            {"id": "t1", "type": "manual_trigger", "parameters": {}},
+            {"id": "t1", "type": "schedule", "parameters": {
+                "rules": [{"id": "r1", "interval": "minutes", "value": 5, "timezone": "UTC"}],
+            }},
             {"id": "s1", "type": "set_data", "parameters": {"fields": {"v": 2}}},
             {"id": "s2", "type": "set_data", "parameters": {"fields": {"v": 3}}},
         ],
