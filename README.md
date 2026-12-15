@@ -24,12 +24,16 @@ docker compose up -d --build
 - App: http://localhost:8000 (API + built frontend)
 - **Required in `.env`**: `GRAFANA_USER` and `GRAFANA_PASSWORD` (compose refuses default
   admin/admin credentials — the example file ships placeholders you must change).
+- Set `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` in `.env`: the startup seeder
+  creates the platform superadmin; self-service signup is disabled. The first
+  tenant is then created from the **Tenants** page.
 - For local/production secrets set `JWT_SECRET` and `CREDENTIALS_ENCRYPTION_KEY` in `backend/.env`
   (production boot fails without them; see `docs/DEPLOYMENT.md`).
 - Optional profiles: `--profile monitoring` (Prometheus + Grafana on loopback),
   `--profile s3` (MinIO).
 
-Windows one-click: double-click `start.bat` (stop with `stop.bat`).
+Linux/macOS one-click: `./start.sh` (stop with `./stop.sh`). Windows: double-click
+`start.bat` (stop with `stop.bat`).
 
 ## Kubernetes (Helm)
 
@@ -103,7 +107,7 @@ Jenkinsfile         staging rsync deploy
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) · [API guide](docs/API_GUIDE.md) · [Execution engine](docs/EXECUTION_ENGINE.md)
-- [Deployment](docs/DEPLOYMENT.md) · [Database](docs/DATABASE_GUIDE.md) · [Security model](docs/SECURITY_MODEL.md) · [SAML](docs/SAML.md) · [SCIM](docs/SCIM.md), [MFA](docs/MFA.md), [WebAuthn](docs/WEBAUTHN.md), [LDAP](docs/LDAP.md), [Triggers](docs/TRIGGERS.md) · [Templates](docs/TEMPLATES.md) · [Connector Packs](docs/CONNECTOR_PACKS.md) · [Benchmark](docs/BENCHMARK.md)
+- [Tenants and roles](docs/TENANTS.md) · [Deployment](docs/DEPLOYMENT.md) · [Database](docs/DATABASE_GUIDE.md) · [Security model](docs/SECURITY_MODEL.md) · [SAML](docs/SAML.md) · [SCIM](docs/SCIM.md), [MFA](docs/MFA.md), [WebAuthn](docs/WEBAUTHN.md), [LDAP](docs/LDAP.md), [Triggers](docs/TRIGGERS.md) · [Templates](docs/TEMPLATES.md) · [Connector Packs](docs/CONNECTOR_PACKS.md) · [Benchmark](docs/BENCHMARK.md)
 - [User manual](USER_MANUAL.md) · [Changelog](CHANGELOG.md) · [Audit findings](PRODUCT_AUDIT.md)
 
 ## License

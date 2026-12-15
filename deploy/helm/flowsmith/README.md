@@ -167,6 +167,7 @@ The referenced Secret must contain:
 
 - `JWT_SECRET`
 - `CREDENTIALS_ENCRYPTION_KEY`
+- `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` (seeds the platform superadmin)
 - `DATABASE_URL`
 - `REDIS_URL` (when Redis is used)
 - `POSTGRES_PASSWORD` / `REDIS_PASSWORD` when bundled data services are enabled
