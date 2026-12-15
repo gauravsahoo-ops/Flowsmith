@@ -291,10 +291,7 @@ export const api = {
     request('GET', `/workflows/${workflowId}/upstream-fields?node_id=${encodeURIComponent(nodeId)}`),
   previewExpression: (workflowId, body) =>
     request('POST', `/workflows/${workflowId}/preview-expression`, body),
-  run: (id, data, options = {}) => request('POST', `/workflows/${id}/run`, {
-    ...(data !== undefined ? { data } : {}),
-    ...(options.autoActivate ? { auto_activate: true } : {}),
-  }),
+  run: (id, data) => request('POST', `/workflows/${id}/run`, data !== undefined ? { data } : {}),
   runNode: (workflowId, nodeId, sourceExecutionId = null) =>
     request('POST', `/workflows/${workflowId}/run-node`, {
       node_id: nodeId,

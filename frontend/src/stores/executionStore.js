@@ -6,7 +6,6 @@ import { create } from 'zustand'
 import { api } from '../api'
 import { playChime } from '../utils/soundEffects'
 import { useUiStore } from './uiStore'
-import { useWorkflowStore } from './workflowStore'
 
 /**
  * @typedef {Object} NodePreview
@@ -305,16 +304,10 @@ export const useExecutionStore = create((set, get) => ({
       _pollRetryCount: 0,
     })
     try {
-      const result = await api.run(workflowId, undefined, { autoActivate: true })
+      const { execution_id } = await api.run(workflowId)
       if (get()._loadSeq !== requestId) return
-      if (result?.active) {
-        const current = useWorkflowStore.getState().workflow
-        if (current?.id === workflowId && !current.active) {
-          useWorkflowStore.setState({ workflow: { ...current, active: true } })
-        }
-      }
-      set({ executionId: result.execution_id })
-      get().connect(result.execution_id)
+      set({ executionId: execution_id })
+      get().connect(execution_id)
     } catch (err) {
       if (get()._loadSeq !== requestId) return
       set({ running: false, status: 'failed', error: err.message })

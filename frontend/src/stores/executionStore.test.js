@@ -4,7 +4,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useExecutionStore } from './executionStore'
-import { useWorkflowStore } from './workflowStore'
 
 const mockApi = vi.hoisted(() => ({
   listExecutions: vi.fn(),
@@ -371,27 +370,5 @@ describe('clear', () => {
     await vi.waitFor(() => expect(mockApi.getExecution).toHaveBeenCalledWith('exec_prog'))
     expect(useExecutionStore.getState().status).toBe('success')
     expect(useExecutionStore.getState().trace).toHaveLength(1)
-  })
-})
-
-describe('run', () => {
-  it('syncs the workflow active flag when the server auto-activates on run', async () => {
-    const originalConnect = useExecutionStore.getState().connect
-    const originalWorkflow = useWorkflowStore.getState().workflow
-    useExecutionStore.setState({ connect: vi.fn() })
-    useWorkflowStore.setState({
-      workflow: { id: 'wf_auto', name: 'Auto', active: false, nodes: [], connections: [], settings: {} },
-    })
-    mockApi.run.mockResolvedValue({ execution_id: 'exec_auto', active: true, auto_activated: true })
-
-    try {
-      await useExecutionStore.getState().run('wf_auto')
-      expect(mockApi.run).toHaveBeenCalledWith('wf_auto', undefined, { autoActivate: true })
-      expect(useExecutionStore.getState().executionId).toBe('exec_auto')
-      expect(useWorkflowStore.getState().workflow.active).toBe(true)
-    } finally {
-      useExecutionStore.setState({ connect: originalConnect })
-      useWorkflowStore.setState({ workflow: originalWorkflow })
-    }
   })
 })
