@@ -13,6 +13,7 @@ import logging
 from typing import Any, AsyncIterator
 
 import httpx
+from app.utils.async_http import get_shared_async_client
 
 from app.ai.providers import (
     BaseLLMProvider,
@@ -229,25 +230,21 @@ async def chat_completion(
     delay = 1.0
 
     for attempt in range(retries + 1):
-        client = http_client or httpx.AsyncClient(timeout=httpx.Timeout(timeout_s))
+        client = http_client or get_shared_async_client(timeout=httpx.Timeout(timeout_s))
         try:
-            try:
-                resp = await client.post(
-                    post_url,
-                    headers=headers,
-                    content=json.dumps(payload, ensure_ascii=False),
-                )
-            except httpx.HTTPError as exc:
-                last_exc = exc
-                if attempt < retries:
-                    logger.warning("LLM HTTP error on attempt %d: %s; retrying...", attempt + 1, exc)
-                    await asyncio.sleep(delay)
-                    delay *= 2
-                    continue
-                raise LLMError(f"LLM provider unreachable: {exc}", code="LLM_NETWORK_ERROR") from exc
-        finally:
-            if http_client is None:
-                await client.aclose()
+            resp = await client.post(
+                post_url,
+                headers=headers,
+                content=json.dumps(payload, ensure_ascii=False),
+            )
+        except httpx.HTTPError as exc:
+            last_exc = exc
+            if attempt < retries:
+                logger.warning("LLM HTTP error on attempt %d: %s; retrying...", attempt + 1, exc)
+                await asyncio.sleep(delay)
+                delay *= 2
+                continue
+            raise LLMError(f"LLM provider unreachable: {exc}", code="LLM_NETWORK_ERROR") from exc
 
         if resp.status_code >= 400:
             if resp.status_code in (429, 500, 502, 503, 504) and attempt < retries:

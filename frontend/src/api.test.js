@@ -299,6 +299,37 @@ describe('api.listExecutions', () => {
   })
 })
 
+describe('api.getExecutionTrace', () => {
+  it('builds lightweight and paginated trace queries', async () => {
+    mockFetchSuccess({ steps: [], pagination: { total: 0 } })
+    await api.getExecutionTrace('exec1', { includePayloads: false })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/executions/exec1/trace?include_payloads=false')
+
+    await api.getExecutionTrace('exec1', { offset: 200, limit: 200 })
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/executions/exec1/trace?offset=200&limit=200')
+
+    await api.getExecutionTrace('exec1')
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/executions/exec1/trace')
+  })
+})
+
+describe('api.getExecutionStepsPage', () => {
+  it('returns paginated step envelopes', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({
+        data: [{ id: 'step_1' }],
+        meta: { total: 2107, offset: 0, limit: 200, has_more: true, next_offset: 200 },
+      })),
+    })
+    const result = await api.getExecutionStepsPage('exec1', { offset: 0, limit: 200 })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/executions/exec1/steps?offset=0&limit=200')
+    expect(result.meta.total).toBe(2107)
+    expect(result.data[0].id).toBe('step_1')
+  })
+})
+
 describe('api.salesforceConnect', () => {
   it('sends login_url when provided', async () => {
     mockFetchSuccess({ authorize_url: 'http://sf' })

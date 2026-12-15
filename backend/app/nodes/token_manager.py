@@ -479,7 +479,8 @@ async def _execute_custom_refresh(
     url: str,
 ) -> dict[str, Any]:
     """Execute manual custom refresh HTTP request."""
-    import httpx
+    from app.utils.async_http import get_shared_async_client
+
     refresh_token = str(bundle.get("refresh_token") or params.refresh_token or "").strip()
     if not refresh_token:
         raise NodeExecutionError(
@@ -490,84 +491,78 @@ async def _execute_custom_refresh(
         )
 
     client = getattr(ctx, "http_client", None)
-    own_client = False
     if not client:
-        client = httpx.AsyncClient()
-        own_client = True
+        client = get_shared_async_client(timeout=15.0)
 
-    try:
-        method = (params.refresh_method or "POST").upper()
-        headers = dict(params.refresh_headers or {})
-        if not any(k.lower() == "accept" for k in headers):
-            headers["Accept"] = "application/json"
+    method = (params.refresh_method or "POST").upper()
+    headers = dict(params.refresh_headers or {})
+    if not any(k.lower() == "accept" for k in headers):
+        headers["Accept"] = "application/json"
 
-        body = params.refresh_body
-        if body is None or body == "":
-            body = {"refresh_token": refresh_token}
-        elif isinstance(body, str):
-            body = body.replace("{{refreshToken}}", refresh_token).replace("{{refresh_token}}", refresh_token)
-            if body.strip().startswith("{"):
-                try:
-                    body = json.loads(body)
-                except Exception:
-                    pass
-        elif isinstance(body, dict):
-            def _sub(v: Any) -> Any:
-                if isinstance(v, str):
-                    return v.replace("{{refreshToken}}", refresh_token).replace("{{refresh_token}}", refresh_token)
-                elif isinstance(v, dict):
-                    return {k2: _sub(v2) for k2, v2 in v.items()}
-                elif isinstance(v, list):
-                    return [_sub(x) for x in v]
-                return v
-            body = _sub(dict(body))
-            if "refresh_token" not in body and "refreshToken" not in body:
-                body["refresh_token"] = refresh_token
-
-        if method == "POST":
-            if isinstance(body, dict):
-                resp = await client.post(url, json=body, headers=headers, timeout=15.0)
-            else:
-                resp = await client.post(url, content=str(body), headers=headers, timeout=15.0)
-        else:
-            resp = await client.request(method, url, headers=headers, timeout=15.0)
-
-        if resp.status_code >= 400:
-            raise NodeExecutionError(
-                f"Manual token refresh failed ({resp.status_code}): {resp.text[:200]}",
-                code="AUTH_REFRESH_FAILED",
-                node_id="token_manager",
-                retryable=False,
-            )
-
-        resp_data = resp.json() if (resp.headers.get("content-type", "").startswith("application/json") or resp.text.startswith("{")) else {}
-        extracted = _extract_from_item(resp_data)
-        if not extracted.get("access_token"):
-            raise NodeExecutionError(
-                "Manual token refresh response did not contain an access_token.",
-                code="AUTH_REFRESH_FAILED",
-                node_id="token_manager",
-                retryable=False,
-            )
-        if not extracted.get("refresh_token"):
-            extracted["refresh_token"] = refresh_token
-
-        raw_exp_at = extracted.get("expires_at")
-        raw_exp_in = extracted.get("expires_in")
-        epoch = normalize_expires_at(raw_exp_at)
-        if epoch is None and raw_exp_in:
+    body = params.refresh_body
+    if body is None or body == "":
+        body = {"refresh_token": refresh_token}
+    elif isinstance(body, str):
+        body = body.replace("{{refreshToken}}", refresh_token).replace("{{refresh_token}}", refresh_token)
+        if body.strip().startswith("{"):
             try:
-                epoch = time.time() + float(raw_exp_in)
-            except (TypeError, ValueError):
-                epoch = None
-        extracted["expires_at"] = epoch
-        for k in ("client_id", "client_secret", "token_url", "instance_url", "scope"):
-            if bundle.get(k) and not extracted.get(k):
-                extracted[k] = bundle[k]
-        return extracted
-    finally:
-        if own_client:
-            await client.aclose()
+                body = json.loads(body)
+            except Exception:
+                pass
+    elif isinstance(body, dict):
+        def _sub(v: Any) -> Any:
+            if isinstance(v, str):
+                return v.replace("{{refreshToken}}", refresh_token).replace("{{refresh_token}}", refresh_token)
+            elif isinstance(v, dict):
+                return {k2: _sub(v2) for k2, v2 in v.items()}
+            elif isinstance(v, list):
+                return [_sub(x) for x in v]
+            return v
+        body = _sub(dict(body))
+        if "refresh_token" not in body and "refreshToken" not in body:
+            body["refresh_token"] = refresh_token
+
+    if method == "POST":
+        if isinstance(body, dict):
+            resp = await client.post(url, json=body, headers=headers, timeout=15.0)
+        else:
+            resp = await client.post(url, content=str(body), headers=headers, timeout=15.0)
+    else:
+        resp = await client.request(method, url, headers=headers, timeout=15.0)
+
+    if resp.status_code >= 400:
+        raise NodeExecutionError(
+            f"Manual token refresh failed ({resp.status_code}): {resp.text[:200]}",
+            code="AUTH_REFRESH_FAILED",
+            node_id="token_manager",
+            retryable=False,
+        )
+
+    resp_data = resp.json() if (resp.headers.get("content-type", "").startswith("application/json") or resp.text.startswith("{")) else {}
+    extracted = _extract_from_item(resp_data)
+    if not extracted.get("access_token"):
+        raise NodeExecutionError(
+            "Manual token refresh response did not contain an access_token.",
+            code="AUTH_REFRESH_FAILED",
+            node_id="token_manager",
+            retryable=False,
+        )
+    if not extracted.get("refresh_token"):
+        extracted["refresh_token"] = refresh_token
+
+    raw_exp_at = extracted.get("expires_at")
+    raw_exp_in = extracted.get("expires_in")
+    epoch = normalize_expires_at(raw_exp_at)
+    if epoch is None and raw_exp_in:
+        try:
+            epoch = time.time() + float(raw_exp_in)
+        except (TypeError, ValueError):
+            epoch = None
+    extracted["expires_at"] = epoch
+    for k in ("client_id", "client_secret", "token_url", "instance_url", "scope"):
+        if bundle.get(k) and not extracted.get(k):
+            extracted[k] = bundle[k]
+    return extracted
 
 
 def _node_result(formatted: dict[str, Any] | list[dict[str, Any]], is_valid: bool) -> NodeResult:

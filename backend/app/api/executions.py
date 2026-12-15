@@ -15,7 +15,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import cast, func, or_, select, String
 from sqlalchemy.orm import Session
@@ -70,6 +70,61 @@ EXPORT_ROW_LIMIT = 10_000
 # available through the execution export.
 TRACE_PREVIEW_MAX_ITEMS = 10
 TRACE_PREVIEW_MAX_ROWS = 5000
+TRACE_PAGE_MAX_LIMIT = 500
+
+
+def _trace_pagination(
+    *, total: int, offset: int, returned: int, limit: int | None
+) -> dict[str, Any]:
+    next_offset = offset + returned
+    has_more = next_offset < total
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "has_more": has_more,
+        "next_offset": next_offset if has_more else None,
+    }
+
+
+def _fill_trace_payloads_from_results(
+    repo: ExecutionRepository,
+    execution_id: str,
+    trace: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Backfill legacy trace rows whose stored inputs/outputs were omitted.
+
+    Skipped rows intentionally carry no payload, so they must not trigger a
+    full results-column read. Modern traces have complete payloads and skip
+    this path entirely.
+    """
+    if not any(
+        isinstance(step, dict)
+        and str(step.get("status") or "").lower() != "skipped"
+        and (not step.get("outputs") or not step.get("inputs"))
+        for step in trace
+    ):
+        return trace
+    results = repo.get_results_value(execution_id)
+    if not isinstance(results, dict):
+        return trace
+    results_outputs = results.get("outputs")
+    results_inputs = results.get("inputs")
+    for step in trace:
+        nid = step.get("node_id")
+        if (
+            not step.get("outputs")
+            and isinstance(results_outputs, dict)
+            and nid in results_outputs
+        ):
+            step["outputs"] = results_outputs[nid]
+        if (
+            not step.get("inputs")
+            and isinstance(results_inputs, dict)
+            and nid in results_inputs
+        ):
+            step["inputs"] = results_inputs[nid]
+    return trace
 
 
 def _preview_trace_rows(trace: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -1284,37 +1339,73 @@ def get_execution_node_output(
 def get_execution_trace(
     execution_id: str,
     full: bool = False,
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    include_payloads: bool = True,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """Step-by-step run log for the debugger (M8 + Phase 13): each step
     records the node's inputs, outputs, error, status, duration and the
-    structured attempt/retry counts. Sensitive-looking keys are masked."""
+    structured attempt/retry counts. Sensitive-looking keys are masked.
+
+    Callers can stream large per-record traces with ``offset``/``limit`` and
+    request lightweight metadata-only rows (``include_payloads=false``) for
+    timelines and step indexes. Without these parameters the historical full
+    preview response is preserved.
+    """
     repo = ExecutionRepository(db)
-    rec = repo.get_with_trace(execution_id)
+    paginated = limit is not None or offset > 0 or not include_payloads
+    if paginated:
+        rec = repo.get_core(execution_id)
+    else:
+        rec = repo.get_with_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+
+    if paginated:
+        total = repo.count_trace_rows(execution_id)
+        remaining = max(total - offset, 0)
+        effective_limit = min(
+            limit if limit is not None else remaining,
+            TRACE_PREVIEW_MAX_ROWS,
+        )
+        if effective_limit <= 0:
+            rows: list[dict[str, Any]] = []
+        else:
+            rows = repo.get_trace_page(
+                execution_id,
+                offset=offset,
+                limit=effective_limit,
+                include_payloads=include_payloads,
+            )
+        if include_payloads:
+            if not full:
+                rows = _preview_trace_rows(rows)
+            rows = _fill_trace_payloads_from_results(repo, execution_id, rows)
+        trace = redact_trace_steps(rows) if rows else []
+        pagination = _trace_pagination(
+            total=total,
+            offset=offset,
+            returned=len(trace),
+            limit=effective_limit,
+        )
+        return ok({"steps": trace, "pagination": pagination})
+
     trace = [dict(s) for s in (rec.trace or [])]
-    # Only decode the full results envelope when a stored trace row actually
-    # lacks inputs/outputs that the legacy fallback needs to fill in.
-    if any(
-        isinstance(step, dict)
-        and (not step.get("outputs") or not step.get("inputs"))
-        for step in trace
-    ):
-        results = repo.get_results_value(execution_id)
-        if isinstance(results, dict):
-            results_outputs = results.get("outputs")
-            results_inputs = results.get("inputs")
-            for step in trace:
-                nid = step.get("node_id")
-                if not step.get("outputs") and isinstance(results_outputs, dict) and nid in results_outputs:
-                    step["outputs"] = results_outputs[nid]
-                if not step.get("inputs") and isinstance(results_inputs, dict) and nid in results_inputs:
-                    step["inputs"] = results_inputs[nid]
+    trace = _fill_trace_payloads_from_results(repo, execution_id, trace)
     if not full:
         trace = _preview_trace_rows(trace)
-    return ok({"steps": redact_trace_steps(trace)})
+    trace = redact_trace_steps(trace)
+    return ok({
+        "steps": trace,
+        "pagination": _trace_pagination(
+            total=len(trace),
+            offset=0,
+            returned=len(trace),
+            limit=None,
+        ),
+    })
 
 
 @router.get("/api/executions/{execution_id}/flamegraph")
@@ -1337,16 +1428,37 @@ def get_execution_flamegraph_endpoint(
 @router.get("/api/executions/{execution_id}/steps")
 def get_execution_steps(
     execution_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Return structured DAG step telemetry for an execution."""
+    """Return structured DAG step telemetry for an execution.
+
+    Pass ``offset``/``limit`` to page large per-record runs; the response
+    carries ``meta.total``/``has_more``/``next_offset`` so clients can stream
+    or virtualize without loading every step payload.
+    """
     repo = ExecutionRepository(db)
     rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
-    step_rows = repo.list_steps(execution_id, include_payload=can_edit)
+    paginated = offset > 0 or limit is not None
+    total_steps = repo.count_steps(execution_id) if paginated else None
+    if paginated:
+        step_rows = (
+            repo.list_steps(
+                execution_id,
+                include_payload=can_edit,
+                offset=offset,
+                limit=limit,
+            )
+            if total_steps
+            else []
+        )
+    else:
+        step_rows = repo.list_steps(execution_id, include_payload=can_edit)
 
     if step_rows:
         data = [
@@ -1376,11 +1488,52 @@ def get_execution_steps(
             }
             for s in step_rows
         ]
-        return ok([preview_sanitize(row) for row in data])
+        payload = [preview_sanitize(row) for row in data]
+        if paginated:
+            assert total_steps is not None
+            return ok(
+                payload,
+                _trace_pagination(
+                    total=total_steps,
+                    offset=offset,
+                    returned=len(payload),
+                    limit=limit,
+                ),
+            )
+        return ok(payload)
+
+    if paginated and total_steps:
+        # The table has rows, but the requested offset is past the last page.
+        return ok(
+            [],
+            _trace_pagination(
+                total=total_steps,
+                offset=offset,
+                returned=0,
+                limit=limit,
+            ),
+        )
 
     # Fallback to rec.trace for runs executed prior to telemetry table migration
     stored_trace = repo.get_trace_value(execution_id) or []
-    trace = redact_trace_steps(_preview_trace_rows([dict(s) for s in stored_trace]))
+    original_total = len(stored_trace)
+    if offset:
+        stored_trace = stored_trace[offset:]
+    if limit is not None:
+        stored_trace = stored_trace[:limit]
+    trace = redact_trace_steps(
+        _preview_trace_rows([dict(s) for s in stored_trace if isinstance(s, dict)])
+    )
+    if paginated:
+        return ok(
+            trace,
+            _trace_pagination(
+                total=original_total,
+                offset=offset,
+                returned=len(trace),
+                limit=limit,
+            ),
+        )
     return ok(trace)
 
 

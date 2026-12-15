@@ -266,6 +266,26 @@ def test_execution_telemetry_persistence_and_api(client):
     assert len(steps) == 2
     assert steps[0]["node_id"] == "hubspot_read"
 
+    # Paginated step telemetry streams per-record runs without all payloads.
+    paged = client.get(
+        f"/api/executions/{exec_id}/steps?offset=0&limit=1", headers=headers
+    ).json()
+    assert len(paged["data"]) == 1
+    assert paged["data"][0]["node_id"] == "hubspot_read"
+    assert paged["meta"] == {
+        "total": 2,
+        "offset": 0,
+        "limit": 1,
+        "has_more": True,
+        "next_offset": 1,
+    }
+    paged_next = client.get(
+        f"/api/executions/{exec_id}/steps?offset=1&limit=1", headers=headers
+    ).json()
+    assert [row["node_id"] for row in paged_next["data"]] == ["salesforce_write"]
+    assert paged_next["meta"]["has_more"] is False
+    assert paged_next["meta"]["next_offset"] is None
+
     # 4. Test GET /api/executions/{id}/timeline
     res = client.get(f"/api/executions/{exec_id}/timeline", headers=headers)
     assert res.status_code == 200
@@ -892,6 +912,102 @@ def test_extract_execution_flow_metadata_and_backfill():
     # 3. Test backfill function returns integer
     count = backfill_execution_telemetry_metadata()
     assert isinstance(count, int)
+
+
+def test_backfill_oversized_execution_search_text(client):
+    """Historical multi-MB search_text rows are bounded by the targeted backfill."""
+    headers, user = _setup_user(client)
+    wf_id = f"wf_backfill_search_{uuid.uuid4().hex[:6]}"
+    client.post("/api/workflows", json=make_workflow(wf_id, "Search Backfill Flow"), headers=headers)
+
+    oversized_id = f"exec_big_search_{uuid.uuid4().hex[:8]}"
+    small_id = f"exec_small_search_{uuid.uuid4().hex[:8]}"
+    now = datetime.now(timezone.utc)
+    with session_scope() as session:
+        _create_execution(
+            session,
+            id=oversized_id,
+            workflow_id=wf_id,
+            user_id=user["id"],
+            status="success",
+            started_at=now,
+            finished_at=now,
+            trace=[
+                {
+                    "node_id": "load_1",
+                    "node_type": "data_load",
+                    "status": "success",
+                    "inputs": {"blob": "x" * 5000},
+                    "outputs": {"this_should_not_stay_in_search_text": "y" * 5000},
+                }
+            ],
+            search_text="prefix | " + ("legacy" * 10000),
+        )
+        _create_execution(
+            session,
+            id=small_id,
+            workflow_id=wf_id,
+            user_id=user["id"],
+            status="success",
+            started_at=now,
+            finished_at=now,
+            search_text="already compact",
+        )
+
+    from app.services.telemetry_service import (
+        MAX_EXECUTION_SEARCH_TEXT_CHARS,
+        backfill_oversized_execution_search_text,
+    )
+
+    db = get_session()
+    try:
+        dry = backfill_oversized_execution_search_text(
+            db,
+            mode="truncate",
+            batch_size=1,
+            dry_run=True,
+        )
+        assert dry["candidates"] >= 1
+        assert dry["processed"] == 1
+        assert dry["updated"] == 0
+        assert dry["dry_run"] is True
+        assert dry["chars_before"] > MAX_EXECUTION_SEARCH_TEXT_CHARS
+        assert dry["chars_after"] == MAX_EXECUTION_SEARCH_TEXT_CHARS
+        assert db.get(Execution, oversized_id).search_text.startswith("prefix | legacy")
+        assert len(db.get(Execution, oversized_id).search_text) > MAX_EXECUTION_SEARCH_TEXT_CHARS
+
+        applied = backfill_oversized_execution_search_text(
+            db,
+            mode="truncate",
+            batch_size=1,
+            dry_run=False,
+        )
+        assert applied["updated"] == 1
+        assert applied["chars_reclaimed"] == dry["chars_reclaimed"]
+    finally:
+        db.close()
+
+    with session_scope() as session:
+        assert len(session.get(Execution, oversized_id).search_text) == MAX_EXECUTION_SEARCH_TEXT_CHARS
+        assert session.get(Execution, small_id).search_text == "already compact"
+
+    # Rebuilding recomputes the compact per-node index from stored trace.
+    db = get_session()
+    try:
+        rebuilt = backfill_oversized_execution_search_text(
+            db,
+            mode="rebuild",
+            max_chars=500,
+            batch_size=1,
+            dry_run=False,
+        )
+        assert rebuilt["mode"] == "rebuild"
+    finally:
+        db.close()
+    with session_scope() as session:
+        row = session.get(Execution, oversized_id)
+        assert len(row.search_text or "") <= MAX_EXECUTION_SEARCH_TEXT_CHARS
+        assert "load_1" in (row.search_text or "")
 
 
 def test_execution_search_indexing_and_snippets():

@@ -18,6 +18,7 @@ import re
 from typing import Any
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 logger = logging.getLogger("ai.rag")
 
@@ -173,7 +174,7 @@ class EmbeddingService:
                 base_url=base_url,
             )
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(30.0)) as client:
             tasks = [
                 self._get_embedding_with_client(
                     client,
@@ -232,7 +233,7 @@ class EmbeddingService:
         }
         batch_size = 128
         results: list[list[float]] = []
-        async with httpx.AsyncClient(timeout=httpx.Timeout(60.0)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(60.0)) as client:
             for i in range(0, len(texts), batch_size):
                 batch = texts[i : i + batch_size]
                 payload = {"input": batch, "model": model}
@@ -259,7 +260,7 @@ class EmbeddingService:
         }
         payload = {"input": text, "model": model}
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(30.0)) as client:
             resp = await client.post(endpoint, headers=headers, json=payload)
         if resp.status_code >= 400:
             raise RuntimeError(f"Embedding API error ({resp.status_code}): {resp.text[:300]}")
@@ -276,7 +277,7 @@ class EmbeddingService:
         endpoint = f"{(base_url or 'http://localhost:11434').rstrip('/')}/api/embeddings"
         payload = {"model": model, "prompt": text}
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(30.0)) as client:
             resp = await client.post(endpoint, json=payload)
         if resp.status_code >= 400:
             raise RuntimeError(f"Ollama embedding error ({resp.status_code}): {resp.text[:300]}")

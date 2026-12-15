@@ -155,9 +155,9 @@ async def refresh_bundle(provider: str, bundle: dict[str, Any]) -> dict[str, Any
                 "Refresh needs token_url in the stored bundle.",
                 code="AUTH_REFRESH_FAILED", node_id="auth_fetch", retryable=False,
             )
-        import httpx
+        from app.utils.async_http import shared_async_client
         try:
-            async with httpx.AsyncClient() as client:
+            async with shared_async_client() as client:
                 body_payload = {"refresh_token": refresh_token}
                 if client_id:
                     body_payload["client_id"] = client_id

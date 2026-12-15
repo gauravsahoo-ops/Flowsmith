@@ -276,7 +276,12 @@ class ExecutionRepository:
         ]
 
     def list_steps(
-        self, execution_id: str, *, include_payload: bool = True
+        self,
+        execution_id: str,
+        *,
+        include_payload: bool = True,
+        offset: int = 0,
+        limit: int | None = None,
     ) -> list[ExecutionStep]:
         """Structured step telemetry for one execution, in DAG order."""
         stmt = (
@@ -290,7 +295,107 @@ class ExecutionRepository:
                 defer(ExecutionStep.outputs),
                 defer(ExecutionStep.error_details),
             )
+        if offset:
+            stmt = stmt.offset(max(0, offset))
+        if limit is not None:
+            stmt = stmt.limit(max(0, limit))
         return list(self._db.scalars(stmt).all())
+
+    def count_steps(self, execution_id: str) -> int:
+        """Total persisted step rows for one execution (for pagination)."""
+        return int(
+            self._db.scalar(
+                select(func.count(ExecutionStep.id)).where(
+                    ExecutionStep.execution_id == execution_id
+                )
+            )
+            or 0
+        )
+
+    def count_trace_rows(self, execution_id: str) -> int:
+        """Count stored trace steps without transferring their payloads.
+
+        The column is native JSON (not JSONB); using ``json_array_length``
+        avoids the expensive full-column JSON->JSONB cast.
+        """
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql":
+            value = self._db.scalar(
+                text(
+                    """
+                    SELECT CASE
+                        WHEN executions.trace IS NULL THEN 0
+                        WHEN json_typeof(executions.trace) = 'array'
+                            THEN json_array_length(executions.trace)
+                        ELSE 0
+                    END
+                    FROM executions
+                    WHERE executions.id = :execution_id
+                    """
+                ),
+                {"execution_id": execution_id},
+            )
+            return int(value or 0)
+        trace = self.get_trace_value(execution_id) or []
+        return len(trace)
+
+    def get_trace_page(
+        self,
+        execution_id: str,
+        *,
+        offset: int = 0,
+        limit: int | None = None,
+        include_payloads: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Return a bounded page of stored trace steps.
+
+        Single-row payload lookups use PostgreSQL's native JSON integer index
+        (``trace -> offset``), avoiding both a full-column JSONB cast and
+        transferring the multi-MB trace. Larger slices fetch/decode the array
+        once and slice in Python; metadata-only requests strip the heavy
+        input/output keys from just the requested rows.
+        """
+        start = max(0, offset)
+        if limit is not None and limit <= 0:
+            return []
+        dialect = self._db.bind.dialect.name if self._db.bind is not None else ""
+        if dialect == "postgresql" and limit == 1:
+            step = self._db.scalar(
+                text(
+                    """
+                    SELECT executions.trace -> :offset
+                    FROM executions
+                    WHERE executions.id = :execution_id
+                    AND executions.trace IS NOT NULL
+                    AND json_typeof(executions.trace) = 'array'
+                    """
+                ),
+                {"execution_id": execution_id, "offset": start},
+            )
+            if isinstance(step, str):
+                try:
+                    step = json.loads(step)
+                except ValueError:
+                    step = None
+            if not isinstance(step, dict):
+                return []
+            if not include_payloads:
+                for key in ("inputs", "outputs", "full_inputs", "full_outputs"):
+                    step = {k: v for k, v in step.items() if k != key}
+            return [step]
+
+        trace = self.get_trace_value(execution_id) or []
+        end = None if limit is None else start + max(0, limit)
+        sliced = [
+            dict(step)
+            for step in trace[start:end]
+            if isinstance(step, dict)
+        ]
+        if not include_payloads:
+            for step in sliced:
+                for key in ("inputs", "outputs", "full_inputs", "full_outputs"):
+                    step.pop(key, None)
+        return sliced
 
     def list_step_summaries(self, execution_id: str) -> list[Any]:
         """Payload-free step metadata rows for the timeline endpoint.

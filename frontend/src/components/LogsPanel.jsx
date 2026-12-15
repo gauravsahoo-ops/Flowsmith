@@ -92,6 +92,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
 
   const trace = useExecutionStore((s) => s.trace)
   const executionId = useExecutionStore((s) => s.executionId)
+  const ensureTrace = useExecutionStore((s) => s.ensureTrace)
   const executionStatus = useExecutionStore((s) => s.status)
   const running = useExecutionStore((s) => s.running)
   const executionError = useExecutionStore((s) => s.error)
@@ -115,6 +116,12 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
     }
     return m
   }, [nodes])
+
+  // The workflow editor hydrates executions from the compact summary. Pull
+  // the preview trace only once the logs dock is actually visible.
+  useEffect(() => {
+    if (open && executionId && ensureTrace) ensureTrace()
+  }, [open, executionId, ensureTrace])
 
   function toggleOpen() {
     setOpen((prev) => {

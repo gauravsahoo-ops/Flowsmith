@@ -339,10 +339,26 @@ export const api = {
     request('GET', `/executions/${id}${full ? '?full=true' : ''}`),
   getExecutionSummary: (id) =>
     request('GET', `/executions/${id}?include_trace=false`),
+  getExecutionTrace: (id, params = {}, opts) => {
+    const q = new URLSearchParams()
+    if (params.full) q.set('full', 'true')
+    if (params.offset != null) q.set('offset', String(params.offset))
+    if (params.limit != null) q.set('limit', String(params.limit))
+    if (params.includePayloads === false) q.set('include_payloads', 'false')
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return request('GET', `/executions/${id}/trace${suffix}`, undefined, opts)
+  },
   getExecutionStatus: (id) => request('GET', `/executions/${id}/status`),
   getExecutionNodeOutput: (id, nodeId) =>
     request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output`),
   getExecutionSteps: (id) => request('GET', `/executions/${id}/steps`),
+  getExecutionStepsPage: (id, params = {}, opts) => {
+    const q = new URLSearchParams()
+    if (params.offset != null) q.set('offset', String(params.offset))
+    if (params.limit != null) q.set('limit', String(params.limit))
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return requestEnvelope('GET', `/executions/${id}/steps${suffix}`, undefined, opts)
+  },
   getExecutionTransaction: (id) => request('GET', `/executions/${id}/transaction`),
   getExecutionTimeline: (id) => request('GET', `/executions/${id}/timeline`),
   getExecutionRequests: (id, params = {}, opts) => {

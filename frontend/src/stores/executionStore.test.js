@@ -8,6 +8,8 @@ import { useExecutionStore } from './executionStore'
 const mockApi = vi.hoisted(() => ({
   listExecutions: vi.fn(),
   getExecution: vi.fn(),
+  getExecutionSummary: vi.fn(),
+  getExecutionTrace: vi.fn(),
   retry: vi.fn(),
   cancel: vi.fn(),
   run: vi.fn(),
@@ -36,6 +38,9 @@ beforeEach(() => {
     status: null,
     nodeStatuses: {},
     trace: [],
+    traceLoaded: false,
+    traceLoading: false,
+    _traceLoadingId: null,
     running: false,
     results: null,
     _loadSeq: 0,
@@ -147,6 +152,44 @@ describe('load', () => {
     expect(s.executionId).toBe('exec_2')
     expect(s.status).toBe('failed')
     expect(s.error.code).toBe('LOAD_FAILED')
+  })
+
+  it('summaryOnly load skips the trace payload until ensureTrace runs', async () => {
+    mockApi.getExecutionSummary.mockResolvedValue({
+      ...EXEC,
+      trace: [],
+      node_statuses: { n1: 'success' },
+      results: { outputs: {} },
+    })
+    await useExecutionStore.getState().load('exec_1', { summaryOnly: true })
+    const afterLoad = useExecutionStore.getState()
+    expect(mockApi.getExecution).not.toHaveBeenCalled()
+    expect(mockApi.getExecutionSummary).toHaveBeenCalledWith('exec_1')
+    expect(afterLoad.trace).toEqual([])
+    expect(afterLoad.traceLoaded).toBe(false)
+    expect(afterLoad.nodeStatuses).toEqual({ n1: 'success' })
+
+    mockApi.getExecutionTrace.mockResolvedValue({
+      steps: [{ node_id: 'n1', status: 'success', duration_ms: 12 }],
+      pagination: { total: 1 },
+    })
+    await useExecutionStore.getState().ensureTrace()
+    const afterTrace = useExecutionStore.getState()
+    expect(mockApi.getExecutionTrace).toHaveBeenCalledWith('exec_1')
+    expect(afterTrace.trace).toHaveLength(1)
+    expect(afterTrace.traceLoaded).toBe(true)
+    expect(afterTrace.traceLoading).toBe(false)
+    expect(afterTrace.runPreview.n1).toBeTruthy()
+  })
+
+  it('ensureTrace is a no-op when trace is already loaded', async () => {
+    useExecutionStore.setState({
+      executionId: 'exec_done',
+      traceLoaded: true,
+      trace: [{ node_id: 'n1' }],
+    })
+    await useExecutionStore.getState().ensureTrace()
+    expect(mockApi.getExecutionTrace).not.toHaveBeenCalled()
   })
 })
 

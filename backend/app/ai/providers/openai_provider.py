@@ -10,6 +10,7 @@ import json
 from typing import Any, AsyncIterator
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.ai.providers.base import BaseLLMProvider, LLMResponse, LLMStreamChunk, ToolCall
 
@@ -91,7 +92,7 @@ class OpenAIProvider(BaseLLMProvider):
             stream=False,
         )
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             resp = await client.post(endpoint, headers=headers, json=payload)
 
         if resp.status_code >= 400:
@@ -151,7 +152,7 @@ class OpenAIProvider(BaseLLMProvider):
             stream=True,
         )
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             async with client.stream("POST", endpoint, headers=headers, json=payload) as resp:
                 if resp.status_code >= 400:
                     err_text = await resp.aread()

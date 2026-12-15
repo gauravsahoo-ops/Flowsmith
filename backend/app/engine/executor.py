@@ -297,11 +297,14 @@ async def execute_workflow(
         if event_sink is not None:
             event_sink(ev)
 
+    if http_client is None:
+        from app.utils.async_http import get_shared_async_client
+        http_client = get_shared_async_client(timeout=httpx.Timeout(30.0))
     ctx = NodeContext(
         execution_id=execution_id,
         workflow_id=workflow.id,
         logger=logger,
-        http_client=http_client or httpx.AsyncClient(timeout=httpx.Timeout(30.0)),
+        http_client=http_client,
         emit_event=_forward,
         env_vars=env_vars,
         execution_depth=execution_depth,
@@ -315,7 +318,6 @@ async def execute_workflow(
     ctx._node_name_map = node_name_map
     # Publish each trace step as it is recorded (inputs/outputs/metadata).
     result.emit_event = ctx.emit_event
-    owns_client = http_client is None
     if storage_seed:
         for key, value in storage_seed.items():
             ctx.storage.seed(key, value)
@@ -376,11 +378,6 @@ async def execute_workflow(
             with contextlib.suppress(asyncio.CancelledError):
                 await asyncio.wait({run}, timeout=5.0)
         monitor.cancel()
-        if owns_client:
-            try:
-                await ctx.http_client.aclose()
-            except Exception:
-                pass
 
     if result.status != "timeout" and (cancelled.is_set() or ctx.is_cancelled()):
         result.status = "cancelled"

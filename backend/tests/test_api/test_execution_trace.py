@@ -126,6 +126,45 @@ def test_trace_truncates_huge_payloads(client):
     assert len(blob) == 501  # 500 chars + ellipsis
 
 
+def test_trace_pagination_and_metadata_mode(client):
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    first = client.get(
+        f"/api/executions/{execution_id}/trace?offset=0&limit=1",
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    first_data = first.json()["data"]
+    assert [step["node_id"] for step in first_data["steps"]] == ["a"]
+    assert first_data["pagination"] == {
+        "total": 2,
+        "offset": 0,
+        "limit": 1,
+        "has_more": True,
+        "next_offset": 1,
+    }
+    assert first_data["steps"][0]["outputs"]["main"][0]["x"] == 1
+
+    second_data = client.get(
+        f"/api/executions/{execution_id}/trace?offset=1&limit=1",
+        headers=headers,
+    ).json()["data"]
+    assert [step["node_id"] for step in second_data["steps"]] == ["b"]
+    assert second_data["pagination"]["has_more"] is False
+    assert second_data["pagination"]["next_offset"] is None
+
+    metadata_data = client.get(
+        f"/api/executions/{execution_id}/trace?include_payloads=false",
+        headers=headers,
+    ).json()["data"]
+    assert [step["node_id"] for step in metadata_data["steps"]] == ["a", "b"]
+    assert all("inputs" not in step and "outputs" not in step for step in metadata_data["steps"])
+    assert metadata_data["pagination"]["total"] == 2
+    assert metadata_data["steps"][0]["status"] == "success"
+
+
 def test_trace_404_for_other_user(client):
     headers = _setup(client)
     execution_id = _run(client, headers, WF_OK)

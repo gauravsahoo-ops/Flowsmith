@@ -238,7 +238,14 @@ async def lifespan(_app: FastAPI):
     runner.shutdown()
     # Close the shared HTTP client pool (P1: connection pool fix)
     from app.security.safe_http_client import get_safe_http_client as _get_http
+
     await _get_http().close()
+    try:
+        from app.utils.async_http import close_shared_async_clients
+
+        await close_shared_async_clients()
+    except Exception:
+        logger.exception("shared async HTTP client shutdown failed")
 
 
 settings = get_settings()

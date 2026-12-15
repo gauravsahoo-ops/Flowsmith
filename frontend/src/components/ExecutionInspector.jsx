@@ -67,6 +67,7 @@ export default function ExecutionInspector({ onClose }) {
   const run = useExecutionStore((s) => s.run)
   const running = useExecutionStore((s) => s.running)
   const loadExecution = useExecutionStore((s) => s.load)
+  const ensureTrace = useExecutionStore((s) => s.ensureTrace)
 
   const [explain, setExplain] = useState(null)
   const [explaining, setExplaining] = useState(false)
@@ -86,6 +87,12 @@ export default function ExecutionInspector({ onClose }) {
     setCopiedId(true)
     setTimeout(() => setCopiedId(false), 1800)
   }
+
+  // The console mounts only when the debugger drawer opens; hydrate the
+  // execution's trace then instead of during workflow editor startup.
+  useEffect(() => {
+    if (executionId && ensureTrace) ensureTrace()
+  }, [executionId, ensureTrace])
 
   // Sibling executions for the compare picker.
   const [siblings, setSiblings] = useState([])

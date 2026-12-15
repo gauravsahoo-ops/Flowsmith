@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dateutil import parser as date_parser
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.engine.redact import (
@@ -2349,6 +2349,139 @@ def finalize_execution_telemetry(
         except Exception:
             pass
 
+
+
+def backfill_oversized_execution_search_text(
+    db: Session | None = None,
+    *,
+    mode: str = "truncate",
+    max_chars: int = MAX_EXECUTION_SEARCH_TEXT_CHARS,
+    batch_size: int = 100,
+    max_rows: int | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Bound historical oversized ``search_text`` values in batches.
+
+    New finalizations already use the bounded index. This targeted operator
+    backfill fixes legacy rows that still hold multi-MB repeated trace payloads:
+
+    - ``truncate``: fast, preserves the metadata/prefix index and slices to
+      ``max_chars`` in SQL without reading trace/results blobs.
+    - ``rebuild``: recomputes the compact per-node index with
+      :func:`build_execution_search_text` from stored rows (slower; reads
+      trace JSON for each candidate).
+    """
+    from app.db import get_session
+    from app.models import User
+    from app.models.workflow import WorkflowRecord
+
+    if mode not in ("truncate", "rebuild"):
+        raise ValueError("mode must be 'truncate' or 'rebuild'")
+    batch_size = max(1, int(batch_size))
+    max_chars = max(1, int(max_chars))
+
+    close_db = False
+    if db is None:
+        db = get_session()
+        close_db = True
+
+    totals = db.execute(
+        select(
+            func.count(Execution.id),
+            func.coalesce(func.sum(func.length(Execution.search_text)), 0),
+        ).where(func.length(Execution.search_text) > max_chars)
+    ).one()
+    candidates = int(totals[0] or 0)
+    total_chars_before = int(totals[1] or 0)
+
+    processed = 0
+    chars_before = 0
+    chars_after = 0
+    last_id: str | None = None
+    try:
+        while max_rows is None or processed < max_rows:
+            remaining = batch_size if max_rows is None else min(batch_size, max_rows - processed)
+            stmt = (
+                select(Execution.id, func.length(Execution.search_text))
+                .where(func.length(Execution.search_text) > max_chars)
+                .order_by(Execution.id.asc())
+                .limit(remaining)
+            )
+            if last_id is not None:
+                stmt = stmt.where(Execution.id > last_id)
+            rows = db.execute(stmt).all()
+            if not rows:
+                break
+            ids = [str(row[0]) for row in rows]
+            before_by_id = {str(row[0]): int(row[1] or 0) for row in rows}
+            last_id = ids[-1]
+
+            if mode == "truncate":
+                if not dry_run:
+                    db.execute(
+                        update(Execution)
+                        .where(Execution.id.in_(ids))
+                        .values(search_text=func.substr(Execution.search_text, 1, max_chars))
+                    )
+                    db.commit()
+                chars_before += sum(before_by_id.values())
+                chars_after += sum(min(value, max_chars) for value in before_by_id.values())
+                processed += len(ids)
+                continue
+
+            records = list(
+                db.scalars(select(Execution).where(Execution.id.in_(ids))).all()
+            )
+            wf_ids = {rec.workflow_id for rec in records}
+            user_ids = {rec.user_id for rec in records}
+            wf_names: dict[str, str] = {
+                wf_id: wf_name
+                for wf_id, wf_name in db.execute(
+                    select(WorkflowRecord.id, WorkflowRecord.name).where(
+                        WorkflowRecord.id.in_(wf_ids)
+                    )
+                ).all()
+            }
+            user_emails: dict[int, str] = {
+                user_id: email
+                for user_id, email in db.execute(
+                    select(User.id, User.email).where(User.id.in_(user_ids))
+                ).all()
+            }
+            for rec in records:
+                before = len(rec.search_text or "")
+                rebuilt = build_execution_search_text(
+                    rec,
+                    workflow_name=wf_names.get(rec.workflow_id),
+                    user_email=user_emails.get(rec.user_id),
+                )
+                chars_before += before
+                chars_after += len(rebuilt)
+                processed += 1
+                if not dry_run:
+                    rec.search_text = rebuilt
+            if dry_run:
+                db.rollback()
+            else:
+                db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if close_db:
+            db.close()
+
+    return {
+        "mode": mode,
+        "candidates": candidates,
+        "processed": processed,
+        "updated": 0 if dry_run else processed,
+        "dry_run": dry_run,
+        "chars_before": chars_before,
+        "chars_after": chars_after,
+        "chars_reclaimed": max(0, chars_before - chars_after),
+        "total_candidate_chars": total_chars_before if max_rows is None else None,
+    }
 
 
 def backfill_execution_telemetry_metadata(db: Session | None = None) -> int:
