@@ -41,6 +41,14 @@ describe('CredentialsPage & Reconnection Suite', () => {
     expect(html).toContain('New credential')
   })
 
+  it('keeps the credential search input out of browser autofill', () => {
+    const html = renderToStaticMarkup(React.createElement(CredentialsPage))
+    expect(html).toContain('type="search"')
+    expect(html).toContain('name="credential-search"')
+    expect(html).toContain('autoComplete="off"')
+    expect(html).not.toContain('superadmin@flowsmith.local')
+  })
+
   it('successfully handles reconnecting an interactive credential without sfLoginUrl errors', async () => {
     const cred = { id: 'cred_dcb', name: 'Salesforce (gaurav.sahoo@idslogic.com)', type: 'salesforce' }
 
