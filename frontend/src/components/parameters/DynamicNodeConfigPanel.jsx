@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import MappingField from '../MappingField'
 import RevenueFieldMapper from './RevenueFieldMapper'
+import HubSpotFields from './HubSpotFields'
+import MultiValueSelect from './MultiValueSelect'
 import SearchableSelect from '../SearchableSelect'
 import { CollapsibleSection } from '../shared/CollapsibleSection'
 import { validateField, groupFields } from './parameterValidation'
@@ -320,7 +322,7 @@ export default function DynamicNodeConfigPanel({
   }[node?.type]
   const fieldMapIsRows = fieldMapTarget === 'rows'
   const supportsFieldMapper = Boolean(
-    crmObjectField && crmObjectName && fieldMapTarget
+    !isHubspot && crmObjectField && crmObjectName && fieldMapTarget
     && ['create', 'update', 'upsert', 'insert'].includes(currentOp),
   )
 
@@ -562,7 +564,31 @@ export default function DynamicNodeConfigPanel({
           const selectOptions = isHubspotObjectField
             ? (hubspotObjectOptions.length > 0 ? hubspotObjectOptions : HUBSPOT_STANDARD_OBJECT_OPTIONS)
             : options
-          const isSelectField = fieldType === 'select' || isHubspotObjectField || isDynamicField
+          const isMultiDynamicField = fieldType === 'list' && isDynamicField
+          const isSelectField = !isMultiDynamicField && (
+            fieldType === 'select' || isHubspotObjectField || isDynamicField
+          )
+
+          if (isHubspot && propKey === 'properties') {
+            return (
+              <div
+                key={propKey}
+                className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}
+                data-testid="dncp-field-properties"
+              >
+                <HubSpotFields
+                  value={val}
+                  onChange={(next) => handleParamChange(propKey, next)}
+                  objectName={crmObjectName}
+                  credentialId={credentialId}
+                  mapping={mapping}
+                  onPreview={onPreview}
+                  required={isRequired}
+                  error={error}
+                />
+              </div>
+            )
+          }
 
           return (
             <div
@@ -577,8 +603,27 @@ export default function DynamicNodeConfigPanel({
                 </label>
               </div>
 
-              {/* SEARCHABLE SELECT (operations/enums and HubSpot objects) */}
-              {isSelectField ? (
+              {/* PROVIDER-BACKED MULTI/SINGLE SELECTS and HubSpot objects */}
+              {isMultiDynamicField ? (
+                <div data-testid={`dncp-multi-${propKey}`}>
+                  <MultiValueSelect
+                    values={val ?? field.default ?? []}
+                    onChange={(next) => handleParamChange(propKey, next)}
+                    options={options}
+                    placeholder={field.options_source?.placeholder || 'Add values.'}
+                    searchPlaceholder="Search provider values."
+                    emptyMessage="No matches"
+                    allowCustom
+                    customLabel="Use custom value"
+                    loading={Boolean(dynamic?.loading)}
+                  />
+                  {dynamic?.error && (
+                    <span className="dncp-field-hint" style={{ color: '#f59e0b' }}>
+                      Live options unavailable: {dynamic.error} You can still paste the value.
+                    </span>
+                  )}
+                </div>
+              ) : isSelectField ? (
                 <div data-testid={`dncp-select-${propKey}`}>
                   <SearchableSelect
                     id={`dncp-input-${propKey}`}

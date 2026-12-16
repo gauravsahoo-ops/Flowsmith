@@ -77,9 +77,14 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "placeholder": "Search HubSpot objects",
             "searchable": True,
         },
+        "search_field": {
+            "depends_on": ["object_type"],
+            "placeholder": "Search HubSpot properties",
+            "searchable": True,
+        },
         "property_names": {
             "depends_on": ["object_type"],
-            "placeholder": "Search properties",
+            "placeholder": "Search HubSpot properties",
             "searchable": True,
         },
     },
@@ -248,7 +253,7 @@ async def load_options(
                 )
                 if opt
             ]
-        if field == "property_names":
+        if field in ("search_field", "property_names"):
             object_type = str(depends.get("object_type") or "").strip()
             if not object_type:
                 return []

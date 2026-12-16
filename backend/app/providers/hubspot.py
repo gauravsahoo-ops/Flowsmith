@@ -670,14 +670,28 @@ class HubSpotProviderClient:
 
     async def get_properties(self, creds: dict[str, Any], object_type: str, timeout: float = 30.0) -> dict[str, Any]:
         ot = self._object_type(object_type)
-        response = await self.request(
-            creds, "GET", f"/crm/v3/properties/{ot}", timeout=timeout,
-        )
-        self._raise_for_status(response, "get properties")
-        data = response.json()
-        props = data.get("results") if isinstance(data, dict) else []
-        if not isinstance(props, list):
-            props = []
+        props: list[dict[str, Any]] = []
+        after: str | None = None
+        pages = 0
+        while True:
+            params: dict[str, Any] = {"limit": 100}
+            if after:
+                params["after"] = after
+            response = await self.request(
+                creds, "GET", f"/crm/v3/properties/{ot}",
+                params=params, timeout=timeout,
+            )
+            self._raise_for_status(response, "get properties")
+            data = response.json()
+            page = data.get("results") if isinstance(data, dict) else []
+            if isinstance(page, list):
+                props.extend(item for item in page if isinstance(item, dict))
+            pages += 1
+            paging = data.get("paging") if isinstance(data, dict) else None
+            nxt = paging.get("next") if isinstance(paging, dict) else None
+            after = str(nxt.get("after") or "").strip() if isinstance(nxt, dict) else None
+            if not after or pages >= 50:
+                break
         return {"object_type": ot, "properties": props, "count": len(props), "success": True}
 
     async def associate_records(
