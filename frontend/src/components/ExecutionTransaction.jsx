@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { api } from '../api'
 import JsonTree from './JsonTree'
+import NodeOutputDataModal from './NodeOutputDataModal'
 import { NodeIcon } from './NodeIcons'
 import LoadingSkeleton from './shared/LoadingSkeleton'
 import { useWorkflowStore } from '../stores/workflowStore'
@@ -174,9 +175,7 @@ function LoopResult({ step, items, total }) {
 function TransactionCard({ step, executionId, search, focusRequest = null }) {
   const [requestIndex, setRequestIndex] = useState(0)
   const [tab, setTab] = useState('explorer')
-  const [fullOutput, setFullOutput] = useState(null)
-  const [loadingFull, setLoadingFull] = useState(false)
-  const [fullError, setFullError] = useState(null)
+  const [browserOpen, setBrowserOpen] = useState(false)
   const catalogMeta = useWorkflowStore((s) => s.catalogIndex?.get(step.node_type))
   const label = catalogMeta?.display_name || step.name || step.node_id
 
@@ -184,9 +183,7 @@ function TransactionCard({ step, executionId, search, focusRequest = null }) {
     const focused = focusRequest && focusRequest.node_id === step.node_id
     setRequestIndex(focused ? 0 : Math.max(0, (step.requests || []).length - 1))
     setTab('explorer')
-    setFullOutput(null)
-    setLoadingFull(false)
-    setFullError(null)
+    setBrowserOpen(false)
   }, [executionId, step.node_id, focusRequest, step.requests])
 
   const baseRequests = useMemo(() => step.requests || [], [step.requests])
@@ -196,7 +193,9 @@ function TransactionCard({ step, executionId, search, focusRequest = null }) {
     return [focusRequest, ...rest]
   }, [baseRequests, focusRequest, step.node_id])
   const activeRequest = requests[requestIndex] || requests[0] || null
-  const responseValue = fullOutput ?? activeRequest?.response_payload ?? step.outputs ?? step.inputs ?? null
+  // Always render the bounded preview here; full arrays are opened in the
+  // paged data modal so a 40-100 MB payload never blocks the main thread.
+  const responseValue = activeRequest?.response_payload ?? step.outputs ?? step.inputs ?? null
   const truncation = useMemo(() => findPreviewTruncation(responseValue), [responseValue])
   const configParams = step.parameters
   const requestCount = step.request_count ?? requests.length
@@ -211,21 +210,8 @@ function TransactionCard({ step, executionId, search, focusRequest = null }) {
     : []
   const loopTotal = (Array.isArray(loopSource) ? findPreviewTruncation(loopSource)?.total : null) ?? loopItems.length
 
-  async function loadFullOutput() {
-    if (loadingFull) return
-    setLoadingFull(true)
-    setFullError(null)
-    try {
-      const result = await api.getExecutionNodeOutput(executionId, step.node_id)
-      setFullOutput(result?.output ?? result)
-    } catch (err) {
-      setFullError(err.message || 'Could not load the complete output.')
-    } finally {
-      setLoadingFull(false)
-    }
-  }
-
   return (
+    <>
     <article className={`txn-card status-${step.status || 'unknown'} ${focusRequest?.node_id === step.node_id ? 'is-focused' : ''}`}>
       <aside className="txn-step-col">
         <div className="txn-step-icon">
@@ -334,22 +320,19 @@ function TransactionCard({ step, executionId, search, focusRequest = null }) {
         <div className="txn-section-label-row txn-response-heading">
           <span className="txn-section-label">{hasRequestSection ? 'Response' : 'Result'}</span>
           <div className="txn-response-tools">
-            {truncation && !fullOutput && (
+            {truncation && (
               <button
                 type="button"
                 className="txn-load-all"
-                onClick={loadFullOutput}
-                disabled={loadingFull}
-                title="Load the complete stored output for this step"
+                onClick={() => setBrowserOpen(true)}
+                title="Browse the complete stored output in a paged data table"
               >
-                {loadingFull ? 'Loading…' : `Show all ${truncation.total.toLocaleString()}`}
+                Browse data ({truncation.total.toLocaleString()})
               </button>
             )}
             <ViewTabs value={tab} onChange={setTab} />
           </div>
         </div>
-
-        {fullError && <p className="txn-note txn-note--error">{fullError}</p>}
 
         <div className="txn-response">
           {responseValue == null ? (
@@ -357,13 +340,22 @@ function TransactionCard({ step, executionId, search, focusRequest = null }) {
           ) : tab === 'raw' ? (
             <pre className="txn-pre txn-raw">{JSON.stringify(responseValue, null, 2)}</pre>
           ) : (
-            <JsonTree value={responseValue} search={search} initialChunkLimit={1000} />
+            <JsonTree value={responseValue} search={search} initialChunkLimit={50} />
           )}
         </div>
           </>
         )}
       </div>
     </article>
+    <NodeOutputDataModal
+      open={browserOpen}
+      onClose={() => setBrowserOpen(false)}
+      executionId={executionId}
+      nodeId={step.node_id}
+      nodeLabel={label}
+      initialPath=""
+    />
+    </>
   )
 }
 

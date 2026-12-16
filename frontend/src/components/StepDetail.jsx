@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import JsonTree from './JsonTree'
+import NodeOutputDataModal from './NodeOutputDataModal'
 import {
   connectorIdFromNote,
   deriveBranches,
@@ -59,6 +60,7 @@ export default function StepDetail({
   const [hydratedOutput, setHydratedOutput] = useState(null)
   const [loadingFullOutput, setLoadingFullOutput] = useState(false)
   const [fullOutputError, setFullOutputError] = useState(null)
+  const [outputModalOpen, setOutputModalOpen] = useState(false)
   const autoLoadKeyRef = useRef(null)
   const loadRequestRef = useRef(0)
 
@@ -88,6 +90,7 @@ export default function StepDetail({
     setHydratedOutput(null)
     setLoadingFullOutput(false)
     setFullOutputError(null)
+    setOutputModalOpen(false)
     autoLoadKeyRef.current = null
   }, [execution?.id, step?.node_id])
 
@@ -317,9 +320,14 @@ export default function StepDetail({
               ? `Loading all ${outputPreview.total.toLocaleString()} records…`
               : `Preview: showing ${outputPreview.returned.toLocaleString()} of ${outputPreview.total.toLocaleString()} records.`}
           </span>
-          {!loadingFullOutput && onLoadFullOutput && (
+          {!loadingFullOutput && outputPreview.total <= AUTO_LOAD_LIMIT && onLoadFullOutput && (
             <button type="button" className="ghost" onClick={loadFullOutput} style={{ fontSize: 11, flexShrink: 0 }}>
               Load all {outputPreview.total.toLocaleString()}
+            </button>
+          )}
+          {outputPreview.total > AUTO_LOAD_LIMIT && execution?.id && (
+            <button type="button" className="ghost" onClick={() => setOutputModalOpen(true)} style={{ fontSize: 11, flexShrink: 0 }}>
+              Browse data ({outputPreview.total.toLocaleString()})
             </button>
           )}
           {fullOutputError && (
@@ -328,6 +336,13 @@ export default function StepDetail({
         </div>
       )}
       <JsonTree value={displayOutputs} defaultExpandDepth={search ? 10 : 3} search={search} allowInsert={false} />
+      <NodeOutputDataModal
+        open={outputModalOpen}
+        onClose={() => setOutputModalOpen(false)}
+        executionId={execution?.id}
+        nodeId={step?.node_id}
+        nodeLabel={meta?.display_name || step?.node_id}
+      />
     </div>
   )
 }

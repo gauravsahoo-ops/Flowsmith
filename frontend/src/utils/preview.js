@@ -33,23 +33,34 @@ export function stripPreviewMarkers(value) {
 }
 
 export function findPreviewTruncation(value) {
-  if (Array.isArray(value)) {
-    const marker = value.find(isTruncationMarker)
-    if (marker) {
-      return {
-        returned: value.length - 1,
-        total: Number(marker._total_count) || value.length - 1,
+  // Preview payloads are small; this budget is a safety net so a caller can
+  // never freeze the UI by accidentally passing a multi-MB full output.
+  const seen = new Set()
+  let budget = 5000
+  function walk(node) {
+    if (node == null || typeof node !== 'object') return null
+    if (seen.has(node)) return null
+    seen.add(node)
+    if (--budget < 0) return null
+    if (Array.isArray(node)) {
+      const marker = node.find(isTruncationMarker)
+      if (marker) {
+        return {
+          returned: node.length - 1,
+          total: Number(marker._total_count) || node.length - 1,
+        }
       }
+      for (const item of node) {
+        const found = walk(item)
+        if (found) return found
+      }
+      return null
     }
-    for (const item of value) {
-      const found = findPreviewTruncation(item)
+    for (const child of Object.values(node)) {
+      const found = walk(child)
       if (found) return found
     }
-  } else if (value && typeof value === 'object') {
-    for (const child of Object.values(value)) {
-      const found = findPreviewTruncation(child)
-      if (found) return found
-    }
+    return null
   }
-  return null
+  return walk(value)
 }

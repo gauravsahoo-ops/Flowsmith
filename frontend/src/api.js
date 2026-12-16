@@ -360,6 +360,70 @@ export const api = {
   getExecutionStatus: (id) => request('GET', `/executions/${id}/status`),
   getExecutionNodeOutput: (id, nodeId) =>
     request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output`),
+  getExecutionNodeOutputMeta: (id, nodeId) =>
+    request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output/meta`),
+  getExecutionNodeOutputPage: (id, nodeId, params = {}) => {
+    const q = new URLSearchParams()
+    if (params.path) q.set('path', params.path)
+    if (params.offset != null) q.set('offset', String(params.offset))
+    if (params.limit != null) q.set('limit', String(params.limit))
+    if (params.search) q.set('search', params.search)
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return request(
+      'GET',
+      `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output/items${suffix}`,
+    )
+  },
+  downloadExecutionNodeOutput: async (id, nodeId, params = {}) => {
+    const token = getToken()
+    const q = new URLSearchParams()
+    if (params.path) q.set('path', params.path)
+    if (params.format) q.set('format', params.format)
+    const suffix = q.size ? `?${q.toString()}` : ''
+    const res = await fetch(
+      `/api/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output/download${suffix}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    )
+    if (res.status === 401) {
+      setToken(null)
+      window.dispatchEvent(new Event('auth:expired'))
+      throw new ApiError(401, 'Session expired')
+    }
+    if (!res.ok) {
+      let message = `Download failed: ${res.statusText}`
+      try {
+        const body = await res.json()
+        message = body?.detail?.message || body?.detail || body?.message || message
+      } catch {}
+      throw new ApiError(res.status, String(message))
+    }
+    const disposition = res.headers?.get?.('Content-Disposition') || ''
+    const match = /filename="?([^";]+)"?/i.exec(disposition)
+    const filename = match?.[1] || `execution-${id.slice(0, 8)}-${nodeId}-output.${params.format || 'json'}`
+    if (typeof window !== 'undefined' && window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({ suggestedName: filename })
+        const writable = await handle.createWritable()
+        if (res.body?.pipeTo) await res.body.pipeTo(writable)
+        else await writable.write(await res.blob())
+        await writable.close()
+        return filename
+      } catch (err) {
+        if (err?.name === 'AbortError') return filename
+        // Fall back to a normal blob download below.
+      }
+    }
+    const blob = await res.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+    return filename
+  },
   getExecutionSteps: (id) => request('GET', `/executions/${id}/steps`),
   getExecutionStepsPage: (id, params = {}, opts) => {
     const q = new URLSearchParams()
