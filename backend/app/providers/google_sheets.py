@@ -39,6 +39,37 @@ class GoogleSheetsProviderClient(BaseProviderClient):
         s = _get_settings()
         return s.google_client_id, s.google_client_secret
 
+    def _resolve_client_id_secret(self, creds: dict[str, Any] | None) -> tuple[str, str]:
+        """Prefer credentials bound to the connection, then DB OAuth config, then env."""
+        cid = str((creds or {}).get("client_id") or "").strip()
+        csecret = str((creds or {}).get("client_secret") or "").strip()
+        if cid and csecret:
+            return cid, csecret
+        env_cid, env_secret = self._client_id_secret()
+        cid = cid or str(env_cid or "").strip()
+        csecret = csecret or str(env_secret or "").strip()
+        if cid and csecret:
+            return cid, csecret
+        credential_id = str((creds or {}).get("_credential_id") or "").strip()
+        if credential_id:
+            try:
+                from app.db import get_session
+                from app.models.credential import Credential
+                from app.oauth_providers import GOOGLE_SHEETS
+
+                with get_session() as db:
+                    owner = db.get(Credential, credential_id)
+                    owner_id = owner.user_id if owner is not None else None
+                    if owner_id is not None:
+                        db_cid, db_secret, _ = GOOGLE_SHEETS.server_config(
+                            _get_settings(), db=db, user_id=owner_id
+                        )
+                        cid = cid or db_cid
+                        csecret = csecret or db_secret
+            except Exception:
+                pass
+        return cid, csecret
+
     # ------------------------------------------------------------------
 
     @staticmethod

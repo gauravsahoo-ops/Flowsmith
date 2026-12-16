@@ -63,6 +63,47 @@ async def test_base_provider_refresh_prefers_bound_app_credentials(monkeypatch):
     assert "client_secret=BOUND_SECRET" in body
 
 
+@pytest.mark.asyncio
+async def test_google_sheets_refresh_resolves_db_bound_app_credentials(monkeypatch):
+    """A Google Sheets connection must refresh with its DB Connected App config."""
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    fake = FakeHTTPClient()
+    monkeypatch.setattr("app.providers.base.get_safe_http_client", lambda: fake)
+
+    class _FakeDB:
+        def get(self, model, credential_id):
+            assert credential_id == "cred-1"
+            return SimpleNamespace(user_id=7)
+
+    @contextmanager
+    def _fake_session():
+        yield _FakeDB()
+
+    class _FakeSpec:
+        def server_config(self, settings, *, db=None, user_id=None):
+            assert user_id == 7
+            return "DB_CID", "DB_SECRET", "http://localhost/cb"
+
+    monkeypatch.setattr(
+        "app.providers.google_sheets._get_settings",
+        lambda: SimpleNamespace(google_client_id="", google_client_secret=""),
+    )
+    monkeypatch.setattr("app.db.get_session", _fake_session)
+    monkeypatch.setattr("app.oauth_providers.GOOGLE_SHEETS", _FakeSpec())
+
+    token = await GoogleSheetsProviderClient()._get_access_token({
+        "refresh_token": "refresh-token",
+        "_credential_id": "cred-1",
+    })
+
+    assert token == "refreshed-token"
+    body = fake.calls[0][2]["data"]
+    assert "client_id=DB_CID" in body
+    assert "client_secret=DB_SECRET" in body
+
+
 def test_base_provider_exposes_credential_override():
     """The shared helper must not silently drop explicit app credentials."""
     class _Provider(BaseProviderClient):
