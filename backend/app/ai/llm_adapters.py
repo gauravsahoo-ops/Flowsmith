@@ -14,6 +14,7 @@ import time
 from typing import Any, Optional
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.ai.llm_registry import LLMModel, LLMProviderDefinition
 
@@ -206,7 +207,7 @@ class OpenAICompatibleAdapter(BaseLLMAdapter):
 
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(url, headers=headers)
                 latency_ms = round((time.perf_counter() - start) * 1000, 1)
 
@@ -266,7 +267,7 @@ class OpenAICompatibleAdapter(BaseLLMAdapter):
             headers["OpenAI-Organization"] = str(cred_data["organization"]).strip()
 
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with shared_async_client(timeout=20.0) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
                     payload = resp.json()
@@ -317,7 +318,7 @@ class AnthropicAdapter(BaseLLMAdapter):
 
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(f"{base_url}/v1/models", headers=headers)
                 latency_ms = round((time.perf_counter() - start) * 1000, 1)
 
@@ -361,7 +362,7 @@ class AnthropicAdapter(BaseLLMAdapter):
         }
 
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(f"{base_url}/v1/models", headers=headers)
                 if resp.status_code == 200:
                     items = resp.json().get("data", [])
@@ -397,7 +398,7 @@ class GeminiAdapter(BaseLLMAdapter):
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(url)
                 latency_ms = round((time.perf_counter() - start) * 1000, 1)
 
@@ -432,7 +433,7 @@ class GeminiAdapter(BaseLLMAdapter):
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(url)
                 if resp.status_code == 200:
                     items = resp.json().get("models", [])
@@ -465,7 +466,7 @@ class OllamaAdapter(BaseLLMAdapter):
         base_url = (cred_data.get("base_url") or "http://localhost:11434").rstrip("/")
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 resp = await client.get(f"{base_url}/api/tags")
                 latency_ms = round((time.perf_counter() - start) * 1000, 1)
                 if resp.status_code == 200:
@@ -492,7 +493,7 @@ class OllamaAdapter(BaseLLMAdapter):
     async def discover_models(self, cred_data: dict[str, Any], variant: str = "") -> list[LLMModel]:
         base_url = (cred_data.get("base_url") or "http://localhost:11434").rstrip("/")
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 resp = await client.get(f"{base_url}/api/tags")
                 if resp.status_code == 200:
                     tags = resp.json().get("models", [])
@@ -544,7 +545,7 @@ class CustomProviderAdapter(BaseLLMAdapter):
 
         start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(url, headers=headers)
                 latency_ms = round((time.perf_counter() - start) * 1000, 1)
                 if resp.status_code == 200:
@@ -576,7 +577,7 @@ class CustomProviderAdapter(BaseLLMAdapter):
             headers["Authorization"] = f"Bearer {api_key}"
 
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with shared_async_client(timeout=15.0) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
                     payload = resp.json()

@@ -169,7 +169,12 @@ export default function WorkflowEditorPage() {
           )
           const target = activeExecution || data[0]
           if (target?.id && active) {
-            await useExecutionStore.getState().load(target.id, { workflowId: id })
+            // Hydrate the canvas from the compact summary; trace payloads
+            // load lazily when the logs dock or debugger is opened.
+            await useExecutionStore.getState().load(target.id, {
+              workflowId: id,
+              summaryOnly: true,
+            })
           }
         }
       } catch {
@@ -218,7 +223,10 @@ export default function WorkflowEditorPage() {
           // the execution we already track can replace a terminal success
           // snapshot with stale queued/running data.
           if (runningExec.id !== cur.executionId) {
-            await useExecutionStore.getState().load(runningExec.id, { workflowId: id })
+            await useExecutionStore.getState().load(runningExec.id, {
+              workflowId: id,
+              summaryOnly: true,
+            })
           }
         } else if (cur.workflowId && cur.workflowId !== id) {
           useExecutionStore.getState().clear()

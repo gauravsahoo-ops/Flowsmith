@@ -175,6 +175,7 @@ export function NodeEditorModalDialog({ onClosed }) {
   const executionStatus = useExecutionStore((s) => s.status)
   const executionError = useExecutionStore((s) => s.error)
   const traceLoading = useExecutionStore((s) => s.traceLoading)
+  const ensureTrace = useExecutionStore((s) => s.ensureTrace)
 
   const [mapping, setMapping] = useState([])
   const [_upstreamData, setUpstreamData] = useState(null)
@@ -205,6 +206,10 @@ export function NodeEditorModalDialog({ onClosed }) {
   const needsFullMeta = Boolean(
     node && catalogMeta && !Array.isArray(catalogMeta.fields) && !catalogMeta.operations
   )
+
+  useEffect(() => {
+    if (nodeEditorOpen && executionId && ensureTrace) ensureTrace()
+  }, [nodeEditorOpen, executionId, ensureTrace])
   useEffect(() => {
     if (!node?.type || !needsFullMeta) return undefined
     let active = true

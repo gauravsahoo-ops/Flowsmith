@@ -95,6 +95,80 @@ def test_one_click_trigger_replaces_manual_trigger_and_activates(client):
     ).status_code == 200
 
 
+def test_activation_trigger_accepts_custom_schedule_rules(client):
+    headers = _setup(client, "activation-schedule-custom@example.com")
+    wf = make_workflow("wf_custom_schedule", "Custom schedule")
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+
+    custom_rules = [
+        {
+            "id": "weekday_morning",
+            "interval": "cron",
+            "cron": "30 9 * * 1-5",
+            "timezone": "Asia/Kolkata",
+        },
+        {
+            "id": "friday_evening",
+            "interval": "cron",
+            "cron": "0 18 * * 5",
+            "timezone": "Asia/Kolkata",
+        },
+    ]
+    resp = client.post(
+        "/api/workflows/wf_custom_schedule/activation-trigger",
+        json={"trigger_type": "schedule", "parameters": {"rules": custom_rules}},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()["data"]
+    assert body["active"] is True
+    trigger = body["trigger"]
+    assert trigger["type"] == "schedule"
+    assert trigger["parameters"]["rules"] == next(
+        node for node in body["workflow"]["nodes"] if node["type"] == "schedule"
+    )["parameters"]["rules"]
+    rules = trigger["parameters"]["rules"]
+    assert [(rule["id"], rule["interval"], rule["cron"], rule["timezone"]) for rule in rules] == [
+        ("weekday_morning", "cron", "30 9 * * 1-5", "Asia/Kolkata"),
+        ("friday_evening", "cron", "0 18 * * 5", "Asia/Kolkata"),
+    ]
+
+    overview = client.get("/api/triggers/overview", headers=headers).json()["data"]
+    assert overview["counts"]["schedules"] == 2
+    scheduled = {
+        (row["cron"], row["timezone"], row["interval_type"])
+        for row in overview["schedules"]
+    }
+    assert ("30 9 * * 1-5", "Asia/Kolkata", "cron") in scheduled
+    assert ("0 18 * * 5", "Asia/Kolkata", "cron") in scheduled
+
+
+def test_activation_trigger_rejects_invalid_schedule_rules_atomically(client):
+    headers = _setup(client, "activation-schedule-invalid@example.com")
+    wf = make_workflow("wf_bad_schedule", "Bad schedule")
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+
+    resp = client.post(
+        "/api/workflows/wf_bad_schedule/activation-trigger",
+        json={
+            "trigger_type": "schedule",
+            "parameters": {
+                "rules": [
+                    {"id": "r1", "interval": "minutes", "value": 99, "timezone": "UTC"},
+                ],
+            },
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+    assert "Invalid schedule trigger configuration" in str(resp.json()["detail"])
+
+    saved = client.get("/api/workflows/wf_bad_schedule", headers=headers).json()["data"]
+    assert saved["active"] is False
+    assert "manual_trigger" in {node["type"] for node in saved["nodes"]}
+    assert "schedule" not in {node["type"] for node in saved["nodes"]}
+
+
 def test_webhook_workflow_recommends_and_adds_a_webhook(client):
     headers = _setup(client, "activation-webhook@example.com")
     workflow_id = "wf_inbound_events"

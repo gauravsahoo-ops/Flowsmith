@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
 
-import httpx
+import httpx  # noqa: F401  (kept as a monkeypatch target for SSO tests)
 import jwt as pyjwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
@@ -31,6 +31,7 @@ from app.audit import LOGIN, REGISTER, log_event
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
+from app.utils.async_http import shared_async_client
 from app.security.jwt import _get_jwt_secret, create_token, hash_password
 from app.security.redis_client import get_shared_redis
 from app.services.tenants import (
@@ -403,7 +404,7 @@ async def sso_callback(
 
     # Exchange code for access token
     token_data: dict[str, Any] = {}
-    async with httpx.AsyncClient(timeout=15.0) as client:
+    async with shared_async_client(timeout=15.0) as client:
         try:
             token_resp = await client.post(
                 cfg["token_url"],

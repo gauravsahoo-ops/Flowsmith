@@ -333,19 +333,42 @@ def _entry_targets(
     return [(node.id, "main") for node in candidates]
 
 
-def add_activation_trigger(workflow: Workflow, trigger_type: str) -> tuple[Workflow, dict[str, Any]]:
+def _validated_schedule_parameters(parameters: dict[str, Any]) -> dict[str, Any]:
+    """Validate schedule rules supplied at activation time."""
+    from pydantic import ValidationError
+    from app.nodes.schedule import ScheduleTriggerParams
+
+    if not isinstance(parameters, dict):
+        raise ValueError("Schedule parameters must be an object.")
+    try:
+        parsed = ScheduleTriggerParams.model_validate(parameters)
+    except (ValidationError, ValueError) as exc:
+        raise ValueError(f"Invalid schedule trigger configuration: {exc}") from exc
+    return parsed.model_dump(mode="json", exclude_none=True)
+
+
+def add_activation_trigger(
+    workflow: Workflow,
+    trigger_type: str,
+    parameters: dict[str, Any] | None = None,
+) -> tuple[Workflow, dict[str, Any]]:
     """Insert an event trigger and wire it to the workflow's entry step.
 
     Manual Trigger nodes are replaced by the new event trigger so the graph
     does not gain a second parent for the first task (which would change the
     merge behavior of manual runs).  Manual execution via the Run button is
-    unaffected.
+    unaffected.  Schedule triggers accept caller-supplied rules so the
+    activation dialog can configure the schedule before activating.
     """
     canonical = canonical_trigger_type(trigger_type)
     available = {item["type"] for item in recommend_triggers(workflow)}
     available.update({"schedule", "webhook", "form_trigger", "chat_trigger", "error_trigger"})
     if canonical not in available:
         raise ValueError(f"Unsupported activation trigger '{trigger_type}'.")
+
+    node_parameters = _params_for(canonical, workflow)
+    if canonical == "schedule" and parameters is not None:
+        node_parameters = _validated_schedule_parameters(parameters)
 
     manual_ids = {node.id for node in workflow.nodes if node.type == "manual_trigger"}
     targets = _entry_targets(workflow, manual_ids)
@@ -356,7 +379,7 @@ def add_activation_trigger(workflow: Workflow, trigger_type: str) -> tuple[Workf
         type=canonical,
         version=1,
         position=_position_for(workflow, targets),
-        parameters=_params_for(canonical, workflow),
+        parameters=node_parameters,
         settings={},
         name=meta.get("label") or _node_label(canonical),
     )

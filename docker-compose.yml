@@ -54,7 +54,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${REDIS_MEMORY_LIMIT:-1G}
+          memory: ${REDIS_MEMORY_LIMIT:-4G}
     logging:
       driver: json-file
       options:
@@ -102,6 +102,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:-}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OTEL_MEMORY_TRACKING_ENABLED: ${OTEL_MEMORY_TRACKING_ENABLED:-false}
       PUBLIC_URL: ${PUBLIC_URL:-https://flowsmith.dev.idslogic.net}
       APP_ENV: ${APP_ENV:-production}
       CONNECTOR_PACK_REQUIRE_SIGNATURE: ${CONNECTOR_PACK_REQUIRE_SIGNATURE:-false}
@@ -211,7 +212,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${APP_MEMORY_LIMIT:-2G}
+          memory: ${APP_MEMORY_LIMIT:-8G}
     logging:
       driver: json-file
       options:
@@ -242,6 +243,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:-}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      OTEL_MEMORY_TRACKING_ENABLED: ${OTEL_MEMORY_TRACKING_ENABLED:-false}
       PUBLIC_URL: ${PUBLIC_URL:-https://flowsmith.dev.idslogic.net}
       APP_ENV: ${APP_ENV:-production}
       CONNECTOR_PACK_REQUIRE_SIGNATURE: ${CONNECTOR_PACK_REQUIRE_SIGNATURE:-false}

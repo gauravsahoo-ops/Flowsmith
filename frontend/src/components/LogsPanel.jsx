@@ -38,7 +38,7 @@ function fmtDuration(ms) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
-const MAX_VISIBLE_LOG_ROWS = 250
+const MAX_VISIBLE_LOG_ROWS = 100
 
 function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   const handleOpenConsole = onOpenConsole || onOpenDebugger
@@ -92,6 +92,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
 
   const trace = useExecutionStore((s) => s.trace)
   const executionId = useExecutionStore((s) => s.executionId)
+  const ensureTrace = useExecutionStore((s) => s.ensureTrace)
   const executionStatus = useExecutionStore((s) => s.status)
   const running = useExecutionStore((s) => s.running)
   const executionError = useExecutionStore((s) => s.error)
@@ -115,6 +116,12 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
     }
     return m
   }, [nodes])
+
+  // The workflow editor hydrates executions from the compact summary. Pull
+  // the preview trace only once the logs dock is actually visible.
+  useEffect(() => {
+    if (open && executionId && ensureTrace) ensureTrace()
+  }, [open, executionId, ensureTrace])
 
   function toggleOpen() {
     setOpen((prev) => {
@@ -358,7 +365,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
 
   useEffect(() => {
     if (!preview || hydratedRaw != null || activeTab !== 'output' || !executionId) return
-    if (preview.total > 1000) return
+    if (preview.total > 100) return
     const key = `${executionId}:${activeStep?.node_id}:${preview.total}:${preview.returned}`
     if (autoLoadKeyRef.current === key) return
     autoLoadKeyRef.current = key

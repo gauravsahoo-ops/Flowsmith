@@ -2,7 +2,7 @@
 // envelope, and redirects to login on 401.
 
 const TOKEN_KEY = 'mat_token'
-const DEFAULT_TIMEOUT_MS = 30000
+const DEFAULT_TIMEOUT_MS = 60000
 
 export function getToken() {
   if (typeof localStorage === 'undefined') return null
@@ -280,8 +280,10 @@ export const api = {
   importWorkflow: (doc) => request('POST', '/workflows/import', doc),
   setActive: (id, active) => request('PATCH', `/workflows/${id}/active`, { active }),
   getActivationReadiness: (id) => request('GET', `/workflows/${id}/activation-readiness`),
-  addActivationTrigger: (id, triggerType) =>
-    request('POST', `/workflows/${id}/activation-trigger`, { trigger_type: triggerType }),
+  addActivationTrigger: (id, triggerType, parameters = null) =>
+    request('POST', `/workflows/${id}/activation-trigger`, parameters
+      ? { trigger_type: triggerType, parameters }
+      : { trigger_type: triggerType }),
   setPinned: (id, pinned) => request('PATCH', `/workflows/${id}/pinned`, { pinned }),
   rollbackVersion: (workflowId, body) => request('POST', `/workflows/${workflowId}/rollback`, body),
   listVersions: (workflowId) => request('GET', `/workflows/${workflowId}/versions`),
@@ -333,12 +335,39 @@ export const api = {
     return request('POST', `/executions/${id}/retry`, body)
   },
   resume: (id, approved = true) => request('POST', `/executions/${id}/resume`, { approved }),
-  getExecution: (id, full = false) =>
-    request('GET', `/executions/${id}${full ? '?full=true' : ''}`),
+  getExecution: (id, full = false, params = {}) => {
+    const q = new URLSearchParams()
+    if (full) q.set('full', 'true')
+    if (params.traceAll) q.set('trace_all', 'true')
+    if (params.traceOffset != null) q.set('trace_offset', String(params.traceOffset))
+    if (params.traceLimit != null) q.set('trace_limit', String(params.traceLimit))
+    if (params.includeTrace === false) q.set('include_trace', 'false')
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return request('GET', `/executions/${id}${suffix}`)
+  },
+  getExecutionSummary: (id) =>
+    request('GET', `/executions/${id}?include_trace=false`),
+  getExecutionTrace: (id, params = {}, opts) => {
+    const q = new URLSearchParams()
+    if (params.full) q.set('full', 'true')
+    if (params.offset != null) q.set('offset', String(params.offset))
+    if (params.limit != null) q.set('limit', String(params.limit))
+    if (params.includePayloads === false) q.set('include_payloads', 'false')
+    if (params.all) q.set('all', 'true')
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return request('GET', `/executions/${id}/trace${suffix}`, undefined, opts)
+  },
   getExecutionStatus: (id) => request('GET', `/executions/${id}/status`),
   getExecutionNodeOutput: (id, nodeId) =>
     request('GET', `/executions/${id}/nodes/${encodeURIComponent(nodeId)}/output`),
   getExecutionSteps: (id) => request('GET', `/executions/${id}/steps`),
+  getExecutionStepsPage: (id, params = {}, opts) => {
+    const q = new URLSearchParams()
+    if (params.offset != null) q.set('offset', String(params.offset))
+    if (params.limit != null) q.set('limit', String(params.limit))
+    const suffix = q.size ? `?${q.toString()}` : ''
+    return requestEnvelope('GET', `/executions/${id}/steps${suffix}`, undefined, opts)
+  },
   getExecutionTransaction: (id) => request('GET', `/executions/${id}/transaction`),
   getExecutionTimeline: (id) => request('GET', `/executions/${id}/timeline`),
   getExecutionRequests: (id, params = {}, opts) => {

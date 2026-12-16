@@ -15,7 +15,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import cast, func, or_, select, String
 from sqlalchemy.orm import Session
@@ -70,6 +70,62 @@ EXPORT_ROW_LIMIT = 10_000
 # available through the execution export.
 TRACE_PREVIEW_MAX_ITEMS = 10
 TRACE_PREVIEW_MAX_ROWS = 5000
+TRACE_PAGE_MAX_LIMIT = 500
+TRACE_DEFAULT_PAGE_LIMIT = 200
+
+
+def _trace_pagination(
+    *, total: int, offset: int, returned: int, limit: int | None
+) -> dict[str, Any]:
+    next_offset = offset + returned
+    has_more = next_offset < total
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "has_more": has_more,
+        "next_offset": next_offset if has_more else None,
+    }
+
+
+def _fill_trace_payloads_from_results(
+    repo: ExecutionRepository,
+    execution_id: str,
+    trace: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Backfill legacy trace rows whose stored inputs/outputs were omitted.
+
+    Skipped rows intentionally carry no payload, so they must not trigger a
+    full results-column read. Modern traces have complete payloads and skip
+    this path entirely.
+    """
+    if not any(
+        isinstance(step, dict)
+        and str(step.get("status") or "").lower() != "skipped"
+        and (not step.get("outputs") or not step.get("inputs"))
+        for step in trace
+    ):
+        return trace
+    results = repo.get_results_value(execution_id)
+    if not isinstance(results, dict):
+        return trace
+    results_outputs = results.get("outputs")
+    results_inputs = results.get("inputs")
+    for step in trace:
+        nid = step.get("node_id")
+        if (
+            not step.get("outputs")
+            and isinstance(results_outputs, dict)
+            and nid in results_outputs
+        ):
+            step["outputs"] = results_outputs[nid]
+        if (
+            not step.get("inputs")
+            and isinstance(results_inputs, dict)
+            and nid in results_inputs
+        ):
+            step["inputs"] = results_inputs[nid]
+    return trace
 
 
 def _preview_trace_rows(trace: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -882,7 +938,7 @@ def get_execution_status(
     results. A canvas polling every run does not need those on every tick;
     this endpoint keeps terminal-state polling cheap under concurrency.
     """
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     return ok({
@@ -945,11 +1001,29 @@ def _live_progress_from_events(
 def get_execution(
     execution_id: str,
     full: bool = False,
+    include_trace: bool = True,
+    trace_offset: int = Query(default=0, ge=0),
+    trace_limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    trace_all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    """Execution detail with a bounded trace by default.
+
+    Non-full responses return at most 200 trace rows plus
+    ``trace_pagination``; page with ``trace_offset``/``trace_limit`` or pass
+    ``trace_all=true`` to opt into the legacy full preview. ``full=true``
+    keeps the audit payload. ``include_trace=false`` returns ``run_preview``
+    (per-node status/duration/counts) so canvases can render without loading
+    the trace at all.
+    """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id) if full else repo.get_light(execution_id)
+    if full:
+        rec = repo.get(execution_id)
+    else:
+        # Avoid loading the multi-MB trace/results columns; the non-full
+        # response uses bounded results_preview and a paged trace slice.
+        rec = repo.get_without_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -982,15 +1056,64 @@ def get_execution(
         if isinstance(results_payload, dict)
         else {}
     )
-    trace = [dict(s) for s in (rec.trace or [])]
+    include_trace_payload = full or include_trace
+    trace_pagination: dict[str, Any] | None = None
+    if include_trace_payload and full:
+        trace = [dict(s) for s in (rec.trace or [])]
+    elif include_trace_payload:
+        total_trace = repo.count_trace_rows(execution_id)
+        remaining = max(total_trace - trace_offset, 0)
+        if trace_all:
+            effective_limit = min(remaining, TRACE_PREVIEW_MAX_ROWS)
+        elif trace_limit is not None:
+            effective_limit = min(trace_limit, TRACE_PREVIEW_MAX_ROWS)
+        else:
+            effective_limit = min(remaining, TRACE_DEFAULT_PAGE_LIMIT)
+        trace = (
+            repo.get_trace_page(
+                execution_id,
+                offset=trace_offset,
+                limit=effective_limit,
+                include_payloads=True,
+            )
+            if effective_limit > 0
+            else []
+        )
+        trace_pagination = _trace_pagination(
+            total=total_trace,
+            offset=trace_offset,
+            returned=len(trace),
+            limit=effective_limit,
+        )
+    else:
+        trace = []
+
     node_statuses = dict(rec.node_statuses or {})
     if rec.status in ("queued", "running", "cancelling") and not trace:
         live_trace, live_statuses = _live_progress_from_events(db, execution_id)
-        if live_trace:
-            trace = live_trace
+        if live_trace and include_trace_payload:
+            if not full and trace_offset == 0:
+                live_limit = (
+                    TRACE_PREVIEW_MAX_ROWS
+                    if trace_all
+                    else (trace_limit or TRACE_DEFAULT_PAGE_LIMIT)
+                )
+                trace = live_trace[:live_limit]
+                if trace_pagination is None:
+                    trace_pagination = _trace_pagination(
+                        total=len(live_trace),
+                        offset=0,
+                        returned=len(trace),
+                        limit=live_limit,
+                    )
+            elif full:
+                trace = live_trace
         if not node_statuses and live_statuses:
             node_statuses = live_statuses
-    if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
+    if include_trace_payload and (
+        (results_outputs and isinstance(results_outputs, dict))
+        or (results_inputs and isinstance(results_inputs, dict))
+    ):
         for step in trace:
             nid = step.get("node_id")
             if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
@@ -1002,11 +1125,12 @@ def get_execution(
     raw_wf_data = rec.workflow_data
 
     if not full:
-        trace = _preview_trace_rows(trace)
+        if include_trace_payload:
+            trace = _preview_trace_rows(trace)
         # results_payload is already a bounded preview (or None).
         raw_wf_data = preview_sanitize(raw_wf_data)
 
-    trace = redact_trace_steps(trace)
+    trace = redact_trace_steps(trace) if trace else []
 
     data = {
         **_to_dict(rec, wf_name=workflow_name),
@@ -1015,6 +1139,20 @@ def get_execution(
         "trace": trace,
         "workflow_data": redact_sensitive(raw_wf_data),
     }
+    if include_trace_payload and not full:
+        data["trace_pagination"] = trace_pagination
+    elif not include_trace_payload:
+        preview = repo.get_run_preview(execution_id)
+        for node_id, node_status in node_statuses.items():
+            preview.setdefault(node_id, {
+                "status": node_status,
+                "durationMs": None,
+                "inputCount": 0,
+                "outputCount": 0,
+                "note": None,
+                "error": None,
+            })
+        data["run_preview"] = redact_sensitive(preview)
     return ok(data)
 
 
@@ -1102,20 +1240,26 @@ def get_execution_items(
     pageSize: int = 50,
 ) -> dict:
     """Paginated per-node snapshots (spec 9; polled by the canvas in M5)."""
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_with_results(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     outputs: dict = (rec.results or {}).get("outputs", {})
     statuses: dict = rec.node_statuses or {}
-    snapshots = [
-        {"node_id": nid, "status": statuses.get(nid, "success"), "outputs": redact_sensitive(outputs.get(nid, {}))}
-        for nid in outputs
-    ]
-    total = len(snapshots)
+    total = len(outputs)
     page, size = page_params(page=page, pageSize=pageSize)
     start = (page - 1) * size
+    # Redact only the requested page; redacting every node before slicing
+    # wasted work proportional to the whole execution payload.
+    snapshots = [
+        {
+            "node_id": nid,
+            "status": statuses.get(nid, "success"),
+            "outputs": redact_sensitive(outputs.get(nid, {})),
+        }
+        for nid in list(outputs)[start : start + size]
+    ]
     return ok(
-        snapshots[start : start + size],
+        snapshots,
         {"page": page, "pageSize": size, "total": total},
     )
 
@@ -1169,12 +1313,12 @@ def get_execution_node_output(
     rendering.  This endpoint is the explicit, per-node escape hatch used by
     the output panel when the user asks to inspect the untruncated records.
     """
-    rec = ExecutionRepository(db).get(execution_id)
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
-    outputs = (rec.results or {}).get("outputs", {}) if isinstance(rec.results, dict) else {}
-    if node_id in outputs:
-        raw_out = outputs[node_id]
+    found_output, raw_out = repo.get_node_output(execution_id, node_id)
+    if found_output:
         is_spilled = isinstance(raw_out, dict) and bool(raw_out.get("_spilled_to_object_store"))
         if not is_spilled and not _has_truncation_marker(raw_out):
             return ok({
@@ -1267,28 +1411,60 @@ def get_execution_node_output(
 def get_execution_trace(
     execution_id: str,
     full: bool = False,
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    include_payloads: bool = True,
+    all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     """Step-by-step run log for the debugger (M8 + Phase 13): each step
     records the node's inputs, outputs, error, status, duration and the
-    structured attempt/retry counts. Sensitive-looking keys are masked."""
-    rec = ExecutionRepository(db).get(execution_id)
+    structured attempt/retry counts. Sensitive-looking keys are masked.
+
+    Large traces are paginated by default (200 rows) so legacy callers never
+    pull multi-MB per-record responses unexpectedly. Use ``offset``/``limit``
+    to stream pages, ``include_payloads=false`` for lightweight metadata,
+    ``full=true`` to keep every row's full payloads, or ``all=true`` to
+    explicitly request every preview row (both capped at 5000).
+    """
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
-    results_outputs = (rec.results or {}).get("outputs") if isinstance(rec.results, dict) else {}
-    results_inputs = (rec.results or {}).get("inputs") if isinstance(rec.results, dict) else {}
-    trace = [dict(s) for s in (rec.trace or [])]
-    if (results_outputs and isinstance(results_outputs, dict)) or (results_inputs and isinstance(results_inputs, dict)):
-        for step in trace:
-            nid = step.get("node_id")
-            if not step.get("outputs") and results_outputs and isinstance(results_outputs, dict) and nid in results_outputs:
-                step["outputs"] = results_outputs[nid]
-            if not step.get("inputs") and results_inputs and isinstance(results_inputs, dict) and nid in results_inputs:
-                step["inputs"] = results_inputs[nid]
-    if not full:
-        trace = _preview_trace_rows(trace)
-    return ok({"steps": redact_trace_steps(trace)})
+
+    total = repo.count_trace_rows(execution_id)
+    remaining = max(total - offset, 0)
+    if limit is not None:
+        effective_limit = min(limit, TRACE_PREVIEW_MAX_ROWS)
+    elif all or full or not include_payloads:
+        effective_limit = min(remaining, TRACE_PREVIEW_MAX_ROWS)
+    else:
+        effective_limit = min(remaining, TRACE_DEFAULT_PAGE_LIMIT)
+
+    if effective_limit <= 0:
+        rows: list[dict[str, Any]] = []
+    else:
+        rows = repo.get_trace_page(
+            execution_id,
+            offset=offset,
+            limit=effective_limit,
+            include_payloads=include_payloads,
+        )
+    if include_payloads:
+        if not full:
+            rows = _preview_trace_rows(rows)
+        rows = _fill_trace_payloads_from_results(repo, execution_id, rows)
+    trace = redact_trace_steps(rows) if rows else []
+    return ok({
+        "steps": trace,
+        "pagination": _trace_pagination(
+            total=total,
+            offset=offset,
+            returned=len(trace),
+            limit=effective_limit,
+        ),
+    })
 
 
 @router.get("/api/executions/{execution_id}/flamegraph")
@@ -1300,7 +1476,7 @@ def get_execution_flamegraph_endpoint(
     """Return hierarchical waterfall/flamegraph data structure for the execution (Roadmap Initiative C)."""
     from app.telemetry.flamegraph import generate_execution_flamegraph
 
-    rec = ExecutionRepository(db).get(execution_id)
+    rec = ExecutionRepository(db).get_with_trace(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     trace = [dict(s) for s in (rec.trace or [])]
@@ -1311,18 +1487,37 @@ def get_execution_flamegraph_endpoint(
 @router.get("/api/executions/{execution_id}/steps")
 def get_execution_steps(
     execution_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=TRACE_PAGE_MAX_LIMIT),
+    all: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Return structured DAG step telemetry for an execution."""
+    """Return structured DAG step telemetry for an execution.
+
+    Per-record runs are capped at 200 rows by default; pass
+    ``offset``/``limit`` to page or ``all=true`` for the legacy full list.
+    The response always carries ``meta.total``/``has_more``/``next_offset``.
+    """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
-    step_rows = repo.list_steps(execution_id)
+    total_steps = repo.count_steps(execution_id)
+    effective_limit = (
+        None
+        if all
+        else (limit if limit is not None else TRACE_DEFAULT_PAGE_LIMIT)
+    )
 
-    if step_rows:
+    if total_steps:
+        step_rows = repo.list_steps(
+            execution_id,
+            include_payload=can_edit,
+            offset=offset,
+            limit=effective_limit,
+        )
         data = [
             {
                 "id": s.id,
@@ -1350,11 +1545,34 @@ def get_execution_steps(
             }
             for s in step_rows
         ]
-        return ok([preview_sanitize(row) for row in data])
+        payload = [preview_sanitize(row) for row in data]
+        return ok(
+            payload,
+            _trace_pagination(
+                total=total_steps,
+                offset=offset,
+                returned=len(payload),
+                limit=effective_limit,
+            ),
+        )
 
     # Fallback to rec.trace for runs executed prior to telemetry table migration
-    trace = redact_trace_steps(_preview_trace_rows([dict(s) for s in (rec.trace or [])]))
-    return ok(trace)
+    stored_trace = repo.get_trace_value(execution_id) or []
+    original_total = len(stored_trace)
+    end = None if effective_limit is None else offset + effective_limit
+    selected = stored_trace[offset:end]
+    trace = redact_trace_steps(
+        _preview_trace_rows([dict(s) for s in selected if isinstance(s, dict)])
+    )
+    return ok(
+        trace,
+        _trace_pagination(
+            total=original_total,
+            offset=offset,
+            returned=len(trace),
+            limit=effective_limit,
+        ),
+    )
 
 
 @router.get("/api/executions/{execution_id}/transaction")
@@ -1371,7 +1589,7 @@ def get_execution_transaction(
     view, not the full debugger/export path.
     """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_for_transaction(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
@@ -1382,7 +1600,16 @@ def get_execution_transaction(
         for n in (workflow_data.get("nodes") or [])
         if isinstance(n, dict) and n.get("id")
     }
-    results = rec.results if isinstance(rec.results, dict) else {}
+    # Interactive log view: prefer the stored bounded results preview instead
+    # of decoding/sanitizing a multi-MB full results envelope. Legacy rows
+    # without a preview fall back to the full results column.
+    preview_results = rec.results_preview
+    used_preview = preview_results is not None
+    if used_preview:
+        results = preview_results if isinstance(preview_results, dict) else {}
+    else:
+        full_results = repo.get_results_value(execution_id)
+        results = full_results if isinstance(full_results, dict) else {}
     result_inputs = results.get("inputs") if isinstance(results.get("inputs"), dict) else {}
     result_outputs = results.get("outputs") if isinstance(results.get("outputs"), dict) else {}
 
@@ -1395,9 +1622,10 @@ def get_execution_transaction(
 
     grouped: dict[str, dict[str, Any]] = {}
     order: list[str] = []
+    trace_metadata = repo.list_trace_metadata(execution_id)
 
-    for raw_step in rec.trace or []:
-        if not isinstance(raw_step, dict):
+    for raw_step in trace_metadata:
+        if not isinstance(raw_step, dict) and not hasattr(raw_step, "get"):
             continue
         node_id = raw_step.get("node_id")
         if not node_id:
@@ -1451,24 +1679,14 @@ def get_execution_transaction(
             ).all()
             if nid
         }
-        # One query for every node instead of one query per node. Keep at
-        # most the first 10 captures per node, matching the previous limit.
-        for req in db.scalars(
-            select(ApiRequestTelemetry)
-            .where(
-                ApiRequestTelemetry.execution_id == execution_id,
-                ApiRequestTelemetry.node_id.in_(recent_node_ids),
-            )
-            .order_by(
-                ApiRequestTelemetry.node_id,
-                ApiRequestTelemetry.created_at.asc(),
-            )
-        ).all():
+        # One bounded query for every node: windowed in SQL to the earliest
+        # 10 captures per node instead of loading thousands of loop payloads.
+        for req in repo.list_api_request_heads(
+            execution_id, recent_node_ids, per_node=10
+        ):
             if not req.node_id:
                 continue
-            bucket = request_rows_by_node.setdefault(req.node_id, [])
-            if len(bucket) < 10:
-                bucket.append(req)
+            request_rows_by_node.setdefault(req.node_id, []).append(req)
 
     safe_inputs = result_inputs if isinstance(result_inputs, dict) else {}
     safe_outputs = result_outputs if isinstance(result_outputs, dict) else {}
@@ -1498,13 +1716,24 @@ def get_execution_transaction(
             for req in request_rows
         ]
 
+    needs_trace_payload = (
+        can_edit
+        and not used_preview
+        and any(
+            grouped[nid]["inputs"] is None or grouped[nid]["outputs"] is None
+            for nid in recent_node_ids
+        )
+    )
+    full_trace = (
+        (repo.get_trace_value(execution_id) or []) if needs_trace_payload else []
+    )
     steps = []
     for node_id in recent_node_ids:
         entry = grouped[node_id]
         # Fall back to the final trace row's payload when the results map
         # does not carry this node (older executions).
         if can_edit and (entry["inputs"] is None or entry["outputs"] is None):
-            for raw_step in reversed(rec.trace or []):
+            for raw_step in reversed(full_trace):
                 if isinstance(raw_step, dict) and raw_step.get("node_id") == node_id:
                     if entry["inputs"] is None:
                         entry["inputs"] = safe(raw_step.get("inputs"))
@@ -1532,7 +1761,7 @@ def get_execution_timeline(
 ) -> dict:
     """Return chronological DAG timeline events for execution inspection."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     can_edit = _can_edit_execution(db, rec, user)
@@ -1554,10 +1783,10 @@ def get_execution_timeline(
         })
 
     # 2. Step traces & API calls
-    steps = repo.list_steps(execution_id)
+    steps = repo.list_step_summaries(execution_id)
 
-    api_calls = repo.list_api_calls(execution_id)
-    api_by_step: dict[str, list[ApiRequestTelemetry]] = {}
+    api_calls = repo.list_api_call_summaries(execution_id)
+    api_by_step: dict[str, list[Any]] = {}
     for a in api_calls:
         if a.step_id:
             api_by_step.setdefault(a.step_id, []).append(a)
@@ -1602,7 +1831,7 @@ def get_execution_timeline(
             })
     else:
         # Fallback from trace
-        trace = rec.trace or []
+        trace = repo.get_trace_value(execution_id) or []
         for s in trace:
             events.append({
                 "type": "step",
@@ -1643,7 +1872,7 @@ def list_execution_requests(
 ) -> dict:
     """Return a lightweight page of outbound API calls for API inspector."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -1692,7 +1921,7 @@ def list_execution_transactions(
     the middle page between the executions list and a request/response detail.
     """
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_with_workflow_data(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -1827,7 +2056,7 @@ def get_execution_request_detail(
 ) -> dict:
     """Lazy-load full payload and headers for one specific API call."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_with_workflow_data(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
     # Full payloads/query params can contain credentials or tokens echoed by
@@ -1851,7 +2080,13 @@ def get_execution_request_detail(
         or (node_snapshot.get("settings") or {}).get("label")
         or req.node_id
     )
-    step = db.get(ExecutionStep, req.step_id) if req.step_id else None
+    step_status = (
+        db.scalar(
+            select(ExecutionStep.status).where(ExecutionStep.id == req.step_id)
+        )
+        if req.step_id
+        else None
+    )
 
     return ok({
         "id": req.id,
@@ -1860,7 +2095,7 @@ def get_execution_request_detail(
         "node_id": req.node_id,
         "node_name": node_name,
         "node_type": node_snapshot.get("type"),
-        "step_status": step.status if step is not None else None,
+        "step_status": step_status,
         "execution": {
             "id": rec.id,
             "workflow_id": rec.workflow_id,
@@ -1896,7 +2131,7 @@ def get_execution_retries(
 ) -> dict:
     """Return historical retry attempts linked to this execution."""
     repo = ExecutionRepository(db)
-    rec = repo.get(execution_id)
+    rec = repo.get_core(execution_id)
     if rec is None or not _can_view_execution(db, rec, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
 
@@ -2734,18 +2969,10 @@ def get_workflow_step_data(
         # every evaluated record with its true/false branch.
         newest_execution_id = runs[0].get("execution_id")
         if newest_execution_id:
-            full_results = db.execute(
-                select(Execution.results).where(Execution.id == newest_execution_id)
-            ).scalar_one_or_none()
-            outputs = (
-                full_results.get("outputs")
-                if isinstance(full_results, dict)
-                else None
+            found_output, node_output = ExecutionRepository(db).get_node_output(
+                newest_execution_id, node_id
             )
-            node_output = (
-                outputs.get(node_id) if isinstance(outputs, dict) else None
-            )
-            if node_output is not None:
+            if found_output and node_output is not None:
                 from app.orchestration.run_coordinator import _hydrate_spilled_outputs
 
                 hydrated = _hydrate_spilled_outputs(
@@ -2794,18 +3021,10 @@ def get_workflow_step_data(
         # transaction in the inspector.
         newest_execution_id = runs[0].get("execution_id")
         if newest_execution_id:
-            full_results = db.execute(
-                select(Execution.results).where(Execution.id == newest_execution_id)
-            ).scalar_one_or_none()
-            outputs = (
-                full_results.get("outputs")
-                if isinstance(full_results, dict)
-                else None
+            found_output, node_output = ExecutionRepository(db).get_node_output(
+                newest_execution_id, node_id
             )
-            node_output = (
-                outputs.get(node_id) if isinstance(outputs, dict) else None
-            )
-            if node_output is not None:
+            if found_output and node_output is not None:
                 from app.orchestration.run_coordinator import _hydrate_spilled_outputs
 
                 hydrated = _hydrate_spilled_outputs(

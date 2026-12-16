@@ -33,6 +33,14 @@ function fmtDur(s, f) {
   return `${(ms / 1000).toFixed(2)}s`
 }
 
+function initialMetaNode(rows) {
+  const initial =
+    rows.find((step) => step.status === 'failed' || step.status === 'error') ||
+    rows.find((step) => !['schedule', 'cron', 'manual_trigger'].includes(step.node_type)) ||
+    rows[0]
+  return initial?.node_id || null
+}
+
 export default function ExecutionDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -50,6 +58,19 @@ export default function ExecutionDetailPage() {
   const [tab, setTab] = useState(initialTab)
   const [selected, setSelected] = useState(targetNodeId || null)
   const [copiedId, setCopiedId] = useState(false)
+  const [traceMetaRows, setTraceMetaRows] = useState([])
+  const [traceMetaTotal, setTraceMetaTotal] = useState(0)
+  const [traceMetaLoading, setTraceMetaLoading] = useState(false)
+  const [traceMetaError, setTraceMetaError] = useState(null)
+  const [selectedStepPayload, setSelectedStepPayload] = useState(null)
+  const [rawTraceRows, setRawTraceRows] = useState([])
+  const [rawTraceLoading, setRawTraceLoading] = useState(false)
+  const [rawTraceError, setRawTraceError] = useState(null)
+  const [rawTracePagination, setRawTracePagination] = useState(null)
+  const [rawTraceAll, setRawTraceAll] = useState(false)
+  const traceMetaLoadedKeyRef = useRef(null)
+  const traceMetaRequestRef = useRef(0)
+  const rawTraceRequestRef = useRef(0)
 
   // AI explanation state
   const [explain, setExplain] = useState(null)
@@ -80,24 +101,14 @@ export default function ExecutionDetailPage() {
     targetRequestFocusRef.current = Boolean(targetRequestId)
   }, [id, targetRequestId])
 
-  // Load execution core payload
+  // Load execution core payload. The transaction view only needs the compact
+  // summary; trace tabs stream lightweight metadata and fetch step payloads on
+  // demand instead of downloading multi-MB per-record traces upfront.
   const fetchExecution = useCallback((silent = false) => {
     if (!silent) setLoading(true)
-    return api
-      .getExecution(id)
+    return api.getExecutionSummary(id)
       .then((d) => {
         setData(d)
-        if (d?.trace?.length) {
-          if (targetNodeId && d.trace.some((s) => s.node_id === targetNodeId)) {
-            setSelected(targetNodeId)
-          } else {
-            const initial =
-              d.trace.find((s) => s.status === 'failed' || s.status === 'error') ||
-              d.trace.find((s) => s.node_type !== 'schedule' && s.node_type !== 'cron' && s.node_type !== 'manual_trigger') ||
-              d.trace[0]
-            setSelected((prev) => prev || initial.node_id)
-          }
-        }
         setError(null)
       })
       .catch((e) => {
@@ -106,7 +117,7 @@ export default function ExecutionDetailPage() {
       .finally(() => {
         if (!silent) setLoading(false)
       })
-  }, [id, targetNodeId])
+  }, [id])
 
   useEffect(() => {
     fetchExecution()
@@ -126,6 +137,120 @@ export default function ExecutionDetailPage() {
     if (targetNodeId) setSelected(targetNodeId)
     if (targetRequestId) setSelectedRequestId(targetRequestId)
   }, [initialTab, targetNodeId, targetRequestId])
+
+  const usesMetaTrace = tab === 'timeline' || tab === 'steps'
+  const traceLoadKey = data?.id === id ? `${id}:${data?.status || 'loading'}` : null
+
+  // Clear per-execution trace views when navigating to another run.
+  useEffect(() => {
+    traceMetaRequestRef.current += 1
+    rawTraceRequestRef.current += 1
+    traceMetaLoadedKeyRef.current = null
+    setTraceMetaRows([])
+    setTraceMetaTotal(0)
+    setTraceMetaLoading(false)
+    setTraceMetaError(null)
+    setSelectedStepPayload(null)
+    setRawTraceRows([])
+    setRawTraceLoading(false)
+    setRawTraceError(null)
+    setRawTracePagination(null)
+    setRawTraceAll(false)
+  }, [id])
+
+  // Steps/Timeline only need compact step metadata. Per-step inputs/outputs
+  // are fetched for the selected row below.
+  useEffect(() => {
+    if (!usesMetaTrace || !traceLoadKey) return
+    if (traceMetaLoadedKeyRef.current === traceLoadKey) return
+    const requestId = traceMetaRequestRef.current + 1
+    traceMetaRequestRef.current = requestId
+    setTraceMetaLoading(true)
+    setTraceMetaError(null)
+    api.getExecutionTrace(id, { includePayloads: false })
+      .then((res) => {
+        if (traceMetaRequestRef.current !== requestId) return
+        const rows = Array.isArray(res?.steps)
+          ? res.steps.map((step, index) => ({ ...step, __traceIndex: index }))
+          : []
+        setTraceMetaRows(rows)
+        setTraceMetaTotal(res?.pagination?.total ?? rows.length)
+        traceMetaLoadedKeyRef.current = traceLoadKey
+        setTraceMetaLoading(false)
+      })
+      .catch((err) => {
+        if (traceMetaRequestRef.current !== requestId) return
+        setTraceMetaError(err?.message || 'Could not load execution steps.')
+        setTraceMetaLoading(false)
+      })
+  }, [id, usesMetaTrace, traceLoadKey])
+
+  useEffect(() => {
+    if (!usesMetaTrace || traceMetaRows.length === 0) return
+    setSelected((prev) => {
+      if (prev && traceMetaRows.some((step) => step.node_id === prev)) return prev
+      if (targetNodeId && traceMetaRows.some((step) => step.node_id === targetNodeId)) {
+        return targetNodeId
+      }
+      return initialMetaNode(traceMetaRows) || prev
+    })
+  }, [usesMetaTrace, traceMetaRows, targetNodeId])
+
+  const effectiveMetaNode = selected || initialMetaNode(traceMetaRows)
+  const activeMetaStep = traceMetaRows.find((step) => step.node_id === effectiveMetaNode) || traceMetaRows[0] || null
+  const selectedTraceIndex = activeMetaStep?.__traceIndex ?? null
+  const selectedPayloadKey = selectedTraceIndex != null ? `${id}:${selectedTraceIndex}` : null
+
+  // Fetch the selected step's payload page (a single row) on demand.
+  useEffect(() => {
+    if (!usesMetaTrace || selectedTraceIndex == null || !selectedPayloadKey) return undefined
+    let active = true
+    setSelectedStepPayload((prev) => (
+      prev?.key === selectedPayloadKey ? prev : { key: selectedPayloadKey, data: null, loading: true }
+    ))
+    api.getExecutionTrace(id, { offset: selectedTraceIndex, limit: 1 })
+      .then((res) => {
+        if (!active) return
+        setSelectedStepPayload({
+          key: selectedPayloadKey,
+          data: Array.isArray(res?.steps) ? res.steps[0] || null : null,
+          loading: false,
+        })
+      })
+      .catch((err) => {
+        if (!active) return
+        setSelectedStepPayload({
+          key: selectedPayloadKey,
+          data: null,
+          loading: false,
+          error: err?.message || 'Could not load step details.',
+        })
+      })
+    return () => { active = false }
+  }, [id, usesMetaTrace, selectedTraceIndex, selectedPayloadKey])
+
+  // Raw Trace JSON is an explicit full-preview view; load it only on demand.
+  useEffect(() => {
+    if (tab !== 'trace' || !traceLoadKey) return undefined
+    const requestId = rawTraceRequestRef.current + 1
+    rawTraceRequestRef.current = requestId
+    let active = true
+    setRawTraceLoading(true)
+    setRawTraceError(null)
+    api.getExecutionTrace(id, rawTraceAll ? { all: true } : {})
+      .then((res) => {
+        if (!active || rawTraceRequestRef.current !== requestId) return
+        setRawTraceRows(Array.isArray(res?.steps) ? res.steps : [])
+        setRawTracePagination(res?.pagination || null)
+        setRawTraceLoading(false)
+      })
+      .catch((err) => {
+        if (!active || rawTraceRequestRef.current !== requestId) return
+        setRawTraceError(err?.message || 'Could not load execution trace.')
+        setRawTraceLoading(false)
+      })
+    return () => { active = false }
+  }, [id, tab, traceLoadKey, rawTraceAll])
 
   // Live auto-poll while running, queued, or retrying
   const isRunning = Boolean(
@@ -301,8 +426,19 @@ export default function ExecutionDetailPage() {
 
   if (!data) return null
 
-  const steps = (data.trace || []).map((s) => ({ ...s }))
-  const selectedStep = steps.find((s) => s.node_id === selected) || steps[0] || null
+  const fallbackSteps = (data.trace || []).map((s, index) => ({ ...s, __traceIndex: index }))
+  const steps = traceMetaRows.length ? traceMetaRows : fallbackSteps
+  const selectedMetaStep = steps.find((s) => s.node_id === selected) || steps[0] || null
+  const selectedStep = selectedMetaStep
+    ? {
+        ...selectedMetaStep,
+        ...(
+          selectedStepPayload?.key === `${id}:${selectedMetaStep.__traceIndex}` && selectedStepPayload.data
+            ? selectedStepPayload.data
+            : {}
+        ),
+      }
+    : null
   const terminal = ['success', 'failed', 'cancelled', 'partial_success'].includes(data.status)
   const isFailed = data.status === 'failed' || Boolean(data.error)
 
@@ -664,7 +800,7 @@ export default function ExecutionDetailPage() {
         {[
           { id: 'transaction', label: 'Transaction' },
           { id: 'timeline', label: 'Timeline & Spans' },
-          { id: 'steps', label: `Steps (${steps.length})` },
+          { id: 'steps', label: `Steps (${traceMetaTotal || steps.length})` },
           { id: 'requests', label: 'API Inspector' },
           { id: 'retries', label: `Retry History ${data.retry_count ? `(${data.retry_count})` : ''}` },
           { id: 'trace', label: 'Raw Trace (JSON)' },
@@ -690,11 +826,22 @@ export default function ExecutionDetailPage() {
         {/* Tab 1: Timeline */}
         {tab === 'timeline' && (
           <div>
-            <ExecutionTimeline
-              steps={steps}
-              selectedId={selected}
-              onSelect={(s) => setSelected(s.node_id)}
-            />
+            {traceMetaLoading && steps.length === 0 ? (
+              <p className="hint">Loading execution steps.</p>
+            ) : traceMetaError && steps.length === 0 ? (
+              <div className="banner-inline err">{traceMetaError}</div>
+            ) : (
+              <ExecutionTimeline
+                steps={steps}
+                selectedId={selected}
+                onSelect={(s) => setSelected(s.node_id)}
+              />
+            )}
+            {traceMetaTotal > steps.length && steps.length > 0 && (
+              <p className="hint" style={{ fontSize: 11.5, marginTop: 6 }}>
+                Showing the first {steps.length.toLocaleString()} of {traceMetaTotal.toLocaleString()} steps.
+              </p>
+            )}
             {selectedStep && (
               <div style={{ marginTop: 18 }}>
                 <StepDetail
@@ -719,15 +866,19 @@ export default function ExecutionDetailPage() {
         {tab === 'steps' && (
           <div className="execution-steps-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr', gap: 16 }}>
             <div style={{ minWidth: 0 }}>
-              {steps.length === 0 && <p className="hint">No steps recorded in this run.</p>}
+              {traceMetaLoading && steps.length === 0 && <p className="hint">Loading execution steps.</p>}
+              {traceMetaError && steps.length === 0 && <div className="banner-inline err">{traceMetaError}</div>}
+              {!traceMetaLoading && !traceMetaError && steps.length === 0 && (
+                <p className="hint">No steps recorded in this run.</p>
+              )}
               {steps.length > 0 && (
                 <VirtualList
                   items={steps}
                   rowHeight={64}
                   height="min(70vh, 640px)"
                   ariaLabel="Execution steps"
-                  getKey={(s, index) => `${s.node_id}-${s.item_index ?? index}`}
-                  renderRow={(s, index) => (
+                  getKey={(s, index) => `${s.node_id}-${s.item_index ?? s.__traceIndex ?? index}`}
+                  renderRow={(s) => (
                 <button
                   className={`step-row ${selected === s.node_id ? 'selected' : ''}`}
                   onClick={() => setSelected(s.node_id)}
@@ -776,6 +927,11 @@ export default function ExecutionDetailPage() {
                 </button>
                   )}
                 />
+              )}
+              {traceMetaTotal > steps.length && steps.length > 0 && (
+                <p className="hint" style={{ fontSize: 11.5, marginTop: 8 }}>
+                  Showing the first {steps.length.toLocaleString()} of {traceMetaTotal.toLocaleString()} steps.
+                </p>
               )}
             </div>
 
@@ -1133,15 +1289,41 @@ export default function ExecutionDetailPage() {
               <button
                 type="button"
                 className="ghost"
-                onClick={() => copyText(steps, 'trace')}
+                onClick={() => copyText(rawTraceRows, 'trace')}
                 style={{ fontSize: 12 }}
               >
                 {copiedPayload === 'trace' ? '✓ Copied Trace' : 'Copy Trace JSON'}
               </button>
             </div>
-            <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 8, maxHeight: 600, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)' }}>
-              <JsonTree value={steps} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
-            </div>
+            {rawTraceLoading ? (
+              <LoadingSkeleton rows={5} />
+            ) : rawTraceError ? (
+              <div className="banner-inline err">{rawTraceError}</div>
+            ) : (
+              <>
+                {rawTracePagination?.has_more && (
+                  <div className="banner-inline info" style={{ marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <span>
+                      Showing first {rawTracePagination.limit?.toLocaleString()} of {rawTracePagination.total?.toLocaleString()} trace steps.
+                      {rawTraceAll ? ' Use Export for the complete trace.' : ''}
+                    </span>
+                    {!rawTraceAll && (
+                      <button
+                        type="button"
+                        className="ghost small"
+                        onClick={() => setRawTraceAll(true)}
+                        style={{ flexShrink: 0 }}
+                      >
+                        Load all steps
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div style={{ background: 'rgba(0,0,0,0.3)', padding: 14, borderRadius: 8, maxHeight: 600, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <JsonTree value={rawTraceRows} search={searchHighlight} defaultExpandDepth={searchHighlight ? 10 : 3} allowInsert={false} />
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

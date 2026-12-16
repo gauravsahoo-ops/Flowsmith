@@ -11,11 +11,11 @@ import time
 import json
 from typing import Any, Dict
 
-import httpx
-
-from app.security.crypto import encrypt_text, decrypt_text  # noqa
-from app.models.credential import Credential
 from sqlalchemy.orm import Session
+
+from app.models.credential import Credential
+from app.security.crypto import encrypt_text, decrypt_text  # noqa
+from app.utils.async_http import get_shared_async_client
 
 logger = logging.getLogger("credentials.oauth")
 
@@ -54,82 +54,77 @@ class OAuthManager:
         from app.security.ssrf import assert_public_url
 
         await assert_public_url(token_url, node_id="oauth_refresh")
-        client = self.http_client or httpx.AsyncClient()
-        close = self.http_client is None
-        try:
-            resp = await client.post(
-                token_url,
-                data={
-                    "grant_type": "refresh_token",
-                    "refresh_token": refresh_token,
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                },
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                timeout=15.0,
-            )
-            if resp.status_code != 200:
-                err_msg = f"Token refresh failed {resp.status_code}: {resp.text[:200]}"
-                try:
-                    from app.services.error_monitoring import ErrorMonitoringService
-                    cred_id = str(cred_data.get("_credential_id") or "")
-                    user_id = cred_data.get("user_id") or cred_data.get("_user_id")
-                    provider = cred_data.get("provider") or cred_data.get("type") or "oauth"
-                    ErrorMonitoringService.capture_credential_error(
-                        user_id=user_id,
-                        credential_id=cred_id,
-                        connector_type=provider,
-                        error_message=err_msg,
-                    )
-                except Exception:
-                    logger.exception("Failed to monitor OAuth token refresh failure")
-                raise ValueError(err_msg)
-            payload = resp.json()
-            new_data = dict(cred_data)
-            new_data["access_token"] = payload.get("access_token", cred_data.get("access_token"))
-            if payload.get("refresh_token"):
-                new_data["refresh_token"] = payload["refresh_token"]  # rotation
-            expires_in = payload.get("expires_in")
-            if expires_in:
-                try:
-                    new_data["expires_at"] = time.time() + float(expires_in)
-                except Exception:
-                    pass
+        client = self.http_client or get_shared_async_client()
+        resp = await client.post(
+            token_url,
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+                "client_id": client_id,
+                "client_secret": client_secret,
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=15.0,
+        )
+        if resp.status_code != 200:
+            err_msg = f"Token refresh failed {resp.status_code}: {resp.text[:200]}"
+            try:
+                from app.services.error_monitoring import ErrorMonitoringService
+                cred_id = str(cred_data.get("_credential_id") or "")
+                user_id = cred_data.get("user_id") or cred_data.get("_user_id")
+                provider = cred_data.get("provider") or cred_data.get("type") or "oauth"
+                ErrorMonitoringService.capture_credential_error(
+                    user_id=user_id,
+                    credential_id=cred_id,
+                    connector_type=provider,
+                    error_message=err_msg,
+                )
+            except Exception:
+                logger.exception("Failed to monitor OAuth token refresh failure")
+            raise ValueError(err_msg)
+        payload = resp.json()
+        new_data = dict(cred_data)
+        new_data["access_token"] = payload.get("access_token", cred_data.get("access_token"))
+        if payload.get("refresh_token"):
+            new_data["refresh_token"] = payload["refresh_token"]  # rotation
+        expires_in = payload.get("expires_in")
+        if expires_in:
+            try:
+                new_data["expires_at"] = time.time() + float(expires_in)
+            except Exception:
+                pass
 
-            # Persist fresh access token and rotated refresh token to database
-            if cred_data.get("_credential_id"):
-                try:
-                    import json
-                    from app.db import get_session
-                    from app.models.credential import Credential
-                    from app.security.crypto import encrypt_text, decrypt_text
-                    with get_session() as db_sess:
-                        c_rec = db_sess.get(Credential, cred_data["_credential_id"])
-                        if c_rec:
-                            c_dict = json.loads(decrypt_text(c_rec.data))
-                            c_dict["access_token"] = new_data["access_token"]
-                            if new_data.get("expires_at"):
-                                c_dict["expires_at"] = new_data["expires_at"]
-                            if payload.get("refresh_token"):
-                                c_dict["refresh_token"] = payload["refresh_token"]
-                            c_rec.data = encrypt_text(json.dumps(c_dict))
-                            db_sess.commit()
-                except Exception:
-                    # The rotated refresh token was NOT persisted: the stored
-                    # credential now holds a token the provider may already
-                    # consider revoked. Loud log (no token material) so the
-                    # eventual hard refresh failure is diagnosable.
-                    logger.error(
-                        "failed to persist rotated OAuth tokens for credential %s; "
-                        "stored credential will require re-authorization",
-                        cred_data.get("_credential_id"),
-                        exc_info=True,
-                    )
+        # Persist fresh access token and rotated refresh token to database
+        if cred_data.get("_credential_id"):
+            try:
+                import json
+                from app.db import get_session
+                from app.models.credential import Credential
+                from app.security.crypto import encrypt_text, decrypt_text
+                with get_session() as db_sess:
+                    c_rec = db_sess.get(Credential, cred_data["_credential_id"])
+                    if c_rec:
+                        c_dict = json.loads(decrypt_text(c_rec.data))
+                        c_dict["access_token"] = new_data["access_token"]
+                        if new_data.get("expires_at"):
+                            c_dict["expires_at"] = new_data["expires_at"]
+                        if payload.get("refresh_token"):
+                            c_dict["refresh_token"] = payload["refresh_token"]
+                        c_rec.data = encrypt_text(json.dumps(c_dict))
+                        db_sess.commit()
+            except Exception:
+                # The rotated refresh token was NOT persisted: the stored
+                # credential now holds a token the provider may already
+                # consider revoked. Loud log (no token material) so the
+                # eventual hard refresh failure is diagnosable.
+                logger.error(
+                    "failed to persist rotated OAuth tokens for credential %s; "
+                    "stored credential will require re-authorization",
+                    cred_data.get("_credential_id"),
+                    exc_info=True,
+                )
 
-            return new_data
-        finally:
-            if close:
-                await client.aclose()
+        return new_data
 
     async def test_connection(self, cred_data: Dict[str, Any], test_url: str | None = None) -> Dict[str, Any]:
         """Probe OAuth token validity via a test request if test_url provided."""
@@ -141,8 +136,7 @@ class OAuthManager:
             if self.is_expired(cred_data):
                 return {"ok": False, "message": "Token expired"}
             return {"ok": True, "message": "Token present and not expired."}
-        client = self.http_client or httpx.AsyncClient()
-        close = self.http_client is None
+        client = self.http_client or get_shared_async_client()
         try:
             resp = await client.get(test_url, headers={"Authorization": f"Bearer {token}"}, timeout=10.0)
             if resp.status_code < 400:
@@ -150,9 +144,6 @@ class OAuthManager:
             return {"ok": False, "message": f"Test request failed {resp.status_code}"}
         except Exception as e:
             return {"ok": False, "message": str(e)}
-        finally:
-            if close:
-                await client.aclose()
 
     def persist_refresh(self, db: Session, credential_id: str, new_data: Dict[str, Any]) -> None:
         """Persist refreshed tokens back to store."""

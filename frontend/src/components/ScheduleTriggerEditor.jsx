@@ -1,46 +1,19 @@
 import { useState } from 'react'
 import { api } from '../api'
+import {
+  SCHEDULE_INTERVAL_OPTIONS as INTERVAL_OPTIONS,
+  SCHEDULE_TIMEZONES as TIMEZONES,
+  createScheduleRule as newRule,
+  scheduleRuleSummary as summary,
+} from '../utils/scheduleRules'
 import './ScheduleTriggerEditor.css'
 
-const INTERVAL_OPTIONS = [
-  { value: 'seconds', label: 'Seconds', hint: 'Seconds Between Triggers', min: 1, max: 59 },
-  { value: 'minutes', label: 'Minutes', hint: 'Minutes Between Triggers', min: 1, max: 59 },
-  { value: 'hours', label: 'Hours', hint: 'Hours Between Triggers', min: 1, max: 23 },
-  { value: 'days', label: 'Days', hint: 'Days Between Triggers', min: 1, max: 31 },
-  { value: 'weeks', label: 'Weeks', hint: 'Weeks Between Triggers', min: 1, max: 52 },
-  { value: 'months', label: 'Months', hint: 'Months Between Triggers', min: 1, max: 12 },
-  { value: 'cron', label: 'Custom (Cron)', hint: 'Cron Expression', min: 1, max: 59 },
-]
-
-const TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Sao_Paulo',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Asia/Dubai',
-  'Asia/Kolkata',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'Australia/Sydney',
-]
-
-function newRule(interval='minutes', value=5) {
-  return { id: Math.random().toString(36).slice(2,10), interval, value, cron: interval==='cron' ? '*/5 * * * *' : undefined, timezone: 'UTC', collapsed: false }
-}
-
-function summary(rule) {
-  if (rule.interval === 'cron') return `${rule.cron} (${rule.timezone})`
-  const opt = INTERVAL_OPTIONS.find(o=>o.value===rule.interval)
-  const label = opt ? opt.label.toLowerCase() : rule.interval
-  return `Every ${rule.value} ${label}${rule.value>1?'s':''}`
-}
-
-export default function ScheduleTriggerEditor({ node, onParamsChange }) {
+export default function ScheduleTriggerEditor({
+  node,
+  onParamsChange,
+  embedded = false,
+  confirmRemove = true,
+}) {
   const params = node.parameters || {}
   const rules = Array.isArray(params.rules) && params.rules.length ? params.rules : (params.cron ? [{ id: 'legacy', interval: 'cron', cron: params.cron, timezone: params.timezone||'UTC', value: 5 }] : [{ id: 'r1', interval: 'minutes', value: 5, timezone: 'UTC', collapsed: false }])
 
@@ -89,7 +62,7 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
 
   function removeRule(id) {
     if (rules.length===1) return
-    if (!confirm('Remove this trigger rule?')) return
+    if (confirmRemove && !window.confirm('Remove this trigger rule?')) return
     updateRules(rules.filter(r=> r.id!==id))
   }
 
@@ -125,10 +98,12 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
   }
 
   return (
-    <div className="st-editor">
-      <div className="st-info banner-inline info" style={{fontSize:'12px', padding:'8px 10px', marginBottom:'12px'}}>
-        This workflow will run on the schedule you define here once you activate it. For testing, you can also trigger it manually by going back to the canvas and clicking 'Test Run'.
-      </div>
+    <div className={`st-editor${embedded ? ' st-editor--embedded' : ''}`}>
+      {!embedded && (
+        <div className="st-info banner-inline info" style={{fontSize:'12px', padding:'8px 10px', marginBottom:'12px'}}>
+          This workflow will run on the schedule you define here once you activate it. For testing, you can also trigger it manually by going back to the canvas and clicking 'Test Run'.
+        </div>
+      )}
 
       <div className="st-rules-head">
         <h4 style={{margin:0, fontSize:'13px', fontWeight:600}}>Trigger Rules</h4>
@@ -183,6 +158,9 @@ export default function ScheduleTriggerEditor({ node, onParamsChange }) {
                     <label>
                       <span>Cron Expression <span className="required-badge">*</span></span>
                       <input type="text" value={rule.cron||''} onChange={e=>updateRule(rule.id, {cron: e.target.value})} placeholder="*/5 * * * *" />
+                      <span style={{ fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted)' }}>
+                        Example: 0 9 * * * runs daily at 9:00 AM ({rule.timezone || 'UTC'}).
+                      </span>
                       {error && <span className="field-error">{error}</span>}
                     </label>
                   )}

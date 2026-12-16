@@ -288,7 +288,7 @@ export default function TopBar({
       const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
       if (useWorkflowStore.getState().workflow?.id !== workflowId) return
       if (Array.isArray(data) && data[0]?.id) {
-        useExecutionStore.getState().load(data[0].id).catch(() => {})
+        useExecutionStore.getState().load(data[0].id, { summaryOnly: true }).catch(() => {})
       }
     } catch {}
   }
@@ -307,7 +307,7 @@ export default function TopBar({
       const { data } = await api.listExecutions({ workflowId, pageSize: 2 })
       if (useWorkflowStore.getState().workflow?.id !== workflowId) return
       if (Array.isArray(data) && data[0]?.id) {
-        useExecutionStore.getState().load(data[0].id).catch(() => {})
+        useExecutionStore.getState().load(data[0].id, { summaryOnly: true }).catch(() => {})
       }
     } catch {}
   }

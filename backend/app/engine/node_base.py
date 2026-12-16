@@ -502,6 +502,8 @@ class NodeContext:
         # resolves_own_expressions extend it per evaluation
         # (e.g. loop_while adds $iterations / fresh $json).
         self.expression_context: dict[str, Any] | None = None
+        # Execution-scoped $('Node Name') alias map, built once per run.
+        self._node_name_map: dict[str, str] | None = None
 
     @property
     def _cancelled(self) -> bool:

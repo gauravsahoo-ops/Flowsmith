@@ -18,6 +18,7 @@ Pure functions; unit-tested directly.
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from typing import Any
 
 MASK = "••••••••"
@@ -59,34 +60,55 @@ def preview_sanitize(
     lists to the first `max_items` entries and appends an informational item with
     the true total item count and an export note.
     """
-    if depth > 12:
-        return val
-    if isinstance(val, list):
-        # Already windowed by this function (e.g. a stored results preview);
-        # do not replace the real total with the preview length.
-        if (
-            val
-            and isinstance(val[-1], dict)
-            and val[-1].get("_truncated") is True
-            and "_total_count" in val[-1]
-            and len(val) - 1 <= max_items
-        ):
-            return val
-        if len(val) > max_items:
-            items = [preview_sanitize(x, max_items, max_str_len, depth + 1) for x in val[:max_items]]
-            items.append({
-                "_truncated": True,
-                "_total_count": len(val),
-                "_omitted": len(val) - max_items,
-                "_note": f"... and {len(val) - max_items:,} more items ({len(val):,} total). Use Export to download complete dataset.",
-            })
-            return items
-        return [preview_sanitize(x, max_items, max_str_len, depth + 1) for x in val]
-    if isinstance(val, dict):
-        return {k: preview_sanitize(v, max_items, max_str_len, depth + 1) for k, v in val.items()}
-    if isinstance(val, str) and len(val) > max_str_len:
-        return val[:max_str_len] + f"... [truncated {len(val):,} chars]"
-    return val
+
+    def _sanitize(item: Any, level: int) -> Any:
+        if level > 12:
+            return item
+        if isinstance(item, dict):
+            out: dict[str, Any] = {}
+            for key, child in item.items():
+                if isinstance(child, (dict, list)):
+                    out[key] = _sanitize(child, level + 1)
+                elif isinstance(child, str) and len(child) > max_str_len:
+                    out[key] = child[:max_str_len] + f"... [truncated {len(child):,} chars]"
+                else:
+                    out[key] = child
+            return out
+        if isinstance(item, list):
+            # Already windowed by this function (e.g. a stored results preview);
+            # do not replace the real total with the preview length.
+            if (
+                item
+                and isinstance(item[-1], dict)
+                and item[-1].get("_truncated") is True
+                and "_total_count" in item[-1]
+                and len(item) - 1 <= max_items
+            ):
+                return item
+            count = len(item)
+            if count > max_items:
+                out_list = [_sanitize(x, level + 1) for x in item[:max_items]]
+                out_list.append({
+                    "_truncated": True,
+                    "_total_count": count,
+                    "_omitted": count - max_items,
+                    "_note": f"... and {count - max_items:,} more items ({count:,} total). Use Export to download complete dataset.",
+                })
+                return out_list
+            out_list = []
+            for child in item:
+                if isinstance(child, (dict, list)):
+                    out_list.append(_sanitize(child, level + 1))
+                elif isinstance(child, str) and len(child) > max_str_len:
+                    out_list.append(child[:max_str_len] + f"... [truncated {len(child):,} chars]")
+                else:
+                    out_list.append(child)
+            return out_list
+        if isinstance(item, str) and len(item) > max_str_len:
+            return item[:max_str_len] + f"... [truncated {len(item):,} chars]"
+        return item
+
+    return _sanitize(val, depth)
 
 
 def preview_head_tail(
@@ -103,38 +125,39 @@ def preview_head_tail(
     tail so the UI can show the beginning and end of a large result set
     without pretending the omitted middle does not exist.
     """
-    if depth > 12:
-        return value
-    if isinstance(value, list):
-        if len(value) > head + tail:
-            out = [
-                preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
-                for item in value[:head]
-            ]
-            omitted = len(value) - head - tail
-            out.append({
-                "_truncated": True,
-                "_total_count": len(value),
-                "_omitted": omitted,
-                "_note": f"... {omitted:,} more items ({len(value):,} total).",
-            })
-            out.extend(
-                preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
-                for item in value[-tail:]
-            )
+
+    def _preview(item: Any, level: int) -> Any:
+        if level > 12:
+            return item
+        if isinstance(item, list):
+            count = len(item)
+            if count > head + tail:
+                out_list = [_preview(x, level + 1) for x in item[:head]]
+                omitted = count - head - tail
+                out_list.append({
+                    "_truncated": True,
+                    "_total_count": count,
+                    "_omitted": omitted,
+                    "_note": f"... {omitted:,} more items ({count:,} total).",
+                })
+                out_list.extend(_preview(x, level + 1) for x in item[-tail:])
+                return out_list
+            return [_preview(x, level + 1) for x in item]
+        if isinstance(item, dict):
+            out: dict[str, Any] = {}
+            for key, child in item.items():
+                if isinstance(child, (dict, list)):
+                    out[key] = _preview(child, level + 1)
+                elif isinstance(child, str) and len(child) > max_str_len:
+                    out[key] = child[:max_str_len] + f"... [truncated {len(child):,} chars]"
+                else:
+                    out[key] = child
             return out
-        return [
-            preview_head_tail(item, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
-            for item in value
-        ]
-    if isinstance(value, dict):
-        return {
-            key: preview_head_tail(child, head=head, tail=tail, max_str_len=max_str_len, depth=depth + 1)
-            for key, child in value.items()
-        }
-    if isinstance(value, str) and len(value) > max_str_len:
-        return value[:max_str_len] + f"... [truncated {len(value):,} chars]"
-    return value
+        if isinstance(item, str) and len(item) > max_str_len:
+            return item[:max_str_len] + f"... [truncated {len(item):,} chars]"
+        return item
+
+    return _preview(value, depth)
 
 
 def preview_with_budget(
@@ -151,16 +174,30 @@ def preview_with_budget(
     payload exceeds the budget (large loop item payloads, huge request
     bodies), fall back to a first-5/last-3 preview with an explicit marker.
     """
+    # Oversized payloads collapse to head/tail before per-key redaction: the
+    # windowing pass only touches a handful of items, avoiding a full
+    # redaction copy plus JSON encode of a multi-MB body just to discard it.
+    try:
+        raw_size = len(json.dumps(value, default=str))
+    except Exception:
+        raw_size = max_bytes + 1
+    if raw_size > max_bytes:
+        return redact_sensitive(
+            preview_head_tail(value, max_str_len=max_str_len)
+        )
     redacted = redact_sensitive(value)
     try:
         encoded = json.dumps(redacted, default=str)
     except Exception:
-        encoded = "x" * (max_bytes + 1)
-    if len(encoded) <= max_bytes:
+        encoded = None
+    if encoded is not None and len(encoded) <= max_bytes:
         return preview_sanitize(redacted, max_items=max_items, max_str_len=max_str_len)
-    return preview_head_tail(redacted, max_str_len=max_str_len)
+    return redact_sensitive(
+        preview_head_tail(value, max_str_len=max_str_len)
+    )
 
 
+@lru_cache(maxsize=8192)
 def _is_sensitive_key(key: str) -> bool:
     lowered = key.lower()
     return any(marker in lowered for marker in SENSITIVE_KEY_MARKERS)
@@ -181,7 +218,10 @@ def redact_sensitive(value: Any, _depth: int = 0) -> Any:
                 out[key] = val
         return out
     if isinstance(value, list):
-        return [redact_sensitive(v, _depth + 1) for v in value]
+        return [
+            redact_sensitive(v, _depth + 1) if isinstance(v, (dict, list)) else v
+            for v in value
+        ]
     return value
 
 

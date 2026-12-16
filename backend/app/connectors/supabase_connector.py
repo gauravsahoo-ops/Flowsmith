@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.connectors import (
     ConnectorSDK,
@@ -86,7 +87,7 @@ class SupabaseConnector(ConnectorSDK, ConnectorOperations):
             # inside the try so failures surface as unhealthy=True/False
             # rather than raising out of the health check.
             url = await self._project_url(url)
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 res = await client.get(f"{url}/rest/v1/", headers=headers)
                 if res.status_code in (200, 404):
                     return ConnectorHealthCheck(healthy=True, message="Supabase API reachable")
@@ -116,7 +117,7 @@ class SupabaseConnector(ConnectorSDK, ConnectorOperations):
         table = params.get("table", "").strip()
         timeout = float(params.get("timeout_seconds", 30.0))
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with shared_async_client(timeout=timeout) as client:
             try:
                 if operation == "select_rows":
                     query_params = {}

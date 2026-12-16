@@ -10,6 +10,7 @@ import json
 from typing import Any, AsyncIterator
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.ai.providers.base import BaseLLMProvider, LLMResponse, LLMStreamChunk, ToolCall
 
@@ -119,7 +120,7 @@ class GeminiProvider(BaseLLMProvider):
         if extra_headers:
             headers.update(extra_headers)
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             resp = await client.post(endpoint, headers=headers, json=payload)
 
         if resp.status_code >= 400:

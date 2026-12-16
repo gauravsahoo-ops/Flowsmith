@@ -159,12 +159,11 @@ async def _load_source_text(source_type: str, source: str, ctx: Any | None = Non
             raise FileNotFoundError(f"File not found: {source}")
         return path.read_text(encoding="utf-8")
     if source_type == "url":
-        import httpx
-
         from app.security.ssrf import assert_public_url
+        from app.utils.async_http import shared_async_client
 
         await assert_public_url(source, node_id="rag_pipeline")
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with shared_async_client(timeout=30.0) as client:
             # H19: cap the ingest read so a hostile URL cannot stream
             # gigabytes into memory before we get to parse it.
             resp = await request_with_size_cap(

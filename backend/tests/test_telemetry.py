@@ -8,7 +8,6 @@ from app.telemetry.tracer import (
     get_current_trace_id,
     get_in_memory_spans,
     get_tracer,
-    init_tracer,
     inject_trace_context,
     start_trace_span,
 )
@@ -17,8 +16,9 @@ from app.schemas.workflow import Workflow, WorkflowNode, Connection
 from app.engine.executor import execute_workflow
 
 
-def test_tracer_initialization_and_span_creation():
+def test_tracer_initialization_and_span_creation(monkeypatch):
     clear_in_memory_spans()
+    monkeypatch.setenv("OTEL_MEMORY_TRACKING_ENABLED", "true")
     tracer = get_tracer("test.tracer")
     assert tracer is not None
 
@@ -36,6 +36,19 @@ def test_tracer_initialization_and_span_creation():
     assert last_span.name == "test.operation"
     assert last_span.attributes.get("env") == "test"
     assert "memory.delta_kb" in last_span.attributes
+
+
+def test_memory_tracking_is_opt_in(monkeypatch):
+    """Per-span tracemalloc is off by default: it dominated first-request latency."""
+    clear_in_memory_spans()
+    monkeypatch.delenv("OTEL_MEMORY_TRACKING_ENABLED", raising=False)
+
+    with start_trace_span("test.without_memory_profiling") as span:
+        assert span is not None
+
+    last_span = get_in_memory_spans()[-1]
+    assert last_span.name == "test.without_memory_profiling"
+    assert "memory.delta_kb" not in last_span.attributes
 
 
 def test_w3c_trace_context_propagation():

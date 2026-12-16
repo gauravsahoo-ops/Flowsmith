@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.connectors import (
     ConnectorSDK,
@@ -59,7 +60,7 @@ class ResendConnector(ConnectorSDK, ConnectorOperations):
             )
         headers = self._get_headers(self.credentials)
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 res = await client.get("https://api.resend.com/api_keys", headers=headers)
                 if res.status_code == 200:
                     return ConnectorHealthCheck(healthy=True, message="Resend API connection active")
@@ -89,7 +90,7 @@ class ResendConnector(ConnectorSDK, ConnectorOperations):
         base_url = "https://api.resend.com"
         timeout = float(params.get("timeout_seconds", 30.0))
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with shared_async_client(timeout=timeout) as client:
             try:
                 if operation == "send_email":
                     email_payload = {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.connectors import (
     ConnectorSDK,
@@ -59,7 +60,7 @@ class SentryConnector(ConnectorSDK, ConnectorOperations):
             )
         headers = self._get_headers(self.credentials)
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 res = await client.get("https://sentry.io/api/0/api-tokens/", headers=headers)
                 if res.status_code in (200, 403):
                     return ConnectorHealthCheck(healthy=True, message="Sentry connection active")
@@ -88,7 +89,7 @@ class SentryConnector(ConnectorSDK, ConnectorOperations):
         base_url = "https://sentry.io/api/0"
         timeout = float(params.get("timeout_seconds", 30.0))
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with shared_async_client(timeout=timeout) as client:
             try:
                 if operation == "list_issues":
                     project_slug = params.get("project_slug", "")

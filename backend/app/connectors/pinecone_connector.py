@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.connectors import (
     ConnectorSDK,
@@ -65,7 +66,7 @@ class PineconeConnector(ConnectorSDK, ConnectorOperations):
         url = "https://api.pinecone.io/indexes"
         try:
             await assert_public_url(url, node_id="pinecone")
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with shared_async_client(timeout=10.0) as client:
                 res = await client.get(url, headers=headers)
                 if res.status_code == 200:
                     return ConnectorHealthCheck(healthy=True, message="Pinecone connection active")
@@ -125,7 +126,7 @@ class PineconeConnector(ConnectorSDK, ConnectorOperations):
         elif host:
             host = await self._index_host(host)
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with shared_async_client(timeout=timeout) as client:
             try:
                 if operation == "list_indexes":
                     res = await client.get(control_plane_url, headers=headers)

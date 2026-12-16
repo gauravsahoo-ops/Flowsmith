@@ -10,6 +10,7 @@ import json
 from typing import Any, AsyncIterator
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.ai.providers.base import BaseLLMProvider, LLMResponse, LLMStreamChunk, ToolCall
 
@@ -124,7 +125,7 @@ class AnthropicProvider(BaseLLMProvider):
             elif isinstance(tool_choice, dict):
                 payload["tool_choice"] = tool_choice
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             resp = await client.post(endpoint, headers=headers, json=payload)
 
         if resp.status_code >= 400:
@@ -195,7 +196,7 @@ class AnthropicProvider(BaseLLMProvider):
         if tools:
             payload["tools"] = self._convert_tools(tools)
 
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             async with client.stream("POST", endpoint, headers=headers, json=payload) as resp:
                 if resp.status_code >= 400:
                     err_text = await resp.aread()

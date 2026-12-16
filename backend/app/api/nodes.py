@@ -304,6 +304,7 @@ _CACHED_REGISTRY_LEN: int = -1
 _CACHED_NODE_REGISTRY_LEN: int = -1
 _CACHED_CONNECTOR_ENTRIES: list[dict] | None = None
 _CACHED_ALL_NODES: list[dict] | None = None
+_CACHED_COMPACT_NODES: list[dict] | None = None
 _CACHED_NODE_PARAMS: dict[str, dict] = {}
 _CACHED_NODE_SCHEMAS: dict[str, dict] = {}
 
@@ -311,13 +312,14 @@ _CACHED_NODE_SCHEMAS: dict[str, dict] = {}
 def invalidate_catalog_cache() -> None:
     """Clear in-memory catalog caches when nodes or connectors are registered."""
     global _CATALOG_CACHE_TIME, _CACHED_REGISTRY_LEN, _CACHED_NODE_REGISTRY_LEN
-    global _CACHED_CONNECTOR_ENTRIES, _CACHED_ALL_NODES
+    global _CACHED_CONNECTOR_ENTRIES, _CACHED_ALL_NODES, _CACHED_COMPACT_NODES
     with _CATALOG_LOCK:
         _CATALOG_CACHE_TIME = 0.0
         _CACHED_REGISTRY_LEN = -1
         _CACHED_NODE_REGISTRY_LEN = -1
         _CACHED_CONNECTOR_ENTRIES = None
         _CACHED_ALL_NODES = None
+        _CACHED_COMPACT_NODES = None
         _CACHED_NODE_PARAMS.clear()
         _CACHED_NODE_SCHEMAS.clear()
 
@@ -335,11 +337,26 @@ def _is_cache_valid() -> bool:
     return True
 
 
-def _connector_catalog_entries() -> list[dict]:
+def _is_compact_cache_valid() -> bool:
+    if _CACHED_COMPACT_NODES is None:
+        return False
+    if (time.time() - _CATALOG_CACHE_TIME) > _CATALOG_CACHE_TTL:
+        return False
+    registry = _get_connector_registry()
+    if registry.is_initialized() and len(registry.list_all()) != _CACHED_REGISTRY_LEN:
+        return False
+    if len(NODE_REGISTRY) != _CACHED_NODE_REGISTRY_LEN:
+        return False
+    return True
+
+
+def _connector_catalog_entries(*, compact: bool = False) -> list[dict]:
     """Catalog entries for connector-only node types (Phase 23).
 
     Node classes always win at execution time; connectors only appear
-    here for node types with no built-in class.
+    here for node types with no built-in class. ``compact=True`` skips the
+    expensive per-operation field extraction that the compact editor
+    catalog omits anyway.
     """
     global _CACHED_CONNECTOR_ENTRIES, _CACHED_REGISTRY_LEN
     registry = _get_connector_registry()
@@ -352,7 +369,8 @@ def _connector_catalog_entries() -> list[dict]:
 
     curr_reg_len = len(registry.list_all())
     if (
-        _CACHED_CONNECTOR_ENTRIES is not None
+        not compact
+        and _CACHED_CONNECTOR_ENTRIES is not None
         and curr_reg_len == _CACHED_REGISTRY_LEN
         and (time.time() - _CATALOG_CACHE_TIME) <= _CATALOG_CACHE_TTL
     ):
@@ -399,26 +417,29 @@ def _connector_catalog_entries() -> list[dict]:
             idempotency = "conditionally_idempotent"
             operations_meta: dict[str, dict] = {}
             if definition is not None and definition.operations:
-                operations_meta = _operations_meta_from_definitions(definition.operations)
                 idems = {op.idempotency for op in definition.operations.values()}
                 if len(idems) == 1:
                     idempotency = next(iter(idems))
                 else:
                     idempotency = "conditionally_idempotent"
+                if not compact:
+                    operations_meta = _operations_meta_from_definitions(definition.operations)
 
             param_schema = _connector_parameters_schema(connector.connector_id)
-            fields = [
-                f.model_dump()
-                for f in ParameterSchemaBuilder.extract_from_json_schema(param_schema, operations_meta)
-            ]
-            from app.connectors.option_sources import source_for
+            fields: list[dict] = []
+            if not compact:
+                fields = [
+                    f.model_dump()
+                    for f in ParameterSchemaBuilder.extract_from_json_schema(param_schema, operations_meta)
+                ]
+                from app.connectors.option_sources import source_for
 
-            for field in fields:
-                source = source_for(connector.connector_id, field["name"])
-                if source:
-                    field["options_source"] = source
+                for field in fields:
+                    source = source_for(connector.connector_id, field["name"])
+                    if source:
+                        field["options_source"] = source
 
-            entries.append({
+            entry = {
                 "type": node_type,
                 "version": connector.version,
                 "display_name": connector.name,
@@ -431,14 +452,50 @@ def _connector_catalog_entries() -> list[dict]:
                 "input_handles": ["main"],
                 "output_handles": ["main"],
                 "idempotency": idempotency,
-                "operations": operations_meta,
                 "parameters_schema": param_schema,
-                "fields": fields,
-            })
+            }
+            if not compact:
+                entry["operations"] = operations_meta
+                entry["fields"] = fields
+            entries.append(entry)
 
-    _CACHED_CONNECTOR_ENTRIES = entries
+    if not compact:
+        _CACHED_CONNECTOR_ENTRIES = entries
     _CACHED_REGISTRY_LEN = curr_reg_len
     return entries
+
+
+def _build_and_cache_compact_catalog() -> list[dict]:
+    """Build the editor's lightweight catalog without full field extraction.
+
+    ``compact=true`` never includes ``fields``/``operations``; building and
+    caching that shape directly avoids running ParameterSchemaBuilder across
+    all ~490 node/connector types on first editor load. Per-node details are
+    resolved lazily by ``/nodes/{type}/parameters``.
+    """
+    global _CACHED_COMPACT_NODES, _CATALOG_CACHE_TIME
+    global _CACHED_NODE_REGISTRY_LEN, _CACHED_REGISTRY_LEN
+    with _CATALOG_LOCK:
+        if _is_compact_cache_valid() and _CACHED_COMPACT_NODES is not None:
+            return _CACHED_COMPACT_NODES
+
+        compact_nodes: list[dict] = []
+        for node in list_nodes():
+            node_copy = {
+                key: value
+                for key, value in node.items()
+                if key not in ("fields", "operations")
+            }
+            node_copy["operation_selector"] = node.get("operation_selector") or "operation"
+            compact_nodes.append(node_copy)
+        compact_nodes.extend(_connector_catalog_entries(compact=True))
+
+        _CACHED_COMPACT_NODES = compact_nodes
+        _CACHED_NODE_REGISTRY_LEN = len(NODE_REGISTRY)
+        registry = _get_connector_registry()
+        _CACHED_REGISTRY_LEN = len(registry.list_all()) if registry.is_initialized() else 0
+        _CATALOG_CACHE_TIME = time.time()
+        return compact_nodes
 
 
 def _build_and_cache_full_catalog() -> list[dict]:
@@ -523,22 +580,24 @@ def get_nodes(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    nodes = (
-        _CACHED_ALL_NODES
-        if _is_cache_valid() and _CACHED_ALL_NODES is not None
-        else _build_and_cache_full_catalog()
-    )
+    if compact:
+        # `fields` and `operations` account for most of the catalog payload
+        # and are only needed for the node being edited. The compact cache is
+        # built without paying for that extraction across every node type.
+        nodes = (
+            _CACHED_COMPACT_NODES
+            if _is_compact_cache_valid() and _CACHED_COMPACT_NODES is not None
+            else _build_and_cache_compact_catalog()
+        )
+    else:
+        nodes = (
+            _CACHED_ALL_NODES
+            if _is_cache_valid() and _CACHED_ALL_NODES is not None
+            else _build_and_cache_full_catalog()
+        )
     hidden = _hidden_node_types(db, user)
     if hidden:
         nodes = [n for n in nodes if n.get("type") not in hidden]
-    if compact:
-        # `fields` and `operations` account for most of the catalog payload
-        # and are only needed for the node being edited. The editor fetches
-        # them from /nodes/{type}/parameters on demand.
-        nodes = [
-            {k: v for k, v in n.items() if k not in ("fields", "operations")}
-            for n in nodes
-        ]
     return ok(nodes)
 
 
@@ -549,9 +608,9 @@ def get_node_stats(
 ) -> dict:
     """Small counts payload for pages that only need the catalog size."""
     nodes = (
-        _CACHED_ALL_NODES
-        if _is_cache_valid() and _CACHED_ALL_NODES is not None
-        else _build_and_cache_full_catalog()
+        _CACHED_COMPACT_NODES
+        if _is_compact_cache_valid() and _CACHED_COMPACT_NODES is not None
+        else _build_and_cache_compact_catalog()
     )
     hidden = _hidden_node_types(db, user)
     if hidden:
@@ -572,12 +631,10 @@ def get_node_schema(
 ) -> dict:
     if node_type in _hidden_node_types(db, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown node type '{node_type}'.")
-    if not _is_cache_valid():
-        _build_and_cache_full_catalog()
-    if node_type in _CACHED_NODE_SCHEMAS:
+    if _is_cache_valid() and node_type in _CACHED_NODE_SCHEMAS:
         return ok(_CACHED_NODE_SCHEMAS[node_type])
 
-    # Fallback to direct resolution
+    # Direct resolution: avoid building the full catalog for a single node.
     node_cls = NODE_REGISTRY.get(node_type)
     if node_cls is not None:
         return ok(node_cls.parameters_schema.model_json_schema())
@@ -596,9 +653,7 @@ def get_node_parameters(
     """Return enriched parameter fields, operation metadata, and credentials requirements."""
     if node_type in _hidden_node_types(db, user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown node type '{node_type}'.")
-    if not _is_cache_valid():
-        _build_and_cache_full_catalog()
-    if node_type in _CACHED_NODE_PARAMS:
+    if _is_cache_valid() and node_type in _CACHED_NODE_PARAMS:
         return ok(_CACHED_NODE_PARAMS[node_type])
 
     node_cls = NODE_REGISTRY.get(node_type)

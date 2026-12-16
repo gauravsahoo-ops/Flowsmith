@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import urlparse, urljoin
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.engine.errors import NodeExecutionError
 from app.services.dataload.ssrf_validator import validate_download_url, redact_sensitive_url
@@ -96,9 +97,9 @@ class SecureFileDownloader:
         for attempt in range(max_attempts):
             try:
                 while True:
-                    async with httpx.AsyncClient(
-                        follow_redirects=False,
+                    async with shared_async_client(
                         timeout=client_timeout,
+                        follow_redirects=False,
                         verify=True,
                     ) as client:
                         async with client.stream("GET", current_url, headers=req_headers) as response:

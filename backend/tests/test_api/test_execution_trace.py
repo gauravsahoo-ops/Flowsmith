@@ -126,6 +126,113 @@ def test_trace_truncates_huge_payloads(client):
     assert len(blob) == 501  # 500 chars + ellipsis
 
 
+def test_trace_pagination_and_metadata_mode(client):
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    first = client.get(
+        f"/api/executions/{execution_id}/trace?offset=0&limit=1",
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    first_data = first.json()["data"]
+    assert [step["node_id"] for step in first_data["steps"]] == ["a"]
+    assert first_data["pagination"] == {
+        "total": 2,
+        "offset": 0,
+        "limit": 1,
+        "has_more": True,
+        "next_offset": 1,
+    }
+    assert first_data["steps"][0]["outputs"]["main"][0]["x"] == 1
+
+    second_data = client.get(
+        f"/api/executions/{execution_id}/trace?offset=1&limit=1",
+        headers=headers,
+    ).json()["data"]
+    assert [step["node_id"] for step in second_data["steps"]] == ["b"]
+    assert second_data["pagination"]["has_more"] is False
+    assert second_data["pagination"]["next_offset"] is None
+
+    metadata_data = client.get(
+        f"/api/executions/{execution_id}/trace?include_payloads=false",
+        headers=headers,
+    ).json()["data"]
+    assert [step["node_id"] for step in metadata_data["steps"]] == ["a", "b"]
+    assert all("inputs" not in step and "outputs" not in step for step in metadata_data["steps"])
+    assert metadata_data["pagination"]["total"] == 2
+    assert metadata_data["steps"][0]["status"] == "success"
+
+
+def test_trace_default_caps_and_summary_run_preview(client, monkeypatch):
+    from app.api import executions as exec_api
+
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    monkeypatch.setattr(exec_api, "TRACE_DEFAULT_PAGE_LIMIT", 1)
+    default_trace = client.get(
+        f"/api/executions/{execution_id}/trace", headers=headers
+    ).json()["data"]
+    assert len(default_trace["steps"]) == 1
+    assert default_trace["pagination"]["limit"] == 1
+    assert default_trace["pagination"]["total"] == 2
+    assert default_trace["pagination"]["has_more"] is True
+
+    all_trace = client.get(
+        f"/api/executions/{execution_id}/trace?all=true", headers=headers
+    ).json()["data"]
+    assert len(all_trace["steps"]) == 2
+    assert all_trace["pagination"]["has_more"] is False
+
+    detail = client.get(
+        f"/api/executions/{execution_id}", headers=headers
+    ).json()["data"]
+    assert len(detail["trace"]) == 1
+    assert detail["trace_pagination"]["total"] == 2
+    assert detail["trace_pagination"]["has_more"] is True
+
+    summary = client.get(
+        f"/api/executions/{execution_id}?include_trace=false", headers=headers
+    ).json()["data"]
+    assert summary["trace"] == []
+    assert "trace_pagination" not in summary
+    assert isinstance(summary.get("run_preview"), dict)
+
+
+def test_summary_run_preview_falls_back_to_stored_trace(client):
+    headers = _setup(client)
+    execution_id = _run(client, headers, WF_CHAIN)
+    _wait_done(client, execution_id, headers)
+
+    # Simulate a pre-telemetry execution: only the JSON trace remains.
+    from sqlalchemy import delete
+
+    from app.db import get_session
+    from app.models.monitoring_telemetry import ExecutionStep
+
+    db = get_session()
+    try:
+        db.execute(
+            delete(ExecutionStep).where(
+                ExecutionStep.execution_id == execution_id
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    summary = client.get(
+        f"/api/executions/{execution_id}?include_trace=false", headers=headers
+    ).json()["data"]
+    assert summary["trace"] == []
+    assert summary["run_preview"]["a"]["status"] == "success"
+    assert summary["run_preview"]["b"]["status"] == "success"
+    assert summary["run_preview"]["a"]["durationMs"] is not None
+
+
 def test_trace_404_for_other_user(client):
     headers = _setup(client)
     execution_id = _run(client, headers, WF_OK)

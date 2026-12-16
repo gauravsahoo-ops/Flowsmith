@@ -108,11 +108,14 @@ export default function StepDetail({
     }
   }, [loadingFullOutput, onLoadFullOutput, step?.node_id])
 
+  // Auto-hydrate only small previews; larger outputs require an explicit
+  // "Load all" click so opening a step doesn't pull a multi-MB payload.
+  const AUTO_LOAD_LIMIT = 100
   useEffect(() => {
     if (!outputPreview || hydratedOutput != null || loadingFullOutput || !onLoadFullOutput) {
       return
     }
-    if (outputPreview.total > 1000) return
+    if (outputPreview.total > AUTO_LOAD_LIMIT) return
     const key = `${execution?.id || ''}:${step?.node_id}:${outputPreview.total}:${outputPreview.returned}`
     if (autoLoadKeyRef.current === key) return
     autoLoadKeyRef.current = key

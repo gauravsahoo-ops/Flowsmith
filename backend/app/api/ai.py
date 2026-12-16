@@ -17,12 +17,12 @@ from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-import httpx
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.client import LLMError, chat_completion
+from app.utils.async_http import shared_async_client
 from app.ai.assistant import scrub_secrets
 from app.ai.generation import GenerationError, generate_workflow_spec
 from app.ai.memory import get_memory_manager
@@ -483,7 +483,7 @@ async def chat_with_agent(
     # loops for minutes — never keep a DB transaction open across that.
     _release_db(db)
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with shared_async_client(timeout=30.0) as client:
         ctx = NodeContext(
             execution_id=f"chat_{uuid.uuid4().hex[:8]}",
             workflow_id=body.workflow_id or "",

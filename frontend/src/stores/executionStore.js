@@ -172,6 +172,8 @@ export const useExecutionStore = create((set, get) => ({
   approval: null,
   results: null,
   traceLoading: false,
+  traceLoaded: false,
+  _traceLoadingId: null,
   socket: null,
   pollTimer: null,
   _loadSeq: 0,
@@ -214,6 +216,7 @@ export const useExecutionStore = create((set, get) => ({
 
   async load(id, opts = {}) {
     const expectedWorkflowId = opts?.workflowId || null
+    const summaryOnly = Boolean(opts?.summaryOnly)
     // Do not reload a terminal execution when the live monitor polls it.
     // Reloading resets the UI to queued/running and can overwrite the final
     // trace/results with an older snapshot.
@@ -239,10 +242,14 @@ export const useExecutionStore = create((set, get) => ({
       approval: null,
       results: null,
       traceLoading: false,
+      traceLoaded: false,
+      _traceLoadingId: null,
     })
     let data
     try {
-      data = await api.getExecution(id)
+      data = summaryOnly
+        ? await api.getExecutionSummary(id)
+        : await api.getExecution(id, false, { traceAll: true })
     } catch (err) {
       if (get()._loadSeq !== requestId) return
       set({ status: 'failed', error: { code: 'LOAD_FAILED', message: err.message } })
@@ -257,12 +264,20 @@ export const useExecutionStore = create((set, get) => ({
       return
     }
     const live = data.status === 'running' || data.status === 'cancelling' || data.status === 'queued'
+    const existingTrace = get().trace || []
+    const preserveLoadedTrace = summaryOnly && get().traceLoaded && existingTrace.length > 0
+    const nextTrace = preserveLoadedTrace ? existingTrace : (data.trace || [])
+    const summaryPreview = summaryOnly && data.run_preview && typeof data.run_preview === 'object'
+      ? data.run_preview
+      : null
     set({
       workflowId: data.workflow_id || expectedWorkflowId || null,
       status: data.status,
       nodeStatuses: data.node_statuses || {},
-      trace: data.trace || [],
-      runPreview: deriveRunPreview(data.trace || []),
+      trace: nextTrace,
+      runPreview: preserveLoadedTrace
+        ? get().runPreview
+        : (summaryPreview || deriveRunPreview(nextTrace)),
       startedAt: data.started_at,
       finishedAt: data.finished_at,
       version: data.workflow_version,
@@ -271,15 +286,51 @@ export const useExecutionStore = create((set, get) => ({
       approval: data.results?.approval || null,
       results: data.results || null,
       running: live,
+      traceLoaded: summaryOnly ? preserveLoadedTrace : true,
+      traceLoading: false,
+      _traceLoadingId: null,
     })
     if (live) get().connect(id)
-    else if (!(data.trace || []).length && !Object.keys(data.node_statuses || {}).length && !data.error) {
+    else if (
+      !summaryOnly
+      && !(data.trace || []).length
+      && !Object.keys(data.node_statuses || {}).length
+      && !data.error
+    ) {
       // The execution is terminal but its trace/results commit may not have
       // landed yet (large outputs can take seconds). Keep polling for it.
       set({ traceLoading: true })
       setTimeout(() => {
         if (get().executionId === id && get()._loadSeq === requestId) get().loadTrace(id, 30, requestId)
       }, 500)
+    }
+  },
+
+  // Workflow editor hydration uses the compact summary (no multi-MB trace).
+  // Trace payloads are loaded only when a log/debug surface opens.
+  async ensureTrace(id = null) {
+    const targetId = id || get().executionId
+    if (!targetId || get().executionId !== targetId) return
+    if (get().traceLoaded) return
+    if (get().running) return
+    if (get()._traceLoadingId === targetId) return
+    const seq = get()._loadSeq
+    set({ traceLoading: true, _traceLoadingId: targetId })
+    try {
+      const result = await api.getExecutionTrace(targetId, { all: true })
+      if (get().executionId !== targetId || get()._loadSeq !== seq) return
+      const trace = Array.isArray(result?.steps) ? result.steps : []
+      set({
+        trace,
+        runPreview: deriveRunPreview(trace),
+        traceLoaded: true,
+        traceLoading: false,
+        _traceLoadingId: null,
+      })
+    } catch {
+      if (get().executionId === targetId && get()._loadSeq === seq) {
+        set({ traceLoading: false, _traceLoadingId: null })
+      }
     }
   },
 
@@ -300,7 +351,10 @@ export const useExecutionStore = create((set, get) => ({
       error: null,
       pauseState: null,
       approval: null,
+      results: null,
       traceLoading: false,
+      traceLoaded: false,
+      _traceLoadingId: null,
       _pollRetryCount: 0,
     })
     try {
@@ -335,7 +389,10 @@ export const useExecutionStore = create((set, get) => ({
       error: null,
       pauseState: null,
       approval: null,
+      results: null,
       traceLoading: false,
+      traceLoaded: false,
+      _traceLoadingId: null,
     })
     try {
       const { execution_id } = await api.retry(executionId)
@@ -365,6 +422,8 @@ export const useExecutionStore = create((set, get) => ({
       running: false,
       results: null,
       traceLoading: false,
+      traceLoaded: false,
+      _traceLoadingId: null,
       pauseState: null,
       approval: null,
     })
@@ -519,7 +578,7 @@ export const useExecutionStore = create((set, get) => ({
     const seq = expectedSeq ?? get()._loadSeq
     if (get().executionId !== id || get()._loadSeq !== seq) return
     try {
-      const data = await api.getExecution(id)
+      const data = await api.getExecution(id, false, { traceAll: true })
       if (get().executionId !== id || get()._loadSeq !== seq) return
       const currentStatus = get().status
       if (TERMINAL_EXECUTION_STATUSES.has(currentStatus) && !TERMINAL_EXECUTION_STATUSES.has(data.status)) {
@@ -549,6 +608,8 @@ export const useExecutionStore = create((set, get) => ({
         results: data.results || null,
         approval: data.results?.approval || null,
         traceLoading: false,
+        traceLoaded: true,
+        _traceLoadingId: null,
       })
     } catch {
       // the poll fallback keeps retrying

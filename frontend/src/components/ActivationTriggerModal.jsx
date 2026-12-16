@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { api } from '../api'
+import { scheduleParamsFromRecommendation, validateScheduleRules } from '../utils/scheduleRules'
 import { NodeIcon } from './NodeIcons'
+import ScheduleTriggerEditor from './ScheduleTriggerEditor'
 
 const TRIGGER_COLORS = {
   schedule: '#34d399',
@@ -63,6 +65,7 @@ export default function ActivationTriggerModal({
 }) {
   const [data, setData] = useState(readiness)
   const [selectedType, setSelectedType] = useState(null)
+  const [scheduleParams, setScheduleParams] = useState(null)
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -72,6 +75,7 @@ export default function ActivationTriggerModal({
     if (!open) return
     setError(null)
     setBusy(false)
+    setScheduleParams(null)
     if (readiness) {
       setData(readiness)
       setLoading(false)
@@ -97,6 +101,14 @@ export default function ActivationTriggerModal({
   const recommendations = useMemo(
     () => (Array.isArray(data?.recommended_triggers) ? data.recommended_triggers : []),
     [data],
+  )
+  const scheduleRecommendation = useMemo(
+    () => recommendations.find((item) => item.type === 'schedule') || null,
+    [recommendations],
+  )
+  const activeScheduleParams = useMemo(
+    () => scheduleParams || scheduleParamsFromRecommendation(scheduleRecommendation?.parameters),
+    [scheduleParams, scheduleRecommendation],
   )
 
   useEffect(() => {
@@ -129,10 +141,39 @@ export default function ActivationTriggerModal({
 
   async function handleAddAndActivate() {
     if (!chosen || busy) return
+    let schedulePayload = null
+    if (chosen.type === 'schedule') {
+      const issue = validateScheduleRules(activeScheduleParams.rules)
+      if (issue) {
+        setError(issue)
+        return
+      }
+      schedulePayload = {
+        rules: activeScheduleParams.rules.map((rule) => (
+          rule.interval === 'cron'
+            ? {
+              id: rule.id,
+              interval: 'cron',
+              cron: String(rule.cron || '').trim(),
+              timezone: rule.timezone || 'UTC',
+              collapsed: Boolean(rule.collapsed),
+            }
+            : {
+              id: rule.id,
+              interval: rule.interval,
+              value: Number(rule.value),
+              timezone: rule.timezone || 'UTC',
+              collapsed: Boolean(rule.collapsed),
+            }
+        )),
+      }
+    }
     setBusy(true)
     setError(null)
     try {
-      const result = await api.addActivationTrigger(workflowId, chosen.type)
+      const result = schedulePayload
+        ? await api.addActivationTrigger(workflowId, chosen.type, schedulePayload)
+        : await api.addActivationTrigger(workflowId, chosen.type)
       onActivated?.(result)
     } catch (err) {
       setError(err?.detail?.message || err?.message || 'Could not add the trigger.')
@@ -360,6 +401,36 @@ export default function ActivationTriggerModal({
                 </div>
               </>
             )}
+
+            {chosen?.type === 'schedule' && (
+              <div
+                style={{
+                  marginTop: 18,
+                  padding: 16,
+                  borderRadius: 12,
+                  border: '1px solid rgba(52, 211, 153, 0.24)',
+                  background: 'linear-gradient(180deg, rgba(16,185,129,0.08) 0%, rgba(255,255,255,0.015) 100%)',
+                }}
+              >
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.11em', textTransform: 'uppercase', color: '#6ee7b7' }}>
+                    Schedule
+                  </div>
+                  <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.5, color: '#94a3b8' }}>
+                    Set the interval, time, or custom cron expression here and preview the next runs. These settings are saved with the trigger when you activate.
+                  </div>
+                </div>
+                <ScheduleTriggerEditor
+                  embedded
+                  confirmRemove={false}
+                  node={{ id: 'activation-schedule', type: 'schedule', parameters: activeScheduleParams }}
+                  onParamsChange={(next) => {
+                    setScheduleParams(next)
+                    if (error) setError(null)
+                  }}
+                />
+              </div>
+            )}
           </>
         )}
 
@@ -372,7 +443,7 @@ export default function ActivationTriggerModal({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginTop: 22, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.07)', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11.5, lineHeight: 1.5, color: '#64748b', maxWidth: 320 }}>
             Adds the trigger, saves a new version, and arms it immediately.
-            {chosen?.type === 'schedule' ? ' The default schedule is daily at 00:00 UTC; edit it anytime.' : ''}
+            {chosen?.type === 'schedule' ? ' Runs on the schedule configured above.' : ''}
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button

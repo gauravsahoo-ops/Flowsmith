@@ -12,6 +12,7 @@ import logging
 from typing import Any, Optional
 
 import httpx
+from app.utils.async_http import shared_async_client
 
 from app.ai.tools import ToolSpec
 
@@ -79,7 +80,7 @@ class MCPClient:
             "params": {},
         }
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+            async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
                 resp = await client.post(self.server_url, headers=self.headers, json=payload)
             return resp.status_code < 400
         except Exception as exc:
@@ -96,7 +97,7 @@ class MCPClient:
             "params": {},
         }
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+            async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
                 resp = await client.post(self.server_url, headers=self.headers, json=payload)
             if resp.status_code >= 400:
                 logger.error("MCP server %s error (%d): %s", _log_url(self.server_url), resp.status_code, resp.text[:200])
@@ -121,7 +122,7 @@ class MCPClient:
             "method": "tools/list",
             "params": {},
         }
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+        async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
             resp = await client.post(self.server_url, headers=self.headers, json=payload)
         if resp.status_code >= 400:
             raise RuntimeError(
@@ -146,7 +147,7 @@ class MCPClient:
             "params": {},
         }
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+            async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
                 resp = await client.post(self.server_url, headers=self.headers, json=payload)
             if resp.status_code >= 400:
                 return []
@@ -170,7 +171,7 @@ class MCPClient:
             },
         }
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_s)) as client:
+            async with shared_async_client(timeout=httpx.Timeout(timeout_s)) as client:
                 resp = await client.post(self.server_url, headers=self.headers, json=payload)
         except httpx.TimeoutException as exc:
             raise TimeoutError(f"MCP tool '{name}' timed out after {timeout_s}s.") from exc

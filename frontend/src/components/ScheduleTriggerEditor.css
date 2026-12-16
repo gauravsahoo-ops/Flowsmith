@@ -25,3 +25,45 @@
   color: var(--text-secondary);
   font: 10.5px/1.5 var(--font-mono);
 }
+
+/* Embedded variant used by the activation dialog */
+.st-editor--embedded .st-rules-head {
+  margin: 0 0 2px;
+}
+
+.st-editor--embedded .st-rule {
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.st-editor--embedded .st-rule-head {
+  color: #f8fafc;
+}
+
+.st-editor--embedded .st-rule-head:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.st-editor--embedded .st-rule-body {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  background: rgba(2, 6, 10, 0.28);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.st-editor--embedded .st-rule-body > .st-next-runs {
+  grid-column: 1 / -1;
+}
+
+.st-editor--embedded .st-rule-body label > span:first-child {
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.st-editor--embedded .st-rule-body select,
+.st-editor--embedded .st-rule-body input {
+  width: 100%;
+  box-sizing: border-box;
+}

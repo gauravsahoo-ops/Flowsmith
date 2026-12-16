@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from dateutil import parser as date_parser
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.engine.redact import (
@@ -751,29 +752,41 @@ def _format_step_match_label(ntitle: str, path: str, key: str, is_output: bool =
     return f"Step: {ntitle} › {direction}.{path}"
 
 
+# Bound the trigram-indexed search blob. Per-record loops can have thousands
+# of trace rows; repeating full step payloads produced multi-MB search_text
+# values on every execution, bloating rows and GIN indexes. Step/telemetry
+# tables are searched separately for exact record matches, so the execution
+# index only needs metadata plus representative per-node extracts.
+MAX_EXECUTION_SEARCH_TEXT_CHARS = 32_768
+
+
 def build_execution_search_text(
     rec: Any,
     workflow_name: str | None = None,
     user_email: str | None = None,
 ) -> str:
     """Build a consolidated, lowercase-searchable text index entry for an execution."""
-    parts = []
+    parts: list[str] = []
+    used = 0
 
-    rec_id = getattr(rec, "id", None) or ""
-    if rec_id:
-        parts.append(rec_id)
+    def add(part: Any, limit: int = MAX_EXECUTION_SEARCH_TEXT_CHARS) -> bool:
+        nonlocal used
+        if not part or used >= limit:
+            return used < limit
+        piece = str(part)
+        if not piece:
+            return True
+        remaining = limit - used
+        if len(piece) > remaining:
+            piece = piece[:remaining]
+        parts.append(piece)
+        used += len(piece) + 3
+        return used < limit
 
-    wf_name = workflow_name or getattr(rec, "workflow_name", None) or ""
-    if wf_name:
-        parts.append(wf_name)
-
-    wf_id = getattr(rec, "workflow_id", None) or ""
-    if wf_id:
-        parts.append(wf_id)
-
-    u_email = user_email or getattr(rec, "user_email", None) or ""
-    if u_email:
-        parts.append(u_email)
+    add(getattr(rec, "id", None))
+    add(workflow_name or getattr(rec, "workflow_name", None))
+    add(getattr(rec, "workflow_id", None))
+    add(user_email or getattr(rec, "user_email", None))
 
     for attr in (
         "trigger",
@@ -792,49 +805,56 @@ def build_execution_search_text(
     ):
         v = getattr(rec, attr, None)
         if v:
-            parts.append(str(v))
+            add(v)
 
     # Timestamp indexing across human, ordinal, ISO, and natural date variations
     if getattr(rec, "started_at", None):
-        parts.extend(format_datetime_variants(rec.started_at))
+        for variant in format_datetime_variants(rec.started_at):
+            add(variant)
     if getattr(rec, "finished_at", None):
-        parts.extend(format_datetime_variants(rec.finished_at))
+        for variant in format_datetime_variants(rec.finished_at):
+            add(variant)
 
     sc = getattr(rec, "http_status_code", None)
     if sc:
-        parts.append(str(sc))
+        add(sc)
 
     err = getattr(rec, "error", None)
     if err:
-        parts.append(extract_search_strings(err, max_chars=1000))
+        add(extract_search_strings(err, max_chars=1000))
 
     pause = getattr(rec, "pause_state", None)
     if pause:
-        parts.append(extract_search_strings(pause, max_chars=500))
+        add(extract_search_strings(pause, max_chars=500))
 
     td = getattr(rec, "trigger_data", None)
     if td:
-        parts.append(extract_search_strings(td, max_chars=2000))
+        add(extract_search_strings(td, max_chars=2000))
 
     tr = getattr(rec, "trace", None)
     if tr and isinstance(tr, list):
+        seen_nodes: set[str] = set()
         for step in tr:
-            if isinstance(step, dict):
-                parts.append(str(step.get("node_id") or ""))
-                parts.append(str(step.get("node_title") or ""))
-                parts.append(str(step.get("node_type") or ""))
-                if step.get("started_at"):
-                    parts.extend(format_datetime_variants(step["started_at"]))
-                if step.get("error"):
-                    parts.append(extract_search_strings(step["error"], max_chars=500))
+            if not isinstance(step, dict) or used >= MAX_EXECUTION_SEARCH_TEXT_CHARS:
+                if used >= MAX_EXECUTION_SEARCH_TEXT_CHARS:
+                    break
+                continue
+            node_id = str(step.get("node_id") or "")
+            if node_id and node_id not in seen_nodes:
+                seen_nodes.add(node_id)
+                add(node_id)
+                add(step.get("node_title") or "")
+                add(step.get("node_type") or "")
                 if step.get("inputs"):
-                    parts.append(extract_search_strings(step["inputs"], max_chars=1000))
+                    add(extract_search_strings(step.get("inputs"), max_chars=500))
                 if step.get("outputs"):
-                    parts.append(extract_search_strings(step["outputs"], max_chars=1500))
+                    add(extract_search_strings(step.get("outputs"), max_chars=800))
+            if step.get("error"):
+                add(extract_search_strings(step["error"], max_chars=300))
     elif getattr(rec, "results", None):
-        parts.append(extract_search_strings(rec.results, max_chars=2000))
+        add(extract_search_strings(rec.results, max_chars=2000))
 
-    return " | ".join(p for p in parts if p)
+    return " | ".join(p for p in parts if p)[:MAX_EXECUTION_SEARCH_TEXT_CHARS]
 
 
 def find_structured_snippet(data: Any, term: str, max_len: int = 140) -> str | None:
@@ -2267,12 +2287,38 @@ def finalize_execution_telemetry(
         u_email = getattr(job, "user_email", None) or getattr(rec, "user_email", None)
         rec.search_text = build_execution_search_text(rec, workflow_name=wf_name, user_email=u_email)
 
-        # 10. Batch add to session with layered fallback
+        # 10. Batch add to session with layered fallback. Fresh executions
+        # have no existing rows, so avoid db.merge()'s per-row identity lookup
+        # (thousands of SELECTs on per-record runs); merge only existing ids.
         try:
+            existing_step_ids = (
+                set(db.scalars(
+                    select(ExecutionStep.id).where(
+                        ExecutionStep.execution_id == execution_id
+                    )
+                ).all())
+                if step_db_rows
+                else set()
+            )
             for s_row in step_db_rows:
-                db.merge(s_row)
+                if s_row.id in existing_step_ids:
+                    db.merge(s_row)
+                else:
+                    db.add(s_row)
+            existing_api_ids = (
+                set(db.scalars(
+                    select(ApiRequestTelemetry.id).where(
+                        ApiRequestTelemetry.execution_id == execution_id
+                    )
+                ).all())
+                if api_db_rows
+                else set()
+            )
             for a_row in api_db_rows:
-                db.merge(a_row)
+                if a_row.id in existing_api_ids:
+                    db.merge(a_row)
+                else:
+                    db.add(a_row)
             db.commit()
         except Exception as exc:
             db.rollback()
@@ -2303,6 +2349,143 @@ def finalize_execution_telemetry(
         except Exception:
             pass
 
+
+
+def backfill_oversized_execution_search_text(
+    db: Session | None = None,
+    *,
+    mode: str = "truncate",
+    max_chars: int = MAX_EXECUTION_SEARCH_TEXT_CHARS,
+    batch_size: int = 100,
+    max_rows: int | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Bound historical oversized ``search_text`` values in batches.
+
+    New finalizations already use the bounded index. This targeted operator
+    backfill fixes legacy rows that still hold multi-MB repeated trace payloads:
+
+    - ``truncate``: fast, preserves the metadata/prefix index and slices to
+      ``max_chars`` in SQL without reading trace/results blobs.
+    - ``rebuild``: recomputes the compact per-node index with
+      :func:`build_execution_search_text` from stored rows (slower; reads
+      trace JSON for each candidate).
+    """
+    from app.db import get_session
+    from app.models import User
+    from app.models.workflow import WorkflowRecord
+
+    if mode not in ("truncate", "rebuild"):
+        raise ValueError("mode must be 'truncate' or 'rebuild'")
+    batch_size = max(1, int(batch_size))
+    max_chars = max(1, int(max_chars))
+
+    close_db = False
+    if db is None:
+        db = get_session()
+        close_db = True
+
+    length_expr = func.length(Execution.search_text)
+    candidate_condition = (
+        length_expr >= max_chars if mode == "rebuild" else length_expr > max_chars
+    )
+    totals = db.execute(
+        select(
+            func.count(Execution.id),
+            func.coalesce(func.sum(length_expr), 0),
+        ).where(candidate_condition)
+    ).one()
+    candidates = int(totals[0] or 0)
+    total_chars_before = int(totals[1] or 0)
+
+    processed = 0
+    chars_before = 0
+    chars_after = 0
+    last_id: str | None = None
+    try:
+        while max_rows is None or processed < max_rows:
+            remaining = batch_size if max_rows is None else min(batch_size, max_rows - processed)
+            stmt = (
+                select(Execution.id, length_expr)
+                .where(candidate_condition)
+                .order_by(Execution.id.asc())
+                .limit(remaining)
+            )
+            if last_id is not None:
+                stmt = stmt.where(Execution.id > last_id)
+            rows = db.execute(stmt).all()
+            if not rows:
+                break
+            ids = [str(row[0]) for row in rows]
+            before_by_id = {str(row[0]): int(row[1] or 0) for row in rows}
+            last_id = ids[-1]
+
+            if mode == "truncate":
+                if not dry_run:
+                    db.execute(
+                        update(Execution)
+                        .where(Execution.id.in_(ids))
+                        .values(search_text=func.substr(Execution.search_text, 1, max_chars))
+                    )
+                    db.commit()
+                chars_before += sum(before_by_id.values())
+                chars_after += sum(min(value, max_chars) for value in before_by_id.values())
+                processed += len(ids)
+                continue
+
+            records = list(
+                db.scalars(select(Execution).where(Execution.id.in_(ids))).all()
+            )
+            wf_ids = {rec.workflow_id for rec in records}
+            user_ids = {rec.user_id for rec in records}
+            wf_names: dict[str, str] = {
+                wf_id: wf_name
+                for wf_id, wf_name in db.execute(
+                    select(WorkflowRecord.id, WorkflowRecord.name).where(
+                        WorkflowRecord.id.in_(wf_ids)
+                    )
+                ).all()
+            }
+            user_emails: dict[int, str] = {
+                user_id: email
+                for user_id, email in db.execute(
+                    select(User.id, User.email).where(User.id.in_(user_ids))
+                ).all()
+            }
+            for rec in records:
+                before = len(rec.search_text or "")
+                rebuilt = build_execution_search_text(
+                    rec,
+                    workflow_name=wf_names.get(rec.workflow_id),
+                    user_email=user_emails.get(rec.user_id),
+                )
+                chars_before += before
+                chars_after += len(rebuilt)
+                processed += 1
+                if not dry_run:
+                    rec.search_text = rebuilt
+            if dry_run:
+                db.rollback()
+            else:
+                db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if close_db:
+            db.close()
+
+    return {
+        "mode": mode,
+        "candidates": candidates,
+        "processed": processed,
+        "updated": 0 if dry_run else processed,
+        "dry_run": dry_run,
+        "chars_before": chars_before,
+        "chars_after": chars_after,
+        "chars_reclaimed": max(0, chars_before - chars_after),
+        "total_candidate_chars": total_chars_before if max_rows is None else None,
+    }
 
 
 def backfill_execution_telemetry_metadata(db: Session | None = None) -> int:

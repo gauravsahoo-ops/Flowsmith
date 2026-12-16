@@ -1,26 +1,26 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-03T12:28:06.448142+00:00",
+  "generated_at": "2026-12-15T16:17:25.303211+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
-    "total_registered_connectors": 527,
-    "total_canonical_connectors": 484,
+    "total_registered_connectors": 529,
+    "total_canonical_connectors": 486,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1847,
+    "total_connector_operations": 1875,
     "total_connector_triggers": 18,
-    "distinct_credential_types": 303,
+    "distinct_credential_types": 318,
     "total_canonical_nodes": 188,
     "certification_tiers": {
       "PRODUCTION_CERTIFIED": 0,
-      "LIVE_API_VALIDATED": 13,
-      "CONTRACT_VALIDATED": 61,
-      "MOCK_VALIDATED": 453,
+      "LIVE_API_VALIDATED": 12,
+      "CONTRACT_VALIDATED": 62,
+      "MOCK_VALIDATED": 455,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 514,
+      "LIVE_TEST_UNAVAILABLE": 516,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -353,6 +353,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -568,6 +569,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -810,6 +812,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -877,6 +880,7 @@
           "idempotency": "idempotent",
           "credential_require": null,
           "input_schema_fields": [
+            "batch_size",
             "field"
           ],
           "timeout_seconds": 30.0
@@ -1439,6 +1443,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -2063,6 +2068,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -2468,6 +2474,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -3596,6 +3603,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -4856,6 +4864,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -5020,6 +5029,7 @@
           "credential_require": "bitwarden",
           "input_schema_fields": [
             "body",
+            "member_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -5270,6 +5280,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -5548,6 +5559,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -5694,6 +5706,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -5888,6 +5901,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -6047,6 +6061,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -6367,6 +6382,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -6635,6 +6651,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -6994,6 +7011,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -7992,6 +8010,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -8231,6 +8250,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -9100,6 +9120,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -9365,6 +9386,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -10502,10 +10524,10 @@
       "node_types": [
         "dynamics_crm"
       ],
-      "schema_hash": "sha256:d9fa21c2c7485c72",
+      "schema_hash": "sha256:1a3c626a89a6f969",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 10,
+      "operations_count": 11,
       "operations": {
         "query": {
           "operation_key": "query",
@@ -10658,6 +10680,19 @@
           "idempotency": "idempotent",
           "credential_require": "dynamics_crm",
           "input_schema_fields": [
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "describe_entity": {
+          "operation_key": "describe_entity",
+          "display_name": "Describe Entity",
+          "description": "Return attribute metadata for one Dataverse entity (field mapping).",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "dynamics_crm",
+          "input_schema_fields": [
+            "entity",
             "timeout_seconds"
           ],
           "timeout_seconds": 30.0
@@ -11480,6 +11515,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -11600,6 +11636,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -11977,6 +12014,7 @@
           "credential_require": "facebook_graph_api",
           "input_schema_fields": [
             "body",
+            "page_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -11990,6 +12028,7 @@
           "credential_require": "facebook_graph_api",
           "input_schema_fields": [
             "body",
+            "page_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -12056,6 +12095,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -12132,6 +12172,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -12291,6 +12332,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -12817,6 +12859,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -12943,6 +12986,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -14015,6 +14059,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -14409,6 +14454,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -14599,6 +14645,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -16636,10 +16683,10 @@
       "node_types": [
         "google_sheets"
       ],
-      "schema_hash": "sha256:30a3eb1d577d742d",
+      "schema_hash": "sha256:84d2efc2dc43e678",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 6,
+      "operations_count": 9,
       "operations": {
         "read": {
           "operation_key": "read",
@@ -16707,6 +16754,48 @@
           "idempotency": "idempotent",
           "credential_require": "google_sheets",
           "input_schema_fields": [
+            "spreadsheet_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "batch_update": {
+          "operation_key": "batch_update",
+          "display_name": "Batch Update",
+          "description": "Send one or more Sheets batchUpdate requests.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "requests",
+            "spreadsheet_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "add_sheet": {
+          "operation_key": "add_sheet",
+          "display_name": "Add Sheet",
+          "description": "Add a new tab to a spreadsheet.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "spreadsheet_id",
+            "timeout_seconds",
+            "title"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_sheet": {
+          "operation_key": "delete_sheet",
+          "display_name": "Delete Sheet",
+          "description": "Delete a tab by sheet id.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "sheet_id",
             "spreadsheet_id",
             "timeout_seconds"
           ],
@@ -17510,6 +17599,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -17675,7 +17765,8 @@
           "credential_require": "halo_p_s_a",
           "input_schema_fields": [
             "body",
-            "params"
+            "params",
+            "ticket_id"
           ],
           "timeout_seconds": 30.0
         },
@@ -17701,6 +17792,7 @@
           "credential_require": "halo_p_s_a",
           "input_schema_fields": [
             "body",
+            "client_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -17961,6 +18053,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -18042,6 +18135,7 @@
           "credential_require": "high_level",
           "input_schema_fields": [
             "body",
+            "contact_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -18068,6 +18162,7 @@
           "credential_require": "high_level",
           "input_schema_fields": [
             "body",
+            "location_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -18593,7 +18688,7 @@
     {
       "connector_key": "http_request",
       "display_name": "HTTP Request",
-      "category": "developer",
+      "category": "Actions",
       "version": "1.0.0",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
@@ -18611,29 +18706,445 @@
         "execute": {
           "operation_key": "execute",
           "display_name": "Execute",
-          "description": "Execute Execute operation on HTTP Request.",
-          "retryable": true,
-          "idempotency": "non_idempotent",
+          "description": "Run the native HTTP Request node.",
+          "retryable": false,
+          "idempotency": "conditionally_idempotent",
           "credential_require": "http",
           "input_schema_fields": [
-            "operation",
-            "resource"
+            "api_key_in",
+            "api_key_name",
+            "auth_password",
+            "auth_token",
+            "auth_type",
+            "auth_username",
+            "authentication",
+            "auto_store_provider",
+            "auto_store_token",
+            "binary_property",
+            "body",
+            "bodyContentType",
+            "bodyParameters",
+            "body_format",
+            "follow_redirects",
+            "headerJson",
+            "headerMode",
+            "headerParameters",
+            "headers",
+            "idempotency_key",
+            "ignore_ssl_issues",
+            "importCurl",
+            "jsonBodyMode",
+            "max_pages",
+            "max_redirects",
+            "max_response_bytes",
+            "method",
+            "on_error_action",
+            "on_error_fallback",
+            "on_init_headers",
+            "on_success_expression",
+            "pagination_mode",
+            "path_params",
+            "predefinedType",
+            "query",
+            "queryJson",
+            "queryMode",
+            "queryParameters",
+            "rawBody",
+            "response_format",
+            "sendBody",
+            "sendHeaders",
+            "sendQuery",
+            "specifyBody",
+            "specifyHeaders",
+            "specifyQuery",
+            "timeout_seconds",
+            "url"
           ],
           "timeout_seconds": 30.0
         }
       },
       "triggers_count": 0,
       "triggers": {},
-      "credential_types_count": 1,
+      "credential_types_count": 38,
       "credential_types": {
         "http": {
           "type_key": "http",
+          "display_name": "HTTP",
+          "secret_fields": [
+            "api_key",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "basic_auth": {
+          "type_key": "basic_auth",
           "display_name": "HTTP Request Credentials",
           "secret_fields": [
             "api_key",
             "access_token",
-            "client_secret",
             "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "bearer_auth": {
+          "type_key": "bearer_auth",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "header_auth": {
+          "type_key": "header_auth",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "query_auth": {
+          "type_key": "query_auth",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "digest_auth": {
+          "type_key": "digest_auth",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "custom_auth": {
+          "type_key": "custom_auth",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "oauth2": {
+          "type_key": "oauth2",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "oauth1": {
+          "type_key": "oauth1",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "api_key": {
+          "type_key": "api_key",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "pat": {
+          "type_key": "pat",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "jwt": {
+          "type_key": "jwt",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "service_account": {
+          "type_key": "service_account",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "aws_iam": {
+          "type_key": "aws_iam",
+          "display_name": "AWS IAM Credentials",
+          "secret_fields": [
+            "access_key_id",
+            "secret_access_key",
+            "session_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "aws_assume_role": {
+          "type_key": "aws_assume_role",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "salesforce": {
+          "type_key": "salesforce",
+          "display_name": "Salesforce",
+          "secret_fields": [
+            "client_secret",
+            "password",
+            "refresh_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "hubspot": {
+          "type_key": "hubspot",
+          "display_name": "HubSpot",
+          "secret_fields": [
+            "refresh_token",
+            "private_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "google_calendar": {
+          "type_key": "google_calendar",
+          "display_name": "Google Calendar",
+          "secret_fields": [
+            "refresh_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "google_sheets": {
+          "type_key": "google_sheets",
+          "display_name": "Google Sheets",
+          "secret_fields": [
+            "refresh_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "gmail": {
+          "type_key": "gmail",
+          "display_name": "Gmail",
+          "secret_fields": [
+            "refresh_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "google_drive": {
+          "type_key": "google_drive",
+          "display_name": "Google Drive",
+          "secret_fields": [
+            "refresh_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "slack": {
+          "type_key": "slack",
+          "display_name": "Slack API Credentials",
+          "secret_fields": [
+            "bot_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "github": {
+          "type_key": "github",
+          "display_name": "GitHub",
+          "secret_fields": [
+            "access_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "notion": {
+          "type_key": "notion",
+          "display_name": "Notion",
+          "secret_fields": [
+            "integration_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "jira": {
+          "type_key": "jira",
+          "display_name": "Jira",
+          "secret_fields": [
+            "api_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "discord": {
+          "type_key": "discord",
+          "display_name": "Discord",
+          "secret_fields": [
+            "bot_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "stripe": {
+          "type_key": "stripe",
+          "display_name": "Stripe",
+          "secret_fields": [
+            "secret_key"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "mongodb": {
+          "type_key": "mongodb",
+          "display_name": "MongoDB",
+          "secret_fields": [
+            "uri"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "redis": {
+          "type_key": "redis",
+          "display_name": "Redis",
+          "secret_fields": [
+            "uri"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "airtable": {
+          "type_key": "airtable",
+          "display_name": "Airtable",
+          "secret_fields": [
+            "personal_access_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "shopify": {
+          "type_key": "shopify",
+          "display_name": "Shopify",
+          "secret_fields": [
+            "access_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "postgres": {
+          "type_key": "postgres",
+          "display_name": "PostgreSQL",
+          "secret_fields": [
+            "dsn"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "mysql": {
+          "type_key": "mysql",
+          "display_name": "MySQL",
+          "secret_fields": [
+            "dsn"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "database": {
+          "type_key": "database",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "smtp": {
+          "type_key": "smtp",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "llm": {
+          "type_key": "llm",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "telegram": {
+          "type_key": "telegram",
+          "display_name": "HTTP Request Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        },
+        "microsoft_graph": {
+          "type_key": "microsoft_graph",
+          "display_name": "Microsoft Graph",
+          "secret_fields": [
+            "client_secret"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -18775,10 +19286,10 @@
       "node_types": [
         "hubspot"
       ],
-      "schema_hash": "sha256:c432354aa238aa5f",
-      "certification_tier": "LIVE_API_VALIDATED",
+      "schema_hash": "sha256:eefa14aa05fb6ce2",
+      "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "PASSED",
-      "operations_count": 11,
+      "operations_count": 12,
       "operations": {
         "search": {
           "operation_key": "search",
@@ -18930,6 +19441,19 @@
           ],
           "timeout_seconds": 30.0
         },
+        "list_owners": {
+          "operation_key": "list_owners",
+          "display_name": "List Owners",
+          "description": "List HubSpot owners (users) available for assignment.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "limit",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
         "list_pipelines": {
           "operation_key": "list_pipelines",
           "display_name": "List Pipelines",
@@ -19007,6 +19531,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -20117,6 +20642,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -20781,6 +21307,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -20857,6 +21384,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -21382,6 +21910,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -21723,6 +22252,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -22012,6 +22542,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -22336,6 +22867,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -22490,6 +23022,204 @@
           "display_name": "LinkedIn Credentials",
           "secret_fields": [
             "access_token"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        }
+      },
+      "test_suite_coverage": [
+        "backend/tests/test_all_connectors_and_nodes_operational.py",
+        "backend/tests/test_no_fake_success.py"
+      ],
+      "evidence": {
+        "timestamp": null,
+        "expires_at": null,
+        "is_stale": false,
+        "is_expired": false
+      }
+    },
+    {
+      "connector_key": "linkedin_ads",
+      "display_name": "LinkedIn Ads",
+      "category": "marketing",
+      "version": "1.0.0",
+      "lifecycle_status": "beta",
+      "quality_tier": "NATIVE",
+      "catalog_hidden": false,
+      "alias_of": null,
+      "internal": false,
+      "node_types": [
+        "linkedin_ads"
+      ],
+      "schema_hash": "sha256:185df253dff69152",
+      "certification_tier": "MOCK_VALIDATED",
+      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "operations_count": 11,
+      "operations": {
+        "list_ad_accounts": {
+          "operation_key": "list_ad_accounts",
+          "display_name": "List Ad Accounts",
+          "description": "Search ad accounts; pass search, pageSize, or start as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_ad_account": {
+          "operation_key": "get_ad_account",
+          "display_name": "Get Ad Account",
+          "description": "Get Ad Account for LinkedIn Ads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "ad_account_id",
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_campaigns": {
+          "operation_key": "list_campaigns",
+          "display_name": "List Campaigns",
+          "description": "Search campaigns for an ad account; pass search/pageSize/start.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "ad_account_id",
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_campaign": {
+          "operation_key": "get_campaign",
+          "display_name": "Get Campaign",
+          "description": "Get Campaign for LinkedIn Ads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "ad_account_id",
+            "body",
+            "campaign_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_campaign_groups": {
+          "operation_key": "list_campaign_groups",
+          "display_name": "List Campaign Groups",
+          "description": "Search campaign groups; pass search/pageSize/start.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "ad_account_id",
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_campaign_group": {
+          "operation_key": "get_campaign_group",
+          "display_name": "Get Campaign Group",
+          "description": "Get Campaign Group for LinkedIn Ads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "ad_account_id",
+            "body",
+            "campaign_group_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_ad_analytics": {
+          "operation_key": "get_ad_analytics",
+          "display_name": "Get Ad Analytics",
+          "description": "Read campaign analytics; pass dateRange, accounts, fields, timeGranularity, and optional pivots as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_lead_forms": {
+          "operation_key": "list_lead_forms",
+          "display_name": "List Lead Forms",
+          "description": "Find lead forms by owner; pass owner (sponsoredAccount or organization URN), count, and start as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_lead_form": {
+          "operation_key": "get_lead_form",
+          "display_name": "Get Lead Form",
+          "description": "Get Lead Form for LinkedIn Ads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "lead_form_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_lead_form_responses": {
+          "operation_key": "list_lead_form_responses",
+          "display_name": "List Lead Responses",
+          "description": "Find lead responses by owner; pass owner, leadType, versionedLeadGenFormUrn, submittedAtTimeRange, and limitedToTestLeads as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_lead_form_response": {
+          "operation_key": "get_lead_form_response",
+          "display_name": "Get Lead Response",
+          "description": "Get Lead Response for LinkedIn Ads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "linkedin_ads",
+          "input_schema_fields": [
+            "body",
+            "lead_response_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        }
+      },
+      "triggers_count": 0,
+      "triggers": {},
+      "credential_types_count": 1,
+      "credential_types": {
+        "linkedin_ads": {
+          "type_key": "linkedin_ads",
+          "display_name": "LinkedIn Ads Credentials",
+          "secret_fields": [
+            "access_token",
+            "client_secret",
+            "refresh_token"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -22714,6 +23444,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -23209,11 +23940,24 @@
       "node_types": [
         "mailchimp"
       ],
-      "schema_hash": "sha256:b05dfa0da37678fc",
+      "schema_hash": "sha256:522d76a10c2762a2",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 7,
+      "operations_count": 8,
       "operations": {
+        "list_campaigns": {
+          "operation_key": "list_campaigns",
+          "display_name": "List Campaigns",
+          "description": "List Mailchimp campaigns.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_status",
+            "limit"
+          ],
+          "timeout_seconds": 30.0
+        },
         "list_lists": {
           "operation_key": "list_lists",
           "display_name": "List Audiences",
@@ -23366,6 +24110,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -23512,6 +24257,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -23729,6 +24475,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -24387,6 +25134,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -24758,6 +25506,148 @@
           "display_name": "MessageBird Credentials",
           "secret_fields": [
             "api_key"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        }
+      },
+      "test_suite_coverage": [
+        "backend/tests/test_all_connectors_and_nodes_operational.py",
+        "backend/tests/test_no_fake_success.py"
+      ],
+      "evidence": {
+        "timestamp": null,
+        "expires_at": null,
+        "is_stale": false,
+        "is_expired": false
+      }
+    },
+    {
+      "connector_key": "meta_ads",
+      "display_name": "Meta Lead Ads",
+      "category": "marketing",
+      "version": "1.0.0",
+      "lifecycle_status": "beta",
+      "quality_tier": "NATIVE",
+      "catalog_hidden": false,
+      "alias_of": null,
+      "internal": false,
+      "node_types": [
+        "meta_ads"
+      ],
+      "schema_hash": "sha256:5188c2aee4dbb89b",
+      "certification_tier": "MOCK_VALIDATED",
+      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "operations_count": 7,
+      "operations": {
+        "list_pages": {
+          "operation_key": "list_pages",
+          "display_name": "List Managed Pages",
+          "description": "List Pages the token user manages; use the Page id for the lead-form operations.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_page": {
+          "operation_key": "get_page",
+          "display_name": "Get Page",
+          "description": "Get a Page; pass fields as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "page_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_page_posts": {
+          "operation_key": "list_page_posts",
+          "display_name": "List Page Posts",
+          "description": "List posts published by a Page.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "page_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_leadgen_forms": {
+          "operation_key": "list_leadgen_forms",
+          "display_name": "List Lead Forms",
+          "description": "List lead-gen forms for a Page; pass limit/after and fields as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "page_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_leadgen_form": {
+          "operation_key": "get_leadgen_form",
+          "display_name": "Get Lead Form",
+          "description": "Get one lead-gen form, including its questions and privacy-policy URL; pass fields as params.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "form_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_leads": {
+          "operation_key": "list_leads",
+          "display_name": "List Leads",
+          "description": "List leads submitted to a form. Pass since/until/limit/after as params; poll with a stored cursor for new leads.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "form_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_lead": {
+          "operation_key": "get_lead",
+          "display_name": "Get Lead",
+          "description": "Get one lead by id, including field_data, form_id, ad_id, adset_id, campaign_id, and created_time.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "meta_ads",
+          "input_schema_fields": [
+            "body",
+            "lead_id",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        }
+      },
+      "triggers_count": 0,
+      "triggers": {},
+      "credential_types_count": 1,
+      "credential_types": {
+        "meta_ads": {
+          "type_key": "meta_ads",
+          "display_name": "Meta Lead Ads Credentials",
+          "secret_fields": [
+            "app_secret",
+            "access_token"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -29411,6 +30301,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -30280,6 +31171,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -30844,6 +31736,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -32812,6 +33705,7 @@
           "credential_require": "pay_pal",
           "input_schema_fields": [
             "body",
+            "order_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -32825,6 +33719,7 @@
           "credential_require": "pay_pal",
           "input_schema_fields": [
             "body",
+            "order_id",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -32838,7 +33733,8 @@
           "credential_require": "pay_pal",
           "input_schema_fields": [
             "body",
-            "params"
+            "params",
+            "subscription_id"
           ],
           "timeout_seconds": 30.0
         }
@@ -32904,6 +33800,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -33708,6 +34605,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -34333,6 +35231,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -34606,6 +35505,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -37572,6 +38472,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -39064,7 +39965,7 @@
           "idempotency": "idempotent",
           "credential_require": "servicenow",
           "input_schema_fields": [
-            "fields",
+            "fields_csv",
             "limit",
             "offset",
             "orderby",
@@ -39546,6 +40447,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -39947,6 +40849,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -41432,6 +42335,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -41708,6 +42612,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -42013,6 +42918,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -42435,6 +43341,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -42773,6 +43680,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -43209,6 +44117,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -43285,6 +44194,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -43634,6 +44544,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -44161,6 +45072,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -44411,6 +45323,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -44946,6 +45859,7 @@
           "credential_require": null,
           "input_schema_fields": [
             "method",
+            "overlap_policy",
             "path",
             "secret",
             "signature_algorithm",
@@ -45540,6 +46454,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -45621,6 +46536,7 @@
           "credential_require": "venafi_tls_protect_datacenter",
           "input_schema_fields": [
             "body",
+            "guid",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -45952,6 +46868,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -46314,6 +47231,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -46570,6 +47488,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -46886,6 +47805,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -46940,10 +47860,10 @@
       "node_types": [
         "wordpress"
       ],
-      "schema_hash": "sha256:6debc796a3f56ca7",
+      "schema_hash": "sha256:6790a5d1d68d01c2",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 15,
+      "operations_count": 19,
       "operations": {
         "create_post": {
           "operation_key": "create_post",
@@ -47139,6 +48059,58 @@
             "params"
           ],
           "timeout_seconds": 30.0
+        },
+        "list_categories": {
+          "operation_key": "list_categories",
+          "display_name": "List Categories",
+          "description": "List post categories; pass search, per_page, and page as query parameters.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "create_category": {
+          "operation_key": "create_category",
+          "display_name": "Create Category",
+          "description": "Create a category from a WordPress category object.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_tags": {
+          "operation_key": "list_tags",
+          "display_name": "List Tags",
+          "description": "List post tags; pass search, per_page, and page as query parameters.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "create_tag": {
+          "operation_key": "create_tag",
+          "display_name": "Create Tag",
+          "description": "Create a tag from a WordPress tag object.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
         }
       },
       "triggers_count": 0,
@@ -47202,6 +48174,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -47542,6 +48515,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -48246,6 +49220,7 @@
             "client_id",
             "environment",
             "method",
+            "overlap_policy",
             "passcode",
             "password",
             "path",
@@ -48685,7 +49660,8 @@
         "main"
       ],
       "parameters_properties": [
-        "field"
+        "field",
+        "batch_size"
       ],
       "is_alias": false,
       "alias_target": null
@@ -48976,6 +49952,9 @@
         "max_nesting_depth",
         "batch_size",
         "row_limit",
+        "max_in_memory_records",
+        "raise_on_truncation",
+        "raise_on_error",
         "target_object",
         "field_mapping",
         "duplicate_policy",
@@ -49297,6 +50276,71 @@
       "alias_target": null
     },
     {
+      "node_type": "http_request",
+      "display_name": "HTTP Request",
+      "category": "Actions",
+      "version": 3,
+      "idempotency": "conditionally_idempotent",
+      "input_handles": [
+        "main"
+      ],
+      "output_handles": [
+        "main"
+      ],
+      "parameters_properties": [
+        "method",
+        "url",
+        "sendQuery",
+        "sendHeaders",
+        "sendBody",
+        "specifyHeaders",
+        "specifyBody",
+        "specifyQuery",
+        "path_params",
+        "query",
+        "headers",
+        "body",
+        "body_format",
+        "bodyContentType",
+        "jsonBodyMode",
+        "queryParameters",
+        "headerParameters",
+        "bodyParameters",
+        "rawBody",
+        "queryMode",
+        "queryJson",
+        "headerMode",
+        "headerJson",
+        "authentication",
+        "predefinedType",
+        "auth_type",
+        "auth_token",
+        "auth_username",
+        "auth_password",
+        "api_key_name",
+        "api_key_in",
+        "timeout_seconds",
+        "max_response_bytes",
+        "follow_redirects",
+        "max_redirects",
+        "ignore_ssl_issues",
+        "response_format",
+        "binary_property",
+        "pagination_mode",
+        "max_pages",
+        "idempotency_key",
+        "importCurl",
+        "auto_store_token",
+        "auto_store_provider",
+        "on_init_headers",
+        "on_success_expression",
+        "on_error_action",
+        "on_error_fallback"
+      ],
+      "is_alias": false,
+      "alias_target": null
+    },
+    {
       "node_type": "http_poll_trigger",
       "display_name": "HTTP Polling Trigger",
       "category": "Triggers",
@@ -49593,6 +50637,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret"
       ],
       "is_alias": false,
@@ -49611,6 +50656,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49635,6 +50681,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49659,6 +50706,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49683,6 +50731,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49707,6 +50756,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49731,6 +50781,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "signature_header",
         "signature_algorithm",
@@ -49755,6 +50806,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -49801,6 +50853,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -49847,6 +50900,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -49893,6 +50947,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -49939,6 +50994,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -49985,6 +51041,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50031,6 +51088,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50077,6 +51135,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50123,6 +51182,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50169,6 +51229,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50215,6 +51276,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50261,6 +51323,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50307,6 +51370,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50353,6 +51417,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50399,6 +51464,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50445,6 +51511,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50491,6 +51558,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50537,6 +51605,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50583,6 +51652,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50629,6 +51699,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50675,6 +51746,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50721,6 +51793,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50767,6 +51840,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50813,6 +51887,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50859,6 +51934,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50905,6 +51981,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50951,6 +52028,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -50997,6 +52075,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51043,6 +52122,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51089,6 +52169,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51135,6 +52216,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51181,6 +52263,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51227,6 +52310,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51273,6 +52357,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51319,6 +52404,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51365,6 +52451,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51411,6 +52498,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51457,6 +52545,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51503,6 +52592,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51549,6 +52639,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51595,6 +52686,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51641,6 +52733,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51687,6 +52780,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51733,6 +52827,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51779,6 +52874,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51825,6 +52921,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51871,6 +52968,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51917,6 +53015,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -51963,6 +53062,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52009,6 +53109,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52055,6 +53156,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52101,6 +53203,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52147,6 +53250,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52193,6 +53297,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52239,6 +53344,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52285,6 +53391,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52331,6 +53438,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52377,6 +53485,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52423,6 +53532,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52469,6 +53579,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52515,6 +53626,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52561,6 +53673,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52607,6 +53720,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52653,6 +53767,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52699,6 +53814,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52745,6 +53861,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52791,6 +53908,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -52837,6 +53955,7 @@
       "parameters_properties": [
         "path",
         "method",
+        "overlap_policy",
         "secret",
         "verify_token",
         "secondary_secret",
@@ -54533,71 +55652,6 @@
         "model",
         "temperature",
         "max_tokens"
-      ],
-      "is_alias": false,
-      "alias_target": null
-    },
-    {
-      "node_type": "http_request",
-      "display_name": "HTTP Request",
-      "category": "Actions",
-      "version": 3,
-      "idempotency": "conditionally_idempotent",
-      "input_handles": [
-        "main"
-      ],
-      "output_handles": [
-        "main"
-      ],
-      "parameters_properties": [
-        "method",
-        "url",
-        "sendQuery",
-        "sendHeaders",
-        "sendBody",
-        "specifyHeaders",
-        "specifyBody",
-        "specifyQuery",
-        "path_params",
-        "query",
-        "headers",
-        "body",
-        "body_format",
-        "bodyContentType",
-        "jsonBodyMode",
-        "queryParameters",
-        "headerParameters",
-        "bodyParameters",
-        "rawBody",
-        "queryMode",
-        "queryJson",
-        "headerMode",
-        "headerJson",
-        "authentication",
-        "predefinedType",
-        "auth_type",
-        "auth_token",
-        "auth_username",
-        "auth_password",
-        "api_key_name",
-        "api_key_in",
-        "timeout_seconds",
-        "max_response_bytes",
-        "follow_redirects",
-        "max_redirects",
-        "ignore_ssl_issues",
-        "response_format",
-        "binary_property",
-        "pagination_mode",
-        "max_pages",
-        "idempotency_key",
-        "importCurl",
-        "auto_store_token",
-        "auto_store_provider",
-        "on_init_headers",
-        "on_success_expression",
-        "on_error_action",
-        "on_error_fallback"
       ],
       "is_alias": false,
       "alias_target": null

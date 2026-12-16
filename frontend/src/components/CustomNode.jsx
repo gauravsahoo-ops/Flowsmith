@@ -1,11 +1,10 @@
-import React, { memo, useState, useCallback, useRef, useEffect, Fragment } from 'react'
+import React, { memo, useState, useCallback, useRef, useEffect, useMemo, Fragment } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useExecutionStore } from '../stores/executionStore'
 import { useUiStore } from '../stores/uiStore'
 import { useStepDataStore } from '../stores/stepDataStore'
 import { NodeIcon } from './NodeIcons'
-import { isNextNode } from '../utils/executionNext'
 import { getNodeInputHandles, getNodeOutputHandles } from '../utils/nodeHandles'
 
 const CATEGORY_COLORS = {
@@ -451,17 +450,21 @@ function CustomNode({ id, data, selected }) {
   const running = status === 'running'
   const waiting = status === 'waiting' || status === 'waiting_approval'
   // A node is "next" when every parent has finished successfully/skipped and
-  // this node has not started yet. This gives the canvas an explicit sign of
-  // what the scheduler will run next, instead of looking idle.
-  // Subscribe to a derived boolean, not the whole status map: otherwise every
-  // node re-renders on every step event during a run.
-  const isNext = useExecutionStore((s) => isNextNode({
-    id,
-    status: s.nodeStatuses[id],
-    edges,
-    nodeStatuses: s.nodeStatuses,
-    running: s.running,
-  }))
+  // this node has not started yet. Precompute its incoming parent ids once
+  // per topology change instead of filtering the full edge list on every
+  // execution-state update for every node.
+  const parentIds = useMemo(() => (
+    Array.isArray(edges)
+      ? edges.filter((edge) => edge.target === id).map((edge) => edge.source)
+      : []
+  ), [edges, id])
+  const isNext = useExecutionStore((s) => {
+    if (!s.running || s.nodeStatuses[id] || !parentIds.length) return false
+    return parentIds.every((parentId) => {
+      const parentStatus = s.nodeStatuses[parentId]
+      return parentStatus === 'success' || parentStatus === 'skipped'
+    })
+  })
   const showPreview =
     running ||
     waiting ||
