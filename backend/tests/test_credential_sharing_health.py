@@ -148,3 +148,40 @@ def test_health_metadata_persists_without_secrets(client):
         assert "password" not in meta
     finally:
         db.close()
+
+
+def test_resolve_credentials_commits_last_used_without_holding_row_lock(client):
+    """Concurrent provider calls must not serialize on the credential row."""
+    from sqlalchemy import text
+
+    from app.models import Credential
+
+    owner = _register(client, "used-lock@example.com")
+    db = get_session()
+    other = None
+    try:
+        cred = create_for_user(
+            db,
+            owner["user"]["id"],
+            "Lock Check SMTP",
+            "smtp",
+            {"host": "smtp.example.com", "port": 587, "username": "u", "password": "p"},
+        )
+        resolved = resolve_credentials(db, owner["user"]["id"], {"smtp": cred["id"]})
+        assert resolved["smtp"]["host"] == "smtp.example.com"
+        rec = db.get(Credential, cred["id"])
+        assert rec is not None and rec.last_used_at is not None
+
+        # If resolve_credentials had flushed an UPDATE and left its transaction
+        # open, this second session would block on the credential row lock.
+        other = get_session()
+        other.execute(text("SET LOCAL lock_timeout = '500ms'"))
+        other.execute(
+            text("UPDATE credentials SET last_used_at = now() WHERE id = :id"),
+            {"id": cred["id"]},
+        )
+        other.commit()
+    finally:
+        if other is not None:
+            other.close()
+        db.close()
