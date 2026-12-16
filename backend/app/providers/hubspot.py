@@ -387,7 +387,18 @@ class HubSpotProviderClient:
                 for schema in results:
                     if not isinstance(schema, dict):
                         continue
-                    key = str(schema.get("name") or schema.get("objectTypeId") or "").strip().lower()
+                    schema_name = str(schema.get("name") or "").strip().lower()
+                    if schema_name and not _OBJECT_TYPE_RE.fullmatch(schema_name):
+                        continue
+                    # Custom object CRM/property endpoints require either the
+                    # portal-scoped fullyQualifiedName (p<portal>_<name>) or
+                    # the objectTypeId (2-<id>). The bare schema name is not
+                    # accepted by HubSpot and causes 400s.
+                    fully_qualified = str(
+                        schema.get("fullyQualifiedName") or ""
+                    ).strip().lower()
+                    object_type_id = str(schema.get("objectTypeId") or "").strip().lower()
+                    key = fully_qualified or object_type_id or schema_name
                     if not key or not _OBJECT_TYPE_RE.fullmatch(key):
                         continue
                     labels_raw = schema.get("labels")
@@ -397,7 +408,7 @@ class HubSpotProviderClient:
                         "label": (
                             str(labels.get("plural") or "").strip()
                             or str(labels.get("singular") or "").strip()
-                            or key.replace("_", " ").title()
+                            or (schema_name or key).replace("_", " ").title()
                         ),
                         "object_type_id": schema.get("objectTypeId"),
                         "fully_qualified_name": schema.get("fullyQualifiedName"),
