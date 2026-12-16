@@ -39,7 +39,7 @@ export default function HubSpotFields({
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const [reloadToken, setReloadToken] = useState(0)
-  const [collapsed, setCollapsed] = useState({})
+  const [expanded, setExpanded] = useState({})
   const [renameError, setRenameError] = useState('')
 
   const isExpression = isHubSpotPropertiesExpression(value)
@@ -97,29 +97,24 @@ export default function HubSpotFields({
   }, [objectName, credentialId, reloadToken])
 
   const toggleField = (name) => {
-    setCollapsed((prev) => ({ ...prev, [name]: !prev[name] }))
+    setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))
   }
 
-  const toggleAll = (collapse) => {
-    if (!collapse) {
-      setCollapsed({})
+  const toggleAll = (expandAllFields) => {
+    if (!expandAllFields) {
+      setExpanded({})
       return
     }
     const next = {}
     for (const name of fieldNames) next[name] = true
-    setCollapsed(next)
+    setExpanded(next)
   }
 
   const addField = () => {
     const name = nextHubSpotFieldName(record, effectiveFields)
     onChange({ ...record, [name]: '' })
     setRenameError('')
-    setCollapsed((prev) => {
-      if (!prev[name]) return prev
-      const next = { ...prev }
-      delete next[name]
-      return next
-    })
+    setExpanded((prev) => ({ ...prev, [name]: true }))
   }
 
   const removeField = (name) => {
@@ -127,7 +122,7 @@ export default function HubSpotFields({
     delete next[name]
     onChange(next)
     setRenameError('')
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       if (!(name in prev)) return prev
       const copy = { ...prev }
       delete copy[name]
@@ -149,12 +144,12 @@ export default function HubSpotFields({
     }
     setRenameError('')
     onChange(result.record)
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       if (!(oldName in prev)) return prev
       const copy = { ...prev }
-      const wasCollapsed = copy[oldName]
+      const wasExpanded = copy[oldName]
       delete copy[oldName]
-      if (wasCollapsed) copy[target] = true
+      if (wasExpanded) copy[target] = true
       return copy
     })
   }
@@ -175,43 +170,31 @@ export default function HubSpotFields({
   }
 
   const rawText = rawHubSpotProperties(value)
-  const allCollapsed = fieldNames.length > 0 && fieldNames.every((name) => Boolean(collapsed[name]))
+  const allCollapsed = fieldNames.length > 0 && fieldNames.every((name) => !expanded[name])
 
   return (
     <div className="hs-fields" data-testid="hs-fields-editor">
       <div className="hs-fields-head">
-        <div className="hs-fields-title">
-          <h4>
-            Fields
-            {fieldNames.length > 0 && (
-              <span className="hs-fields-count">({fieldNames.length})</span>
-            )}
-            {required && <span className="dncp-required-mark">*</span>}
-          </h4>
-          {objectName && <span className="hs-fields-object">{objectName}</span>}
-        </div>
-        <div className="hs-fields-actions">
-          {fieldNames.length > 0 && !isExpression && (
+        <h4>
+          Fields
+          {fieldNames.length > 0 && (
+            <span className="hs-fields-count">({fieldNames.length})</span>
+          )}
+          {required && <span className="dncp-required-mark">*</span>}
+        </h4>
+        <div className="hs-fields-line" />
+        {fieldNames.length > 0 && !isExpression && (
+          <div className="hs-fields-actions">
             <button
               type="button"
               className="ghost small"
-              onClick={() => toggleAll(!allCollapsed)}
+              onClick={() => toggleAll(allCollapsed)}
               title={allCollapsed ? 'Expand all fields' : 'Collapse all fields'}
             >
               {allCollapsed ? 'Expand all' : 'Collapse all'}
             </button>
-          )}
-          {!isExpression && (
-            <button
-              type="button"
-              className="ghost small"
-              onClick={addField}
-              data-testid="hs-add-field"
-            >
-              + Add Field
-            </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="hs-fields-hint-row">
@@ -277,7 +260,7 @@ export default function HubSpotFields({
             const title = meta?.label || fieldName
             const fieldType = meta?.type || ''
             const isRequired = Boolean(meta?.required)
-            const isCollapsed = Boolean(collapsed[fieldName])
+            const isOpen = Boolean(expanded[fieldName])
             const usedByOthers = new Set(
               fieldNames.filter((name) => name !== fieldName),
             )
@@ -288,7 +271,7 @@ export default function HubSpotFields({
             return (
               <div
                 key={fieldName}
-                className={`hs-field ${isCollapsed ? 'is-collapsed' : 'is-open'}`}
+                className={`hs-field ${isOpen ? 'is-open' : 'is-collapsed'}`}
                 data-testid={`hs-field-${fieldName}`}
               >
                 <div className="hs-field-head">
@@ -296,10 +279,10 @@ export default function HubSpotFields({
                     type="button"
                     className="hs-field-toggle"
                     onClick={() => toggleField(fieldName)}
-                    aria-expanded={!isCollapsed}
-                    title={isCollapsed ? 'Expand field' : 'Collapse field'}
+                    aria-expanded={isOpen}
+                    title={isOpen ? 'Click to collapse' : 'Click to expand'}
                   >
-                    <span className={`hs-field-arrow ${!isCollapsed ? 'open' : ''}`}>
+                    <span className={`hs-field-arrow ${isOpen ? 'open' : ''}`}>
                       <svg
                         width="11"
                         height="11"
@@ -313,11 +296,8 @@ export default function HubSpotFields({
                         <polyline points="9 18 15 12 9 6" />
                       </svg>
                     </span>
-                    <span className="hs-field-index">Field {index + 1}</span>
-                    <span className="hs-field-name">{fieldName}</span>
-                    {meta?.label && meta.label !== fieldName && (
-                      <span className="hs-field-label">{meta.label}</span>
-                    )}
+                    <span className="hs-field-title">Custom Field {index + 1}</span>
+                    <span className="hs-field-meta">{meta?.label || fieldName}</span>
                   </button>
                   <span className="hs-field-badges">
                     {isRequired && (
@@ -345,7 +325,7 @@ export default function HubSpotFields({
                     </svg>
                   </button>
                 </div>
-                {!isCollapsed && (
+                {isOpen && (
                   <div className="hs-field-body">
                     <label className="hs-field-control">
                       <span className="hs-field-control-label">Property</span>
@@ -388,6 +368,18 @@ export default function HubSpotFields({
             )
           })}
         </div>
+      )}
+
+      {!isExpression && (
+        <button
+          type="button"
+          className="ghost"
+          onClick={addField}
+          style={{ marginTop: 8, alignSelf: 'flex-start' }}
+          data-testid="hs-add-field"
+        >
+          + Add Field
+        </button>
       )}
 
       {renameError && (

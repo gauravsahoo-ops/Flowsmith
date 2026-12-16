@@ -23,13 +23,14 @@ describe('HubSpotFields', () => {
 
     expect(html).toContain('data-testid="hs-fields-editor"')
     expect(html).toContain('Fields')
-    expect(html).toContain('+ Add Field')
+    expect(html).toContain('Custom Field 1')
+    expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('data-testid="hs-field-email"')
     expect(html).toContain('data-testid="hs-field-firstname"')
     expect(html).toContain('{{ $json.email }}')
-    expect(html).toContain('contacts')
     expect(html).toContain('Raw JSON / expression')
     expect(html).not.toContain('Map fields')
+    expect(html.indexOf('hs-field-email')).toBeLessThan(html.indexOf('data-testid="hs-add-field"'))
   })
 
   it('marks required fields and surfaces validation errors', () => {
