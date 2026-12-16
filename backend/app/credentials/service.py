@@ -15,8 +15,9 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.credentials import access
 from app.credentials.external_secrets import ExternalSecretError, workspace_secret_configs
@@ -684,6 +685,43 @@ def reencrypt_all(db: Session) -> int:
     return count
 
 
+def _stamp_last_used(rec: Credential, now: datetime | None = None) -> None:
+    """Persist last_used_at in a short, independent transaction.
+
+    Resolving credentials happens inside async endpoints before they await
+    external provider I/O. Flushing an UPDATE on the caller's session held
+    the credential row lock across that network wait and serialized (or
+    timed out) concurrent connector calls for the same credential. Commit the
+    timestamp separately so no row lock outlives this function, while still
+    updating the caller's ORM object in memory for existing assertions.
+    """
+    stamp = now or datetime.now(UTC)
+    set_committed_value(rec, "last_used_at", stamp)
+    stamp_db = None
+    try:
+        from app.db import get_session as _new_session
+
+        stamp_db = _new_session()
+        stamp_db.execute(
+            update(Credential)
+            .where(Credential.id == rec.id)
+            .values(last_used_at=stamp)
+        )
+        stamp_db.commit()
+    except Exception:
+        if stamp_db is not None:
+            try:
+                stamp_db.rollback()
+            except Exception:
+                pass
+        logger.debug(
+            "could not persist last_used_at for credential %s", rec.id, exc_info=True
+        )
+    finally:
+        if stamp_db is not None:
+            stamp_db.close()
+
+
 def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict[str, Any]:
     """Decrypt the credentials referenced by a node's `credentials` map.
 
@@ -742,8 +780,7 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
                 if key in ("client_id", "client_secret", "login_url", "instance_url", "tenant_id", "host", "user_type", "redirect_uri")
             }
             # Connection token data wins; template app config fills gaps.
-            rec.last_used_at = datetime.now(UTC)
-            db.flush()
+            _stamp_last_used(rec)
             try:
                 connected_data = json.loads(decrypt_text(rec.data))
             except Exception as exc:
@@ -759,8 +796,7 @@ def resolve_credentials(db: Session, user_id: int, refs: dict[str, str]) -> dict
             connected_data["_credential_id"] = rec.id
             resolved[cred_type] = connected_data
             continue
-        rec.last_used_at = datetime.now(UTC)
-        db.flush()
+        _stamp_last_used(rec)
         try:
             decrypted = json.loads(decrypt_text(rec.data))
             from app.credentials.external_secrets import resolve_refs

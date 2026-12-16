@@ -71,3 +71,39 @@ class LocalObjectStore(ObjectStore):
 
     def exists(self, object_key: str) -> bool:
         return self._path(object_key).is_file()
+
+    def size(self, object_key: str) -> int | None:
+        p = self._path(object_key)
+        try:
+            return p.stat().st_size if p.is_file() else None
+        except OSError:
+            return None
+
+    def list_keys(self, prefix: str = "") -> list[str]:
+        base = self._base.resolve()
+        safe_prefix = prefix.lstrip("/").replace("..", "_")
+        if safe_prefix:
+            target = (base / safe_prefix)
+            if any(ch in safe_prefix for ch in "*?[]"):
+                return []
+            if target.is_dir():
+                start = target
+            elif safe_prefix.endswith("/"):
+                return []
+            elif target.is_file():
+                start = target.parent
+            elif target.parent.is_dir():
+                start = target.parent
+            else:
+                return []
+            if not start.exists():
+                return []
+            keys: list[str] = []
+            for path in start.rglob("*"):
+                if not path.is_file():
+                    continue
+                rel = path.relative_to(base).as_posix()
+                if rel.startswith(safe_prefix):
+                    keys.append(rel)
+            return sorted(keys)
+        return sorted(path.relative_to(base).as_posix() for path in base.rglob("*") if path.is_file())

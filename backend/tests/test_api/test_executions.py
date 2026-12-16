@@ -390,6 +390,214 @@ def test_execution_node_output_available_while_running_via_checkpoint_and_fallba
     assert [row["name"] for row in res_small.json()["data"]["output"]["main"]] == ["Only 1", "Only 2"]
 
 
+def test_execution_node_output_paged_api_and_streaming_download(client):
+    """Large outputs are paged/streamed without returning the full payload."""
+    import json
+    import uuid
+
+    from app.db import get_session
+    from app.models import Execution
+    from app.objectstore.factory import get_object_store
+    from app.services.execution_payloads import (
+        delete_node_output_payload,
+        store_node_output,
+    )
+
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+    execution_id = f"exec_paged_{uuid.uuid4().hex[:8]}"
+    with get_session() as db:
+        db.merge(
+            Execution(
+                id=execution_id,
+                workflow_id=WF_OK["id"],
+                user_id=1,
+                workflow_version=1,
+                workflow_data=WF_OK,
+                status="success",
+                trigger="manual",
+                results=None,
+            )
+        )
+        db.commit()
+
+    records = [
+        {
+            "id": i,
+            "name": f"Record {i}",
+            "blob": "x" * 100,
+            "api_key": "secret-value-should-not-leak",
+        }
+        for i in range(420)
+    ]
+    store_node_output(
+        execution_id,
+        "csv",
+        {"main": records, "meta": {"count": len(records)}},
+        allow_chunked=True,
+        force_chunked=True,
+    )
+
+    meta = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output/meta", headers=headers
+    )
+    assert meta.status_code == 200, meta.text
+    meta_data = meta.json()["data"]
+    assert meta_data["chunked"] is True
+    path_entry = next(p for p in meta_data["paths"] if p["path"] == "/main")
+    assert path_entry["count"] == 420
+    assert path_entry["columns"] == ["id", "name", "blob", "api_key"]
+
+    page = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output/items",
+        params={"path": "/main", "offset": 400, "limit": 50},
+        headers=headers,
+    )
+    assert page.status_code == 200, page.text
+    page_data = page.json()["data"]
+    assert [item["id"] for item in page_data["items"]] == list(range(400, 420))
+    assert page_data["total"] == 420
+    assert page_data["has_more"] is False
+    assert page_data["next_offset"] is None
+    assert all(
+        item["api_key"] != "secret-value-should-not-leak"
+        for item in page_data["items"]
+    )
+
+    search = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output/items",
+        params={"path": "/main", "search": "Record 419", "limit": 10},
+        headers=headers,
+    )
+    assert search.status_code == 200, search.text
+    search_data = search.json()["data"]
+    assert search_data["total"] == 1
+    assert search_data["items"][0]["id"] == 419
+
+    ndjson = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output/download",
+        params={"path": "/main", "format": "ndjson"},
+        headers=headers,
+    )
+    assert ndjson.status_code == 200
+    lines = ndjson.text.splitlines()
+    assert len(lines) == 420
+    assert json.loads(lines[0])["id"] == 0
+    assert "secret-value-should-not-leak" not in ndjson.text
+
+    csv_resp = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output/download",
+        params={"path": "/main", "format": "csv"},
+        headers=headers,
+    )
+    assert csv_resp.status_code == 200
+    csv_lines = csv_resp.text.splitlines()
+    assert csv_lines[0].startswith("id,name,blob,api_key")
+    assert len(csv_lines) == 421
+
+    full = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output", headers=headers
+    )
+    assert full.status_code == 200
+    assert len(full.json()["data"]["output"]["main"]) == 420
+    assert "secret-value-should-not-leak" not in full.text
+
+    manifest = None
+    try:
+        from app.services.execution_payloads import _read_manifest
+
+        manifest = _read_manifest(execution_id, "csv")
+    finally:
+        delete_node_output_payload(execution_id, "csv")
+        if manifest:
+            store = get_object_store()
+            for entry in manifest.get("paths") or []:
+                for chunk in entry.get("chunks") or []:
+                    store.delete(chunk["key"])
+
+
+def test_prune_execution_payloads_dry_run_and_apply(client):
+    import uuid
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_session
+    from app.models import Execution
+    from app.objectstore.factory import get_object_store
+    from app.services.execution_payloads import (
+        _read_manifest,
+        node_output_storage_prefix,
+        prune_execution_payloads,
+        store_node_output,
+    )
+
+    headers = _setup(client)
+    client.post("/api/workflows", json=WF_OK, headers=headers)
+    execution_id = f"exec_prune_{uuid.uuid4().hex[:8]}"
+    old = datetime.now(UTC) - timedelta(days=45)
+    with get_session() as db:
+        db.merge(
+            Execution(
+                id=execution_id,
+                workflow_id=WF_OK["id"],
+                user_id=1,
+                workflow_version=1,
+                workflow_data=WF_OK,
+                status="success",
+                trigger="manual",
+                started_at=old,
+                finished_at=old,
+                results={"outputs": {"csv": {"_spilled_to_object_store": True}}},
+            )
+        )
+        db.commit()
+
+    store_node_output(
+        execution_id,
+        "csv",
+        {"main": [{"id": i, "name": f"Row {i}"} for i in range(120)]},
+        allow_chunked=True,
+        force_chunked=True,
+    )
+    manifest = _read_manifest(execution_id, "csv")
+    assert manifest is not None
+    chunk_keys = [
+        chunk["key"]
+        for entry in manifest.get("paths") or []
+        for chunk in entry.get("chunks") or []
+    ]
+    store = get_object_store()
+    prefix = node_output_storage_prefix(execution_id)
+    assert store.list_keys(prefix)
+
+    db = get_session()
+    try:
+        dry = prune_execution_payloads(db, older_than_days=30, apply=False)
+        assert dry["pruned_executions"] >= 1
+        assert store.list_keys(prefix)
+        applied = prune_execution_payloads(db, older_than_days=30, apply=True)
+        assert applied["pruned_executions"] >= 1
+        assert store.list_keys(prefix) == []
+    finally:
+        db.close()
+        for key in chunk_keys:
+            store.delete(key)
+
+    db = get_session()
+    try:
+        row = db.get(Execution, execution_id)
+        assert row is not None
+        assert row.results["_payload_pruned"] is True
+        assert row.results["outputs"]["csv"] == {"_payload_pruned": True}
+    finally:
+        db.close()
+
+    pruned = client.get(
+        f"/api/executions/{execution_id}/nodes/csv/output", headers=headers
+    )
+    assert pruned.status_code == 404
+    assert "retention policy" in pruned.json()["detail"].lower()
+
+
 def test_get_execution_404_for_other_user(client):
     headers = _setup(client)
     client.post("/api/workflows", json=WF_OK, headers=headers)

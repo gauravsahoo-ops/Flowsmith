@@ -271,4 +271,101 @@ describe('DynamicNodeConfigPanel Suite', () => {
     expect(html).toContain('data-testid="dncp-select-object_type"')
     expect(html).not.toContain('id="dncp-op-select"')
   })
+
+  it('renders inline HubSpot Fields for create/update instead of the modal mapper', () => {
+    const hubspotMeta = {
+      display_name: 'HubSpot',
+      credential_types: ['hubspot'],
+      operations: {
+        create: {
+          display_name: 'Create Record',
+          description: 'Create a HubSpot record.',
+          properties: ['object_type', 'properties'],
+          required: ['object_type', 'properties'],
+        },
+      },
+      parameters_schema: { type: 'object', properties: {} },
+      fields: [
+        { name: 'operation', title: 'Operation', type: 'select', required: true },
+        { name: 'object_type', title: 'Object type', type: 'string', required: true, default: 'contacts' },
+        { name: 'properties', title: 'Properties', type: 'json', group: 'parameters', required: true },
+      ],
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: {
+          id: 'hs-2',
+          type: 'hubspot',
+          parameters: {
+            operation: 'create',
+            object_type: 'contacts',
+            properties: { email: '{{ $json.email }}' },
+          },
+          credentials: { hubspot: 'cred-hs' },
+          settings: {},
+        },
+        meta: hubspotMeta,
+        onParamsChange: () => {},
+        credentials: [{ id: 'cred-hs', name: 'HubSpot account', type: 'hubspot' }],
+      }),
+    )
+
+    expect(html).toContain('data-testid="hs-fields-editor"')
+    expect(html).toContain('Fields')
+    expect(html).toContain('+ Add Field')
+    expect(html).toContain('data-testid="hs-field-email"')
+    expect(html).not.toContain('Revenue field mapper')
+    expect(html).not.toContain('Map fields')
+  })
+
+  it('renders HubSpot list property_names as a multi-value picker', () => {
+    const hubspotMeta = {
+      display_name: 'HubSpot',
+      credential_types: ['hubspot'],
+      operations: {
+        list: {
+          display_name: 'List Records',
+          description: 'List HubSpot records.',
+          properties: ['object_type', 'property_names'],
+          required: ['object_type'],
+        },
+      },
+      parameters_schema: { type: 'object', properties: {} },
+      fields: [
+        { name: 'operation', title: 'Operation', type: 'select', required: true },
+        { name: 'object_type', title: 'Object type', type: 'string', required: true, default: 'contacts' },
+        {
+          name: 'property_names',
+          title: 'Properties to return',
+          type: 'list',
+          group: 'parameters',
+          options_source: { placeholder: 'Search HubSpot properties', searchable: true },
+        },
+      ],
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: {
+          id: 'hs-3',
+          type: 'hubspot',
+          parameters: {
+            operation: 'list',
+            object_type: 'contacts',
+            property_names: ['email', 'firstname'],
+          },
+          credentials: { hubspot: 'cred-hs' },
+          settings: {},
+        },
+        meta: hubspotMeta,
+        onParamsChange: () => {},
+        credentials: [{ id: 'cred-hs', name: 'HubSpot account', type: 'hubspot' }],
+      }),
+    )
+
+    expect(html).toContain('data-testid="dncp-multi-property_names"')
+    expect(html).toContain('data-testid="multi-value-select"')
+    expect(html).toContain('email')
+    expect(html).toContain('firstname')
+    expect(html).toContain('aria-label="Remove email"')
+  })
 })

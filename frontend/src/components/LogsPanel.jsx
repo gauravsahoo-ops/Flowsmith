@@ -12,6 +12,7 @@ import { NodeIcon } from './NodeIcons'
 import LiveStepStream from './LiveStepStream'
 import { TableView, SchemaView } from './DataViewer'
 import JsonTree from './JsonTree'
+import NodeOutputDataModal from './NodeOutputDataModal'
 import { findPreviewTruncation, stripPreviewMarkers } from '../utils/preview'
 import {
   extractTraceRecords,
@@ -101,6 +102,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
   const [hydrated, setHydrated] = useState(null)
   const [loadingFullData, setLoadingFullData] = useState(false)
   const [fullDataError, setFullDataError] = useState(null)
+  const [outputModalOpen, setOutputModalOpen] = useState(false)
   const loadRequestRef = useRef(0)
   const autoLoadKeyRef = useRef(null)
 
@@ -332,6 +334,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
     setHydrated(null)
     setLoadingFullData(false)
     setFullDataError(null)
+    setOutputModalOpen(false)
     autoLoadKeyRef.current = null
   }, [executionId, activeStep?.node_id, activeTab])
 
@@ -927,7 +930,7 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
                       ? `Loading all ${preview.total.toLocaleString()} records…`
                       : `Preview: showing ${preview.returned.toLocaleString()} of ${preview.total.toLocaleString()} records.`}
                   </span>
-                  {activeTab === 'output' && !loadingFullData && (
+                  {activeTab === 'output' && !loadingFullData && preview.total <= 100 && (
                     <button
                       type="button"
                       className="ghost small"
@@ -935,6 +938,16 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
                       style={{ flexShrink: 0 }}
                     >
                       Load all {preview.total.toLocaleString()}
+                    </button>
+                  )}
+                  {activeTab === 'output' && preview.total > 100 && executionId && activeStep?.node_id && (
+                    <button
+                      type="button"
+                      className="ghost small"
+                      onClick={() => setOutputModalOpen(true)}
+                      style={{ flexShrink: 0 }}
+                    >
+                      Browse data ({preview.total.toLocaleString()})
                     </button>
                   )}
                   {fullDataError && (
@@ -964,6 +977,13 @@ function LogsPanel({ onOpenConsole, onOpenDebugger }) {
           )}
         </div>
       )}
+      <NodeOutputDataModal
+        open={outputModalOpen}
+        onClose={() => setOutputModalOpen(false)}
+        executionId={executionId}
+        nodeId={activeStep?.node_id}
+        nodeLabel={activeNodeName}
+      />
     </div>
   )
 }

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tests.test_api.conftest import auth_headers, register
 
 
@@ -26,6 +28,43 @@ def test_node_catalog_marks_provider_backed_fields(client):
     assert meta is not None
     page_field = next(f for f in meta["fields"] if f["name"] == "page_id")
     assert page_field["options_source"]["searchable"] is True
+    hubspot = next((n for n in nodes if n.get("type") == "hubspot"), None)
+    assert hubspot is not None
+    for name in ("object_type", "search_field", "property_names"):
+        field = next(f for f in hubspot["fields"] if f["name"] == name)
+        assert field["options_source"]["searchable"] is True
+    search_field = next(f for f in hubspot["fields"] if f["name"] == "search_field")
+    assert search_field["options_source"]["depends_on"] == ["object_type"]
+
+
+@pytest.mark.asyncio
+async def test_hubspot_option_sources_discover_properties():
+    from app.connectors.option_sources import load_options
+
+    class FakeConnector:
+        async def op_execute(self, operation, payload, context):
+            assert operation == "get_properties"
+            assert payload == {"object_type": "contacts"}
+            return {
+                "properties": [
+                    {"name": "email", "label": "Email"},
+                    {"name": "lifecyclestage", "label": "Lifecycle Stage"},
+                ]
+            }
+
+    expected = [
+        {"label": "Email", "value": "email"},
+        {"label": "Lifecycle Stage", "value": "lifecyclestage"},
+    ]
+    for field in ("search_field", "property_names"):
+        options = await load_options(
+            connector_key="hubspot",
+            field=field,
+            connector=FakeConnector(),
+            credentials={"private_token": "pat-test"},
+            depends={"object_type": "contacts"},
+        )
+        assert options == expected
 
 
 def test_connector_trust_is_factual_and_available(client):

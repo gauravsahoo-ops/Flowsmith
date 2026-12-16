@@ -232,6 +232,11 @@ export default function CredentialsPage() {
   const [googleModalData, setGoogleModalData] = useState(null)
   const [googleModalService, setGoogleModalService] = useState('google_calendar')
 
+  const resetCredentialFilters = useCallback(() => {
+    setSearch('')
+    setTypeFilter('all')
+  }, [])
+
   // Saved OAuth Connected App settings are stored as hidden *_oauth_config
   // credentials. Surface them in the list as an unauthorized row until the
   // first real account for that provider is authorized.
@@ -428,6 +433,7 @@ export default function CredentialsPage() {
           setHsModalOpen(false)
           setGoogleModalOpen(false)
           setDynModalOpen(false)
+          resetCredentialFilters()
         }
         await load()
         setTimeout(() => {
@@ -467,7 +473,7 @@ export default function CredentialsPage() {
         try { bc.close() } catch {}
       }
     }
-  }, [load])
+  }, [load, resetCredentialFilters])
 
   const filtered = credentials.filter(c => {
     if (typeFilter !== 'all' && c.type !== typeFilter) return false
@@ -931,6 +937,7 @@ export default function CredentialsPage() {
         is_template: Boolean(form.is_template),
       })
       setForm({ name: '', type: '', data: {}, owner_scope: 'user', workspace_id: '', is_template: false })
+      resetCredentialFilters()
       setNotice('Credential created.')
     } catch (err) {
       setError((err && err.message) || 'Failed to save credential.')
@@ -966,7 +973,21 @@ export default function CredentialsPage() {
       <WorkspaceTabs />
 
       <div className="toolbar">
-        <input className="search-input" placeholder="Search credentials…" value={search} onChange={e => setSearch(e.target.value)} aria-label="Search credentials" />
+        <input
+          className="search-input"
+          type="search"
+          name="credential-search"
+          placeholder="Search credentials…"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          aria-label="Search credentials"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          data-lpignore="true"
+          data-1p-ignore="true"
+        />
         <select className="glass-select" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Filter by type">
           <option value="all">All types</option>
           {types.map(t => <option key={t.type} value={t.type}>{t.name}</option>)}
@@ -2605,6 +2626,7 @@ export default function CredentialsPage() {
               })
               setNotice('Salesforce Connected App saved.')
             }
+            resetCredentialFilters()
             await load()
             setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
@@ -2659,6 +2681,7 @@ export default function CredentialsPage() {
               })
               setNotice('HubSpot Developer App saved.')
             }
+            resetCredentialFilters()
             await load()
             setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
@@ -2697,6 +2720,7 @@ export default function CredentialsPage() {
               })
               setNotice('Google Cloud App saved for all Google services.')
             }
+            resetCredentialFilters()
             await load()
             setConfigRefreshKey(k => k + 1)
             setTimeout(() => { if (mountedRef.current) load() }, 400)
@@ -2744,6 +2768,7 @@ export default function CredentialsPage() {
               })
               setNotice('Microsoft Dynamics 365 App configuration saved.')
             }
+            resetCredentialFilters()
             await load()
             setConfigRefreshKey(k => k + 1)
           } catch (err) {
@@ -2760,6 +2785,7 @@ export default function CredentialsPage() {
         }}
         initialData={llmModalData}
         onSuccess={async () => {
+          resetCredentialFilters()
           await load()
           setNotice('LLM Provider Credential saved successfully.')
         }}

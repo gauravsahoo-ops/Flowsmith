@@ -4,6 +4,7 @@ import Status from './shared/Status'
 import ErrorState from './shared/ErrorState'
 import { TableView } from './DataViewer'
 import BinaryDataViewModal from './BinaryDataViewModal'
+import NodeOutputDataModal from './NodeOutputDataModal'
 import NodeAutoRepair from './NodeAutoRepair'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { downloadStoredFile } from '../api'
@@ -376,6 +377,7 @@ export default function OutputPanel({
   })
   const pinned = storePinned !== undefined ? storePinned : localPinned
   const [selectedBinaryModal, setSelectedBinaryModal] = useState(null)
+  const [outputModalOpen, setOutputModalOpen] = useState(false)
   const [hydratedOutput, setHydratedOutput] = useState(null)
   const [loadingFullOutput, setLoadingFullOutput] = useState(false)
   const [fullOutputError, setFullOutputError] = useState(null)
@@ -925,13 +927,22 @@ export default function OutputPanel({
                 ? `Loading all ${previewTruncation.total.toLocaleString()} records…`
                 : `Preview: showing ${previewTruncation.returned.toLocaleString()} of ${previewTruncation.total.toLocaleString()} records.`}
             </span>
-            {!loadingFullOutput && onLoadFullOutput && (
+            {!loadingFullOutput && previewTruncation.total <= AUTO_LOAD_LIMIT && onLoadFullOutput && (
               <button
                 type="button"
                 className="ghost small op-preview-load-btn"
                 onClick={handleLoadFullOutput}
               >
                 Load all {previewTruncation.total.toLocaleString()}
+              </button>
+            )}
+            {previewTruncation.total > AUTO_LOAD_LIMIT && executionId && (
+              <button
+                type="button"
+                className="ghost small op-preview-load-btn"
+                onClick={() => setOutputModalOpen(true)}
+              >
+                Browse data ({previewTruncation.total.toLocaleString()})
               </button>
             )}
             {fullOutputError && <span className="op-preview-error">{fullOutputError}</span>}
@@ -1201,6 +1212,14 @@ export default function OutputPanel({
           onClose={() => setSelectedBinaryModal(null)}
         />
       )}
+
+      <NodeOutputDataModal
+        open={outputModalOpen}
+        onClose={() => setOutputModalOpen(false)}
+        executionId={executionId}
+        nodeId={nodeId}
+        nodeLabel={nodeLabel}
+      />
 
       {/* Footer */}
       <div className="op-footer">

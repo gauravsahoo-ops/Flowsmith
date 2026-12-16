@@ -125,7 +125,7 @@ describe('OutputPanel Error & Server Response Suite', () => {
     )
 
     expect(html).toContain('Preview: showing 50 of 282 records.')
-    expect(html).toContain('Load all 282')
+    expect(html).toContain('Browse data (282)')
     expect(html).toContain('array[50]')
     expect(html).not.toContain('array[51]')
   })

@@ -88,6 +88,36 @@ def _connectors_and_settings(monkeypatch):
     yield
 
 
+def test_get_properties_follows_schema_pagination():
+    patcher, fake = _patch_provider_http([
+        _json(200, {
+            "results": [{"name": "email", "label": "Email", "type": "string"}],
+            "paging": {"next": {"after": "cursor-2"}},
+        }),
+        _json(200, {
+            "results": [{"name": "firstname", "label": "First Name", "type": "string"}],
+        }),
+    ])
+    try:
+        from app.providers.hubspot import HubSpotProviderClient
+
+        client = HubSpotProviderClient()
+
+        import asyncio
+
+        result = asyncio.new_event_loop().run_until_complete(
+            client.get_properties(PRIVATE_CREDS, "contacts")
+        )
+    finally:
+        patcher.stop()
+
+    assert [prop["name"] for prop in result["properties"]] == ["email", "firstname"]
+    assert result["count"] == 2
+    assert len(fake.calls) == 2
+    assert fake.calls[0][2]["params"] == {"limit": 100}
+    assert fake.calls[1][2]["params"] == {"limit": 100, "after": "cursor-2"}
+
+
 # ----------------------------------------------------------------------
 # Provider unit level
 # ----------------------------------------------------------------------
@@ -530,6 +560,67 @@ def test_hubspot_object_discovery_endpoint_returns_custom_objects(client):
     assert payload["custom_count"] == 1
     assert payload["cached"] is False
     assert fake.calls[0][1].endswith("/crm/v3/schemas")
+
+
+def test_hubspot_object_fields_and_search_options_use_property_discovery(client):
+    headers = _setup(client)
+    cred = _create_hs_credential(client, headers)
+    payload = {
+        "results": [
+            {
+                "name": "email",
+                "label": "Email",
+                "type": "string",
+                "fieldType": "text",
+                "description": "Primary email address",
+            },
+            {
+                "name": "lifecyclestage",
+                "label": "Lifecycle Stage",
+                "type": "enumeration",
+                "options": [{"label": "Lead", "value": "lead"}],
+            },
+        ]
+    }
+
+    patcher, fake = _patch_provider_http([_json(200, payload)])
+    try:
+        resp = client.get(
+            f"/api/connectors/hubspot/objects/contacts/fields?credential_id={cred['id']}",
+            headers=headers,
+        )
+    finally:
+        patcher.stop()
+
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["source"] == "provider"
+    fields = {field["name"]: field for field in data["fields"]}
+    assert set(fields) == {"email", "lifecyclestage"}
+    assert fields["email"]["label"] == "Email"
+    assert fields["lifecyclestage"]["options"] == [{"label": "Lead", "value": "lead"}]
+    assert fake.calls[0][1].endswith("/crm/v3/properties/contacts")
+
+    for option_field in ("search_field", "property_names"):
+        patcher, fake = _patch_provider_http([_json(200, payload)])
+        try:
+            resp = client.get(
+                f"/api/connectors/hubspot/options/{option_field}",
+                params={
+                    "credential_id": cred["id"],
+                    "depends": '{"object_type":"contacts"}',
+                },
+                headers=headers,
+            )
+        finally:
+            patcher.stop()
+        assert resp.status_code == 200, resp.text
+        options = resp.json()["data"]["options"]
+        assert options == [
+            {"label": "Email", "value": "email"},
+            {"label": "Lifecycle Stage", "value": "lifecyclestage"},
+        ]
+        assert fake.calls[0][1].endswith("/crm/v3/properties/contacts")
 
 
 def test_connector_params_coerce_numeric_hubspot_ids():

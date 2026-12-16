@@ -2,10 +2,25 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import MappingInput from './MappingField'
 
+const EXPRESSION_NOTE_STYLE = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: 6,
+  padding: '8px 10px',
+  border: '1px solid rgba(245, 158, 11, 0.28)',
+  borderRadius: 6,
+  background: 'rgba(245, 158, 11, 0.06)',
+}
+
 export default function SalesforceAdditionalFields({ node, onParamsChange, mapping = [], onPreview }) {
   const params = node.parameters || {}
   const objectName = params.object_name || ''
-  const record = params.record || {}
+  const rawRecord = params.record
+  const isExpression = typeof rawRecord === 'string' && rawRecord.trim() !== ''
+  const record = !isExpression && rawRecord && typeof rawRecord === 'object' && !Array.isArray(rawRecord)
+    ? rawRecord
+    : {}
   const operation = params.operation || 'query'
 
   const [fields, setFields] = useState([])
@@ -18,6 +33,7 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
   useEffect(() => {
     if (!objectName) { setFields([]); return }
     let alive = true
+    setFields([])
     setLoading(true)
     setError('')
     api.salesforceObjectSchema(objectName)
@@ -102,11 +118,27 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
   if (!showAdditional) return null
 
   const handleAddEmpty = () => {
+    if (isExpression) return
     const used = new Set(addedFieldNames)
     const next = effectiveFields.find(f => !used.has(f.name))
     const name = next ? next.name : `custom_field_${Date.now()}`
     onParamsChange({ ...params, record: { ...record, [name]: '' } })
     setExpanded(prev => ({ ...prev, [name]: true }))
+  }
+
+  const replaceExpressionWithFields = () => {
+    let next = {}
+    const text = typeof rawRecord === 'string' ? rawRecord.trim() : ''
+    if (text) {
+      try {
+        const parsed = JSON.parse(text)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) next = parsed
+      } catch {
+        // Expressions cannot be split into fields; switching modes clears them.
+      }
+    }
+    onParamsChange({ ...params, record: next })
+    setExpanded({})
   }
 
   const handleFieldNameChange = (oldName, newName) => {
@@ -151,7 +183,7 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
           )}
         </h4>
         <div className="sf-additional-line" />
-        {addedFieldNames.length > 0 && (
+        {addedFieldNames.length > 0 && !isExpression && (
           <div className="sf-head-actions">
             <button
               type="button"
@@ -169,7 +201,26 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
       {loading && <p className="hint">Loading fields for {objectName}…</p>}
       {error && <p className="hint">Field discovery unavailable ({error})</p>}
 
-      {addedFieldNames.map((fieldName, index) => {
+      {isExpression && (
+        <div className="sf-fields-expression" data-testid="sf-fields-expression-note" style={EXPRESSION_NOTE_STYLE}>
+          <p className="hint">
+            Record fields is currently a dynamic expression/JSON string. Replace it
+            with field-by-field editing, or edit the raw Record fields value in
+            Advanced Options when available.
+          </p>
+          <button
+            type="button"
+            className="ghost small"
+            onClick={replaceExpressionWithFields}
+            data-testid="sf-replace-expression"
+            title="Replace the expression with mapped fields"
+          >
+            Replace with fields
+          </button>
+        </div>
+      )}
+
+      {!isExpression && addedFieldNames.map((fieldName, index) => {
         const meta = effectiveFields.find(f => f.name === fieldName)
         const value = record[fieldName]
         const usedNames = new Set(addedFieldNames.filter(n => n !== fieldName))
@@ -240,9 +291,16 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
         )
       })}
 
-      <button className="ghost" onClick={handleAddEmpty} style={{ marginTop: 8 }}>
-        + Add Field
-      </button>
+      {!isExpression && (
+        <button
+          className="ghost"
+          onClick={handleAddEmpty}
+          style={{ marginTop: 8 }}
+          data-testid="sf-add-field"
+        >
+          + Add Field
+        </button>
+      )}
     </div>
   )
 }

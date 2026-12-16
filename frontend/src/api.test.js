@@ -330,6 +330,25 @@ describe('api.getExecutionTrace', () => {
   })
 })
 
+describe('api.getExecutionNodeOutput paging', () => {
+  it('builds metadata, page and download URLs', async () => {
+    mockFetchSuccess({ node_id: 'node_1', paths: [] })
+    await api.getExecutionNodeOutputMeta('exec1', 'node 1')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/executions/exec1/nodes/node%201/output/meta')
+
+    mockFetchSuccess({ items: [], total: 0 })
+    await api.getExecutionNodeOutputPage('exec1', 'node 1', {
+      path: '/main',
+      offset: 100,
+      limit: 50,
+      search: 'Record 7',
+    })
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      '/api/executions/exec1/nodes/node%201/output/items?path=%2Fmain&offset=100&limit=50&search=Record+7',
+    )
+  })
+})
+
 describe('api.getExecutionStepsPage', () => {
   it('returns paginated step envelopes', async () => {
     fetchMock.mockResolvedValue({

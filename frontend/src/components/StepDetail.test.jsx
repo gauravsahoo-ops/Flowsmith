@@ -52,7 +52,7 @@ describe('StepDetail preview output', () => {
     )
 
     expect(html).toContain('Preview: showing 50 of 282 records.')
-    expect(html).toContain('Load all 282')
+    expect(html).toContain('Browse data (282)')
     expect(html).toContain('<span class="jt-brace">[50]</span>')
     expect(html).not.toContain('<span class="jt-brace">[51]</span>')
   })

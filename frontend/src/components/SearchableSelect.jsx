@@ -177,6 +177,9 @@ export default function SearchableSelect({
       }
     } else if (e.key === 'Escape') {
       e.preventDefault()
+      // Consume Escape while the dropdown is open so a containing modal
+      // (e.g. the node editor) does not close behind the popup.
+      e.stopPropagation()
       setOpen(false)
     }
   }, [open, filtered, focusIdx, allowCustom, query, onChange, onCustomAdd])

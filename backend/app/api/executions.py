@@ -11,6 +11,7 @@ picks it up (spec 36).
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any
@@ -54,6 +55,13 @@ from app.models.workflow import WorkflowRecord
 from app.orchestration.checkpoint import ancestor_ids
 from app.queue.worker import ensure_embedded_consumer
 from app.repositories import ExecutionFilters, ExecutionRepository
+from app.services.execution_payloads import (
+    get_node_output_meta,
+    get_node_output_page,
+    iter_chunk_payloads,
+    load_node_output,
+    store_node_output,
+)
 from app.services.execution_service import ExecutionService, ExecutionServiceError
 
 router = APIRouter(tags=["executions"])
@@ -1300,54 +1308,13 @@ def _reconstruct_untruncated_step_output(step_payloads: list[Any]) -> Any | None
     return {"main": merged_main}
 
 
-@router.get("/api/executions/{execution_id}/nodes/{node_id}/output")
-def get_execution_node_output(
+def _reconstruct_step_or_event_output(
+    db: Session,
+    rec: Execution,
     execution_id: str,
     node_id: str,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    """Return the complete stored output for one node.
-
-    The normal execution payload is deliberately preview-sanitized for fast
-    rendering.  This endpoint is the explicit, per-node escape hatch used by
-    the output panel when the user asks to inspect the untruncated records.
-    """
-    repo = ExecutionRepository(db)
-    rec = repo.get_core(execution_id)
-    if rec is None or not _can_view_execution(db, rec, user):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
-    found_output, raw_out = repo.get_node_output(execution_id, node_id)
-    if found_output:
-        is_spilled = isinstance(raw_out, dict) and bool(raw_out.get("_spilled_to_object_store"))
-        if not is_spilled and not _has_truncation_marker(raw_out):
-            return ok({
-                "node_id": node_id,
-                "output": redact_sensitive(raw_out),
-            })
-
-    try:
-        import json
-
-        from app.objectstore.factory import get_object_store
-        from app.orchestration.checkpoint import node_output_object_key
-
-        raw_bytes = get_object_store().get(node_output_object_key(execution_id, node_id))
-        cached_output = json.loads(raw_bytes.decode("utf-8"))
-        return ok({
-            "node_id": node_id,
-            "output": redact_sensitive(cached_output),
-        })
-    except FileNotFoundError:
-        pass
-    except Exception:
-        logger.warning(
-            "failed to read ObjectStore node output for execution=%s node=%s",
-            execution_id,
-            node_id,
-            exc_info=True,
-        )
-
+) -> tuple[bool, Any, bool]:
+    """Recover an untruncated node output from step rows/events (legacy fallback)."""
     step_rows = db.scalars(
         select(ExecutionStep.outputs)
         .where(
@@ -1359,10 +1326,7 @@ def get_execution_node_output(
     ).all()
     recovered = _reconstruct_untruncated_step_output(list(step_rows))
     if recovered is not None:
-        return ok({
-            "node_id": node_id,
-            "output": redact_sensitive(recovered),
-        })
+        return True, recovered, False
 
     from app.eventbus import bus
     from app.models import ExecutionEvent
@@ -1394,17 +1358,284 @@ def get_execution_node_output(
 
     recovered_from_events = _reconstruct_untruncated_step_output(event_outputs)
     if recovered_from_events is not None:
+        return True, recovered_from_events, saw_node_event
+    return False, None, saw_node_event
+
+
+def _ensure_paged_output_meta(
+    db: Session,
+    repo: ExecutionRepository,
+    rec: Execution,
+    execution_id: str,
+    node_id: str,
+) -> dict[str, Any] | None:
+    """Return paged metadata, persisting DB/event-resident outputs on first use."""
+    meta = get_node_output_meta(execution_id, node_id)
+    if meta is not None:
+        return meta
+    output: Any = None
+    found_output, raw_out = repo.get_node_output(execution_id, node_id)
+    if found_output:
+        is_marker = isinstance(raw_out, dict) and bool(
+            raw_out.get("_spilled_to_object_store") or raw_out.get("_payload_pruned")
+        )
+        if not is_marker:
+            output = raw_out
+    if output is None:
+        ok_recovered, recovered, _ = _reconstruct_step_or_event_output(
+            db, rec, execution_id, node_id
+        )
+        if ok_recovered:
+            output = recovered
+    if output is None:
+        return None
+    try:
+        store_node_output(
+            execution_id,
+            node_id,
+            output,
+            allow_chunked=True,
+            force_chunked=True,
+        )
+    except Exception:
+        logger.warning(
+            "failed to persist paged node output execution=%s node=%s",
+            execution_id,
+            node_id,
+            exc_info=True,
+        )
+        return None
+    return get_node_output_meta(execution_id, node_id)
+
+
+@router.get("/api/executions/{execution_id}/nodes/{node_id}/output")
+def get_execution_node_output(
+    execution_id: str,
+    node_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return the complete stored output for one node (legacy full endpoint).
+
+    New UI surfaces use the paged ``.../output/meta`` + ``.../output/items``
+    endpoints so multi-MB payloads are never loaded into the browser at once.
+    This endpoint remains the explicit full-read compatibility path.
+    """
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
+    if rec is None or not _can_view_execution(db, rec, user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+    found_output, raw_out = repo.get_node_output(execution_id, node_id)
+    if found_output:
+        is_spilled = isinstance(raw_out, dict) and bool(raw_out.get("_spilled_to_object_store"))
+        is_pruned = isinstance(raw_out, dict) and bool(raw_out.get("_payload_pruned"))
+        if not is_spilled and not is_pruned and not _has_truncation_marker(raw_out):
+            return ok({
+                "node_id": node_id,
+                "output": redact_sensitive(raw_out),
+            })
+
+    try:
+        cached_output = load_node_output(execution_id, node_id)
         return ok({
             "node_id": node_id,
-            "output": redact_sensitive(recovered_from_events),
+            "output": redact_sensitive(cached_output),
         })
+    except FileNotFoundError:
+        pass
+    except Exception:
+        logger.warning(
+            "failed to read ObjectStore node output for execution=%s node=%s",
+            execution_id,
+            node_id,
+            exc_info=True,
+        )
 
+    recovered, recovered_output, saw_node_event = _reconstruct_step_or_event_output(
+        db, rec, execution_id, node_id
+    )
+    if recovered:
+        return ok({
+            "node_id": node_id,
+            "output": redact_sensitive(recovered_output),
+        })
     if saw_node_event and rec.status in ("queued", "running", "cancelling"):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
             "Full node output is not available yet while execution is still running.",
         )
+    if found_output and isinstance(raw_out, dict) and raw_out.get("_payload_pruned"):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "Full node output was removed by the retention policy.",
+        )
     raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
+
+
+@router.get("/api/executions/{execution_id}/nodes/{node_id}/output/meta")
+def get_execution_node_output_meta(
+    execution_id: str,
+    node_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Compact metadata/schema for a node output's paged data views."""
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
+    if rec is None or not _can_view_execution(db, rec, user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+    meta = _ensure_paged_output_meta(db, repo, rec, execution_id, node_id)
+    if meta is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
+    return ok(meta)
+
+
+@router.get("/api/executions/{execution_id}/nodes/{node_id}/output/items")
+def get_execution_node_output_items(
+    execution_id: str,
+    node_id: str,
+    path: str = "",
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=500),
+    search: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Server-paged slice of one chunked array in a node output."""
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
+    if rec is None or not _can_view_execution(db, rec, user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+    if _ensure_paged_output_meta(db, repo, rec, execution_id, node_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
+    try:
+        page = get_node_output_page(
+            execution_id,
+            node_id,
+            path=path,
+            offset=offset,
+            limit=limit,
+            search=search,
+            item_transform=redact_sensitive,
+        )
+    except KeyError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc.args[0] if exc.args else exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.") from exc
+    if page is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
+    return ok({
+        "node_id": node_id,
+        "path": page.path,
+        "items": page.items,
+        "total": page.total,
+        "offset": page.offset,
+        "limit": page.limit,
+        "has_more": page.has_more,
+        "next_offset": page.next_offset,
+        "columns": page.columns,
+        "item_type": page.item_type,
+    })
+
+
+@router.get("/api/executions/{execution_id}/nodes/{node_id}/output/download")
+def download_execution_node_output(
+    execution_id: str,
+    node_id: str,
+    path: str = "",
+    format: str = "json",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Stream a redacted node-output array as JSON, NDJSON or CSV."""
+    from fastapi.responses import StreamingResponse
+
+    fmt = (format or "json").lower()
+    if fmt not in ("json", "ndjson", "csv"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "format must be json, ndjson or csv.")
+    repo = ExecutionRepository(db)
+    rec = repo.get_core(execution_id)
+    if rec is None or not _can_view_execution(db, rec, user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Execution not found.")
+    if _ensure_paged_output_meta(db, repo, rec, execution_id, node_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.")
+    try:
+        entry, chunk_iter = iter_chunk_payloads(execution_id, node_id, path=path)
+    except KeyError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc.args[0] if exc.args else exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Node output not found.") from exc
+    selected_path = str(entry.get("path") or "")
+    suffix = "csv" if fmt == "csv" else ("ndjson" if fmt == "ndjson" else "json")
+    safe_path = (selected_path or "root").strip("/").replace("/", "-").replace("~", "_")[:60] or "root"
+    filename = f"execution-{execution_id[:8]}-{node_id}-{safe_path}.{suffix}".replace('"', "")
+
+    def stream() -> Any:
+        if fmt == "json":
+            yield b"["
+            first = True
+            for chunk in chunk_iter:
+                for raw_item in chunk["items"]:
+                    item = redact_sensitive(raw_item)
+                    piece = json.dumps(item, ensure_ascii=False, default=str)
+                    if first:
+                        yield piece.encode("utf-8")
+                        first = False
+                    else:
+                        yield ("," + piece).encode("utf-8")
+            yield b"]"
+            return
+        if fmt == "ndjson":
+            for chunk in chunk_iter:
+                for raw_item in chunk["items"]:
+                    item = redact_sensitive(raw_item)
+                    yield (json.dumps(item, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+            return
+        import csv
+        import io
+
+        columns = list(entry.get("columns") or [])
+        if not columns:
+            columns = ["value"]
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(columns)
+        yield buffer.getvalue().encode("utf-8")
+        buffer.seek(0)
+        buffer.truncate(0)
+        for chunk in chunk_iter:
+            for raw_item in chunk["items"]:
+                item = redact_sensitive(raw_item)
+                if isinstance(item, dict):
+                    row = []
+                    for col in columns:
+                        value = item.get(col, "")
+                        if isinstance(value, (dict, list)):
+                            value = json.dumps(value, ensure_ascii=False, default=str)
+                        row.append(sanitize_csv_cell(value) if isinstance(value, str) else value)
+                else:
+                    if isinstance(item, (dict, list)):
+                        item = json.dumps(item, ensure_ascii=False, default=str)
+                    row = [sanitize_csv_cell(item) if isinstance(item, str) else item]
+                writer.writerow(row)
+            if buffer.tell():
+                yield buffer.getvalue().encode("utf-8")
+                buffer.seek(0)
+                buffer.truncate(0)
+
+    media = {
+        "json": "application/json",
+        "ndjson": "application/x-ndjson",
+        "csv": "text/csv",
+    }[fmt]
+    return StreamingResponse(
+        stream(),
+        media_type=media,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/api/executions/{execution_id}/trace")

@@ -1,6 +1,17 @@
 import { useMemo, useState } from 'react'
 import MappingInput from './MappingField'
 
+const EXPRESSION_NOTE_STYLE = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: 6,
+  padding: '8px 10px',
+  border: '1px solid rgba(245, 158, 11, 0.28)',
+  borderRadius: 6,
+  background: 'rgba(245, 158, 11, 0.06)',
+}
+
 // Curated standard attribute catalogs for Microsoft Dataverse CRM entities
 const ENTITY_FALLBACK_FIELDS = {
   contacts: [
@@ -80,11 +91,11 @@ const ENTITY_FALLBACK_FIELDS = {
 export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapping = [], onPreview }) {
   const params = node.parameters || {}
   const entity = (params.entity || 'contacts').toLowerCase().trim()
-  const data = (params.data && typeof params.data === 'object' && !Array.isArray(params.data))
-    ? params.data
-    : (params.record && typeof params.record === 'object' && !Array.isArray(params.record))
-      ? params.record
-      : {}
+  const rawData = params.data !== undefined ? params.data : params.record
+  const isExpression = typeof rawData === 'string' && rawData.trim() !== ''
+  const data = !isExpression && rawData && typeof rawData === 'object' && !Array.isArray(rawData)
+    ? rawData
+    : {}
   const operation = params.operation || 'create'
 
   const [expanded, setExpanded] = useState({})
@@ -126,12 +137,28 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
   if (!showAdditional) return null
 
   const handleAddEmpty = () => {
+    if (isExpression) return
     const used = new Set(addedFieldNames)
     const nextField = effectiveFields.find(f => !used.has(f.name))
     const name = nextField ? nextField.name : `custom_field_${Date.now()}`
     const nextData = { ...data, [name]: '' }
     onParamsChange({ ...params, data: nextData, record: nextData })
     setExpanded(prev => ({ ...prev, [name]: true }))
+  }
+
+  const replaceExpressionWithFields = () => {
+    let next = {}
+    const text = typeof rawData === 'string' ? rawData.trim() : ''
+    if (text) {
+      try {
+        const parsed = JSON.parse(text)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) next = parsed
+      } catch {
+        // Expressions cannot be split into fields; switching modes clears them.
+      }
+    }
+    onParamsChange({ ...params, data: next, record: next })
+    setExpanded({})
   }
 
   const handleFieldNameChange = (oldName, newName) => {
@@ -177,7 +204,7 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
           )}
         </h4>
         <div className="sf-additional-line" />
-        {addedFieldNames.length > 0 && (
+        {addedFieldNames.length > 0 && !isExpression && (
           <div className="sf-head-actions">
             <button
               type="button"
@@ -192,7 +219,24 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
         )}
       </div>
 
-      {addedFieldNames.length === 0 ? (
+      {isExpression ? (
+        <div className="sf-fields-expression" data-testid="dyn-fields-expression-note" style={EXPRESSION_NOTE_STYLE}>
+          <p className="hint">
+            Record data is currently a dynamic expression/JSON string. Edit it in
+            Advanced Options → Raw Record Data (JSON), or replace it with field-by-field
+            editing.
+          </p>
+          <button
+            type="button"
+            className="ghost small"
+            onClick={replaceExpressionWithFields}
+            data-testid="dyn-replace-expression"
+            title="Replace the expression with mapped fields"
+          >
+            Replace with fields
+          </button>
+        </div>
+      ) : addedFieldNames.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '16px 8px', color: 'var(--muted)', fontSize: 12 }}>
           <p style={{ margin: '0 0 8px 0' }}>No columns added yet.</p>
           <button type="button" className="ghost" onClick={handleAddEmpty} style={{ fontSize: 12 }}>

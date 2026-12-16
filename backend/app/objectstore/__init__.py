@@ -40,3 +40,19 @@ class ObjectStore(ABC):
     def generate_download_url(self, object_key: str, expires_s: int = 3600) -> str | None:
         """Presigned URL when the backend supports it, else None."""
         return None
+
+    def size(self, object_key: str) -> int | None:
+        """Stored byte length when cheaply available, else None."""
+        return None
+
+    def list_keys(self, prefix: str = "") -> list[str]:
+        """List object keys under *prefix* (used by retention/GC tooling)."""
+        return []
+
+    def delete_prefix(self, prefix: str) -> int:
+        """Delete every key under *prefix*; return count removed."""
+        removed = 0
+        for key in self.list_keys(prefix):
+            if self.delete(key):
+                removed += 1
+        return removed

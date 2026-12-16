@@ -523,6 +523,9 @@ class Settings(BaseSettings):
     object_store_access_key: str = ""
     object_store_secret_key: str = ""
     object_store_force_path_style: bool = True
+    # Retention for spilled execution payload objects (days). 0 disables
+    # automatic/scheduled pruning; the operator CLI defaults to a dry run.
+    execution_payload_retention_days: int = 0
 
     # Single Sign-On (SSO): Google, GitHub, and generic OIDC (Okta, Keycloak, Auth0, Azure AD)
     sso_google_client_id: str = ""

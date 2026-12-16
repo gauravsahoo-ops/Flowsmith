@@ -734,6 +734,9 @@ async def connector_field_options(
 
     try:
         creds = resolve_credentials(db, user.id, {rec.type: rec.id})[rec.type]
+        # Release the request session before awaiting provider I/O; a slow
+        # provider must not hold a pooled DB connection or row lock.
+        db.close()
         options = await load_options(
             connector_key=connector_key,
             field=field,
@@ -841,6 +844,9 @@ async def get_connector_object_fields(
 
     try:
         creds = resolve_credentials(db, user.id, {rec.type: rec.id})[rec.type]
+        # Release the request session before awaiting provider I/O; a slow
+        # provider must not hold a pooled DB connection or row lock.
+        db.close()
         if connector_key == "hubspot":
             result = await connector.op_execute(
                 "get_properties",

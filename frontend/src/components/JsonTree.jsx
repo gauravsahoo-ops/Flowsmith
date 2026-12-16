@@ -142,6 +142,9 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   const [inserted, setInserted] = useState(false)
   const isObj = value && typeof value === 'object'
   const isArr = Array.isArray(value)
+  useEffect(() => {
+    setChunkLimit(initialChunkLimit)
+  }, [initialChunkLimit, value])
 
   const entries = useMemo(() => {
     if (!isObj) return []
@@ -193,11 +196,13 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
   }
 
   // Hooks must run before the scalar early return so every Node keeps the
-  // same hook order regardless of the value type.
+  // same hook order regardless of the value type. Never stringify a whole
+  // subtree here: on large payloads that was itself a main-thread freeze.
+  const searchLower = search ? String(search).toLowerCase() : ''
   const matchesSearch = Boolean(
-    search &&
-      (String(label).toLowerCase().includes(search.toLowerCase()) ||
-        JSON.stringify(value).toLowerCase().includes(search.toLowerCase()))
+    searchLower &&
+      (String(label).toLowerCase().includes(searchLower) ||
+        (!isObj && String(value ?? '').toLowerCase().includes(searchLower)))
   )
 
   // Smart initial openness: auto-open top levels unless forced or matched
@@ -311,16 +316,18 @@ function Node({ label, value, depth, search, path = '', forceOpen = null, defaul
               >
                 + Show {Math.min(CHUNK_SIZE, entries.length - chunkLimit)} more
               </button>
-              <button
-                type="button"
-                className="jt-chunk-btn text-accent"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setChunkLimit(entries.length)
-                }}
-              >
-                Show all ({entries.length})
-              </button>
+              {entries.length <= 200 && (
+                <button
+                  type="button"
+                  className="jt-chunk-btn text-accent"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setChunkLimit(entries.length)
+                  }}
+                >
+                  Show all ({entries.length})
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -379,7 +386,8 @@ function JsonTree({ value, data, search, showToolbar = true, defaultExpandDepth 
               type="button"
               className="jt-tool-btn"
               onClick={() => setExpandAll(true)}
-              title="Expand all nodes"
+              disabled={largePayload}
+              title={largePayload ? 'Expand all is disabled for large payloads — use Browse data or Download' : 'Expand all nodes'}
             >
               Expand all
             </button>
@@ -395,7 +403,8 @@ function JsonTree({ value, data, search, showToolbar = true, defaultExpandDepth 
               type="button"
               className="jt-tool-btn"
               onClick={handleCopyAll}
-              title="Copy complete JSON"
+              disabled={largePayload}
+              title={largePayload ? 'Copy is disabled for large payloads - use Download instead' : 'Copy complete JSON'}
             >
               {copiedAll ? '✓ Copied' : 'Copy JSON'}
             </button>
@@ -411,7 +420,7 @@ function JsonTree({ value, data, search, showToolbar = true, defaultExpandDepth 
           path="$json"
           forceOpen={expandAll}
           defaultExpandDepth={effectiveDepth}
-          initialChunkLimit={initialChunkLimit}
+          initialChunkLimit={largePayload ? Math.min(initialChunkLimit, 50) : initialChunkLimit}
           allowInsert={allowInsert}
         />
       </div>

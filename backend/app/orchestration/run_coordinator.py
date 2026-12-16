@@ -34,9 +34,8 @@ from app.engine.errors import NodeExecutionError, WorkflowValidationError
 from app.engine.redact import preview_sanitize
 from app.metrics import execution_finished
 from app.models import Execution as ExecutionModel
-from app.objectstore.factory import get_object_store
 from app.orchestration.cancellation import register, unregister, watch_durable_cancel
-from app.orchestration.checkpoint import node_output_object_key, plan_seed
+from app.orchestration.checkpoint import plan_seed
 from app.orchestration.finalizer import (
     CANCELLED_ERROR,
     build_auth_pause_plan,
@@ -46,6 +45,11 @@ from app.orchestration.finalizer import (
     is_pause,
     mark_deliveries as _mark_deliveries,
     node_statuses as _node_statuses,
+)
+from app.services.execution_payloads import (
+    delete_node_output_payload,
+    load_node_output,
+    store_node_output,
 )
 
 
@@ -73,10 +77,14 @@ def _persist_node_output(
     """
     encoded_str = json.dumps(output, default=str, ensure_ascii=False)
     try:
-        get_object_store().put(
-            node_output_object_key(execution_id, node_id),
-            encoded_str.encode("utf-8"),
-            mime_type="application/json",
+        # Mid-run checkpoints stay monolithic: they are deleted as soon as
+        # final results land. Only final spilled outputs use chunked storage.
+        store_node_output(
+            execution_id,
+            node_id,
+            output,
+            encoded=encoded_str.encode("utf-8"),
+            allow_chunked=False,
         )
     except Exception:
         logger.warning(
@@ -118,10 +126,9 @@ def _cleanup_node_output_cache(execution_id: str, node_ids: set[str]) -> None:
     """Remove temporary mid-run ObjectStore checkpoints once final DB results land."""
     if not node_ids:
         return
-    store = get_object_store()
     for nid in node_ids:
         try:
-            store.delete(node_output_object_key(execution_id, nid))
+            delete_node_output_payload(execution_id, nid)
         except Exception:
             pass
 
@@ -142,7 +149,6 @@ def _compact_db_results(
 
     compact = dict(raw_results)
     spilled_ids: set[str] = set()
-    store = get_object_store()
     used_bytes = 0
 
     raw_outputs = compact.get("outputs")
@@ -160,10 +166,12 @@ def _compact_db_results(
             )
             if too_big:
                 try:
-                    store.put(
-                        node_output_object_key(execution_id, nid),
-                        encoded.encode("utf-8"),
-                        mime_type="application/json",
+                    store_node_output(
+                        execution_id,
+                        nid,
+                        val,
+                        encoded=encoded.encode("utf-8"),
+                        allow_chunked=True,
                     )
                     spilled_ids.add(nid)
                     db_outputs[nid] = {"_spilled_to_object_store": True}
@@ -204,14 +212,10 @@ def _hydrate_spilled_outputs(
     if not execution_id:
         return dict(outputs)
     hydrated: dict[str, Any] = {}
-    store = None
     for nid, val in outputs.items():
         if isinstance(val, dict) and val.get("_spilled_to_object_store"):
             try:
-                if store is None:
-                    store = get_object_store()
-                raw_bytes = store.get(node_output_object_key(execution_id, nid))
-                hydrated[nid] = json.loads(raw_bytes.decode("utf-8"))
+                hydrated[nid] = load_node_output(execution_id, nid)
                 continue
             except Exception:
                 logger.warning(
