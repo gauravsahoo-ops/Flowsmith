@@ -107,9 +107,10 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
 
   // Raw Record JSON sync
   const rawRecordJson = useMemo(() => {
-    const recordData = params.data || params.record || {}
+    const recordData = params.data !== undefined ? params.data : (params.record ?? {})
+    if (typeof recordData === 'string') return recordData
     try {
-      return JSON.stringify(recordData, null, 2)
+      return JSON.stringify(recordData ?? {}, null, 2)
     } catch {
       return ''
     }

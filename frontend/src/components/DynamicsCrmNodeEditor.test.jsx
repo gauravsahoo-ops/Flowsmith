@@ -118,4 +118,28 @@ describe('DynamicsCrmNodeEditor Suite', () => {
     expect(html).toContain('WhoAmI')
     expect(html).toContain('Action Parameters (JSON)')
   })
+
+  it('preserves a dynamic record expression instead of replacing it with empty fields', () => {
+    const node = {
+      id: 'dynamics_6',
+      type: 'dynamics_crm',
+      parameters: {
+        resource: 'Account',
+        entity: 'accounts',
+        operation: 'create',
+        data: '{{ $json.account_data }}',
+        record: '{{ $json.account_data }}',
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicsCrmNodeEditor, {
+        node,
+        onParamsChange: () => {},
+      })
+    )
+    expect(html).toContain('data-testid="dyn-fields-expression-note"')
+    expect(html).toContain('data-testid="dyn-replace-expression"')
+    expect(html).toContain('Replace with fields')
+    expect(html).not.toContain('No columns added yet.')
+  })
 })
