@@ -70,6 +70,7 @@ export default function HubSpotFields({
       return undefined
     }
     let active = true
+    setFields([])
     setLoading(true)
     setLoadError(null)
     api
