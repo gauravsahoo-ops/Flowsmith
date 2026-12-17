@@ -14,10 +14,10 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
     "google_sheets": {
         "spreadsheet_id": {
             "depends_on": [],
-            "placeholder": "Search your Google Sheets",
+            "placeholder": "Search Google Sheets or paste a spreadsheet ID",
             "searchable": True,
-            "allow_custom": False,
-            "empty_message": "No spreadsheets found in the connected account",
+            "allow_custom": True,
+            "empty_message": "No spreadsheets found. Paste a spreadsheet ID to use a shared sheet.",
         },
         "range": {
             "depends_on": ["spreadsheet_id"],

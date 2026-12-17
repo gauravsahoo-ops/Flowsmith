@@ -67,7 +67,7 @@ const PROVIDER_STEPS = {
   google_sheets: [
     'Enable the Google Sheets API and Google Drive API in a Google Cloud project.',
     'Option A (OAuth): create an OAuth web client, authorize with a Google account, and paste its refresh token.',
-    'Option B (Service account): create a service account and JSON key, paste the full JSON into "Service Account JSON", and share target spreadsheets with the service-account email.',
+    'Option B (Service account): create a service account and JSON key, paste the full JSON into "Service Account JSON", and share target spreadsheets with the service-account email. On personal Google Drive, paste the spreadsheet ID directly instead of using the picker.',
     'Use spreadsheets + drive.file scopes (or grant Sheet access to the account), then Test Connection before running workflows.',
     'If the OAuth app is in Testing mode, refresh tokens can expire after 7 days.',
   ],

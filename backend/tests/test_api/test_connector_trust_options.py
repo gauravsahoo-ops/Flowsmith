@@ -21,8 +21,11 @@ def test_node_catalog_marks_provider_backed_fields(client):
     field = next(f for f in sheets["fields"] if f["name"] == "spreadsheet_id")
     assert field["title"] == "Spreadsheet"
     assert field["options_source"]["searchable"] is True
-    assert field["options_source"]["allow_custom"] is False
-    assert field["options_source"]["empty_message"] == "No spreadsheets found in the connected account"
+    assert field["options_source"]["allow_custom"] is True
+    assert (
+        field["options_source"]["empty_message"]
+        == "No spreadsheets found. Paste a spreadsheet ID to use a shared sheet."
+    )
     range_field = next(f for f in sheets["fields"] if f["name"] == "range")
     assert range_field["options_source"]["depends_on"] == ["spreadsheet_id"]
     assert range_field["options_source"]["searchable"] is True

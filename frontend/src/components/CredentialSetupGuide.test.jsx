@@ -181,6 +181,22 @@ describe('CredentialSetupGuide', () => {
     expect(html).toContain('https://example.test/meta-docs')
   })
 
+  it('renders service-account guidance for Google Sheets', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CredentialSetupGuide, {
+        credentialType: {
+          type: 'google_sheets',
+          name: 'Google Sheets',
+          auth_method: 'OAuth 2.0 or Service Account',
+          parameters_schema: { type: 'object', properties: {} },
+        },
+      })
+    )
+    expect(html).toContain('Service Account JSON')
+    expect(html).toContain('paste the spreadsheet ID')
+    expect(html).toContain('https://console.cloud.google.com/apis/credentials')
+  })
+
   it('renders nothing without a selected credential type', () => {
     expect(renderToStaticMarkup(React.createElement(CredentialSetupGuide, { credentialType: null }))).toBe('')
   })

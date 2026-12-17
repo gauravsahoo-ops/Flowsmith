@@ -913,6 +913,7 @@ def test_trigger_nodes_expose_provider_option_sources(client):
     assert resp.status_code == 200, resp.text
     fields = {f["name"]: f for f in resp.json()["data"]["fields"]}
     assert fields["spreadsheet_id"]["options_source"]["searchable"] is True
+    assert fields["spreadsheet_id"]["options_source"]["allow_custom"] is True
     assert fields["range"]["options_source"]["depends_on"] == ["spreadsheet_id"]
 
     resp = client.get("/api/nodes/salesforce_poll_trigger/parameters", headers=headers)
