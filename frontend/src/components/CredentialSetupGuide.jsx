@@ -65,9 +65,10 @@ const PROVIDER_STEPS = {
     'Run Test Connection, then a small SOQL query before any write test.',
   ],
   google_sheets: [
-    'Enable the Google Sheets API in a Google Cloud project and create an OAuth web client.',
-    'Use the spreadsheets scope and authorize with the test Google account.',
-    'Paste the refresh token (the connector does not use a service-account JSON), then set a test spreadsheet ID.',
+    'Enable the Google Sheets API and Google Drive API in a Google Cloud project.',
+    'Option A (OAuth): create an OAuth web client, authorize with a Google account, and paste its refresh token.',
+    'Option B (Service account): create a service account and JSON key, paste the full JSON into "Service Account JSON", and share target spreadsheets with the service-account email.',
+    'Use spreadsheets + drive.file scopes (or grant Sheet access to the account), then Test Connection before running workflows.',
     'If the OAuth app is in Testing mode, refresh tokens can expire after 7 days.',
   ],
   wordpress: [

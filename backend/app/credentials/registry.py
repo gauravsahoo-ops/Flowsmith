@@ -272,7 +272,11 @@ class GoogleSheetsCredential(BaseModel):
     refresh_token: str = Field(default="", description="OAuth2 refresh token from the authorization flow.")
     service_account_json: str = Field(
         default="",
-        description="Google service-account JSON key (alternative to OAuth; client_email + private_key).",
+        title="Service Account JSON (optional)",
+        description=(
+            "Google service-account JSON key (alternative to OAuth; client_email + private_key). "
+            "Paste the full key JSON; share target spreadsheets with the service-account email."
+        ),
     )
     oauth: bool = Field(default=False, description="True when created by the 'Connect Google Sheets' flow.")
 
