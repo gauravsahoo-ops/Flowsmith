@@ -206,7 +206,7 @@ def test_hubspot_developer_provider_registration_and_unregister(client, monkeypa
     assert fake.calls[1]["method"] == "PUT"
     assert fake.calls[1]["json"] == {
         "targetUrl": f"https://flowsmith.test/api/webhooks/{path}",
-        "maxConcurrentRequests": 7,
+        "throttling": {"maxConcurrentRequests": 7},
     }
     assert fake.calls[2]["json"] == {"eventType": "contact.creation", "active": True}
     assert fake.calls[3]["json"] == {
@@ -294,6 +294,88 @@ def test_hubspot_provider_registration_rejects_event_without_property(client, mo
     )
     assert response.status_code == 400, response.text
     assert "requires a property name" in response.text
+
+
+def test_hubspot_provider_registration_rejects_max_concurrent_below_six(client, monkeypatch):
+    fake = FakeClient([])
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client", lambda: fake
+    )
+    monkeypatch.setattr(get_settings(), "public_url", "https://flowsmith.test")
+    path = "hs-provider-concurrency-123456"
+    _, headers, credential = _setup(
+        client,
+        node_type="hubspot_trigger",
+        path=path,
+        credential_type="hubspot_developer",
+        credential_data={
+            "app_id": "12345",
+            "api_key": "dev-api-key",
+            "client_secret": "app-client-secret",
+        },
+    )
+    response = client.post(
+        "/api/provider-webhooks/register",
+        json={
+            "workflow_id": f"wf_{path}",
+            "node_id": "trigger",
+            "credential_id": credential["id"],
+            "config": {
+                "events": ["contact.creation"],
+                "max_concurrent_requests": "5",
+            },
+        },
+        headers=headers,
+    )
+    assert response.status_code == 400, response.text
+    assert "between 6 and 100" in response.text
+    assert fake.calls == []
+
+
+def test_hubspot_provider_registration_defaults_max_concurrent_to_ten(client, monkeypatch):
+    fake = FakeClient([
+        FakeResponse(404),  # GET settings (none yet)
+        FakeResponse(200, {"targetUrl": "https://flowsmith.test/api/webhooks/hs-path"}),  # PUT settings
+        FakeResponse(200, {"id": "sub_1"}),  # POST subscription
+        FakeResponse(204),  # DELETE sub_1
+        FakeResponse(204),  # DELETE settings
+    ])
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client", lambda: fake
+    )
+    monkeypatch.setattr(get_settings(), "public_url", "https://flowsmith.test")
+    path = "hs-provider-default-concurrency-123456"
+    _, headers, credential = _setup(
+        client,
+        node_type="hubspot_trigger",
+        path=path,
+        credential_type="hubspot_developer",
+        credential_data={
+            "app_id": "12345",
+            "api_key": "dev-api-key",
+            "client_secret": "app-client-secret",
+        },
+    )
+    response = client.post(
+        "/api/provider-webhooks/register",
+        json={
+            "workflow_id": f"wf_{path}",
+            "node_id": "trigger",
+            "credential_id": credential["id"],
+            "config": {"events": ["contact.creation"]},
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["provider_config"]["max_concurrent_requests"] == 10
+    assert fake.calls[1]["method"] == "PUT"
+    assert fake.calls[1]["json"] == {
+        "targetUrl": f"https://flowsmith.test/api/webhooks/{path}",
+        "throttling": {"maxConcurrentRequests": 10},
+    }
+    removed = client.delete(f"/api/provider-webhooks/{data['id']}", headers=headers)
+    assert removed.status_code == 200, removed.text
 
 
 def test_hubspot_provider_registration_requires_https_callback(client, monkeypatch):

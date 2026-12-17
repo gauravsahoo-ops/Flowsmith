@@ -216,13 +216,14 @@ def _hubspot_events(config: dict[str, Any]) -> list[str]:
 def _hubspot_max_concurrent(config: dict[str, Any]) -> int:
     raw = config.get("max_concurrent_requests")
     if raw is None or str(raw).strip() == "":
-        return 5
+        return 10
     try:
         value = int(raw)
     except (TypeError, ValueError) as exc:
         raise ProviderWebhookError("max_concurrent_requests must be an integer.") from exc
-    if value < 1 or value > 100:
-        raise ProviderWebhookError("max_concurrent_requests must be between 1 and 100.")
+    # HubSpot requires a throttling limit greater than five.
+    if value < 6 or value > 100:
+        raise ProviderWebhookError("max_concurrent_requests must be between 6 and 100.")
     return value
 
 
@@ -341,7 +342,7 @@ async def register_provider_webhook(
                 params=params,
                 json={
                     "targetUrl": callback_url,
-                    "maxConcurrentRequests": max_concurrent,
+                    "throttling": {"maxConcurrentRequests": max_concurrent},
                 },
                 timeout=30.0,
             )

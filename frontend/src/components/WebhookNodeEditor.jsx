@@ -75,7 +75,8 @@ const PROVIDER_INFO = {
       {
         key: 'max_concurrent_requests',
         label: 'Max concurrent requests (optional)',
-        placeholder: '5',
+        placeholder: '10',
+        hint: 'HubSpot requires a value between 6 and 100; defaults to 10.',
       },
     ],
   },
