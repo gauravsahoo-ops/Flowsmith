@@ -79,7 +79,11 @@ _UI: dict[str, dict[str, Any]] = {
         "flow_label": "Managed Google OAuth",
         "supports_connect": True,
         "docs_url": "https://console.cloud.google.com/apis/credentials",
-        "scopes": ["https://www.googleapis.com/auth/spreadsheets"],
+        "scopes": [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive.metadata.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+        ],
         "field_widgets": {"refresh_token": "password"},
     },
     "wordpress": {

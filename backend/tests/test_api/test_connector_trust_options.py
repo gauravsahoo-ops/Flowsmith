@@ -20,6 +20,9 @@ def test_node_catalog_marks_provider_backed_fields(client):
     assert sheets is not None
     field = next(f for f in sheets["fields"] if f["name"] == "spreadsheet_id")
     assert field["options_source"]["searchable"] is True
+    range_field = next(f for f in sheets["fields"] if f["name"] == "range")
+    assert range_field["options_source"]["depends_on"] == ["spreadsheet_id"]
+    assert range_field["options_source"]["searchable"] is True
     mailchimp = next((n for n in nodes if n.get("type") == "mailchimp"), None)
     assert mailchimp is not None
     list_field = next(f for f in mailchimp["fields"] if f["name"] == "list_id")
@@ -93,6 +96,45 @@ async def test_google_sheets_spreadsheet_options_use_provider():
         depends={},
     )
     assert options == [{"label": "Emma's sheet", "value": "sheet123"}]
+
+
+@pytest.mark.asyncio
+async def test_google_sheets_range_options_use_normalized_get_info():
+    from app.connectors.option_sources import load_options
+
+    class _Connector:
+        async def op_execute(self, operation, payload, context):
+            assert operation == "get_info"
+            assert payload == {"spreadsheet_id": "sheet123"}
+            return {
+                "spreadsheet_id": "sheet123",
+                "sheets": [
+                    {"sheet_id": 0, "title": "Sheet1", "index": 0},
+                    {"sheet_id": 42, "title": "CertData", "index": 1},
+                ],
+                "sheet_count": 2,
+            }
+
+    options = await load_options(
+        connector_key="google_sheets",
+        field="range",
+        connector=_Connector(),
+        credentials={"refresh_token": "rt"},
+        depends={"spreadsheet_id": "sheet123"},
+    )
+    assert options == [
+        {"label": "Sheet1", "value": "Sheet1"},
+        {"label": "CertData", "value": "CertData"},
+    ]
+
+
+def test_google_sheets_scopes_include_drive_picker_and_app_file_access():
+    from app.config import Settings
+
+    scopes = Settings.model_fields["google_sheets_scopes"].default.split()
+    assert "https://www.googleapis.com/auth/spreadsheets" in scopes
+    assert "https://www.googleapis.com/auth/drive.metadata.readonly" in scopes
+    assert "https://www.googleapis.com/auth/drive.file" in scopes
 
 
 def test_connector_trust_is_factual_and_available(client):

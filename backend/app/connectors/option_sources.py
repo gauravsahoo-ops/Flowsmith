@@ -17,6 +17,11 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "placeholder": "Search spreadsheets",
             "searchable": True,
         },
+        "range": {
+            "depends_on": ["spreadsheet_id"],
+            "placeholder": "Select a sheet",
+            "searchable": True,
+        },
     },
     "mailchimp": {
         "list_id": {
@@ -174,8 +179,13 @@ async def load_options(
         sheets = _items(result, "sheets")
         out = []
         for sheet in sheets:
-            props = sheet.get("properties") or {}
-            title = props.get("title")
+            if not isinstance(sheet, dict):
+                continue
+            # get_info returns normalized {sheet_id, title, index}; raw Google
+            # metadata uses {properties: {title}}. Accept both shapes.
+            raw_props = sheet.get("properties")
+            props: dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
+            title = props.get("title") or sheet.get("title")
             if title:
                 out.append({"label": str(title), "value": str(title)})
         return out

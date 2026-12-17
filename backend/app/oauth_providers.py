@@ -88,6 +88,10 @@ class OAuthProviderSpec:
                 )
                 if rec.type in types_to_check
             ]
+            # Prefer dedicated oauth_config records over connected credentials
+            # that may embed app client_id/client_secret without redirect_uri.
+            priority = {t: idx for idx, t in enumerate(types_to_check)}
+            candidates.sort(key=lambda rec: priority.get(rec.type, len(types_to_check)))
             if not candidates:
                 user = db.get(User, user_id)
                 org_id = getattr(user, "organization_id", None) if user else None

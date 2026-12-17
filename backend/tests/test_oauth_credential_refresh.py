@@ -104,6 +104,47 @@ async def test_google_sheets_refresh_resolves_db_bound_app_credentials(monkeypat
     assert "client_secret=DB_SECRET" in body
 
 
+def test_database_config_prefers_oauth_config_over_connected_credential(monkeypatch):
+    """A connected credential can embed app keys without redirect_uri; the
+    dedicated *_oauth_config row must win so OAuth uses its redirect URI."""
+    import json
+    from types import SimpleNamespace
+
+    from app.oauth_providers import GOOGLE_SHEETS
+    from app.security.crypto import encrypt_text
+
+    connected = SimpleNamespace(
+        id="cred-1",
+        type="google_sheets",
+        user_id=2904,
+        data=encrypt_text(json.dumps({
+            "client_id": "CRED_CID",
+            "client_secret": "CRED_SECRET",
+            "redirect_uri": "",
+        })),
+    )
+    config = SimpleNamespace(
+        id="cfg-1",
+        type="google_oauth_config",
+        user_id=2904,
+        data=encrypt_text(json.dumps({
+            "client_id": "CFG_CID",
+            "client_secret": "CFG_SECRET",
+            "redirect_uri": "http://localhost:8000/api/auth/google_sheets/callback",
+        })),
+    )
+    monkeypatch.setattr(
+        "app.credentials.access.list_accessible",
+        lambda db, user_id, include_oauth_config=False: [connected, config],
+    )
+    result = GOOGLE_SHEETS.database_config(object(), 2904)
+    assert result == (
+        "CFG_CID",
+        "CFG_SECRET",
+        "http://localhost:8000/api/auth/google_sheets/callback",
+    )
+
+
 def test_base_provider_exposes_credential_override():
     """The shared helper must not silently drop explicit app credentials."""
     class _Provider(BaseProviderClient):

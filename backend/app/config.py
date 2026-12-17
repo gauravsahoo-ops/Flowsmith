@@ -473,7 +473,9 @@ class Settings(BaseSettings):
     # (config_prefix=google), each with its own scope set + credential type.
     google_scopes: str = "openid email https://www.googleapis.com/auth/calendar.events"
     google_sheets_scopes: str = (
-        "openid email https://www.googleapis.com/auth/spreadsheets"
+        "openid email https://www.googleapis.com/auth/spreadsheets "
+        "https://www.googleapis.com/auth/drive.metadata.readonly "
+        "https://www.googleapis.com/auth/drive.file"
     )
     gmail_scopes: str = (
         "openid email https://www.googleapis.com/auth/gmail.send "
