@@ -261,6 +261,16 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
                 return await self._op_add_to_list(creds, params, payload)
             if op == "remove_from_list":
                 return await self._op_remove_from_list(creds, params, payload)
+            if op == "list_contact_lists":
+                raw = payload or {}
+                raw_limit = raw.get("limit")
+                try:
+                    limit = 250 if raw_limit in (None, "") else int(raw_limit)
+                except (TypeError, ValueError):
+                    limit = 250
+                return await self._provider.list_contact_lists(
+                    creds, timeout=params.timeout_seconds, limit=limit
+                )
             if op == "create_engagement":
                 return await self._op_create_engagement(creds, params, payload)
             if op == "get_engagement":

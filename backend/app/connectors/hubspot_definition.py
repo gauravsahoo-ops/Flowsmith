@@ -500,6 +500,41 @@ def _hubspot_operations() -> dict[str, ConnectorOperationV1]:
             },
             retryable=True,
         ),
+        "list_contact_lists": _operation(
+            "list_contact_lists",
+            "List Contact Lists",
+            "List HubSpot contact lists (static and active) for the connected account.",
+            {
+                "limit": {
+                    "type": "integer",
+                    "title": "Limit",
+                    "default": 250,
+                    "minimum": 1,
+                    "maximum": 250,
+                },
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            [],
+            {
+                "type": "object",
+                "properties": {
+                    "lists": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "name": {"type": "string"},
+                                "size": {"type": "integer"},
+                            },
+                        },
+                    },
+                    "count": {"type": "integer"},
+                    "success": {"type": "boolean"},
+                },
+            },
+            retryable=True,
+        ),
         "add_to_list": _operation(
             "add_to_list",
             "Add Contact to List",
@@ -719,7 +754,7 @@ def build_hubspot_definition() -> ConnectorDefinitionV1:
                 "search", "recent", "list", "get", "create", "update", "upsert", "delete",
                 "get_properties", "list_object_types", "associate_records",
                 "get_owner", "list_owners", "list_pipelines",
-                "add_to_list", "remove_from_list",
+                "add_to_list", "remove_from_list", "list_contact_lists",
                 "create_engagement", "get_engagement", "list_engagements", "delete_engagement",
             ],
             "pagination": {"strategy": "cursor", "params": ["limit", "after", "return_all", "max_pages"]},

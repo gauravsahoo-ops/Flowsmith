@@ -43,6 +43,11 @@ def _sheet_token():
 
 @pytest.fixture(autouse=True)
 def _google_oauth_env(monkeypatch):
+    from app.connectors import get_registry, register_builtin_connectors
+
+    registry = get_registry()
+    registry.initialize()
+    register_builtin_connectors()
     monkeypatch.setattr(
         "app.providers.google_sheets._get_settings",
         lambda: Settings(google_client_id="G_CID", google_client_secret="G_SECRET"),
@@ -69,8 +74,8 @@ def test_definitions_expose_new_operations():
 
     hs = build_hubspot_definition()
     for op in (
-        "recent", "add_to_list", "remove_from_list", "create_engagement",
-        "get_engagement", "list_engagements", "delete_engagement",
+        "recent", "add_to_list", "remove_from_list", "list_contact_lists",
+        "create_engagement", "get_engagement", "list_engagements", "delete_engagement",
     ):
         assert op in hs.operations
     search_props = hs.operations["search"].input_schema["properties"]
@@ -295,7 +300,7 @@ async def test_google_sheets_delete_columns_and_spreadsheet():
         assert drive.called
 
 
-def test_google_sheets_service_account_credentials_and_token():
+def _generate_service_account_key() -> dict:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
 
@@ -305,12 +310,16 @@ def test_google_sheets_service_account_credentials_and_token():
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     ).decode()
-    sa = {
+    return {
         "type": "service_account",
         "client_email": "flowsmith-sheets@example.iam.gserviceaccount.com",
         "private_key": pem,
         "token_uri": "https://oauth2.googleapis.com/token",
     }
+
+
+def test_google_sheets_service_account_credentials_and_token():
+    sa = _generate_service_account_key()
     creds = {"service_account_json": json.dumps(sa)}
 
     async def run():
@@ -339,8 +348,57 @@ def test_google_sheets_service_account_credentials_and_token():
 
     parsed = GoogleSheetsCredential(service_account_json=json.dumps(sa))
     assert parsed.refresh_token == ""
+    parsed_dict = GoogleSheetsCredential(service_account_json=sa)
+    assert parsed_dict.service_account_json.strip().startswith("{")
     with pytest.raises(Exception):
         GoogleSheetsCredential()
+    with pytest.raises(Exception):
+        GoogleSheetsCredential(service_account_json="not-json")
+    with pytest.raises(Exception):
+        GoogleSheetsCredential(service_account_json=json.dumps({"client_email": "x@y.z"}))
+    bad_uri = dict(sa, token_uri="https://evil.example/token")
+    with pytest.raises(Exception):
+        GoogleSheetsCredential(service_account_json=json.dumps(bad_uri))
+
+
+def test_google_sheets_service_account_credential_api_and_live_test(client):
+    from tests.test_api.conftest import auth_headers, register
+
+    headers = auth_headers(register(client)["token"])
+    bad = client.post(
+        "/api/credentials",
+        json={"name": "Bad SA", "type": "google_sheets", "data": {"service_account_json": "not-json"}},
+        headers=headers,
+    )
+    assert bad.status_code >= 400
+
+    sa = _generate_service_account_key()
+    created = client.post(
+        "/api/credentials",
+        json={"name": "SA Sheets", "type": "google_sheets", "data": {"service_account_json": json.dumps(sa)}},
+        headers=headers,
+    )
+    assert created.status_code in (200, 201), created.text
+    assert "BEGIN PRIVATE KEY" not in created.text
+    cred_id = created.json()["data"]["id"]
+
+    with respx.mock:
+        token_route = respx.post(SHEETS_TOKEN_URL).mock(
+            return_value=httpx.Response(200, json={"access_token": "SA_API_TOKEN", "expires_in": 3600})
+        )
+        about_route = respx.get("https://www.googleapis.com/drive/v3/about").mock(
+            return_value=httpx.Response(200, json={
+                "user": {"emailAddress": "flowsmith-sheets@example.iam.gserviceaccount.com"},
+            })
+        )
+        tested = client.post(f"/api/credentials/{cred_id}/test", headers=headers)
+        assert tested.status_code == 200, tested.text
+        data = tested.json()["data"]
+        assert data["ok"] is True, data
+        assert "Successfully connected to Google Sheets" in data["message"]
+        assert token_route.called and about_route.called
+        assert about_route.calls.last.request.headers["Authorization"] == "Bearer SA_API_TOKEN"
+        assert "BEGIN PRIVATE KEY" not in tested.text
 
 
 @pytest.mark.asyncio
@@ -566,6 +624,56 @@ async def test_hubspot_recent_and_engagement_and_list_ops():
             await HubSpotConnector().op_execute(
                 "add_to_list", {"list_id": "not-numeric", "email": "a@b.c"}, context=HS_CTX
             )
+
+
+@pytest.mark.asyncio
+async def test_hubspot_contact_lists_and_scope_fix():
+    from app.config import Settings
+    from app.oauth_providers import HUBSPOT
+    from app.connectors.option_sources import load_options
+
+    settings = Settings()
+    assert "crm.lists.read" in settings.hubspot_scopes.split()
+    assert "crm.lists.write" in settings.hubspot_scopes.split()
+    assert "crm.lists.read" in HUBSPOT.scopes(settings).split()
+    assert "crm.lists.write" in HUBSPOT.scopes(settings).split()
+
+    with respx.mock:
+        route = respx.get("https://api.hubapi.com/contacts/v1/lists").mock(
+            return_value=httpx.Response(200, json={
+                "lists": [
+                    {"listId": 42, "name": "VIP Customers", "numContacts": 5},
+                    {"listId": 43, "name": "Newsletter", "numContacts": 10},
+                ]
+            })
+        )
+        out = await HubSpotConnector().op_execute(
+            "list_contact_lists", {}, context=HS_CTX
+        )
+        assert route.called
+        assert route.calls.last.request.url.params["count"] == "250"
+        assert out == {
+            "lists": [
+                {"id": "42", "name": "VIP Customers", "size": 5},
+                {"id": "43", "name": "Newsletter", "size": 10},
+            ],
+            "count": 2,
+            "success": True,
+        }
+
+    class _FakeConnector:
+        async def op_execute(self, operation, payload, context):
+            assert operation == "list_contact_lists"
+            return {"lists": [{"id": "42", "name": "VIP Customers"}]}
+
+    options = await load_options(
+        connector_key="hubspot",
+        field="list_id",
+        connector=_FakeConnector(),
+        credentials=HS_CREDS,
+        depends={},
+    )
+    assert options == [{"label": "VIP Customers", "value": "42"}]
 
 
 @pytest.mark.asyncio
@@ -801,3 +909,9 @@ def test_trigger_nodes_expose_provider_option_sources(client):
     fields = {f["name"]: f for f in resp.json()["data"]["fields"]}
     assert fields["object_name"]["options_source"]["searchable"] is True
     assert fields["event_type"]["type"] == "select"
+
+    resp = client.get("/api/nodes/hubspot/parameters", headers=headers)
+    assert resp.status_code == 200, resp.text
+    fields = {f["name"]: f for f in resp.json()["data"]["fields"]}
+    assert fields["list_id"]["options_source"]["searchable"] is True
+    assert fields["list_id"]["options_source"]["placeholder"] == "Search HubSpot lists"

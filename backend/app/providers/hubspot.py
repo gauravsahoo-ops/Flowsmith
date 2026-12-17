@@ -1148,6 +1148,51 @@ class HubSpotProviderClient:
             "success": True,
         }
 
+    async def list_contact_lists(
+        self,
+        creds: dict[str, Any],
+        timeout: float = 30.0,
+        *,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """List static/active contact lists (requires crm.lists.read)."""
+        try:
+            count = int(limit)
+        except (TypeError, ValueError):
+            count = 250
+        count = max(1, min(count, 250))
+        response = await self.request(
+            creds, "GET", "/contacts/v1/lists",
+            params={"count": count}, timeout=timeout,
+        )
+        self._raise_for_status(response, "list contact lists")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot list contact lists returned malformed JSON.",
+                retryable=False,
+            ) from exc
+        raw_lists = data.get("lists") if isinstance(data, dict) else None
+        if not isinstance(raw_lists, list):
+            raw_lists = []
+        lists: list[dict[str, Any]] = []
+        for item in raw_lists:
+            if not isinstance(item, dict):
+                continue
+            list_id = item.get("listId")
+            if list_id is None:
+                list_id = item.get("id")
+            if list_id is None:
+                continue
+            lists.append({
+                "id": str(list_id),
+                "name": str(item.get("name") or f"List {list_id}"),
+                "size": item.get("numContacts") or item.get("size") or 0,
+            })
+        return {"lists": lists, "count": len(lists), "success": True}
+
     async def get_owner(self, creds: dict[str, Any], owner_id: str, timeout: float = 30.0) -> dict[str, Any]:
         oid = str(owner_id or "").strip()
         if not oid:

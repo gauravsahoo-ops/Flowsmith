@@ -461,7 +461,7 @@ class Settings(BaseSettings):
     hubspot_redirect_uri: str = ""
     # Keep these scopes in sync with HUBSPOT_CORE_SCOPES in
     # frontend/src/components/HubSpotSetupGuide.jsx.
-    hubspot_scopes: str = "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.companies.write crm.objects.deals.read crm.objects.deals.write crm.objects.tickets.read crm.objects.tickets.write crm.objects.products.read crm.objects.products.write crm.objects.owners.read crm.schemas.contacts.read crm.schemas.companies.read crm.schemas.deals.read"
+    hubspot_scopes: str = "oauth crm.objects.contacts.read crm.objects.contacts.write crm.objects.companies.read crm.objects.companies.write crm.objects.deals.read crm.objects.deals.write crm.objects.tickets.read crm.objects.tickets.write crm.objects.products.read crm.objects.products.write crm.objects.owners.read crm.lists.read crm.lists.write crm.schemas.contacts.read crm.schemas.companies.read crm.schemas.deals.read"
 
     # Google Calendar OAuth (Phase 37): third first-party connector.
     # access_type=offline + prompt=consent are forced so a refresh token

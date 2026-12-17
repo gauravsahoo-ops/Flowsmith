@@ -42,6 +42,8 @@ _UI: dict[str, dict[str, Any]] = {
             "crm.objects.companies.write",
             "crm.objects.deals.read",
             "crm.objects.deals.write",
+            "crm.lists.read",
+            "crm.lists.write",
             "crm.schemas.contacts.read",
         ],
         "field_widgets": {"private_token": "password"},

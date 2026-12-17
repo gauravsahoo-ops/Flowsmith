@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 MISSING_FIELD = ""
 
@@ -276,6 +276,15 @@ class GoogleSheetsCredential(BaseModel):
     )
     oauth: bool = Field(default=False, description="True when created by the 'Connect Google Sheets' flow.")
 
+    @field_validator("service_account_json", mode="before")
+    @classmethod
+    def _coerce_service_account_json(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            import json
+
+            return json.dumps(value)
+        return value
+
     @model_validator(mode="after")
     def _require_auth_method(self) -> "GoogleSheetsCredential":
         if not self.refresh_token.strip() and not self.service_account_json.strip():
@@ -283,6 +292,14 @@ class GoogleSheetsCredential(BaseModel):
                 "A Google Sheets credential needs a refresh_token (use 'Connect Google Sheets') "
                 "or a service_account_json key."
             )
+        if self.service_account_json.strip():
+            from app.connectors import ConnectorError
+            from app.providers.google_service_account import service_account_info
+
+            try:
+                service_account_info({"service_account_json": self.service_account_json})
+            except ConnectorError as exc:
+                raise ValueError(str(exc)) from exc
         return self
 
 

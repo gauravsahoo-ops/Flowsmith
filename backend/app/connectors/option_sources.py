@@ -114,6 +114,11 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "placeholder": "Search HubSpot properties",
             "searchable": True,
         },
+        "list_id": {
+            "depends_on": [],
+            "placeholder": "Search HubSpot lists",
+            "searchable": True,
+        },
     },
 }
 
@@ -317,6 +322,16 @@ async def load_options(
                 for opt in (
                     _option(item.get("label") or item.get("name"), item.get("key") or item.get("name"))
                     for item in _items(result, "objects")
+                )
+                if opt
+            ]
+        if field == "list_id":
+            result = await run("list_contact_lists", {})
+            return [
+                opt
+                for opt in (
+                    _option(item.get("name"), item.get("id"))
+                    for item in _items(result, "lists")
                 )
                 if opt
             ]

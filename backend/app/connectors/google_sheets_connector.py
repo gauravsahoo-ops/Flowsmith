@@ -17,7 +17,8 @@ from app.connectors import (
     make_connector_error,
 )
 from app.connectors.operations import ConnectorOperations
-from app.providers.google_sheets import GoogleSheetsProviderClient
+from app.providers.google_sheets import GoogleSheetsProviderClient, _sheets_error_message
+from app.providers.google_service_account import service_account_info
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +161,11 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
         return ["google_sheets"]
 
     async def connect(self, config: dict[str, Any]) -> bool:
-        if not (config.get("refresh_token") or config.get("service_account_json")):
+        try:
+            uses_service_account = service_account_info(config) is not None
+        except Exception:
+            return False
+        if not (config.get("refresh_token") or uses_service_account):
             return False
         self.status = ConnectorStatus.CONNECTED
         return True
@@ -169,6 +174,28 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
         self.status = ConnectorStatus.DISCONNECTED
         self._provider.reset()
         self._metadata.clear()
+
+    async def test_connection(self, creds: dict[str, Any]) -> dict[str, Any]:
+        """Live probe for credential testing (OAuth refresh token or service account)."""
+        try:
+            response = await self._provider.authorized_request(
+                creds=self._provider._creds(dict(creds or {})),
+                method="GET",
+                url="https://www.googleapis.com/drive/v3/about",
+                params={"fields": "user"},
+                timeout=15.0,
+                what="connection test",
+                extract_error_message=_sheets_error_message,
+            )
+            data = response.json() if response.content else {}
+            email = str(((data or {}).get("user") or {}).get("emailAddress") or "").strip()
+            suffix = f" ({email})" if email else ""
+            return {"ok": True, "message": f"Successfully connected to Google Sheets{suffix}."}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "message": (str(exc) or "Google Sheets connection test failed.")[:300],
+            }
 
     async def op_execute(
         self,

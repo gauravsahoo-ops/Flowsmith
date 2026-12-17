@@ -14,6 +14,8 @@ export const HUBSPOT_CORE_SCOPES = [
   'crm.objects.products.read',
   'crm.objects.products.write',
   'crm.objects.owners.read',
+  'crm.lists.read',
+  'crm.lists.write',
   'crm.schemas.contacts.read',
   'crm.schemas.companies.read',
   'crm.schemas.deals.read',
