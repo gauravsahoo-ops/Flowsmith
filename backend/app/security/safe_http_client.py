@@ -264,7 +264,8 @@ class _PinnedNetworkBackend(httpcore.AsyncNetworkBackend):
                 retryable=True,
             ) from exc
 
-        chosen: str | None = None
+        chosen: list[str] = []
+        seen: set[str] = set()
         for info in infos:
             ip_str = str(info[4][0])
             parsed = _parse_literal_ip(ip_str)
@@ -281,22 +282,88 @@ class _PinnedNetworkBackend(httpcore.AsyncNetworkBackend):
                     f"Request blocked by SSRF policy: host '{host_str}' resolves to restricted IP '{ip_str}'.",
                     retryable=False,
                 )
-            if chosen is None:
-                chosen = ip_str
+            if ip_str not in seen:
+                seen.add(ip_str)
+                chosen.append(ip_str)
 
-        if chosen is None:
+        if not chosen:
             raise make_connector_error(
                 ConnectorErrorCode.UNAVAILABLE,
                 f"Could not resolve host '{host_str}' to a usable address.",
                 retryable=True,
             )
-        return await self._delegate.connect_tcp(
-            chosen,
-            port,
-            timeout=timeout,
-            local_address=local_address,
-            socket_options=socket_options,
-        )
+        if len(chosen) == 1:
+            return await self._delegate.connect_tcp(
+                chosen[0],
+                port,
+                timeout=timeout,
+                local_address=local_address,
+                socket_options=socket_options,
+            )
+
+        # Try all validated addresses concurrently (Happy Eyeballs style).
+        # DNS round-robin can return a mix of healthy and dead edge IPs; using
+        # only the first address turns every request during that rotation into
+        # a spurious "All connection attempts failed" error.
+        async def _connect(ip: str) -> Any:
+            return await self._delegate.connect_tcp(
+                ip,
+                port,
+                timeout=timeout,
+                local_address=local_address,
+                socket_options=socket_options,
+            )
+
+        tasks = [asyncio.create_task(_connect(ip)) for ip in chosen]
+        pending: set[asyncio.Task[Any]] = set(tasks)
+        errors: list[BaseException] = []
+        winner: asyncio.Task[Any] | None = None
+
+        def _discard(task: asyncio.Task[Any]) -> None:
+            if task.cancelled():
+                return
+            exc = task.exception()
+            if exc is not None:
+                return
+            stream = task.result()
+            aclose = getattr(stream, "aclose", None)
+            if callable(aclose):
+                try:
+                    result = aclose()
+                    if asyncio.iscoroutine(result):
+                        asyncio.create_task(result)
+                except Exception:
+                    pass
+
+        try:
+            while pending:
+                done, pending = await asyncio.wait(
+                    pending, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in done:
+                    if task.cancelled():
+                        continue
+                    exc = task.exception()
+                    if exc is None:
+                        winner = task
+                        return task.result()
+                    errors.append(exc)
+            if errors:
+                raise errors[0]
+            raise make_connector_error(
+                ConnectorErrorCode.UNAVAILABLE,
+                f"Could not connect to any resolved address for host '{host_str}'.",
+                retryable=True,
+            )
+        finally:
+            for task in tasks:
+                if task is winner:
+                    continue
+                if task.done():
+                    _discard(task)
+                else:
+                    task.cancel()
+                    task.add_done_callback(_discard)
 
     async def connect_unix_socket(
         self,

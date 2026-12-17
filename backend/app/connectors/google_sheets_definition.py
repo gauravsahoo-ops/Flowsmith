@@ -30,13 +30,43 @@ _SSID = {"type": "string", "title": "Spreadsheet id", "description": "From the s
 _RANGE = {"type": "string", "title": "Range (A1)", "default": "Sheet1!A1:Z100"}
 _VALUES_ROW = {"type": "array", "title": "Row values", "items": {}}
 _VALUES_ROWS = {"type": "array", "title": "Rows", "items": {"type": "array"}}
+_COLUMNS = {
+    "type": "object",
+    "title": "Columns and values",
+    "default": {},
+    "description": (
+        "Map spreadsheet column numbers (1 = A, 2 = B, ...) to static or dynamic values, "
+        "for example {\"1\": \"{{ $json.name }}\", \"2\": \"{{ $json.email }}\"}."
+    ),
+}
+_SHEET_ID = {
+    "type": "integer",
+    "title": "Sheet id",
+    "default": 0,
+    "minimum": 0,
+    "description": "Numeric sheet id. Use 0 for the first tab (Sheet1); for another tab use its gid from the sheet URL.",
+}
+_START_ROW = {
+    "type": "string",
+    "title": "Start row (1-based)",
+    "default": "2",
+    "placeholder": "Row number or expression, e.g. {{ $json.row_number }}",
+    "description": "First row number to delete, inclusive (row 1 is the header). Enter a number or map a value, e.g. {{ $json.row_number }}.",
+}
+_END_ROW = {
+    "type": "string",
+    "title": "End row (1-based)",
+    "default": "2",
+    "placeholder": "Row number or expression, e.g. {{ $json.row_number }}",
+    "description": "Last row number to delete, inclusive. Enter a number or map a value, e.g. {{ $json.row_number }}. Must be greater than or equal to Start row.",
+}
 
 
 def build_google_sheets_definition() -> ConnectorDefinitionV1:
     return ConnectorDefinitionV1(
         connector_key=KEY,
         display_name="Google Sheets",
-        description="Read, append and update rows in Google Sheets via the v4 values API.",
+        description="Read, append, update, clear, delete rows and inspect Google Sheets spreadsheets via the v4 values API.",
         category="productivity",
         connector_version=VERSION,
         lifecycle_status=ConnectorLifecycle.STABLE.value,
@@ -45,14 +75,32 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 "read", "Read Rows", "Read values from an A1 range.",
                 {"spreadsheet_id": _SSID, "range": _RANGE, "timeout_seconds": {"type": "number", "default": 30}},
                 ["spreadsheet_id"],
-                {"type": "object", "properties": {"rows": {"type": "array"}, "count": {"type": "integer"}}},
+                {
+                    "type": "object",
+                    "properties": {
+                        "rows": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "row_number": {"type": "integer"},
+                                    "values": {"type": "array", "items": {}},
+                                },
+                            },
+                        },
+                        "row_numbers": {"type": "array", "items": {"type": "integer"}},
+                        "count": {"type": "integer"},
+                        "start_row": {"type": "integer"},
+                        "range": {"type": "string"},
+                    },
+                },
                 retryable=True,
             ),
             "append": _operation(
                 "append", "Append Row", "Append one row after the last data row.",
-                {"spreadsheet_id": _SSID, "range": _RANGE, "values": _VALUES_ROW,
+                {"spreadsheet_id": _SSID, "range": _RANGE, "columns": _COLUMNS,
                  "timeout_seconds": {"type": "number", "default": 30}},
-                ["spreadsheet_id", "values"],
+                ["spreadsheet_id", "columns"],
                 {"type": "object", "properties": {"appended": {"type": "boolean"}, "updated_cells": {"type": "integer"}}},
                 idempotency="non_idempotent",
             ),
@@ -71,6 +119,30 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 {"type": "object", "properties": {"cleared": {"type": "boolean"}, "range": {"type": "string"}}},
                 retryable=True,
                 idempotency="idempotent",
+            ),
+            "delete_rows": _operation(
+                "delete_rows", "Delete Rows", "Delete one or more rows from a sheet. Row numbers are 1-based and inclusive.",
+                {
+                    "spreadsheet_id": _SSID,
+                    "sheet_id": _SHEET_ID,
+                    "start_row": _START_ROW,
+                    "end_row": _END_ROW,
+                    "timeout_seconds": {"type": "number", "default": 30},
+                },
+                ["spreadsheet_id"],
+                {
+                    "type": "object",
+                    "properties": {
+                        "success": {"type": "boolean"},
+                        "spreadsheet_id": {"type": "string"},
+                        "sheet_id": {"type": "integer"},
+                        "start_row": {"type": "integer"},
+                        "end_row": {"type": "integer"},
+                        "deleted_rows": {"type": "integer"},
+                    },
+                },
+                retryable=False,
+                idempotency="non_idempotent",
             ),
             "get_info": _operation(
                 "get_info", "Get Spreadsheet Info", "Retrieve metadata, sheet names and grid properties.",
@@ -98,7 +170,7 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
             ),
             "delete_sheet": _operation(
                 "delete_sheet", "Delete Sheet", "Delete a tab by sheet id.",
-                {"spreadsheet_id": _SSID, "sheet_id": {"type": "integer", "title": "Sheet id"}, "timeout_seconds": {"type": "number", "default": 30}},
+                {"spreadsheet_id": _SSID, "sheet_id": _SHEET_ID, "timeout_seconds": {"type": "number", "default": 30}},
                 ["spreadsheet_id", "sheet_id"],
                 {"type": "object", "properties": {"deleted_sheet_id": {"type": "integer"}, "success": {"type": "boolean"}}},
                 retryable=False,
@@ -136,7 +208,7 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
             )
         },
         metadata={
-            "initial_operations": ["read", "append", "update", "clear", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
+            "initial_operations": ["read", "append", "update", "clear", "delete_rows", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
             "auth": "OAuth2 offline access",
         },
         icon="google_sheets",

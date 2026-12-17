@@ -782,8 +782,80 @@ def _validate_activation_triggers(workflow: Workflow) -> None:
                 ) from exc
 
 
+def _start_activation_run(
+    db: Session, rec: WorkflowRecord, user: User
+) -> str | None:
+    """Queue one immediate execution when a workflow is activated.
+
+    The regular schedule is still registered by ``_sync_triggers``; this run
+    is a one-off start so activation has an immediate effect. Skip when the
+    workflow is already running (spec 8.4) or when the feature is disabled.
+    """
+    from zoneinfo import ZoneInfo
+
+    from app.api.executions import (
+        has_running_execution,
+        start_execution,
+        workflow_workspace,
+    )
+    from app.config import get_settings
+    from app.nodes.schedule import ScheduleTriggerParams
+
+    if not get_settings().run_on_activation:
+        return None
+    if has_running_execution(db, rec.id):
+        logger.info("activation run skipped workflow=%s: already running", rec.id)
+        return None
+
+    cron = ""
+    tz_name = "UTC"
+    for node in (rec.data or {}).get("nodes", []):
+        if node.get("type") != "schedule":
+            continue
+        try:
+            params = ScheduleTriggerParams.model_validate(node.get("parameters") or {})
+        except Exception:
+            continue
+        if params.rules:
+            rule = params.rules[0]
+            cron = rule.to_cron()
+            tz_name = rule.timezone
+            break
+
+    now = datetime.now(UTC)
+    try:
+        local_now = now.astimezone(ZoneInfo(tz_name))
+    except Exception:
+        tz_name = "UTC"
+        local_now = now
+    trigger_item = {
+        "timestamp": local_now.isoformat(),
+        "cron": cron,
+        "timezone": tz_name,
+        "workflow_id": rec.id,
+        "reason": "activation",
+    }
+    try:
+        execution_id = start_execution(
+            db,
+            workflow_id=rec.id,
+            user_id=user.id,
+            version=rec.version,
+            workflow_data=rec.data,
+            trigger="schedule",
+            trigger_items=[trigger_item],
+            workspace_id=workflow_workspace(db, rec.id),
+        )
+    except Exception:
+        logger.exception("activation run failed workflow=%s", rec.id)
+        return None
+    logger.info("activation run queued workflow=%s execution=%s", rec.id, execution_id)
+    return execution_id
+
+
 def _set_active_impl(db: Session, rec: WorkflowRecord, user: User, active: bool) -> dict:
     """Shared activation logic (route + MCP tool)."""
+    was_active = rec.active
     if active:
         wf = Workflow.model_validate(rec.data)
         _validate_webhook_paths(wf, db, exclude_id=rec.id)
@@ -796,8 +868,21 @@ def _set_active_impl(db: Session, rec: WorkflowRecord, user: User, active: bool)
         WORKFLOW_ACTIVATE if active else WORKFLOW_DEACTIVATE,
         target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id,
     )
+    # Every activation/deactivation starts a fresh schedule cadence: drop the
+    # previously registered schedule instances so the scheduler cannot reuse
+    # a cached next-fire time from an earlier activation or schedule change.
+    db.execute(delete(ScheduleTrigger).where(ScheduleTrigger.workflow_id == rec.id))
+    db.commit()
     _sync_triggers(db)
-    return {"id": rec.id, "active": rec.active}
+
+    execution_id = None
+    if active and not was_active:
+        execution_id = _start_activation_run(db, rec, user)
+
+    result = {"id": rec.id, "active": rec.active}
+    if execution_id:
+        result["execution_id"] = execution_id
+    return result
 
 
 @router.get("/{workflow_id}/activation-readiness")

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import MappingField from '../MappingField'
 import RevenueFieldMapper from './RevenueFieldMapper'
 import HubSpotFields from './HubSpotFields'
+import GoogleSheetsFields from './GoogleSheetsFields'
 import MultiValueSelect from './MultiValueSelect'
 import SearchableSelect from '../SearchableSelect'
 import { CollapsibleSection } from '../shared/CollapsibleSection'
@@ -61,6 +62,7 @@ export default function DynamicNodeConfigPanel({
   mapping = [],
   onPreview,
   _inputData,
+  executing = false,
   onExecuteStep,
 }) {
   const [testing, setTesting] = useState(false)
@@ -76,6 +78,7 @@ export default function DynamicNodeConfigPanel({
   const settings = useMemo(() => node?.settings || {}, [node?.settings])
 
   const isHubspot = node?.type === 'hubspot'
+  const isGoogleSheets = node?.type === 'google_sheets'
   const hubspotCredentialId = node?.credentials?.hubspot || ''
 
   // HubSpot custom objects are portal-specific and can be created after the
@@ -407,6 +410,7 @@ export default function DynamicNodeConfigPanel({
   )
 
   const handleTestStep = async () => {
+    if (testing || executing) return
     if (!onExecuteStep) {
       // Never fabricate a result. A preview without an execution path would be
       // a fake success signal, so the action is simply unavailable here.
@@ -568,6 +572,32 @@ export default function DynamicNodeConfigPanel({
           const isSelectField = !isMultiDynamicField && (
             fieldType === 'select' || isHubspotObjectField || isDynamicField
           )
+
+          if (isGoogleSheets && propKey === 'columns' && currentOp === 'append') {
+            const legacyValues = Array.isArray(params.values) ? params.values : []
+            return (
+              <div
+                key={propKey}
+                className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}
+                data-testid="dncp-field-columns"
+              >
+                <GoogleSheetsFields
+                  value={val}
+                  legacyValues={legacyValues}
+                  range={params.range || ''}
+                  onChange={(next) => {
+                    const nextParams = { ...params, columns: next }
+                    delete nextParams.values
+                    onParamsChange(nextParams)
+                  }}
+                  mapping={mapping}
+                  onPreview={onPreview}
+                  required={isRequired}
+                  error={error}
+                />
+              </div>
+            )
+          }
 
           if (isHubspot && propKey === 'properties') {
             return (
@@ -910,7 +940,7 @@ export default function DynamicNodeConfigPanel({
           type="button"
           className="dncp-test-btn"
           onClick={handleTestStep}
-          disabled={testing || !onExecuteStep || errorCount > 0}
+          disabled={testing || executing || !onExecuteStep || errorCount > 0}
           title={
             errorCount > 0
               ? 'Fix the highlighted fields first'
@@ -920,7 +950,7 @@ export default function DynamicNodeConfigPanel({
           }
           data-testid="dncp-test-step-button"
         >
-          {testing ? 'Testing...' : 'Test Step'}
+          {testing || executing ? 'Testing...' : 'Test Step'}
         </button>
       </div>
 

@@ -96,6 +96,75 @@ def test_activation_registers_schedule_trigger(client):
         db.close()
 
 
+def test_activation_recreates_schedule_instance(client):
+    """Re-activating a workflow must replace its schedule instance so the
+    scheduler recomputes the next run instead of reusing the old cadence."""
+    headers = _setup(client)
+    _create_and_activate(client, headers, _schedule_workflow("wf_reactivate"))
+
+    db = get_session()
+    try:
+        row = db.query(ScheduleTrigger).filter_by(workflow_id="wf_reactivate").one()
+        row_id = row.id
+        row.created_at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        row.last_fired_at = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        db.commit()
+    finally:
+        db.close()
+
+    resp = client.patch(
+        "/api/workflows/wf_reactivate/active",
+        json={"active": True},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+
+    db = get_session()
+    try:
+        rows = db.query(ScheduleTrigger).filter_by(workflow_id="wf_reactivate").all()
+        assert len(rows) == 1
+        assert rows[0].id == row_id
+        assert rows[0].last_fired_at is None
+        assert rows[0].created_at > datetime(2025, 1, 1, tzinfo=timezone.utc)
+    finally:
+        db.close()
+
+
+def test_activation_starts_immediate_execution(client, monkeypatch):
+    """Activating a workflow queues one immediate run with activation metadata."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("RUN_ON_ACTIVATION", "true")
+    get_settings.cache_clear()
+    try:
+        headers = _setup(client)
+        workflow = _schedule_workflow("wf_activation_run")
+        client.post("/api/workflows", json=workflow, headers=headers)
+
+        resp = client.patch(
+            "/api/workflows/wf_activation_run/active",
+            json={"active": True},
+            headers=headers,
+        )
+        assert resp.status_code == 200, resp.text
+        execution_id = resp.json()["data"].get("execution_id")
+        assert execution_id
+
+        db = get_session()
+        try:
+            rec = db.get(Execution, execution_id)
+            assert rec is not None
+            assert rec.workflow_id == "wf_activation_run"
+            assert rec.trigger == "schedule"
+            assert rec.trigger_data[0]["reason"] == "activation"
+            assert rec.trigger_data[0]["cron"] == "* * * * *"
+        finally:
+            db.close()
+    finally:
+        monkeypatch.delenv("RUN_ON_ACTIVATION", raising=False)
+        get_settings.cache_clear()
+
+
 async def test_scheduler_fires_due_cron(client):
     headers = _setup(client)
     _create_and_activate(client, headers, _schedule_workflow())

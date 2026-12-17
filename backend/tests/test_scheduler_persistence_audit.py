@@ -10,7 +10,6 @@ workflow runs.  The actual DB (schedule_triggers table) is used.
 
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch, MagicMock
 
@@ -171,6 +170,58 @@ async def test_cron_trigger_survives_restart():
             fired2 = await s.tick(now)
         assert fired2 == 1
         start_mock.assert_called_once()
+    finally:
+        _cleanup(wf_id)
+
+
+@pytest.mark.asyncio
+async def test_recreated_schedule_recomputes_next_fire():
+    """Activation recreates the trigger row; the scheduler must discard its
+    cached next-fire time and use the new rule instead of the old cadence."""
+    suffix = _unique_suffix()
+    user_id = _get_or_create_user(f"reschedule_{suffix}@test.com")
+    wf_id = f"wf_reschedule_{suffix}"
+    wf_data = _get_or_create_workflow(user_id, wf_id)
+    trig_id = f"trig_reschedule_{suffix}"
+
+    try:
+        _insert_trigger(
+            trigger_id=trig_id,
+            workflow_id=wf_id,
+            user_id=user_id,
+            wf_data=wf_data,
+            cron="0 */6 * * *",
+        )
+        s = Scheduler()
+        t0 = datetime(2026, 1, 1, 12, 5, tzinfo=timezone.utc)
+
+        # Prime the old 6-hour cadence; next fire is 18:00.
+        p1, p2 = _fire_patches()
+        with p1 as start_mock, p2:
+            assert await s.tick(t0) == 0
+            start_mock.assert_not_called()
+
+        # Simulate activation replacing the schedule row: same id, new row
+        # timestamp and an hourly cron.
+        with get_session() as db:
+            row = db.get(ScheduleTrigger, trig_id)
+            assert row is not None
+            row.cron = "0 * * * *"
+            row.created_at = t0 + timedelta(seconds=1)
+            db.commit()
+
+        # The scheduler must recompute 13:00 from the new hourly rule.
+        p1, p2 = _fire_patches()
+        with p1 as start_mock, p2:
+            assert await s.tick(t0 + timedelta(seconds=1)) == 0
+            start_mock.assert_not_called()
+
+        p1, p2 = _fire_patches()
+        with p1 as start_mock, p2:
+            assert await s.tick(datetime(2026, 1, 1, 13, 0, tzinfo=timezone.utc)) == 1
+        start_mock.assert_called_once()
+        trigger_item = start_mock.call_args.kwargs["trigger_items"][0]
+        assert trigger_item["cron"] == "0 * * * *"
     finally:
         _cleanup(wf_id)
 

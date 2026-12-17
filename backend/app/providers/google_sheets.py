@@ -10,13 +10,18 @@ Sheets v4 values API over shared Google OAuth machinery:
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
 
-from app.connectors import ConnectorErrorCode, make_connector_error
+from app.connectors import ConnectorError, ConnectorErrorCode, make_connector_error
 from app.config import get_settings as _get_settings
 from app.providers.base import BaseProviderClient
 
 SHEETS_API_BASE = "https://sheets.googleapis.com/v4"
+_WRITE_RETRY_ATTEMPTS = 3
+_WRITE_QUOTA_RETRY_DELAY_S = 60.0
+logger = logging.getLogger(__name__)
 
 
 def _sheets_error_message(response) -> str:
@@ -24,11 +29,53 @@ def _sheets_error_message(response) -> str:
         data = response.json()
         err = data.get("error") if isinstance(data, dict) else None
         if isinstance(err, dict):
-            return str(err.get("message", ""))[:300]
+            message = str(err.get("message", "")).strip()
+            status = str(err.get("status", "")).upper()
+            reason = ""
+            details = err.get("details")
+            if isinstance(details, list):
+                for item in details:
+                    if isinstance(item, dict) and item.get("reason"):
+                        reason = str(item["reason"])
+                        break
+            if status == "PERMISSION_DENIED" and (
+                "insufficient" in message.lower()
+                or reason == "ACCESS_TOKEN_SCOPE_INSUFFICIENT"
+            ):
+                return (
+                    "Google Sheets permission missing — reconnect the Google Sheets "
+                    "credential and grant access to your Google Sheets spreadsheets."
+                )
+            return message[:300]
     except Exception:
         pass
     return ""
+
+
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_A1_START_ROW_RE = re.compile(r"^\$?[A-Za-z]{1,3}\$?(\d+)(?::|$)")
+
+
+def range_start_row(value: str | None) -> int:
+    """Return the 1-based starting row of an A1 notation range.
+
+    The Sheets values API returns relative row arrays without row numbers.
+    The response range tells us which absolute sheet row the first array maps
+    to (for example ``Sheet1!A2:S1000`` starts at row 2). Unparseable or
+    whole-sheet ranges default to row 1.
+    """
+    ref = str(value or "").strip()
+    if not ref:
+        return 1
+    if "!" in ref:
+        ref = ref.rsplit("!", 1)[-1].strip()
+    match = _A1_START_ROW_RE.match(ref)
+    if not match:
+        return 1
+    try:
+        return max(1, int(match.group(1)))
+    except (TypeError, ValueError):
+        return 1
 
 
 class GoogleSheetsProviderClient(BaseProviderClient):
@@ -38,6 +85,37 @@ class GoogleSheetsProviderClient(BaseProviderClient):
     def _client_id_secret(self) -> tuple[str, str]:
         s = _get_settings()
         return s.google_client_id, s.google_client_secret
+
+    def _resolve_client_id_secret(self, creds: dict[str, Any] | None) -> tuple[str, str]:
+        """Prefer credentials bound to the connection, then DB OAuth config, then env."""
+        cid = str((creds or {}).get("client_id") or "").strip()
+        csecret = str((creds or {}).get("client_secret") or "").strip()
+        if cid and csecret:
+            return cid, csecret
+        env_cid, env_secret = self._client_id_secret()
+        cid = cid or str(env_cid or "").strip()
+        csecret = csecret or str(env_secret or "").strip()
+        if cid and csecret:
+            return cid, csecret
+        credential_id = str((creds or {}).get("_credential_id") or "").strip()
+        if credential_id:
+            try:
+                from app.db import get_session
+                from app.models.credential import Credential
+                from app.oauth_providers import GOOGLE_SHEETS
+
+                with get_session() as db:
+                    owner = db.get(Credential, credential_id)
+                    owner_id = owner.user_id if owner is not None else None
+                    if owner_id is not None:
+                        db_cid, db_secret, _ = GOOGLE_SHEETS.server_config(
+                            _get_settings(), db=db, user_id=owner_id
+                        )
+                        cid = cid or db_cid
+                        csecret = csecret or db_secret
+            except Exception:
+                pass
+        return cid, csecret
 
     # ------------------------------------------------------------------
 
@@ -59,6 +137,64 @@ class GoogleSheetsProviderClient(BaseProviderClient):
             )
         return creds
 
+    async def _write_request(
+        self,
+        creds: dict,
+        *,
+        method: str,
+        url: str,
+        json_body: Any = None,
+        params: dict[str, Any] | None = None,
+        timeout: float = 30.0,
+        what: str = "write",
+    ):
+        """Execute a write request, backing off and retrying on 429 quota errors.
+
+        Google Sheets enforces per-user write quotas (60 requests/minute by
+        default). A 429 means the write was rejected before execution, so a
+        delayed retry is safe even for append/delete operations.
+        """
+        last_error: ConnectorError | None = None
+        for attempt in range(_WRITE_RETRY_ATTEMPTS):
+            try:
+                return await self.authorized_request(
+                    creds=self._creds(creds),
+                    method=method,
+                    url=url,
+                    json_body=json_body,
+                    params=params,
+                    timeout=timeout,
+                    what=what,
+                    extract_error_message=_sheets_error_message,
+                )
+            except ConnectorError as exc:
+                last_error = exc
+                if (
+                    exc.code != ConnectorErrorCode.RATE_LIMITED.value
+                    or attempt + 1 >= _WRITE_RETRY_ATTEMPTS
+                ):
+                    raise
+                raw_delay = getattr(exc, "retry_after", None)
+                try:
+                    delay = (
+                        float(raw_delay)
+                        if raw_delay is not None
+                        else _WRITE_QUOTA_RETRY_DELAY_S
+                    )
+                except (TypeError, ValueError):
+                    delay = _WRITE_QUOTA_RETRY_DELAY_S
+                delay = max(1.0, min(delay, 65.0))
+                logger.warning(
+                    "Google Sheets %s hit rate limit; retrying in %.0fs (attempt %d/%d)",
+                    what,
+                    delay,
+                    attempt + 1,
+                    _WRITE_RETRY_ATTEMPTS,
+                )
+                await asyncio.sleep(delay)
+        assert last_error is not None
+        raise last_error
+
     async def read_values(self, creds, spreadsheet_id: str, range_: str, timeout: float = 30.0) -> dict:
         sid = self._spreadsheet_id(spreadsheet_id)
         response = await self.authorized_request(
@@ -69,13 +205,28 @@ class GoogleSheetsProviderClient(BaseProviderClient):
             extract_error_message=_sheets_error_message,
         )
         data = response.json()
-        rows = data.get("values") or []
-        return {"rows": rows, "count": len(rows), "range": data.get("range", range_)}
+        raw_rows = data.get("values") or []
+        resolved_range = data.get("range", range_)
+        start_row = range_start_row(resolved_range or range_)
+        rows = [
+            {
+                "row_number": start_row + offset,
+                "values": row if isinstance(row, list) else [row],
+            }
+            for offset, row in enumerate(raw_rows)
+        ]
+        return {
+            "rows": rows,
+            "row_numbers": [item["row_number"] for item in rows],
+            "count": len(rows),
+            "range": resolved_range,
+            "start_row": start_row,
+        }
 
     async def append_row(self, creds, spreadsheet_id: str, range_: str, values: list, timeout: float = 30.0) -> dict:
         sid = self._spreadsheet_id(spreadsheet_id)
-        response = await self.authorized_request(
-            creds=self._creds(creds), method="POST",
+        response = await self._write_request(
+            creds, method="POST",
             url=f"{SHEETS_API_BASE}/spreadsheets/{sid}/values/{range_}:append",
             json_body={"values": [values]},
             params={"valueInputOption": "USER_ENTERED", "insertDataOption": "INSERT_ROWS"},
@@ -88,8 +239,8 @@ class GoogleSheetsProviderClient(BaseProviderClient):
 
     async def update_values(self, creds, spreadsheet_id: str, range_: str, values: list[list], timeout: float = 30.0) -> dict:
         sid = self._spreadsheet_id(spreadsheet_id)
-        response = await self.authorized_request(
-            creds=self._creds(creds), method="PUT",
+        response = await self._write_request(
+            creds, method="PUT",
             url=f"{SHEETS_API_BASE}/spreadsheets/{sid}/values/{range_}",
             json_body={"values": values},
             params={"valueInputOption": "USER_ENTERED"},
@@ -101,8 +252,8 @@ class GoogleSheetsProviderClient(BaseProviderClient):
 
     async def clear_values(self, creds, spreadsheet_id: str, range_: str, timeout: float = 30.0) -> dict:
         sid = self._spreadsheet_id(spreadsheet_id)
-        response = await self.authorized_request(
-            creds=self._creds(creds), method="POST",
+        response = await self._write_request(
+            creds, method="POST",
             url=f"{SHEETS_API_BASE}/spreadsheets/{sid}/values/{range_}:clear",
             json_body={},
             timeout=timeout,
@@ -119,20 +270,75 @@ class GoogleSheetsProviderClient(BaseProviderClient):
                 "operation=batch_update requires a non-empty requests list.",
                 retryable=False,
             )
-        response = await self.authorized_request(
-            creds=self._creds(creds),
+        response = await self._write_request(
+            creds,
             method="POST",
             url=f"{SHEETS_API_BASE}/spreadsheets/{sid}:batchUpdate",
             json_body={"requests": requests},
             timeout=timeout,
             what="batch update",
-            extract_error_message=_sheets_error_message,
         )
         data = response.json()
         return {
             "spreadsheet_id": sid,
             "replies": data.get("replies", []),
             "success": True,
+        }
+
+    async def delete_rows(
+        self,
+        creds,
+        spreadsheet_id: str,
+        sheet_id: int,
+        start_row: int,
+        end_row: int,
+        timeout: float = 30.0,
+    ) -> dict:
+        sid = self._spreadsheet_id(spreadsheet_id)
+        try:
+            sid_num = int(sheet_id)
+            start = int(start_row)
+            end = int(end_row)
+        except (TypeError, ValueError) as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "delete_rows requires integer sheet_id, start_row, and end_row values.",
+                retryable=False,
+            ) from exc
+        if start < 1:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "delete_rows start_row must be 1 or greater (row numbers are 1-based).",
+                retryable=False,
+            )
+        if end < start:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "delete_rows end_row must be greater than or equal to start_row.",
+                retryable=False,
+            )
+        await self.batch_update(
+            creds,
+            sid,
+            [{
+                "deleteDimension": {
+                    "range": {
+                        "sheetId": sid_num,
+                        "dimension": "ROWS",
+                        "startIndex": start - 1,
+                        "endIndex": end,
+                    }
+                }
+            }],
+            timeout=timeout,
+        )
+        return {
+            "success": True,
+            "spreadsheet_id": sid,
+            "sheet_id": sid_num,
+            "start_row": start,
+            "end_row": end,
+            "deleted_rows": end - start + 1,
         }
 
     async def add_sheet(self, creds, spreadsheet_id: str, title: str, timeout: float = 30.0) -> dict:
@@ -174,12 +380,11 @@ class GoogleSheetsProviderClient(BaseProviderClient):
                 "operation=create_spreadsheet requires a title.",
                 retryable=False,
             )
-        response = await self.authorized_request(
-            creds=self._creds(creds), method="POST",
+        response = await self._write_request(
+            creds, method="POST",
             url=f"{SHEETS_API_BASE}/spreadsheets",
             json_body={"properties": {"title": name}},
             timeout=timeout, what="create spreadsheet",
-            extract_error_message=_sheets_error_message,
         )
         data = response.json()
         return {
@@ -195,6 +400,7 @@ class GoogleSheetsProviderClient(BaseProviderClient):
             url=f"{SHEETS_API_BASE}/spreadsheets/{sid}",
             timeout=timeout,
             what="get spreadsheet info",
+            extract_error_message=_sheets_error_message,
         )
         data = response.json()
         sheets = [

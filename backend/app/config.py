@@ -285,7 +285,11 @@ class Settings(BaseSettings):
     provider_rate_limit_default_concurrency: int = 5
     # JSON overrides for strict providers, e.g.
     # {"api.openai.com":{"rps":3,"burst":5,"concurrency":3}}
-    provider_rate_limit_overrides: str = ""
+    # Google Sheets enforces 60 write requests/min/user by default; keep the
+    # shared bucket below that so looped appends do not hit 429 quota errors.
+    provider_rate_limit_overrides: str = (
+        '{"sheets.googleapis.com":{"rps":0.85,"burst":5,"concurrency":1}}'
+    )
     provider_rate_limit_max_retry_after_s: float = 300.0
 
     # Self-service registration is disabled: accounts are provisioned by the
@@ -404,6 +408,9 @@ class Settings(BaseSettings):
     redis_socket_timeout_s: float = 5.0
     redis_connect_timeout_s: float = 5.0
     queue_embedded_consumer: bool = True
+    # Start one execution immediately when a workflow is activated, then
+    # continue with the schedule's next cron occurrence.
+    run_on_activation: bool = True
     # Idle poll interval for the DB queue. Redis queues wake immediately;
     # this only bounds pickup latency when the DB backend is used.
     worker_poll_interval_s: float = 0.1

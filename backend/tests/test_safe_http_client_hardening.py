@@ -19,6 +19,7 @@ import asyncio
 import logging
 import socket
 
+import httpcore
 import httpx
 import pytest
 
@@ -433,6 +434,114 @@ async def test_pinned_backend_rejects_private_resolution(monkeypatch) -> None:
         await backend.connect_tcp("evil.example.com", 443)
     assert exc.value.code == "CONNECTOR_UNAVAILABLE"
     assert delegate.calls == []
+
+
+class _FakeMultiLoop:
+    def __init__(self, addresses: list[str]) -> None:
+        self.addresses = addresses
+
+    async def getaddrinfo(self, host, port, **kwargs):
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))
+            for address in self.addresses
+        ]
+
+
+class _FailoverDelegate:
+    def __init__(self, failing: set[str], hang: set[str] | None = None) -> None:
+        self.calls: list[tuple[str, int]] = []
+        self.failing = failing
+        self.hang = hang or set()
+
+    async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        self.calls.append((str(host), int(port)))
+        if str(host) in self.hang:
+            await asyncio.sleep(60)
+        if str(host) in self.failing:
+            raise httpcore.ConnectError("All connection attempts failed")
+        return {"connected": str(host)}
+
+    async def connect_unix_socket(self, path, timeout=None, socket_options=None):
+        return object()
+
+    async def sleep(self, seconds):
+        return None
+
+
+@pytest.mark.asyncio
+async def test_pinned_backend_tries_all_validated_ips_and_uses_healthy_one(monkeypatch) -> None:
+    """A dead DNS answer must not fail the request when another IP works."""
+    delegate = _FailoverDelegate(failing={"141.163.216.236"}, hang={"141.163.216.236"})
+    backend = _PinnedNetworkBackend(delegate, frozenset())
+    monkeypatch.setattr(
+        "app.security.safe_http_client.asyncio.get_running_loop",
+        lambda: _FakeMultiLoop(["141.163.216.236", "141.163.216.225", "141.163.216.230"]),
+    )
+    stream = await asyncio.wait_for(
+        backend.connect_tcp("orgfarm.example.salesforce.com", 443),
+        timeout=2.0,
+    )
+    assert stream in (
+        {"connected": "141.163.216.225"},
+        {"connected": "141.163.216.230"},
+    )
+    attempted = {host for host, _ in delegate.calls}
+    assert "141.163.216.225" in attempted or "141.163.216.230" in attempted
+
+
+@pytest.mark.asyncio
+async def test_pinned_backend_raises_when_all_addresses_fail(monkeypatch) -> None:
+    delegate = _FailoverDelegate(
+        failing={"141.163.216.236", "141.163.216.225", "141.163.216.230"}
+    )
+    backend = _PinnedNetworkBackend(delegate, frozenset())
+    monkeypatch.setattr(
+        "app.security.safe_http_client.asyncio.get_running_loop",
+        lambda: _FakeMultiLoop(["141.163.216.236", "141.163.216.225", "141.163.216.230"]),
+    )
+    with pytest.raises(httpcore.ConnectError):
+        await backend.connect_tcp("orgfarm.example.salesforce.com", 443)
+    assert {host for host, _ in delegate.calls} == {
+        "141.163.216.236",
+        "141.163.216.225",
+        "141.163.216.230",
+    }
+
+
+@pytest.mark.asyncio
+async def test_pinned_backend_rejects_any_private_address_in_rotation(monkeypatch) -> None:
+    delegate = _FailoverDelegate(failing=set())
+    backend = _PinnedNetworkBackend(delegate, frozenset())
+    monkeypatch.setattr(
+        "app.security.safe_http_client.asyncio.get_running_loop",
+        lambda: _FakeMultiLoop(["93.184.216.34", "10.0.0.5"]),
+    )
+    with pytest.raises(ConnectorError) as exc:
+        await backend.connect_tcp("evil.example.com", 443)
+    assert exc.value.code == "CONNECTOR_UNAVAILABLE"
+    assert delegate.calls == []
+
+
+class _OsErrorDelegate(_FailoverDelegate):
+    async def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        self.calls.append((str(host), int(port)))
+        if str(host) == "93.184.216.34":
+            raise ConnectionRefusedError("refused")
+        return {"connected": str(host)}
+
+
+@pytest.mark.asyncio
+async def test_pinned_backend_falls_back_after_os_connection_error(monkeypatch) -> None:
+    """Raw OSError from a delegate still fails over to the next address."""
+    delegate = _OsErrorDelegate(failing=set())
+    backend = _PinnedNetworkBackend(delegate, frozenset())
+    monkeypatch.setattr(
+        "app.security.safe_http_client.asyncio.get_running_loop",
+        lambda: _FakeMultiLoop(["93.184.216.34", "93.184.216.35"]),
+    )
+    stream = await backend.connect_tcp("api.example.com", 443)
+    assert stream == {"connected": "93.184.216.35"}
+    assert ("93.184.216.34", 443) in delegate.calls
 
 
 

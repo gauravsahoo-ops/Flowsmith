@@ -301,14 +301,50 @@ def test_object_discovery_lists_standard_and_custom_objects():
     assert result["custom_objects_available"] is True
 
 
+def test_object_discovery_uses_portal_qualified_name_for_custom_objects():
+    """Portal-specific custom objects must not expose the bare schema name.
+
+    HubSpot CRM v3 endpoints reject ``emmaproducts`` but accept the portal
+    scoped ``p<portal>_emmaproducts`` returned as ``fullyQualifiedName``.
+    """
+    patcher, _fake = _patch_provider_http([
+        _json(200, {
+            "results": [{
+                "name": "emmaproducts",
+                "labels": {"singular": "EmmaProduct", "plural": "EmmaProducts"},
+                "objectTypeId": "2-273657983",
+                "fullyQualifiedName": "p248399521_emmaproducts",
+            }],
+        }),
+    ])
+    try:
+        from app.providers.hubspot import HubSpotProviderClient
+
+        client = HubSpotProviderClient()
+        import asyncio
+
+        result = asyncio.new_event_loop().run_until_complete(
+            client.list_object_types(PRIVATE_CREDS)
+        )
+    finally:
+        patcher.stop()
+
+    objects = {item["key"]: item for item in result["objects"]}
+    assert "emmaproducts" not in objects
+    assert objects["p248399521_emmaproducts"]["label"] == "EmmaProducts"
+    assert objects["p248399521_emmaproducts"]["object_type_id"] == "2-273657983"
+    assert objects["p248399521_emmaproducts"]["fully_qualified_name"] == "p248399521_emmaproducts"
+    assert objects["p248399521_emmaproducts"]["is_custom"] is True
+
+
 def test_object_discovery_follows_schema_pagination():
     patcher, fake = _patch_provider_http([
         _json(200, {
-            "results": [{"name": "cars", "labels": {"plural": "Cars"}, "objectTypeId": "2-1"}],
+            "results": [{"name": "cars", "fullyQualifiedName": "cars", "labels": {"plural": "Cars"}, "objectTypeId": "2-1"}],
             "paging": {"next": {"after": "cursor-2"}},
         }),
         _json(200, {
-            "results": [{"name": "boats", "labels": {"plural": "Boats"}, "objectTypeId": "2-2"}],
+            "results": [{"name": "boats", "fullyQualifiedName": "boats", "labels": {"plural": "Boats"}, "objectTypeId": "2-2"}],
         }),
     ])
     try:

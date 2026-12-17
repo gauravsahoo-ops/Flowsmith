@@ -67,6 +67,34 @@ async def test_hubspot_option_sources_discover_properties():
         assert options == expected
 
 
+@pytest.mark.asyncio
+async def test_google_sheets_spreadsheet_options_use_provider():
+    from app.connectors.option_sources import load_options
+
+    class _Response:
+        def json(self):
+            return {"files": [{"id": "sheet123", "name": "Emma's sheet"}]}
+
+    class _Provider:
+        async def authorized_request(self, **kwargs):
+            assert kwargs["method"] == "GET"
+            assert kwargs["url"].endswith("/drive/v3/files")
+            assert kwargs["creds"] == {"refresh_token": "rt"}
+            return _Response()
+
+    class _Connector:
+        _provider = _Provider()
+
+    options = await load_options(
+        connector_key="google_sheets",
+        field="spreadsheet_id",
+        connector=_Connector(),
+        credentials={"refresh_token": "rt"},
+        depends={},
+    )
+    assert options == [{"label": "Emma's sheet", "value": "sheet123"}]
+
+
 def test_connector_trust_is_factual_and_available(client):
     headers = _headers(client)
     resp = client.get("/api/connectors/google_sheets/trust", headers=headers)

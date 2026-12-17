@@ -141,27 +141,28 @@ async def load_options(
         )
 
     if connector_key == "google_sheets" and field == "spreadsheet_id":
-        client = connector._http_factory() if hasattr(connector, "_http_factory") else None
-        if client is None:
-            from app.security.safe_http_client import get_safe_http_client
-
-            client = get_safe_http_client()
-        token = await connector._get_access_token(credentials)
-        async with client as http:
-            response = await http.get(
-                "https://www.googleapis.com/drive/v3/files",
-                params={
-                    "q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
-                    "fields": "files(id,name)",
-                    "pageSize": 100,
-                    "orderBy": "modifiedTime desc",
-                },
-                headers={"Authorization": f"Bearer {token}"},
-            )
-        response.raise_for_status()
+        provider = getattr(connector, "_provider", None)
+        if provider is None or not hasattr(provider, "authorized_request"):
+            return []
+        response = await provider.authorized_request(
+            creds=credentials,
+            method="GET",
+            url="https://www.googleapis.com/drive/v3/files",
+            params={
+                "q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+                "fields": "files(id,name)",
+                "pageSize": 100,
+                "orderBy": "modifiedTime desc",
+            },
+            timeout=30.0,
+            what="list spreadsheets",
+        )
         return [
             opt
-            for opt in (_option(item.get("name"), item.get("id")) for item in response.json().get("files", []))
+            for opt in (
+                _option(item.get("name"), item.get("id"))
+                for item in response.json().get("files", [])
+            )
             if opt
         ]
 
