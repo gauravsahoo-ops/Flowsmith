@@ -95,18 +95,34 @@ def test_append_row_refreshes_then_posts():
 def test_read_maps_rows():
     patcher, fake = _patch([
         _json(200, {"access_token": "AT", "expires_in": 3600}),
-        _json(200, {"values": [["n", "e"], ["Ada", "a@b.com"]], "range": "Sheet1!A1:B2"}),
+        _json(200, {"values": [["n", "e"], ["Ada", "a@b.com"]], "range": "Sheet1!A2:B3"}),
     ])
     try:
         from app.providers.google_sheets import GoogleSheetsProviderClient
 
         result = asyncio.new_event_loop().run_until_complete(
-            GoogleSheetsProviderClient().read_values(CREDS, "ssid123", "Sheet1!A1:B100")
+            GoogleSheetsProviderClient().read_values(CREDS, "ssid123", "Sheet1!A2:B100")
         )
     finally:
         patcher.stop()
 
-    assert result["count"] == 2 and result["rows"][1] == ["Ada", "a@b.com"]
+    assert result["count"] == 2
+    assert result["start_row"] == 2
+    assert result["row_numbers"] == [2, 3]
+    assert result["rows"] == [
+        {"row_number": 2, "values": ["n", "e"]},
+        {"row_number": 3, "values": ["Ada", "a@b.com"]},
+    ]
+
+
+def test_range_start_row_handles_a1_forms():
+    from app.providers.google_sheets import range_start_row
+
+    assert range_start_row("Sheet1!A2:S1000") == 2
+    assert range_start_row("'Data 2026'!B10:D20") == 10
+    assert range_start_row("A5:C") == 5
+    assert range_start_row("Sheet1") == 1
+    assert range_start_row("") == 1
 
 
 def test_taxonomy_and_bad_spreadsheet_id():
@@ -218,6 +234,19 @@ def test_google_sheets_definition_exposes_delete_rows():
     assert {"spreadsheet_id", "sheet_id", "start_row", "end_row"} <= set(
         op.input_schema["properties"]
     )
+    for name in ("start_row", "end_row"):
+        prop = op.input_schema["properties"][name]
+        assert prop["type"] == "string"
+        assert "{{ $json.row_number }}" in prop["description"]
+
+
+def test_google_sheets_delete_row_fields_render_as_expression_inputs(client):
+    headers = auth_headers(register(client)["token"])
+    resp = client.get("/api/nodes/google_sheets/parameters", headers=headers)
+    assert resp.status_code == 200
+    fields = {f["name"]: f for f in resp.json()["data"]["fields"]}
+    assert fields["start_row"]["type"] == "string"
+    assert fields["end_row"]["type"] == "string"
 
 
 def test_delete_rows_uses_delete_dimension_request():
@@ -347,6 +376,64 @@ def test_missing_google_sheets_scope_returns_actionable_error():
             loop.close()
     finally:
         patcher.stop()
+
+
+def test_full_stack_delete_rows_accepts_dynamic_row_number(client):
+    headers = auth_headers(register(client)["token"])
+    cred = client.post(
+        "/api/credentials",
+        json={"name": "Sheets", "type": "google_sheets", "data": SHEETS_CRED},
+        headers=headers,
+    ).json()["data"]
+
+    wf = {
+        "id": "wf_gsheets_delete_dynamic",
+        "name": "GS delete dynamic row",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "sheet",
+                "type": "google_sheets",
+                "parameters": {
+                    "operation": "delete_rows",
+                    "spreadsheet_id": "ssidABC123",
+                    "sheet_id": 0,
+                    "start_row": "{{ $json.row_number }}",
+                    "end_row": "{{ $json.row_number }}",
+                },
+                "credentials": {"google_sheets": cred["id"]},
+            },
+        ],
+        "connections": [{"source": "trigger", "target": "sheet"}],
+        "settings": {},
+    }
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT_FS", "expires_in": 3600}),
+        _json(200, {"replies": [{}]}),
+    ])
+    try:
+        resp = client.post(
+            "/api/workflows/wf_gsheets_delete_dynamic/run",
+            json={"data": {"row_number": 7}},
+            headers=headers,
+        )
+        eid = resp.json()["data"]["execution_id"]
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            data = client.get(f"/api/executions/{eid}", headers=headers).json()["data"]
+            if data["status"] not in ("running", "queued"):
+                break
+            time.sleep(0.05)
+    finally:
+        patcher.stop()
+
+    assert data["status"] == "success", data.get("error")
+    batch_calls = [(m, u, k) for (m, u, k) in fake.calls if ":batchUpdate" in u]
+    assert batch_calls
+    req = batch_calls[0][2]["json"]["requests"][0]["deleteDimension"]["range"]
+    assert req == {"sheetId": 0, "dimension": "ROWS", "startIndex": 6, "endIndex": 7}
 
 
 def test_discovery_lists_google_sheets(client):

@@ -53,6 +53,29 @@ def _sheets_error_message(response) -> str:
 
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+_A1_START_ROW_RE = re.compile(r"^\$?[A-Za-z]{1,3}\$?(\d+)(?::|$)")
+
+
+def range_start_row(value: str | None) -> int:
+    """Return the 1-based starting row of an A1 notation range.
+
+    The Sheets values API returns relative row arrays without row numbers.
+    The response range tells us which absolute sheet row the first array maps
+    to (for example ``Sheet1!A2:S1000`` starts at row 2). Unparseable or
+    whole-sheet ranges default to row 1.
+    """
+    ref = str(value or "").strip()
+    if not ref:
+        return 1
+    if "!" in ref:
+        ref = ref.rsplit("!", 1)[-1].strip()
+    match = _A1_START_ROW_RE.match(ref)
+    if not match:
+        return 1
+    try:
+        return max(1, int(match.group(1)))
+    except (TypeError, ValueError):
+        return 1
 
 
 class GoogleSheetsProviderClient(BaseProviderClient):
@@ -182,8 +205,23 @@ class GoogleSheetsProviderClient(BaseProviderClient):
             extract_error_message=_sheets_error_message,
         )
         data = response.json()
-        rows = data.get("values") or []
-        return {"rows": rows, "count": len(rows), "range": data.get("range", range_)}
+        raw_rows = data.get("values") or []
+        resolved_range = data.get("range", range_)
+        start_row = range_start_row(resolved_range or range_)
+        rows = [
+            {
+                "row_number": start_row + offset,
+                "values": row if isinstance(row, list) else [row],
+            }
+            for offset, row in enumerate(raw_rows)
+        ]
+        return {
+            "rows": rows,
+            "row_numbers": [item["row_number"] for item in rows],
+            "count": len(rows),
+            "range": resolved_range,
+            "start_row": start_row,
+        }
 
     async def append_row(self, creds, spreadsheet_id: str, range_: str, values: list, timeout: float = 30.0) -> dict:
         sid = self._spreadsheet_id(spreadsheet_id)

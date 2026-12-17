@@ -38,18 +38,18 @@ _SHEET_ID = {
     "description": "Numeric sheet id. Use 0 for the first tab (Sheet1); for another tab use its gid from the sheet URL.",
 }
 _START_ROW = {
-    "type": "integer",
+    "type": "string",
     "title": "Start row (1-based)",
-    "default": 2,
-    "minimum": 1,
-    "description": "First row number to delete, inclusive. Row numbers start at 1 (row 1 is the header).",
+    "default": "2",
+    "placeholder": "Row number or expression, e.g. {{ $json.row_number }}",
+    "description": "First row number to delete, inclusive (row 1 is the header). Enter a number or map a value, e.g. {{ $json.row_number }}.",
 }
 _END_ROW = {
-    "type": "integer",
+    "type": "string",
     "title": "End row (1-based)",
-    "default": 2,
-    "minimum": 1,
-    "description": "Last row number to delete, inclusive. Must be greater than or equal to Start row.",
+    "default": "2",
+    "placeholder": "Row number or expression, e.g. {{ $json.row_number }}",
+    "description": "Last row number to delete, inclusive. Enter a number or map a value, e.g. {{ $json.row_number }}. Must be greater than or equal to Start row.",
 }
 
 
@@ -66,7 +66,25 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 "read", "Read Rows", "Read values from an A1 range.",
                 {"spreadsheet_id": _SSID, "range": _RANGE, "timeout_seconds": {"type": "number", "default": 30}},
                 ["spreadsheet_id"],
-                {"type": "object", "properties": {"rows": {"type": "array"}, "count": {"type": "integer"}}},
+                {
+                    "type": "object",
+                    "properties": {
+                        "rows": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "row_number": {"type": "integer"},
+                                    "values": {"type": "array", "items": {}},
+                                },
+                            },
+                        },
+                        "row_numbers": {"type": "array", "items": {"type": "integer"}},
+                        "count": {"type": "integer"},
+                        "start_row": {"type": "integer"},
+                        "range": {"type": "string"},
+                    },
+                },
                 retryable=True,
             ),
             "append": _operation(
