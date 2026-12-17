@@ -96,7 +96,7 @@ def test_rejects_entity_expansion_attacks():
     evil = (
         '<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]>'
         '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
-        f"<soapenv:Body>&lol;</soapenv:Body></soapenv:Envelope>"
+        "<soapenv:Body>&lol;</soapenv:Body></soapenv:Envelope>"
     )
     assert parse_outbound_message(evil.encode()) is None
 
@@ -113,6 +113,48 @@ def test_empty_optional_metadata_is_tolerated():
     assert msg.message_id == "04lMINIMAL"
     assert msg.organization_id == ""
     assert msg.notifications == []
+
+
+def test_parses_real_salesforce_payload_without_message_id_and_prefixed_xsi_type():
+    """Regression: real Workflow Outbound Message payload observed live had
+    no MessageId, no xsi:type on Notification, and sf:-prefixed sObject type."""
+    real = """<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+                  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ <soapenv:Body>
+  <notifications xmlns="http://soap.sforce.com/2005/09/outbound">
+   <OrganizationId>00Dg500000CyrgrEAB</OrganizationId>
+   <ActionId>04kg50000003ft3AAA</ActionId>
+   <SessionId xsi:nil="true"/>
+   <EnterpriseUrl>https://orgfarm.example.my.salesforce.com/services/Soap/c/60.0/00Dg500000Cyrgr</EnterpriseUrl>
+   <PartnerUrl>https://orgfarm.example.my.salesforce.com/services/Soap/u/60.0/00Dg500000Cyrgr</PartnerUrl>
+   <Notification>
+    <Id>04lg5000000OiRJAA0</Id>
+    <sObject xsi:type="sf:Lead" xmlns:sf="urn:sobject.enterprise.soap.sforce.com">
+     <sf:Id>00Qg500000AgkojEAB</sf:Id>
+     <sf:Company>Flowsmith Capture</sf:Company>
+     <sf:Email>capture@example.com</sf:Email>
+     <sf:FirstName>Flowsmith</sf:FirstName>
+     <sf:LastName>Capture</sf:LastName>
+    </sObject>
+   </Notification>
+  </notifications>
+ </soapenv:Body>
+</soapenv:Envelope>
+"""
+    msg = parse_outbound_message(real.encode())
+    assert msg is not None
+    assert msg.organization_id == "00Dg500000CyrgrEAB"
+    assert msg.action_id == "04kg50000003ft3AAA"
+    assert msg.message_id == "action:04kg50000003ft3AAA:04lg5000000OiRJAA0"
+    assert len(msg.notifications) == 1
+    note = msg.notifications[0]
+    assert note.object_type == "Lead"
+    assert note.notification_id == "04lg5000000OiRJAA0"
+    assert note.record_id == "00Qg500000AgkojEAB"
+    assert note.record["Email"] == "capture@example.com"
+    assert note.as_item(msg)["message_id"] == msg.message_id
 
 
 def test_ack_envelope_shape():

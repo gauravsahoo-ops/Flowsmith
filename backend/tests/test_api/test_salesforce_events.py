@@ -157,6 +157,38 @@ def test_duplicate_message_id_does_not_reexecute(client):
     assert len(_deliveries()) == 1
 
 
+def test_outbound_without_message_id_uses_action_notification_idempotency(client):
+    headers = _setup(client)
+    _create_and_activate(client, headers, _trigger_workflow())
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><soapenv:Body>'
+        '<notifications xmlns="http://soap.sforce.com/2005/09/outbound">'
+        "<OrganizationId>00DAuditOrg</OrganizationId><ActionId>04kACTION</ActionId>"
+        "<Notification><Id>04lNOTIF1</Id>"
+        '<sObject xsi:type="sf:Lead" xmlns:sf="urn:sobject.enterprise.soap.sforce.com">'
+        "<sf:Id>00QLEADID1</sf:Id><sf:Email>real@example.com</sf:Email>"
+        "</sObject></Notification></notifications></soapenv:Body></soapenv:Envelope>"
+    )
+    first = _post(client, body)
+    assert first.status_code == 200, first.text
+    assert b"<Ack>true</Ack>" in first.content
+    exec_data = _poll(client, first.headers["X-Flowsmith-Execution-Id"], headers)
+    out = exec_data["results"]["outputs"]["echo"]["main"][0]
+    assert out["email"] == "real@example.com"
+    assert out["object_type"] == "Lead"
+    rows = _deliveries()
+    assert len(rows) == 1
+    assert rows[0].idempotency_key == "sf:action:04kACTION:04lNOTIF1"
+
+    retry = _post(client, body)
+    assert retry.status_code == 200
+    assert b"<Ack>true</Ack>" in retry.content
+    assert retry.headers["X-Flowsmith-Delivery-Id"] == first.headers["X-Flowsmith-Delivery-Id"]
+    assert len(_deliveries()) == 1
+
+
 def test_malformed_payload_is_rejected_with_400(client):
     headers = _setup(client)
     _create_and_activate(client, headers, _trigger_workflow())

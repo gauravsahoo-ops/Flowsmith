@@ -98,7 +98,13 @@ class OutboundMessage:
 
 
 def _localname(tag: str) -> str:
-    return tag.split("}", 1)[1] if "}" in tag else tag
+    """Return the local part of a namespaced tag OR a prefixed QName value.
+
+    ElementTree expands XML tags to ``{uri}Name``, but ``xsi:type``
+    attribute values such as ``sf:Lead`` keep their literal prefix.
+    """
+    name = tag.split("}", 1)[1] if "}" in tag else tag
+    return name.split(":", 1)[1] if ":" in name else name
 
 
 def _object_type(sobject_el: Any, notification_el: Any) -> str:
@@ -160,6 +166,18 @@ def parse_outbound_message(raw: bytes) -> OutboundMessage | None:
             record_id=str(record.get("Id") or ""),
             record=record,
         ))
+
+    # Real Salesforce Outbound Message payloads can omit <MessageId> (the
+    # API doesn't always include it). Derive a deterministic retry-safe id
+    # from ActionId + Notification ids so duplicate retries still dedupe.
+    if not message.message_id and message.action_id:
+        notification_ids = [
+            n.notification_id for n in message.notifications if n.notification_id
+        ]
+        if notification_ids:
+            message.message_id = (
+                f"action:{message.action_id}:{','.join(notification_ids)}"
+            )
     return message
 
 
