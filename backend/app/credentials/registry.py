@@ -168,6 +168,30 @@ class HubSpotCredential(BaseModel):
         return self
 
 
+class HubSpotDeveloperCredential(BaseModel):
+    """HubSpot developer app credentials for automatic webhook subscriptions.
+
+    Mirrors n8n's ``hubspotDeveloperApi`` credential: the Developer API key
+    authenticates the Webhooks v3 settings/subscriptions endpoints (``app_id``
+    scopes them to one developer app) and the app client secret verifies
+    inbound ``X-HubSpot-Signature-v3`` deliveries.
+    """
+
+    app_id: str = Field(min_length=1, description="HubSpot developer app ID (numeric).")
+    api_key: str = Field(min_length=1, description="HubSpot Developer API key for Webhooks v3 management.")
+    client_secret: str = Field(min_length=1, description="HubSpot app client secret for webhook signature verification.")
+
+    @model_validator(mode="after")
+    def _validate_developer_app(self) -> "HubSpotDeveloperCredential":
+        if not self.app_id.strip().isdigit():
+            raise ValueError("HubSpot developer app_id must be numeric.")
+        if not self.api_key.strip():
+            raise ValueError("HubSpot Developer API key is required.")
+        if not self.client_secret.strip():
+            raise ValueError("HubSpot app client_secret is required.")
+        return self
+
+
 class DynamicsCrmCredential(BaseModel):
     """Microsoft Dynamics 365 (Dataverse) connection.
 
@@ -864,6 +888,7 @@ CREDENTIAL_TYPES: dict[str, type[BaseModel]] = {
     "llm": LLMCredential,
     "salesforce": SalesforceCredential,
     "hubspot": HubSpotCredential,
+    "hubspot_developer": HubSpotDeveloperCredential,
     "dynamics_crm": DynamicsCrmCredential,
     "google_calendar": GoogleCalendarCredential,
     "google_sheets": GoogleSheetsCredential,
@@ -966,6 +991,7 @@ SECRET_FIELDS: dict[str, frozenset[str]] = {
     "llm": frozenset({"api_key"}),
     "salesforce": frozenset({"client_secret", "password", "refresh_token"}),
     "hubspot": frozenset({"refresh_token", "private_token"}),
+    "hubspot_developer": frozenset({"api_key", "client_secret"}),
     "dynamics_crm": frozenset({"client_secret", "refresh_token", "access_token"}),
     "google_calendar": frozenset({"refresh_token"}),
     "google_sheets": frozenset({"refresh_token"}),
@@ -1069,6 +1095,7 @@ TYPE_META: dict[str, dict[str, str]] = {
     "llm": {"name": "LLM", "description": "OpenAI-compatible model endpoint for the AI nodes."},
     "salesforce": {"name": "Salesforce", "description": "Salesforce org connection (OAuth2 password or refresh-token grant)."},
     "hubspot": {"name": "HubSpot", "description": "HubSpot CRM connection (Connect HubSpot OAuth or private-app token)."},
+    "hubspot_developer": {"name": "HubSpot Developer App", "description": "HubSpot developer app credentials (app ID, Developer API key, client secret) for automatic webhook subscriptions."},
     "dynamics_crm": {"name": "Microsoft Dynamics 365", "description": "Microsoft Dynamics 365 CRM (Dataverse) connection."},
     "google_calendar": {"name": "Google Calendar", "description": "Google Calendar events (Connect Google Calendar OAuth)."},
     "google_sheets": {"name": "Google Sheets", "description": "Google Sheets rows (Connect Google Sheets OAuth)."},
@@ -1185,6 +1212,7 @@ CREDENTIAL_PROVIDER: dict[str, str] = {
     "elasticsearch": "header",
     "salesforce": "salesforce",
     "hubspot": "oauth2",
+    "hubspot_developer": "api_key",
     "dynamics_crm": "oauth2",
     "google_calendar": "oauth2",
     "google_sheets": "oauth2",
@@ -1249,6 +1277,7 @@ CREDENTIAL_IMPLEMENTED: dict[str, bool] = {
     "llm": True,
     "salesforce": True,
     "hubspot": True,
+    "hubspot_developer": True,
     "dynamics_crm": True,
     "google_calendar": True,
     "google_sheets": True,

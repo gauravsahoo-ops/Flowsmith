@@ -253,6 +253,13 @@ for _spec in _ALL_NATIVE_PROVIDER_SPECS.values():
     NATIVE_PROVIDER_TRIGGER_CLASSES[_spec.node_type] = _node_class
 
 
+# The HubSpot trigger supports optional automatic subscription registration
+# through a dedicated developer-app credential (webhooks v3 management API).
+_hubspot_trigger_cls = NATIVE_PROVIDER_TRIGGER_CLASSES.get("hubspot_trigger")
+if _hubspot_trigger_cls is not None:
+    _hubspot_trigger_cls.credential_types = ["hubspot_developer"]
+
+
 # The lifecycle audit binds simulate_trigger to the saved WorkflowTest and
 # manual-run runtimes, not to an inbound HTTP endpoint.  Register it with the
 # same ManualTriggerNode shape so the editor can save it and the engine can

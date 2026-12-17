@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import time
 
 from sqlalchemy import select
@@ -150,6 +151,149 @@ def test_github_provider_registration_and_receiver_secret(client, monkeypatch):
         assert db.get(ProviderWebhookRegistration, data["id"]) is None
     finally:
         db.close()
+
+
+def test_hubspot_developer_provider_registration_and_unregister(client, monkeypatch):
+    fake = FakeClient([
+        FakeResponse(404),  # GET settings (none yet)
+        FakeResponse(200, {"targetUrl": "https://flowsmith.test/api/webhooks/hs-path"}),  # PUT settings
+        FakeResponse(200, {"id": "sub_1"}),  # POST subscription 1
+        FakeResponse(200, {"id": "sub_2"}),  # POST subscription 2
+        FakeResponse(204),  # DELETE sub_1
+        FakeResponse(204),  # DELETE sub_2
+        FakeResponse(204),  # DELETE settings
+    ])
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client", lambda: fake
+    )
+    monkeypatch.setattr(get_settings(), "public_url", "https://flowsmith.test")
+    path = "hs-provider-registration-123456"
+    _, headers, credential = _setup(
+        client,
+        node_type="hubspot_trigger",
+        path=path,
+        credential_type="hubspot_developer",
+        credential_data={
+            "app_id": "12345",
+            "api_key": "dev-api-key",
+            "client_secret": "app-client-secret",
+        },
+    )
+    response = client.post(
+        "/api/provider-webhooks/register",
+        json={
+            "workflow_id": f"wf_{path}",
+            "node_id": "trigger",
+            "credential_id": credential["id"],
+            "config": {
+                "events": ["contact.creation", "deal.propertyChange:dealstage"],
+                "max_concurrent_requests": "7",
+            },
+        },
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()["data"]
+    assert data["provider"] == "hubspot_developer"
+    assert data["callback_url"] == f"https://flowsmith.test/api/webhooks/{path}"
+    assert data["external_id"] == "12345"
+    assert data["provider_config"]["subscription_ids"] == ["sub_1", "sub_2"]
+    assert data["provider_config"]["max_concurrent_requests"] == 7
+
+    assert fake.calls[0]["method"] == "GET"
+    assert fake.calls[0]["url"].endswith("/webhooks/v3/12345/settings")
+    assert fake.calls[0]["params"] == {"hapikey": "dev-api-key"}
+    assert fake.calls[1]["method"] == "PUT"
+    assert fake.calls[1]["json"] == {
+        "targetUrl": f"https://flowsmith.test/api/webhooks/{path}",
+        "maxConcurrentRequests": 7,
+    }
+    assert fake.calls[2]["json"] == {"eventType": "contact.creation", "active": True}
+    assert fake.calls[3]["json"] == {
+        "eventType": "deal.propertyChange",
+        "active": True,
+        "propertyName": "dealstage",
+    }
+
+    db = get_session()
+    try:
+        row = db.scalar(
+            select(ProviderWebhookRegistration).where(
+                ProviderWebhookRegistration.id == data["id"]
+            )
+        )
+        assert row is not None
+        assert decrypt_text(row.signing_secret) == "app-client-secret"
+    finally:
+        db.close()
+
+    # Inbound HubSpot v3 signature uses the app client secret automatically.
+    payload = [{
+        "eventId": 555,
+        "subscriptionType": "contact.creation",
+        "objectId": 42,
+        "occurredAt": int(time.time() * 1000),
+    }]
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    url = f"http://testserver/api/webhooks/{path}"
+    timestamp = str(int(time.time() * 1000))
+    material = b"POST" + url.encode() + raw + timestamp.encode()
+    signature = base64.b64encode(
+        hmac.new(b"app-client-secret", material, hashlib.sha256).digest()
+    ).decode()
+    accepted = client.post(
+        f"/api/webhooks/{path}",
+        content=raw,
+        headers={
+            "content-type": "application/json",
+            "X-HubSpot-Signature-v3": signature,
+            "X-HubSpot-Request-Timestamp": timestamp,
+        },
+    )
+    assert accepted.status_code == 202, accepted.text
+
+    removed = client.delete(f"/api/provider-webhooks/{data['id']}", headers=headers)
+    assert removed.status_code == 200, removed.text
+    assert fake.calls[4]["method"] == "DELETE"
+    assert fake.calls[4]["url"].endswith("/webhooks/v3/12345/subscriptions/sub_1")
+    assert fake.calls[6]["url"].endswith("/webhooks/v3/12345/settings")
+    db = get_session()
+    try:
+        assert db.get(ProviderWebhookRegistration, data["id"]) is None
+    finally:
+        db.close()
+
+
+def test_hubspot_provider_registration_rejects_event_without_property(client, monkeypatch):
+    fake = FakeClient([])
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client", lambda: fake
+    )
+    monkeypatch.setattr(get_settings(), "public_url", "https://flowsmith.test")
+    path = "hs-provider-reject-123456"
+    _, headers, credential = _setup(
+        client,
+        node_type="hubspot_trigger",
+        path=path,
+        credential_type="hubspot_developer",
+        credential_data={
+            "app_id": "12345",
+            "api_key": "dev-api-key",
+            "client_secret": "app-client-secret",
+        },
+    )
+    response = client.post(
+        "/api/provider-webhooks/register",
+        json={
+            "workflow_id": f"wf_{path}",
+            "node_id": "trigger",
+            "credential_id": credential["id"],
+            "config": {"events": ["contact.propertyChange"]},
+        },
+        headers=headers,
+    )
+    assert response.status_code == 400, response.text
+    assert "requires a property name" in response.text
 
 
 def test_gitlab_provider_registration_and_receiver_token(client, monkeypatch):

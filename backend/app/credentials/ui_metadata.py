@@ -46,6 +46,14 @@ _UI: dict[str, dict[str, Any]] = {
         ],
         "field_widgets": {"private_token": "password"},
     },
+    "hubspot_developer": {
+        "flow": "api_key",
+        "flow_label": "Developer App",
+        "supports_connect": False,
+        "docs_url": "https://developers.hubspot.com/docs/api/webhooks",
+        "scopes": [],
+        "field_widgets": {"api_key": "password", "client_secret": "password"},
+    },
     "salesforce": {
         "flow": "connected_app",
         "flow_label": "Connected App OAuth",

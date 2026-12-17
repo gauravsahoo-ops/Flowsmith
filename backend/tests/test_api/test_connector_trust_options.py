@@ -30,7 +30,7 @@ def test_node_catalog_marks_provider_backed_fields(client):
     assert page_field["options_source"]["searchable"] is True
     hubspot = next((n for n in nodes if n.get("type") == "hubspot"), None)
     assert hubspot is not None
-    for name in ("object_type", "search_field", "property_names"):
+    for name in ("object_type", "search_field", "property_names", "unique_field"):
         field = next(f for f in hubspot["fields"] if f["name"] == name)
         assert field["options_source"]["searchable"] is True
     search_field = next(f for f in hubspot["fields"] if f["name"] == "search_field")
@@ -56,7 +56,7 @@ async def test_hubspot_option_sources_discover_properties():
         {"label": "Email", "value": "email"},
         {"label": "Lifecycle Stage", "value": "lifecyclestage"},
     ]
-    for field in ("search_field", "property_names"):
+    for field in ("search_field", "property_names", "unique_field"):
         options = await load_options(
             connector_key="hubspot",
             field=field,

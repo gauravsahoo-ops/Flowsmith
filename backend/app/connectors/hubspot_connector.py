@@ -43,7 +43,7 @@ class HubSpotConnectorParams(BaseModel):
     operation: str = Field(
         default="search",
         description=(
-            "Operation to run: search, list, get, create, update, delete, "
+            "Operation to run: search, list, get, create, update, upsert, delete, "
             "get_properties, list_object_types, associate_records, get_owner, "
             "list_pipelines."
         ),
@@ -51,6 +51,8 @@ class HubSpotConnectorParams(BaseModel):
     object_type: str = Field(default="contacts", description="Standard or custom CRM object API name (e.g. contacts, 2-12345678).")
     owner_id: str = Field(default="", description="HubSpot owner id (operation=get_owner).")
     record_id: str = Field(default="", description="Record id (operation=get/update/delete).")
+    unique_field: str = Field(default="email", description="Property used to match an existing record (operation=upsert).")
+    unique_value: str = Field(default="", description="Value to match against unique_field (operation=upsert).")
     properties: dict[str, Any] = Field(
         default_factory=dict,
         description="Property map for the record (operation=create/update).",
@@ -200,6 +202,8 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
                 return await self._op_create(creds, params, payload)
             if op == "update":
                 return await self._op_update(creds, params, payload)
+            if op == "upsert":
+                return await self._op_upsert(creds, params, payload)
             if op == "delete":
                 return await self._op_delete(creds, params, payload)
             if op == "get_properties":
@@ -299,6 +303,54 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
             return_all=page["return_all"],
             max_pages=page["max_pages"],
         )
+
+    async def _op_upsert(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        props = self._raw(payload, "properties") or params.properties
+        if not isinstance(props, dict) or not props:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST, "operation=upsert requires a properties map.", retryable=False,
+            )
+        ot = str(self._raw(payload, "object_type") or params.object_type)
+        unique_field = str(self._raw(payload, "unique_field") or params.unique_field or "email").strip() or "email"
+        unique_value = self._require(
+            self._raw(payload, "unique_value") or params.unique_value,
+            "operation=upsert requires unique_value.",
+        )
+        existing = await self._provider.search_records(
+            creds, ot, unique_field, unique_value,
+            timeout=params.timeout_seconds, limit=1,
+        )
+        match = existing.get("record") if existing.get("found") else None
+        if isinstance(match, dict) and str(match.get("id") or "").strip():
+            rid = str(match.get("id"))
+            updated = await self._provider.update_record(
+                creds, ot, rid, props, timeout=params.timeout_seconds,
+            )
+            return {
+                "id": str(updated.get("id") or rid),
+                "record": updated.get("record"),
+                "object_type": ot,
+                "unique_field": unique_field,
+                "unique_value": unique_value,
+                "created": False,
+                "updated": True,
+                "success": True,
+            }
+        create_props = dict(props)
+        create_props.setdefault(unique_field, unique_value)
+        created = await self._provider.create_record(
+            creds, ot, create_props, timeout=params.timeout_seconds,
+        )
+        return {
+            "id": str(created.get("id") or ""),
+            "record": created.get("record"),
+            "object_type": ot,
+            "unique_field": unique_field,
+            "unique_value": unique_value,
+            "created": True,
+            "updated": False,
+            "success": True,
+        }
 
     async def _op_delete(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
         ot = str(self._raw(payload, "object_type") or params.object_type)

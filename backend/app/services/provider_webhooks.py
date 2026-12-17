@@ -25,6 +25,7 @@ PROVIDER_BY_NODE = {
     "slack_trigger": "slack",
     "typeform_trigger": "typeform",
     "gitlab_trigger": "gitlab",
+    "hubspot_trigger": "hubspot_developer",
 }
 SUPPORTED_PROVIDERS = frozenset(PROVIDER_BY_NODE.values())
 GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -46,6 +47,34 @@ GITLAB_EVENT_DEFAULTS = {
     "merge_requests_events": True,
     "tag_push_events": False,
 }
+HUBSPOT_EVENT_TYPES = frozenset({
+    "contact.creation",
+    "contact.deletion",
+    "contact.privacyDeletion",
+    "contact.propertyChange",
+    "company.creation",
+    "company.deletion",
+    "company.propertyChange",
+    "deal.creation",
+    "deal.deletion",
+    "deal.propertyChange",
+    "ticket.creation",
+    "ticket.deletion",
+    "ticket.propertyChange",
+    "conversation.creation",
+    "conversation.deletion",
+    "conversation.newMessage",
+    "conversation.privacyDeletion",
+    "conversation.propertyChange",
+})
+HUBSPOT_PROPERTY_EVENTS = frozenset({
+    "contact.propertyChange",
+    "company.propertyChange",
+    "deal.propertyChange",
+    "ticket.propertyChange",
+    "conversation.propertyChange",
+})
+HUBSPOT_API_BASE = "https://api.hubapi.com"
 
 
 class ProviderWebhookError(ValueError):
@@ -141,6 +170,96 @@ def _response_error(provider: str, response: Any) -> ProviderWebhookError:
     )
 
 
+def _hubspot_events(config: dict[str, Any]) -> list[str]:
+    raw = config.get("events")
+    if isinstance(raw, str):
+        entries = [item.strip() for item in raw.split(",") if item.strip()]
+    elif raw is None:
+        entries = []
+    else:
+        entries = _string_list(raw, "events", default=[])
+    if not entries:
+        raise ProviderWebhookError("HubSpot registration requires at least one webhook event type.")
+    if len(entries) > MAX_PROVIDER_EVENTS:
+        raise ProviderWebhookError(
+            f"events may contain at most {MAX_PROVIDER_EVENTS} items."
+        )
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for entry in entries:
+        event_type, sep, prop = entry.partition(":")
+        event_type = event_type.strip()
+        prop = prop.strip() if sep else ""
+        if event_type not in HUBSPOT_EVENT_TYPES:
+            raise ProviderWebhookError(f"Unsupported HubSpot event type '{event_type}'.")
+        if event_type in HUBSPOT_PROPERTY_EVENTS:
+            if not prop:
+                raise ProviderWebhookError(
+                    f"HubSpot {event_type} requires a property name after ':', "
+                    f"for example {event_type}:email."
+                )
+            if not re.fullmatch(r"[A-Za-z0-9_$-]{1,128}", prop):
+                raise ProviderWebhookError(f"Invalid HubSpot property name '{prop}'.")
+            key = f"{event_type}:{prop}"
+        else:
+            if prop:
+                raise ProviderWebhookError(
+                    f"HubSpot {event_type} does not accept a property suffix."
+                )
+            key = event_type
+        if key not in seen:
+            seen.add(key)
+            normalized.append(key)
+    return normalized
+
+
+def _hubspot_max_concurrent(config: dict[str, Any]) -> int:
+    raw = config.get("max_concurrent_requests")
+    if raw is None or str(raw).strip() == "":
+        return 5
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ProviderWebhookError("max_concurrent_requests must be an integer.") from exc
+    if value < 1 or value > 100:
+        raise ProviderWebhookError("max_concurrent_requests must be between 1 and 100.")
+    return value
+
+
+def _hubspot_developer_auth(credential: dict[str, Any], config: dict[str, Any] | None = None) -> tuple[str, str, str]:
+    app_id = str(credential.get("app_id") or (config or {}).get("app_id") or "").strip()
+    api_key = str(credential.get("api_key") or "").strip()
+    client_secret = str(credential.get("client_secret") or "").strip()
+    if not app_id or not app_id.isdigit():
+        raise ProviderWebhookError("HubSpot developer credential requires a numeric app_id.")
+    if not api_key:
+        raise ProviderWebhookError("HubSpot developer credential requires a Developer API key.")
+    if not client_secret:
+        raise ProviderWebhookError("HubSpot developer credential requires the app client_secret.")
+    return app_id, api_key, client_secret
+
+
+def _hubspot_event_body(event: str) -> dict[str, Any]:
+    event_type, _, prop = event.partition(":")
+    body: dict[str, Any] = {"eventType": event_type, "active": True}
+    if prop:
+        body["propertyName"] = prop
+    return body
+
+
+def _hubspot_json(response: Any, what: str) -> dict[str, Any]:
+    code = getattr(response, "status_code", 0)
+    if code >= 400:
+        raise _response_error("HubSpot", response)
+    if code == 204:
+        return {}
+    try:
+        data = response.json()
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _json(response: Any, provider: str) -> dict[str, Any]:
     if getattr(response, "status_code", 0) >= 400:
         raise _response_error(provider, response)
@@ -172,6 +291,105 @@ async def register_provider_webhook(
         raise ProviderWebhookError(f"Automatic webhook registration is not supported for {provider}.")
 
     async with get_safe_http_client() as client:
+        if provider == "hubspot_developer":
+            app_id, api_key, client_secret = _hubspot_developer_auth(credential)
+            events = _hubspot_events(config)
+            max_concurrent = _hubspot_max_concurrent(config)
+            params = {"hapikey": api_key}
+            base = f"{HUBSPOT_API_BASE}/webhooks/v3/{app_id}"
+
+            settings_resp = await client.request(
+                "GET", f"{base}/settings", params=params, timeout=30.0
+            )
+            settings_code = getattr(settings_resp, "status_code", 0)
+            if settings_code != 404:
+                settings = _hubspot_json(settings_resp, "settings")
+                existing_target = str(settings.get("targetUrl") or "").strip()
+                if existing_target and existing_target != callback_url:
+                    raise ProviderWebhookError(
+                        f"HubSpot app {app_id} already has a webhook target URL "
+                        f"({existing_target}). Delete it in HubSpot or use another app id "
+                        "before registering this trigger."
+                    )
+                # A HubSpot developer app allows one target URL. Remove stale
+                # subscriptions for that URL so re-registration is idempotent.
+                subs_resp = await client.request(
+                    "GET", f"{base}/subscriptions", params=params, timeout=30.0
+                )
+                if getattr(subs_resp, "status_code", 0) != 404:
+                    subs_data = _hubspot_json(subs_resp, "subscriptions")
+                    for existing in subs_data.get("results") or []:
+                        if isinstance(existing, dict) and existing.get("id") is not None:
+                            del_resp = await client.request(
+                                "DELETE",
+                                f"{base}/subscriptions/{existing['id']}",
+                                params=params,
+                                timeout=30.0,
+                            )
+                            del_code = getattr(del_resp, "status_code", 0)
+                            if del_code >= 400 and del_code != 404:
+                                raise _response_error("HubSpot", del_resp)
+
+            settings_resp = await client.request(
+                "PUT",
+                f"{base}/settings",
+                params=params,
+                json={
+                    "targetUrl": callback_url,
+                    "maxConcurrentRequests": max_concurrent,
+                },
+                timeout=30.0,
+            )
+            _hubspot_json(settings_resp, "settings")
+
+            created_ids: list[str] = []
+            try:
+                for event in events:
+                    sub_resp = await client.request(
+                        "POST",
+                        f"{base}/subscriptions",
+                        params=params,
+                        json=_hubspot_event_body(event),
+                        timeout=30.0,
+                    )
+                    sub_data = _hubspot_json(sub_resp, "subscription")
+                    sub_id = sub_data.get("id")
+                    if sub_id is None:
+                        raise ProviderWebhookError(
+                            "HubSpot did not return a subscription id."
+                        )
+                    created_ids.append(str(sub_id))
+            except Exception:
+                for sub_id in created_ids:
+                    try:
+                        await client.request(
+                            "DELETE",
+                            f"{base}/subscriptions/{sub_id}",
+                            params=params,
+                            timeout=30.0,
+                        )
+                    except Exception:
+                        logger.warning("could not roll back HubSpot subscription %s", sub_id)
+                try:
+                    await client.request(
+                        "DELETE", f"{base}/settings", params=params, timeout=30.0
+                    )
+                except Exception:
+                    logger.warning("could not roll back HubSpot webhook settings app=%s", app_id)
+                raise
+
+            return ProviderRegistrationResult(
+                external_id=app_id,
+                signing_secret=client_secret,
+                provider_config={
+                    "app_id": app_id,
+                    "subscription_ids": created_ids,
+                    "events": events,
+                    "target_url": callback_url,
+                    "max_concurrent_requests": max_concurrent,
+                },
+            )
+
         if provider == "github":
             token = str(credential.get("access_token") or "").strip()
             if not token:
@@ -350,6 +568,31 @@ async def unregister_provider_webhook(
     if not external_id.strip():
         raise ProviderWebhookError("Provider webhook has no external id to remove.")
     async with get_safe_http_client() as client:
+        if provider == "hubspot_developer":
+            app_id, api_key, _client_secret = _hubspot_developer_auth(credential, config)
+            params = {"hapikey": api_key}
+            base = f"{HUBSPOT_API_BASE}/webhooks/v3/{app_id}"
+            subscription_ids = config.get("subscription_ids")
+            if not isinstance(subscription_ids, list):
+                subscription_ids = []
+            for sub_id in subscription_ids:
+                response = await client.request(
+                    "DELETE",
+                    f"{base}/subscriptions/{sub_id}",
+                    params=params,
+                    timeout=30.0,
+                )
+                code = getattr(response, "status_code", 0)
+                if code >= 400 and code != 404:
+                    raise _response_error("HubSpot", response)
+            response = await client.request(
+                "DELETE", f"{base}/settings", params=params, timeout=30.0
+            )
+            code = getattr(response, "status_code", 0)
+            if code >= 400 and code != 404:
+                raise _response_error("HubSpot", response)
+            return
+
         if provider == "github":
             token = str(credential.get("access_token") or "").strip()
             repo = str(config.get("repository") or "").strip()

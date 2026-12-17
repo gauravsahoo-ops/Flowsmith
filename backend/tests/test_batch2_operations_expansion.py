@@ -193,6 +193,55 @@ async def test_hubspot_get_properties_success():
 
 
 @pytest.mark.asyncio
+async def test_hubspot_upsert_creates_and_updates():
+    conn = HubSpotConnector()
+    ctx = {"credentials": {"hubspot": {"private_token": "pat-mock-token"}}}
+    with patch.object(conn._provider, "request", new_callable=AsyncMock) as mock_req:
+        mock_req.side_effect = [
+            _make_response({"results": []}),
+            _make_response({"id": "901", "properties": {"email": "ada@example.com"}}, status_code=201),
+        ]
+        created = await conn.op_execute(
+            "upsert",
+            {
+                "object_type": "contacts",
+                "unique_field": "email",
+                "unique_value": "ada@example.com",
+                "properties": {"firstname": "Ada"},
+            },
+            context=ctx,
+        )
+        assert created["success"] is True
+        assert created["created"] is True
+        assert created["updated"] is False
+        assert created["id"] == "901"
+        assert mock_req.call_args_list[1].kwargs["json_body"]["properties"] == {
+            "firstname": "Ada",
+            "email": "ada@example.com",
+        }
+
+    with patch.object(conn._provider, "request", new_callable=AsyncMock) as mock_req:
+        mock_req.side_effect = [
+            _make_response({"results": [{"id": "123", "properties": {"email": "ada@example.com"}}]}),
+            _make_response({"id": "123", "properties": {"jobtitle": "Updated"}}),
+        ]
+        updated = await conn.op_execute(
+            "upsert",
+            {
+                "object_type": "contacts",
+                "unique_field": "email",
+                "unique_value": "ada@example.com",
+                "properties": {"jobtitle": "Updated"},
+            },
+            context=ctx,
+        )
+        assert updated["created"] is False
+        assert updated["updated"] is True
+        assert updated["id"] == "123"
+        assert mock_req.call_args_list[1].args[1] == "PATCH"
+
+
+@pytest.mark.asyncio
 async def test_hubspot_associate_records_success():
     conn = HubSpotConnector()
     with patch.object(conn._provider, "request", new_callable=AsyncMock) as mock_req:

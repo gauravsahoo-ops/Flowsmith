@@ -460,7 +460,7 @@ def _verify_webhook_signature(wh: Any, request: Request, raw: bytes) -> None:
     # workflow document. Prefer that exact registered secret.
     if str(matching_node.get("type") or "") in {
         "github_trigger", "gitlab_trigger", "stripe_trigger", "shopify_trigger",
-        "typeform_trigger",
+        "typeform_trigger", "hubspot_trigger",
     }:
         try:
             from app.models import ProviderWebhookRegistration

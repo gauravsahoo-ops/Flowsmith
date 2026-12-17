@@ -239,6 +239,43 @@ def _hubspot_operations() -> dict[str, ConnectorOperationV1]:
             },
             retryable=True,
         ),
+        "upsert": _operation(
+            "upsert",
+            "Create or Update Record",
+            "Find a record by a unique property value and update it, or create it when it does not exist.",
+            {
+                "object_type": object_type,
+                "unique_field": {
+                    "type": "string",
+                    "title": "Unique property",
+                    "default": "email",
+                    "description": "Property used to match an existing record, e.g. email, domain, or a unique custom property.",
+                },
+                "unique_value": {
+                    "type": "string",
+                    "title": "Unique value",
+                    "description": "Value to match against unique_field, e.g. {{ $json.email }}.",
+                },
+                "properties": properties,
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["object_type", "unique_field", "unique_value", "properties"],
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "object_type": {"type": "string"},
+                    "unique_field": {"type": "string"},
+                    "unique_value": {"type": "string"},
+                    "created": {"type": "boolean"},
+                    "updated": {"type": "boolean"},
+                    "success": {"type": "boolean"},
+                    "record": {"type": ["object", "null"]},
+                },
+            },
+            retryable=True,
+            idempotency="idempotent",
+        ),
         "delete": _operation(
             "delete",
             "Delete Record",
@@ -400,7 +437,7 @@ def build_hubspot_definition() -> ConnectorDefinitionV1:
     return ConnectorDefinitionV1(
         connector_key=HUBSPOT_CONNECTOR_KEY,
         display_name="HubSpot",
-        description="HubSpot connector: search, list, get, create, update and delete records for standard and custom objects via CRM v3, with cursor pagination and live object discovery.",
+        description="HubSpot connector: search, list, get, create, update, upsert and delete records for standard and custom objects via CRM v3, with cursor pagination and live object discovery.",
         category="crm",
         connector_version=HUBSPOT_CONNECTOR_VERSION,
         lifecycle_status=ConnectorLifecycle.STABLE.value,
@@ -409,7 +446,7 @@ def build_hubspot_definition() -> ConnectorDefinitionV1:
         credential_types=_hubspot_credential_type(),
         metadata={
             "initial_operations": [
-                "search", "list", "get", "create", "update", "delete",
+                "search", "list", "get", "create", "update", "upsert", "delete",
                 "get_properties", "list_object_types", "associate_records",
                 "get_owner", "list_owners", "list_pipelines",
             ],
