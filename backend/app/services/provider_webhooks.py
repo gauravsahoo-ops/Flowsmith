@@ -293,6 +293,11 @@ async def register_provider_webhook(
     async with get_safe_http_client() as client:
         if provider == "hubspot_developer":
             app_id, api_key, client_secret = _hubspot_developer_auth(credential)
+            if not callback_url.lower().startswith("https://"):
+                raise ProviderWebhookError(
+                    "HubSpot requires a public HTTPS webhook callback URL. "
+                    "Set PUBLIC_URL to an https:// URL before registering this trigger."
+                )
             events = _hubspot_events(config)
             max_concurrent = _hubspot_max_concurrent(config)
             params = {"hapikey": api_key}

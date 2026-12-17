@@ -296,6 +296,39 @@ def test_hubspot_provider_registration_rejects_event_without_property(client, mo
     assert "requires a property name" in response.text
 
 
+def test_hubspot_provider_registration_requires_https_callback(client, monkeypatch):
+    fake = FakeClient([])
+    monkeypatch.setattr(
+        "app.security.safe_http_client.get_safe_http_client", lambda: fake
+    )
+    monkeypatch.setattr(get_settings(), "public_url", "http://localhost:5173")
+    path = "hs-provider-http-callback-123456"
+    _, headers, credential = _setup(
+        client,
+        node_type="hubspot_trigger",
+        path=path,
+        credential_type="hubspot_developer",
+        credential_data={
+            "app_id": "12345",
+            "api_key": "dev-api-key",
+            "client_secret": "app-client-secret",
+        },
+    )
+    response = client.post(
+        "/api/provider-webhooks/register",
+        json={
+            "workflow_id": f"wf_{path}",
+            "node_id": "trigger",
+            "credential_id": credential["id"],
+            "config": {"events": ["contact.creation"]},
+        },
+        headers=headers,
+    )
+    assert response.status_code == 400, response.text
+    assert "HTTPS" in response.text
+    assert fake.calls == []
+
+
 def test_gitlab_provider_registration_and_receiver_token(client, monkeypatch):
     fake = FakeClient([
         FakeResponse(201, {"id": 42}),
