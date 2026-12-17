@@ -22,10 +22,12 @@ logger = logging.getLogger(__name__)
 
 
 class GoogleSheetsConnectorParams(BaseModel):
-    operation: str = Field(default="read", description="read | append | update | clear | get_info | create_spreadsheet.")
+    operation: str = Field(default="read", description="read | append | update | clear | delete_rows | get_info | create_spreadsheet.")
     spreadsheet_id: str = Field(default="", description="Spreadsheet id (from its URL).")
     title: str = Field(default="", description="Title for create_spreadsheet.")
-    sheet_id: int = Field(default=0, description="Sheet id for delete_sheet.")
+    sheet_id: int = Field(default=0, description="Numeric sheet id (0 = first tab; used by delete_rows/delete_sheet).")
+    start_row: int = Field(default=2, description="First row to delete (1-based, inclusive).")
+    end_row: int = Field(default=2, description="Last row to delete (1-based, inclusive).")
     requests: list[dict[str, Any]] = Field(default_factory=list, description="Raw Sheets batchUpdate requests.")
     range: str = Field(default="Sheet1!A1:Z100", description="A1-notation range.")
     values: list[Any] = Field(default_factory=list, description="Row values (append/update).")
@@ -99,6 +101,18 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
             if op == "clear":
                 sid, rng = self._require_ids(payload, params)
                 return await self._provider.clear_values(creds, sid, rng, timeout=params.timeout_seconds)
+            if op == "delete_rows":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                if not sid:
+                    raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "A spreadsheet_id is required.", retryable=False)
+                return await self._provider.delete_rows(
+                    creds,
+                    sid,
+                    params.sheet_id,
+                    params.start_row,
+                    params.end_row,
+                    timeout=params.timeout_seconds,
+                )
             if op in ("get_info", "get_spreadsheet"):
                 sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
                 if not sid:

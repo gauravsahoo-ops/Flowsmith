@@ -166,6 +166,20 @@ def test_provider_from_url_normalizes_host():
     assert provider_from_url("not a url") == ""
 
 
+def test_default_google_sheets_pacing_stays_under_write_quota():
+    from app.config import Settings
+    from app.security.api_throttle import _parse_overrides
+
+    raw = Settings.model_fields["provider_rate_limit_overrides"].default
+    sheets = _parse_overrides(raw).get("sheets.googleapis.com")
+    assert sheets is not None
+    # 0.85 rps + burst 5 is at most ~56 requests in the first minute,
+    # below Google's 60 write requests/minute/user quota.
+    assert sheets["rps"] <= 0.9
+    assert sheets["burst"] <= 5
+    assert sheets["concurrency"] == 1
+
+
 @pytest.mark.asyncio
 async def test_safe_client_uses_provider_slot(monkeypatch):
     from app.security import safe_http_client as shc

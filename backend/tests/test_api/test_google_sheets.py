@@ -209,6 +209,146 @@ def test_full_stack_google_sheets_append(client):
     assert "S_RT_SECRET_42" not in raw
 
 
+def test_google_sheets_definition_exposes_delete_rows():
+    definition = get_registry().get_definition("google_sheets")
+    assert definition is not None
+    assert "delete_rows" in definition.operations
+    op = definition.operations["delete_rows"]
+    assert op.display_name == "Delete Rows"
+    assert {"spreadsheet_id", "sheet_id", "start_row", "end_row"} <= set(
+        op.input_schema["properties"]
+    )
+
+
+def test_delete_rows_uses_delete_dimension_request():
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT", "expires_in": 3600}),
+        _json(200, {"replies": [{}]}),
+    ])
+    try:
+        from app.connectors.google_sheets_connector import GoogleSheetsConnector
+
+        connector = GoogleSheetsConnector()
+        result = asyncio.new_event_loop().run_until_complete(
+            connector.op_execute(
+                "delete_rows",
+                {
+                    "spreadsheet_id": "ssid123",
+                    "sheet_id": 0,
+                    "start_row": 2,
+                    "end_row": 4,
+                },
+                {"credentials": {"google_sheets": CREDS}},
+            )
+        )
+    finally:
+        patcher.stop()
+
+    assert result["deleted_rows"] == 3
+    assert result["start_row"] == 2 and result["end_row"] == 4
+    batch_call = fake.calls[1]
+    assert ":batchUpdate" in batch_call[1]
+    assert batch_call[2]["json"] == {
+        "requests": [{
+            "deleteDimension": {
+                "range": {
+                    "sheetId": 0,
+                    "dimension": "ROWS",
+                    "startIndex": 1,
+                    "endIndex": 4,
+                }
+            }
+        }]
+    }
+
+
+def test_delete_rows_rejects_inverted_row_range():
+    from app.providers.google_sheets import GoogleSheetsProviderClient
+
+    async def go():
+        await GoogleSheetsProviderClient().delete_rows(
+            CREDS, "ssid123", 0, 5, 2
+        )
+
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(go())
+        raise AssertionError("end_row < start_row should raise")
+    except ConnectorError as exc:
+        assert exc.code == "CONNECTOR_BAD_REQUEST"
+        assert "end_row" in str(exc)
+    finally:
+        loop.close()
+
+
+def test_append_retries_after_write_quota_429(monkeypatch):
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT", "expires_in": 3600}),
+        _json(429, {
+            "error": {
+                "code": 429,
+                "status": "RESOURCE_EXHAUSTED",
+                "message": "Quota exceeded for quota metric 'Write requests' and limit 'Write requests per minute per user'",
+            }
+        }),
+        _json(200, {"updates": {"updatedCells": 3, "updatedRange": "Sheet1!A5:C5"}}),
+    ])
+    sleeps: list[float] = []
+
+    async def _fake_sleep(delay: float) -> None:
+        sleeps.append(delay)
+
+    monkeypatch.setattr("app.providers.google_sheets.asyncio.sleep", _fake_sleep)
+    try:
+        from app.providers.google_sheets import GoogleSheetsProviderClient
+
+        result = asyncio.new_event_loop().run_until_complete(
+            GoogleSheetsProviderClient().append_row(
+                CREDS, "ssid123", "Sheet1!A:C", ["a", 1, True]
+            )
+        )
+    finally:
+        patcher.stop()
+
+    assert result["appended"] is True
+    assert sleeps == [60.0]
+    assert len(fake.calls) == 3  # token refresh, 429, successful retry
+
+
+def test_missing_google_sheets_scope_returns_actionable_error():
+    patcher, _fake = _patch([
+        _json(200, {"access_token": "AT", "expires_in": 3600}),
+        _json(403, {
+            "error": {
+                "code": 403,
+                "status": "PERMISSION_DENIED",
+                "message": "Request had insufficient authentication scopes.",
+                "details": [{"reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}],
+            }
+        }),
+    ])
+    try:
+        from app.providers.google_sheets import GoogleSheetsProviderClient
+
+        async def go():
+            await GoogleSheetsProviderClient().read_values(
+                CREDS, "ssid123", "Sheet1!A1:B2"
+            )
+
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(go())
+            raise AssertionError("missing scope should raise")
+        except ConnectorError as exc:
+            assert exc.code == "CONNECTOR_FORBIDDEN"
+            assert "reconnect" in str(exc).lower()
+            assert "google sheets" in str(exc).lower()
+        finally:
+            loop.close()
+    finally:
+        patcher.stop()
+
+
 def test_discovery_lists_google_sheets(client):
     headers = auth_headers(register(client)["token"])
     keys = [c.get("connector_key") or c.get("key") for c in client.get("/api/connectors", headers=headers).json()["data"]]

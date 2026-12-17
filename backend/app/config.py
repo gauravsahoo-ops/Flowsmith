@@ -285,7 +285,11 @@ class Settings(BaseSettings):
     provider_rate_limit_default_concurrency: int = 5
     # JSON overrides for strict providers, e.g.
     # {"api.openai.com":{"rps":3,"burst":5,"concurrency":3}}
-    provider_rate_limit_overrides: str = ""
+    # Google Sheets enforces 60 write requests/min/user by default; keep the
+    # shared bucket below that so looped appends do not hit 429 quota errors.
+    provider_rate_limit_overrides: str = (
+        '{"sheets.googleapis.com":{"rps":0.85,"burst":5,"concurrency":1}}'
+    )
     provider_rate_limit_max_retry_after_s: float = 300.0
 
     # Self-service registration is disabled: accounts are provisioned by the
