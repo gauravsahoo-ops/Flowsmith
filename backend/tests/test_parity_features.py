@@ -602,23 +602,30 @@ async def test_hubspot_recent_and_engagement_and_list_ops():
         assert task_body["properties"]["hs_task_status"] == "COMPLETED"
         assert task_out["id"] == "task-1"
 
-        add_route = respx.post(
-            "https://api.hubapi.com/contacts/v1/lists/42/add"
-        ).mock(return_value=httpx.Response(200, json={}))
+        add_route = respx.put(
+            "https://api.hubapi.com/crm/v3/lists/42/memberships/add"
+        ).mock(return_value=httpx.Response(200, json={
+            "recordsIdsAdded": ["9"], "recordIdsRemoved": [], "recordsMissing": [],
+        }))
         add_out = await HubSpotConnector().op_execute(
             "add_to_list", {"list_id": "42", "email": "a@b.c"}, context=HS_CTX
         )
-        assert json.loads(add_route.calls.last.request.content) == {"emails": ["a@b.c"]}
+        add_body = json.loads(add_route.calls.last.request.content)
+        assert add_body == ["9"]
         assert add_out["success"] is True and add_out["list_id"] == "42"
+        assert add_out["record_id"] == "9" and add_out["added"] == ["9"]
 
-        remove_route = respx.post(
-            "https://api.hubapi.com/contacts/v1/lists/42/remove"
-        ).mock(return_value=httpx.Response(200, json={}))
+        remove_route = respx.put(
+            "https://api.hubapi.com/crm/v3/lists/42/memberships/remove"
+        ).mock(return_value=httpx.Response(200, json={
+            "recordIdsAdded": [], "recordIdsRemoved": ["99"], "recordsMissing": [],
+        }))
         remove_out = await HubSpotConnector().op_execute(
             "remove_from_list", {"list_id": "42", "record_id": "99"}, context=HS_CTX
         )
-        assert json.loads(remove_route.calls.last.request.content) == {"vids": [99]}
-        assert remove_out["success"] is True
+        remove_body = json.loads(remove_route.calls.last.request.content)
+        assert remove_body == ["99"]
+        assert remove_out["success"] is True and remove_out["removed"] == ["99"]
 
         with pytest.raises(ConnectorError):
             await HubSpotConnector().op_execute(
@@ -639,11 +646,11 @@ async def test_hubspot_contact_lists_and_scope_fix():
     assert "crm.lists.write" in HUBSPOT.scopes(settings).split()
 
     with respx.mock:
-        route = respx.get("https://api.hubapi.com/contacts/v1/lists").mock(
+        route = respx.post("https://api.hubapi.com/crm/v3/lists/search").mock(
             return_value=httpx.Response(200, json={
                 "lists": [
-                    {"listId": 42, "name": "VIP Customers", "numContacts": 5},
-                    {"listId": 43, "name": "Newsletter", "numContacts": 10},
+                    {"listId": "42", "name": "VIP Customers", "additionalProperties": {"hs_list_size": "5"}},
+                    {"listId": "43", "name": "Newsletter", "additionalProperties": {"hs_list_size": "10"}},
                 ]
             })
         )
@@ -651,7 +658,11 @@ async def test_hubspot_contact_lists_and_scope_fix():
             "list_contact_lists", {}, context=HS_CTX
         )
         assert route.called
-        assert route.calls.last.request.url.params["count"] == "250"
+        assert route.calls.last.request.method == "POST"
+        assert json.loads(route.calls.last.request.content) == {
+            "objectTypeId": "0-1",
+            "processingTypes": ["MANUAL", "SNAPSHOT", "DYNAMIC"],
+        }
         assert out == {
             "lists": [
                 {"id": "42", "name": "VIP Customers", "size": 5},

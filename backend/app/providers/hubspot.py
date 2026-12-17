@@ -852,6 +852,43 @@ class HubSpotProviderClient:
             )
         return raw
 
+    async def _resolve_contact_id(
+        self,
+        creds: dict[str, Any],
+        *,
+        record_id: Any = "",
+        email: str = "",
+        timeout: float = 30.0,
+    ) -> str:
+        rid = str(record_id or "").strip()
+        email_clean = str(email or "").strip()
+        if not rid and email_clean:
+            found = await self.search_records(
+                creds, "contacts", "email", email_clean,
+                timeout=timeout, limit=1,
+            )
+            record = found.get("record") if found.get("found") else None
+            if not isinstance(record, dict) or not record.get("id"):
+                raise make_connector_error(
+                    ConnectorErrorCode.NOT_FOUND,
+                    f"No HubSpot contact found for email '{email_clean}'.",
+                    retryable=False,
+                )
+            rid = str(record.get("id"))
+        if not rid:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "A contact record_id or email is required.",
+                retryable=False,
+            )
+        if not rid.isdigit():
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot contact record_id must be numeric.",
+                retryable=False,
+            )
+        return rid
+
     async def add_contact_to_list(
         self,
         creds: dict[str, Any],
@@ -863,35 +900,31 @@ class HubSpotProviderClient:
     ) -> dict[str, Any]:
         lid = self._list_id(list_id)
         email_clean = str(email or "").strip()
-        rid_clean = str(record_id or "").strip()
-        if not email_clean and not rid_clean:
-            raise make_connector_error(
-                ConnectorErrorCode.BAD_REQUEST,
-                "add_to_list requires an email or a record_id.",
-                retryable=False,
-            )
-        body: dict[str, Any] = {}
-        if email_clean:
-            body["emails"] = [email_clean]
-        if rid_clean:
-            if not rid_clean.isdigit():
-                raise make_connector_error(
-                    ConnectorErrorCode.BAD_REQUEST,
-                    "HubSpot contact record_id must be numeric (legacy vid).",
-                    retryable=False,
-                )
-            body["vids"] = [int(rid_clean)]
+        rid = await self._resolve_contact_id(
+            creds, record_id=record_id, email=email_clean, timeout=timeout
+        )
         response = await self.request(
-            creds, "POST", f"/contacts/v1/lists/{lid}/add",
-            json_body=body, timeout=timeout,
+            creds, "PUT", f"/crm/v3/lists/{lid}/memberships/add",
+            json_body=[rid], timeout=timeout,
         )
         self._raise_for_status(response, "add to list")
+        data: dict[str, Any] = {}
+        if response.content:
+            try:
+                parsed = response.json()
+                if isinstance(parsed, dict):
+                    data = parsed
+            except ValueError:
+                data = {}
         return {
             "success": True,
             "list_id": lid,
             "email": email_clean or None,
-            "record_id": rid_clean or None,
+            "record_id": rid,
             "http_status": response.status_code,
+            # HubSpot's add endpoint spells this `recordsIdsAdded`.
+            "added": list(data.get("recordsIdsAdded") or data.get("recordIdsAdded") or []),
+            "missing": list(data.get("recordsMissing") or []),
         }
 
     async def remove_contact_from_list(
@@ -904,44 +937,31 @@ class HubSpotProviderClient:
         timeout: float = 30.0,
     ) -> dict[str, Any]:
         lid = self._list_id(list_id)
-        rid_clean = str(record_id or "").strip()
         email_clean = str(email or "").strip()
-        if not rid_clean and email_clean:
-            found = await self.search_records(
-                creds, "contacts", "email", email_clean,
-                timeout=timeout, limit=1,
-            )
-            record = found.get("record") if found.get("found") else None
-            if not isinstance(record, dict) or not record.get("id"):
-                raise make_connector_error(
-                    ConnectorErrorCode.NOT_FOUND,
-                    f"No HubSpot contact found for email '{email_clean}'.",
-                    retryable=False,
-                )
-            rid_clean = str(record.get("id"))
-        if not rid_clean:
-            raise make_connector_error(
-                ConnectorErrorCode.BAD_REQUEST,
-                "remove_from_list requires a record_id (or email to resolve it).",
-                retryable=False,
-            )
-        if not rid_clean.isdigit():
-            raise make_connector_error(
-                ConnectorErrorCode.BAD_REQUEST,
-                "HubSpot contact record_id must be numeric (legacy vid).",
-                retryable=False,
-            )
+        rid = await self._resolve_contact_id(
+            creds, record_id=record_id, email=email_clean, timeout=timeout
+        )
         response = await self.request(
-            creds, "POST", f"/contacts/v1/lists/{lid}/remove",
-            json_body={"vids": [int(rid_clean)]}, timeout=timeout,
+            creds, "PUT", f"/crm/v3/lists/{lid}/memberships/remove",
+            json_body=[rid], timeout=timeout,
         )
         self._raise_for_status(response, "remove from list")
+        data: dict[str, Any] = {}
+        if response.content:
+            try:
+                parsed = response.json()
+                if isinstance(parsed, dict):
+                    data = parsed
+            except ValueError:
+                data = {}
         return {
             "success": True,
             "list_id": lid,
             "email": email_clean or None,
-            "record_id": rid_clean,
+            "record_id": rid,
             "http_status": response.status_code,
+            "removed": list(data.get("recordIdsRemoved") or data.get("recordsIdsRemoved") or []),
+            "missing": list(data.get("recordsMissing") or []),
         }
 
     async def list_records(
@@ -1155,15 +1175,19 @@ class HubSpotProviderClient:
         *,
         limit: int = 250,
     ) -> dict[str, Any]:
-        """List static/active contact lists (requires crm.lists.read)."""
+        """List HubSpot lists using the modern Lists API (requires crm.lists.read)."""
         try:
             count = int(limit)
         except (TypeError, ValueError):
             count = 250
         count = max(1, min(count, 250))
         response = await self.request(
-            creds, "GET", "/contacts/v1/lists",
-            params={"count": count}, timeout=timeout,
+            creds, "POST", "/crm/v3/lists/search",
+            json_body={
+                "objectTypeId": "0-1",
+                "processingTypes": ["MANUAL", "SNAPSHOT", "DYNAMIC"],
+            },
+            timeout=timeout,
         )
         self._raise_for_status(response, "list contact lists")
         try:
@@ -1178,7 +1202,7 @@ class HubSpotProviderClient:
         if not isinstance(raw_lists, list):
             raw_lists = []
         lists: list[dict[str, Any]] = []
-        for item in raw_lists:
+        for item in raw_lists[:count]:
             if not isinstance(item, dict):
                 continue
             list_id = item.get("listId")
@@ -1186,10 +1210,17 @@ class HubSpotProviderClient:
                 list_id = item.get("id")
             if list_id is None:
                 continue
+            raw_extra = item.get("additionalProperties")
+            extra: dict[str, Any] = raw_extra if isinstance(raw_extra, dict) else {}
+            raw_size = extra.get("hs_list_size", item.get("numContacts", item.get("size", 0)))
+            try:
+                size = int(raw_size or 0)
+            except (TypeError, ValueError):
+                size = 0
             lists.append({
                 "id": str(list_id),
                 "name": str(item.get("name") or f"List {list_id}"),
-                "size": item.get("numContacts") or item.get("size") or 0,
+                "size": size,
             })
         return {"lists": lists, "count": len(lists), "success": True}
 
