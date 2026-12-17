@@ -14,12 +14,14 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
     "google_sheets": {
         "spreadsheet_id": {
             "depends_on": [],
-            "placeholder": "Search spreadsheets",
+            "placeholder": "Search your Google Sheets",
             "searchable": True,
+            "allow_custom": False,
+            "empty_message": "No spreadsheets found in the connected account",
         },
         "range": {
             "depends_on": ["spreadsheet_id"],
-            "placeholder": "Select a sheet",
+            "placeholder": "Select a sheet or enter a range",
             "searchable": True,
         },
     },
@@ -149,27 +151,39 @@ async def load_options(
         provider = getattr(connector, "_provider", None)
         if provider is None or not hasattr(provider, "authorized_request"):
             return []
-        response = await provider.authorized_request(
-            creds=credentials,
-            method="GET",
-            url="https://www.googleapis.com/drive/v3/files",
-            params={
+        options: list[dict[str, str]] = []
+        page_token = ""
+        # Follow Drive pagination so every accessible spreadsheet is listed.
+        for _ in range(50):
+            params = {
                 "q": "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
-                "fields": "files(id,name)",
+                "fields": "nextPageToken, files(id,name)",
                 "pageSize": 100,
                 "orderBy": "modifiedTime desc",
-            },
-            timeout=30.0,
-            what="list spreadsheets",
-        )
-        return [
-            opt
+                "includeItemsFromAllDrives": "true",
+                "supportsAllDrives": "true",
+            }
+            if page_token:
+                params["pageToken"] = page_token
+            response = await provider.authorized_request(
+                creds=credentials,
+                method="GET",
+                url="https://www.googleapis.com/drive/v3/files",
+                params=params,
+                timeout=30.0,
+                what="list spreadsheets",
+            )
+            data = response.json()
             for opt in (
                 _option(item.get("name"), item.get("id"))
-                for item in response.json().get("files", [])
-            )
-            if opt
-        ]
+                for item in data.get("files", [])
+            ):
+                if opt:
+                    options.append(opt)
+            page_token = str(data.get("nextPageToken") or "").strip()
+            if not page_token:
+                break
+        return options
 
     if connector_key == "google_sheets" and field == "range":
         spreadsheet_id = str(depends.get("spreadsheet_id") or "").strip()

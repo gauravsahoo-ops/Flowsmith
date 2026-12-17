@@ -19,7 +19,10 @@ def test_node_catalog_marks_provider_backed_fields(client):
     sheets = next((n for n in nodes if n.get("type") == "google_sheets"), None)
     assert sheets is not None
     field = next(f for f in sheets["fields"] if f["name"] == "spreadsheet_id")
+    assert field["title"] == "Spreadsheet"
     assert field["options_source"]["searchable"] is True
+    assert field["options_source"]["allow_custom"] is False
+    assert field["options_source"]["empty_message"] == "No spreadsheets found in the connected account"
     range_field = next(f for f in sheets["fields"] if f["name"] == "range")
     assert range_field["options_source"]["depends_on"] == ["spreadsheet_id"]
     assert range_field["options_source"]["searchable"] is True
@@ -96,6 +99,51 @@ async def test_google_sheets_spreadsheet_options_use_provider():
         depends={},
     )
     assert options == [{"label": "Emma's sheet", "value": "sheet123"}]
+
+
+@pytest.mark.asyncio
+async def test_google_sheets_spreadsheet_options_follow_all_drive_pages():
+    from app.connectors.option_sources import load_options
+
+    calls = []
+
+    class _Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def json(self):
+            return self.payload
+
+    class _Provider:
+        async def authorized_request(self, **kwargs):
+            calls.append(kwargs)
+            if kwargs["params"].get("pageToken") == "PAGE2":
+                return _Response({"files": [{"id": "sheet2", "name": "Second sheet"}]})
+            return _Response({
+                "files": [{"id": "sheet1", "name": "First sheet"}],
+                "nextPageToken": "PAGE2",
+            })
+
+    class _Connector:
+        _provider = _Provider()
+
+    options = await load_options(
+        connector_key="google_sheets",
+        field="spreadsheet_id",
+        connector=_Connector(),
+        credentials={"refresh_token": "rt"},
+        depends={},
+    )
+    assert options == [
+        {"label": "First sheet", "value": "sheet1"},
+        {"label": "Second sheet", "value": "sheet2"},
+    ]
+    assert len(calls) == 2
+    assert "pageToken" not in calls[0]["params"]
+    assert calls[0]["params"]["fields"].startswith("nextPageToken")
+    assert calls[0]["params"]["includeItemsFromAllDrives"] == "true"
+    assert calls[0]["params"]["supportsAllDrives"] == "true"
+    assert calls[1]["params"]["pageToken"] == "PAGE2"
 
 
 @pytest.mark.asyncio

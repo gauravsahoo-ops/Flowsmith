@@ -671,16 +671,21 @@ export default function DynamicNodeConfigPanel({
                         ? 'Search standard or custom objects…'
                         : 'Search provider values…'
                     }
-                    emptyMessage={isHubspotObjectField ? 'No object matches. Type a custom object API name.' : 'No matches'}
                     clearable={isHubspotObjectField || isDynamicField}
-                    allowCustom={isHubspotObjectField || isDynamicField}
+                    allowCustom={isHubspotObjectField || (isDynamicField && field.options_source?.allow_custom !== false)}
                     customLabel={isHubspotObjectField ? 'Use object API name' : 'Use value'}
                     loading={Boolean((isHubspotObjectField && hubspotObjectsLoading) || dynamic?.loading)}
                     maxDropdownHeight={260}
+                    emptyMessage={
+                      isHubspotObjectField
+                        ? 'No object matches. Type a custom object API name.'
+                        : field.options_source?.empty_message || 'No matches'
+                    }
                   />
                   {isDynamicField && dynamic?.error && (
                     <span className="dncp-field-hint" style={{ color: '#f59e0b' }}>
-                      Live options unavailable: {dynamic.error} You can still paste the value.
+                      Live options unavailable: {dynamic.error}
+                      {field.options_source?.allow_custom === false ? '' : ' You can still paste the value.'}
                     </span>
                   )}
                   {isHubspotObjectField && hubspotObjectsError && (

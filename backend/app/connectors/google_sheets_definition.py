@@ -26,7 +26,11 @@ def _operation(key, display, description, props, required, output, *, retryable=
     )
 
 
-_SSID = {"type": "string", "title": "Spreadsheet id", "description": "From the sheet URL: /d/<id>/edit"}
+_SSID = {
+    "type": "string",
+    "title": "Spreadsheet",
+    "description": "Choose a spreadsheet from the connected Google account.",
+}
 _RANGE = {"type": "string", "title": "Range (A1)", "default": "Sheet1!A1:Z100"}
 _VALUES_ROW = {"type": "array", "title": "Row values", "items": {}}
 _VALUES_ROWS = {"type": "array", "title": "Rows", "items": {"type": "array"}}
