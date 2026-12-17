@@ -1,7 +1,7 @@
 """Universal HTTP connector: cursor pagination and short-page termination.
 
 The connector declares three pagination modes in its parameter union. `cursor`
-was previously accepted by the type checker and then silently ignored — every
+was previously accepted by the type checker and then silently ignored - every
 page went out with the same query, so a cursor-paginated API returned the first
 page N times. These tests pin the cursor contract, and the short-page guard that
 stops a page/offset walk from issuing a run of empty requests.
@@ -9,11 +9,15 @@ stops a page/offset walk from issuing a run of empty requests.
 
 from __future__ import annotations
 
+import logging
+
 import httpx
 import pytest
 import respx
 
 from app.connectors.http_connector import HTTPConnector, find_cursor, find_records
+from app.engine.node_base import MemoryKVStore, NodeContext
+from app.nodes.http_request import HTTPRequestNode, HTTPRequestParams
 
 BASE = "https://api.example.com"
 
@@ -322,3 +326,193 @@ def test_find_records_locates_the_list():
     assert find_records([1, 2], "") == [1, 2]
     assert find_records({"nope": 1}, "") == []
     assert find_records({"items": "not-a-list"}, "") == []
+
+
+# ---------------------------------------------------------------------------
+# HTTPRequestNode pagination (page / offset / cursor) + SSL override
+# ---------------------------------------------------------------------------
+
+
+def _node_ctx(client):
+    ctx = NodeContext(
+        execution_id="exec_node_pagination",
+        workflow_id="wf_node_pagination",
+        node_id="http_node",
+        logger=logging.getLogger("test"),
+        http_client=client,
+        storage=MemoryKVStore(),
+    )
+    ctx.expression_context = {"$env": {}}
+    return ctx
+
+
+@pytest.mark.asyncio
+async def test_node_page_pagination_stops_on_short_page():
+    with respx.mock:
+        route = respx.get(f"{BASE}/items").mock(
+            side_effect=[
+                httpx.Response(200, json={"items": [{"id": 1}, {"id": 2}]}),
+                httpx.Response(200, json={"items": [{"id": 3}]}),
+            ]
+        )
+        async with httpx.AsyncClient() as client:
+            res = await HTTPRequestNode().run(
+                _node_ctx(client),
+                HTTPRequestParams(
+                    method="GET",
+                    url=f"{BASE}/items",
+                    paginate=True,
+                    pagination_type="page",
+                    page_size=2,
+                    max_pages=5,
+                    records_path="items",
+                ),
+                [{}],
+            )
+        assert route.call_count == 2
+        queries = [dict(call.request.url.params) for call in route.calls]
+        assert queries == [
+            {"page": "1", "limit": "2"},
+            {"page": "2", "limit": "2"},
+        ]
+    out = res.output_items[0]
+    assert out["pages"] == 2
+    assert out["count"] == 3
+    assert [x["id"] for x in out["items"]] == [1, 2, 3]
+    assert out["pagination"]["exhausted"] is True
+
+
+@pytest.mark.asyncio
+async def test_node_offset_pagination_uses_offset_param():
+    with respx.mock:
+        route = respx.get(f"{BASE}/items").mock(
+            side_effect=[
+                httpx.Response(200, json={"items": [{"id": 1}, {"id": 2}]}),
+                httpx.Response(200, json={"items": [{"id": 3}]}),
+            ]
+        )
+        async with httpx.AsyncClient() as client:
+            res = await HTTPRequestNode().run(
+                _node_ctx(client),
+                HTTPRequestParams(
+                    method="GET",
+                    url=f"{BASE}/items",
+                    paginate=True,
+                    pagination_type="offset",
+                    page_param="offset",
+                    page_size=2,
+                    max_pages=5,
+                    records_path="items",
+                ),
+                [{}],
+            )
+        queries = [dict(call.request.url.params) for call in route.calls]
+        assert queries[0]["offset"] == "0" and queries[1]["offset"] == "2"
+    assert res.output_items[0]["count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_node_cursor_pagination_sends_previous_cursor_and_paths():
+    with respx.mock:
+        route = respx.get(f"{BASE}/items").mock(
+            side_effect=[
+                httpx.Response(
+                    200,
+                    json={"payload": {"items": [{"id": 1}]}, "links": {"next": "CUR1"}},
+                ),
+                httpx.Response(
+                    200,
+                    json={"payload": {"items": [{"id": 2}]}, "links": {"next": ""}},
+                ),
+            ]
+        )
+        async with httpx.AsyncClient() as client:
+            res = await HTTPRequestNode().run(
+                _node_ctx(client),
+                HTTPRequestParams(
+                    method="GET",
+                    url=f"{BASE}/items",
+                    paginate=True,
+                    pagination_type="cursor",
+                    cursor_param="after",
+                    limit_param="limit",
+                    page_size=1,
+                    max_pages=5,
+                    cursor_path="links.next",
+                    records_path="payload.items",
+                ),
+                [{}],
+            )
+        queries = [dict(call.request.url.params) for call in route.calls]
+        assert "after" not in queries[0]
+        assert queries[1]["after"] == "CUR1"
+    out = res.output_items[0]
+    assert out["pages"] == 2 and out["count"] == 2
+    assert out["pagination"]["exhausted"] is True
+
+
+@pytest.mark.asyncio
+async def test_node_pagination_stop_when_short_can_be_disabled():
+    with respx.mock:
+        route = respx.get(f"{BASE}/items").mock(
+            side_effect=[
+                httpx.Response(200, json={"items": [{"id": 1}]}),
+                httpx.Response(200, json={"items": [{"id": 2}]}),
+            ]
+        )
+        async with httpx.AsyncClient() as client:
+            res = await HTTPRequestNode().run(
+                _node_ctx(client),
+                HTTPRequestParams(
+                    method="GET",
+                    url=f"{BASE}/items",
+                    paginate=True,
+                    pagination_type="page",
+                    page_size=2,
+                    max_pages=2,
+                    records_path="items",
+                    stop_when_short=False,
+                ),
+                [{}],
+            )
+        assert route.call_count == 2
+    assert res.output_items[0]["pagination"]["exhausted"] is False
+
+
+@pytest.mark.asyncio
+async def test_ignore_ssl_issues_uses_dedicated_insecure_client(monkeypatch):
+    import app.nodes.http_request as mod
+
+    captured: dict = {}
+
+    class FakeAsyncClient:
+        def __init__(self, **kwargs):
+            captured["init"] = kwargs
+            self.closed = False
+
+        async def aclose(self):
+            self.closed = True
+            captured["closed"] = True
+
+    async def fake_request_with_size_cap(client, method, url, **kwargs):
+        captured["client"] = client
+        return httpx.Response(
+            200,
+            json={"ok": True},
+            request=httpx.Request(method, url),
+        )
+
+    monkeypatch.setattr(mod.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(mod, "request_with_size_cap", fake_request_with_size_cap)
+    ctx = _node_ctx(object())  # shared client must not be used for insecure TLS
+    params = HTTPRequestParams(
+        method="GET",
+        url="https://self-signed.example.test/",
+        ignore_ssl_issues=True,
+        follow_redirects=False,
+    )
+    await HTTPRequestNode()._do_request(ctx, params, params.url, {}, {}, None, None)
+    assert isinstance(captured["client"], FakeAsyncClient)
+    assert captured["init"]["verify"] is False
+    assert captured["init"]["follow_redirects"] is False
+    assert captured["closed"] is True

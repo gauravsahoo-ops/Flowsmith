@@ -12,7 +12,14 @@ from app.db import get_session
 from app.engine.errors import NodeExecutionError
 from app.objectstore.factory import get_object_store
 from app.services.dataload.downloader import SecureFileDownloader
-from app.services.dataload.registry import DataLoadOptions, FormatRegistry
+from app.services.dataload.registry import (
+    DataLoadOptions,
+    DelimitedFormatHandler,
+    FormatRegistry,
+    GzipFormatHandler,
+    TarArchiveFormatHandler,
+    ZipArchiveFormatHandler,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +173,24 @@ class DataLoadService:
         *,
         node_id: str = "data_load",
     ) -> Generator[list[dict[str, Any]], None, None]:
-        """Stream parsed records using the matched FormatHandler from the registry."""
+        """Stream parsed records using the matched (or overridden) format handler."""
         opts = options or DataLoadOptions()
-        handler = FormatRegistry.get_handler(filename, raw_bytes[:1024])
+        override = str(getattr(opts, "format_override", "auto") or "auto").strip().lower()
+        if override in ("csv", "tsv"):
+            if not opts.delimiter:
+                opts = DataLoadOptions(
+                    **{
+                        **opts.__dict__,
+                        "delimiter": "\t" if override == "tsv" else ",",
+                    }
+                )
+            handler: Any = DelimitedFormatHandler()
+        elif override == "zip":
+            handler = ZipArchiveFormatHandler()
+        elif override in ("gzip", "gz"):
+            handler = GzipFormatHandler()
+        elif override == "tar":
+            handler = TarArchiveFormatHandler()
+        else:
+            handler = FormatRegistry.get_handler(filename, raw_bytes[:1024])
         yield from handler.parse_stream(raw_bytes, filename, opts, node_id=node_id)

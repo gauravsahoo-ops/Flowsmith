@@ -342,8 +342,17 @@ class HTTPRequestParams(BaseModel):
     ignore_ssl_issues: bool = Field(default=False, description="Skip TLS verification (insecure).")
     response_format: Literal["json", "text", "file", "binary", "auto"] = "auto"
     binary_property: str = Field(default="data", description="Binary property name on output item.")
-    # Pagination (GET only): follow RFC 5988 Link rel="next"
+    # Pagination
     pagination_mode: Literal["none", "link_header"] = "none"
+    paginate: bool = False
+    pagination_type: Literal["page", "offset", "cursor"] = "page"
+    page_param: str = "page"
+    limit_param: str = "limit"
+    page_size: int = Field(default=50, ge=1, le=1000)
+    cursor_param: str = "cursor"
+    cursor_path: str = ""
+    records_path: str = ""
+    stop_when_short: bool = True
     max_pages: int = Field(default=1, ge=1, le=100)
     idempotency_key: str | None = Field(default=None)
     # Import cURL passthrough (if frontend sends raw curl, backend parses server-side)
@@ -635,27 +644,228 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
             kwargs["data"] = data
         if files is not None:
             kwargs["files"] = files
-        # Handle SSL and redirect limits via client options if supported
-        # The worker's httpx client is plain; we pass verify/max_redirects if filter allows
-        if params.ignore_ssl_issues:
-            kwargs["verify"] = False
-        if not params.follow_redirects:
-            kwargs["follow_redirects"] = False
-        # max_redirects is mostly handled by client config; filter will drop if unsupported
-        # For plain httpx client, max_redirects is in client setup, not per-request.
-        # We handle it by checking response history length after.
-        # H19: request_with_size_cap enforces max_response_bytes while
-        # streaming — plain httpx clients drop the kwarg, which left the cap
-        # (and every response mode fed from it) unenforced. It also
-        # re-validates redirect targets before the body is consumed.
-        return await request_with_size_cap(
-            ctx.http_client,
-            params.method,
-            url,
-            max_response_bytes=params.max_response_bytes,
-            node_id=self.node_type,
-            **kwargs,
+        # Plain httpx.AsyncClient.request() has no per-request TLS verify
+        # option, so passing verify=False here is silently dropped by
+        # filter_client_kwargs. Build a dedicated insecure client only when
+        # the node explicitly opts into skip-verification behaviour.
+        client = ctx.http_client
+        temp_client: httpx.AsyncClient | None = None
+        try:
+            if params.ignore_ssl_issues:
+                temp_client = httpx.AsyncClient(
+                    verify=False,
+                    follow_redirects=params.follow_redirects,
+                    timeout=httpx.Timeout(params.timeout_seconds),
+                )
+                client = temp_client
+            # max_redirects is mostly handled by client config; filter will drop if unsupported
+            # For plain httpx clients, max_redirects is in client setup, not per-request.
+            # We handle it by checking response history length after.
+            # H19: request_with_size_cap enforces max_response_bytes while
+            # streaming - plain httpx clients drop the kwarg, which left the cap
+            # (and every response mode fed from it) unenforced. It also
+            # re-validates redirect targets before the body is consumed.
+            return await request_with_size_cap(
+                client,
+                params.method,
+                url,
+                max_response_bytes=params.max_response_bytes,
+                node_id=self.node_type,
+                **kwargs,
+            )
+        finally:
+            if temp_client is not None:
+                await temp_client.aclose()
+
+    async def _request_or_raise(
+        self,
+        ctx: NodeContext,
+        params: HTTPRequestParams,
+        url: str,
+        headers: dict[str, str],
+        query: dict[str, Any],
+        json_body: Any,
+        data: Any,
+        files: Any = None,
+    ) -> httpx.Response:
+        try:
+            return await self._do_request(
+                ctx, params, url, headers, query, json_body, data, files
+            )
+        except httpx.TimeoutException as exc:
+            raise NodeExecutionError(
+                f"The external API did not respond within {params.timeout_seconds}s.",
+                code="HTTP_TIMEOUT", node_id=self.node_type, retryable=True,
+            ) from exc
+        except NodeExecutionError:
+            raise
+        except httpx.RequestError as exc:
+            msg = str(exc)
+            if "SSL" in msg or "certificate" in msg.lower():
+                raise NodeExecutionError(
+                    f"HTTP request failed (SSL): {exc}. Try enabling 'Ignore SSL Issues' if appropriate.",
+                    code="HTTP_REQUEST_FAILED", node_id=self.node_type, retryable=True,
+                ) from exc
+            raise NodeExecutionError(
+                f"HTTP request failed: {exc}",
+                code="HTTP_REQUEST_FAILED", node_id=self.node_type, retryable=True,
+            ) from exc
+
+    def _response_status_error(
+        self, response: httpx.Response, params: HTTPRequestParams, url: str
+    ) -> NodeExecutionError:
+        """Build the typed NodeExecutionError for a >=400 pagination response."""
+        try:
+            resp_body: Any = response.json()
+        except ValueError:
+            resp_body = getattr(response, "text", "")
+        summary = (
+            resp_body[:200]
+            if isinstance(resp_body, str)
+            else json.dumps(resp_body)[:200]
         )
+        safe_headers = {
+            k: v
+            for k, v in dict(response.headers).items()
+            if k.lower() not in ("authorization", "cookie", "set-cookie")
+        }
+        details = {
+            "statusCode": response.status_code,
+            "url": str(getattr(response, "url", url) or url),
+            "method": params.method,
+            "headers": safe_headers,
+            "body": resp_body,
+        }
+        if response.status_code == 401:
+            return NodeExecutionError(
+                f"Authentication failed (HTTP 401 Unauthorized): {summary}",
+                code="AUTH_UNAUTHORIZED",
+                node_id=self.node_type,
+                retryable=False,
+                details=details,
+            )
+        err = NodeExecutionError(
+            f"HTTP {response.status_code} {response.reason_phrase or ''}: {summary}",
+            code=f"HTTP_{response.status_code}",
+            node_id=self.node_type,
+            retryable=response.status_code in (429, 500, 502, 503, 504),
+            details=details,
+        )
+        if response.status_code == 429:
+            retry_after = response.headers.get("retry-after")
+            if retry_after:
+                try:
+                    err.retry_after = max(0.0, float(retry_after))
+                except (TypeError, ValueError, OverflowError):
+                    pass
+        return err
+
+    async def _run_paginated(
+        self,
+        ctx: NodeContext,
+        params: HTTPRequestParams,
+        url: str,
+        headers: dict[str, str],
+        query: dict[str, Any],
+        json_body: Any,
+        data: Any,
+        files: Any = None,
+    ) -> NodeResult:
+        """Execute page/offset/cursor pagination and return aggregated items."""
+        from app.connectors.http_connector import find_cursor, find_records
+
+        max_pages = params.max_pages if params.paginate and params.max_pages > 1 else 1
+        pages_collected: list[dict[str, Any]] = []
+        merged_items: list[Any] = []
+        last_response: httpx.Response | None = None
+        cursor = ""
+        exhausted = False
+        started = time.monotonic()
+
+        for page_idx in range(max_pages):
+            step_query = dict(query)
+            if params.pagination_type == "page":
+                step_query[params.page_param] = page_idx + 1
+                step_query[params.limit_param] = params.page_size
+            elif params.pagination_type == "offset":
+                step_query[params.page_param] = page_idx * params.page_size
+                step_query[params.limit_param] = params.page_size
+            else:  # cursor
+                if cursor:
+                    step_query[params.cursor_param] = cursor
+                if params.limit_param:
+                    step_query[params.limit_param] = params.page_size
+
+            response = await self._request_or_raise(
+                ctx, params, url, headers, step_query, json_body, data, files
+            )
+            if response.status_code >= 400:
+                raise self._response_status_error(response, params, url)
+
+            try:
+                body_json: Any = response.json()
+            except ValueError:
+                body_json = response.text
+            last_response = response
+            pages_collected.append({
+                "page": page_idx + 1,
+                "status_code": response.status_code,
+                "body": body_json,
+            })
+
+            records = (
+                find_records(body_json, params.records_path)
+                if isinstance(body_json, (dict, list))
+                else []
+            )
+            merged_items.extend(records)
+
+            if params.pagination_type == "cursor":
+                cursor = (
+                    find_cursor(body_json, params.cursor_path)
+                    if isinstance(body_json, (dict, list))
+                    else ""
+                )
+                if not cursor:
+                    exhausted = True
+                    break
+            elif params.stop_when_short:
+                if len(records) < params.page_size or not records:
+                    exhausted = True
+                    break
+
+        elapsed_ms = (time.monotonic() - started) * 1000
+        if last_response is None:
+            return NodeResult(output_items=[])
+        item: dict[str, Any] = {
+            "status": last_response.status_code,
+            "statusCode": last_response.status_code,
+            "statusMessage": last_response.reason_phrase
+            or ("OK" if last_response.status_code < 400 else "Error"),
+            "pages": len(pages_collected),
+            "count": len(merged_items),
+            "items": merged_items,
+            "headers": dict(last_response.headers),
+            "body": merged_items,
+            "responseTime": round(elapsed_ms, 1),
+            "responseTimeMs": round(elapsed_ms, 1),
+            "request": {
+                "method": params.method,
+                "url": url,
+                "headers": _redact_headers(headers),
+                "query": query,
+            },
+            "pagination": {
+                "pages_fetched": len(pages_collected),
+                "page_size": params.page_size,
+                "type": params.pagination_type,
+                "exhausted": exhausted,
+                "next_cursor": cursor or None,
+            },
+        }
+        if params.idempotency_key and params.method in ("GET", "HEAD", "PUT", "DELETE"):
+            await ctx.storage.set(f"idem:{params.idempotency_key}", item, ttl=86400)
+        return NodeResult(output_items=[item])
 
     async def run(self, ctx: NodeContext, params: HTTPRequestParams, input_items: list[dict[str, Any]]) -> NodeResult:
         if not input_items:
@@ -846,28 +1056,15 @@ class HTTPRequestNode(BaseNode[HTTPRequestParams]):
                     else:
                         headers.setdefault("Content-Type", "text/plain")
 
+        if params.paginate and params.max_pages > 1:
+            return await self._run_paginated(
+                ctx, params, url, headers, query, json_body, data, files
+            )
+
         started = time.monotonic()
-        try:
-            response = await self._do_request(ctx, params, url, headers, query, json_body, data, files)
-        except httpx.TimeoutException as exc:
-            raise NodeExecutionError(
-                f"The external API did not respond within {params.timeout_seconds}s.",
-                code="HTTP_TIMEOUT", node_id=self.node_type, retryable=True,
-            ) from exc
-        except NodeExecutionError:
-            raise
-        except httpx.RequestError as exc:
-            # Check if it's SSL-related when ignore_ssl_issues might help hint
-            msg = str(exc)
-            if "SSL" in msg or "certificate" in msg.lower():
-                raise NodeExecutionError(
-                    f"HTTP request failed (SSL): {exc}. Try enabling 'Ignore SSL Issues' if appropriate.",
-                    code="HTTP_REQUEST_FAILED", node_id=self.node_type, retryable=True,
-                ) from exc
-            raise NodeExecutionError(
-                f"HTTP request failed: {exc}",
-                code="HTTP_REQUEST_FAILED", node_id=self.node_type, retryable=True,
-            ) from exc
+        response = await self._request_or_raise(
+            ctx, params, url, headers, query, json_body, data, files
+        )
         elapsed_ms = (time.monotonic() - started) * 1000
 
         # Check redirect limit manually if needed

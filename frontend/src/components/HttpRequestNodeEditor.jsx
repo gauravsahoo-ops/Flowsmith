@@ -33,6 +33,8 @@ const RESPONSE_FORMATS = [
   { value: 'auto', label: 'Auto' },
   { value: 'json', label: 'JSON' },
   { value: 'text', label: 'Text' },
+  { value: 'file', label: 'File' },
+  { value: 'binary', label: 'Binary' },
 ]
 const AUTH_CRED_MAP = {
   bearer: ['bearer_auth','oauth2','http'],
@@ -1523,9 +1525,14 @@ export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, o
             </div>
           )}
           {optionsList.includes('response_format') && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <label style={{ flex: 1 }}><span>Response Format</span><select value={params.response_format || 'auto'} onChange={(e) => patch({ response_format: e.target.value })}>{RESPONSE_FORMATS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-              <button type="button" className="ghost" onClick={() => { setOptionsList(optionsList.filter(v => v !== 'response_format')); patch({ response_format: 'auto' }) }} title="Remove" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <label style={{ flex: 1 }}><span>Response Format</span><select value={params.response_format || 'auto'} onChange={(e) => patch({ response_format: e.target.value })}>{RESPONSE_FORMATS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+                <button type="button" className="ghost" onClick={() => { setOptionsList(optionsList.filter(v => v !== 'response_format')); patch({ response_format: 'auto', binary_property: 'data' }) }} title="Remove" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+              </div>
+              {(params.response_format === 'file' || params.response_format === 'binary') && (
+                <label><span>Binary property name</span><input value={params.binary_property || 'data'} onChange={(e) => patch({ binary_property: e.target.value || 'data' })} placeholder="data" /></label>
+              )}
             </div>
           )}
           {optionsList.includes('max_response_bytes') && (

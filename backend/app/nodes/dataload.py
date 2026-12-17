@@ -336,6 +336,7 @@ class DataLoadNode(BaseNode[DataLoadParams]):
         load_opts = DataLoadOptions(
             delimiter=params.delimiter or None,
             encoding=params.encoding,
+            format_override=params.format_override,
             has_header=params.has_header,
             quotechar=params.quotechar or '"',
             escapechar=params.escapechar or None,

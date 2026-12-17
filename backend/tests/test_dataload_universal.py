@@ -615,3 +615,180 @@ def test_21_srp_csv_parsing_and_separate_metric_calculation_methods():
     deduped = CsvService.filter_unique_records(records, key="emp_id")
     assert len(deduped) == 3
     assert [r["emp_id"] for r in deduped] == ["E01", "E02", "E03"]
+
+
+# 22. No-header row numbering starts at physical line 1
+@pytest.mark.asyncio
+async def test_22_no_header_row_numbers_start_at_one():
+    node = DataLoadNode()
+    res = await node.run(
+        make_test_ctx(),
+        DataLoadParams(csv_content="Ada,Lovelace\nAlan,Turing\n", has_header=False),
+        [],
+    )
+    rows = res.output_items[0]["records"]
+    assert [r["column_1"] for r in rows] == ["Ada", "Alan"]
+    assert [r["_row_number"] for r in rows] == [1, 2]
+
+
+# 23. Encoding option is honored for delimited text and zip entries
+@pytest.mark.asyncio
+async def test_23_encoding_latin1_delimited_and_zip():
+    from app.services.dataload.service import DataLoadService
+    from app.services.dataload.registry import DataLoadOptions
+
+    raw = "FirstName,City\nAndré,München\n".encode("latin-1")
+    batches = list(
+        DataLoadService.stream_parsed_records(
+            raw, "latin1.csv", DataLoadOptions(encoding="latin-1")
+        )
+    )
+    rows = [row for batch in batches for row in batch]
+    assert rows[0]["FirstName"] == "André"
+    assert rows[0]["City"] == "München"
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("data.csv", raw)
+    batches = list(
+        DataLoadService.stream_parsed_records(
+            buf.getvalue(), "latin1.zip", DataLoadOptions(encoding="latin-1")
+        )
+    )
+    rows = [row for batch in batches for row in batch]
+    assert rows[0]["FirstName"] == "André"
+    assert rows[0]["City"] == "München"
+
+
+# 24. format_override forces the selected handler/delimiter
+@pytest.mark.asyncio
+async def test_24_format_override_forces_tsv():
+    from app.services.dataload.service import DataLoadService
+    from app.services.dataload.registry import DataLoadOptions
+
+    raw = b"FirstName,LastName,Email\nAda,Lovelace,ada@example.com\n"
+    batches = list(
+        DataLoadService.stream_parsed_records(
+            raw, "data.csv", DataLoadOptions(format_override="tsv")
+        )
+    )
+    rows = [row for batch in batches for row in batch]
+    assert "FirstName,LastName,Email" in rows[0]
+    assert rows[0]["FirstName,LastName,Email"] == "Ada,Lovelace,ada@example.com"
+
+
+# 25. Combined archive header modes: union, first, and strict
+def _mixed_zip_bytes() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("a.csv", "FirstName,LastName,Email\nAlice,Smith,alice@example.com\n")
+        zf.writestr("sub/b.csv", "FirstName,LastName,Phone\nBob,Jones,555-0100\n")
+    return buf.getvalue()
+
+
+def test_25_combined_archive_header_modes():
+    from app.services.dataload.service import DataLoadService
+    from app.services.dataload.registry import DataLoadOptions
+
+    raw = _mixed_zip_bytes()
+
+    union_batches = list(
+        DataLoadService.stream_parsed_records(
+            raw,
+            "mixed.zip",
+            DataLoadOptions(
+                archive_process_mode="combine",
+                archive_header_mode="union",
+            ),
+        )
+    )
+    union_rows = [row for batch in union_batches for row in batch]
+    assert len(union_rows) == 2
+    assert all({"FirstName", "LastName", "Email", "Phone"} <= set(row) for row in union_rows)
+    assert union_rows[0]["Phone"] is None
+    assert union_rows[1]["Email"] is None
+    assert union_rows[1]["Phone"] == "555-0100"
+
+    first_batches = list(
+        DataLoadService.stream_parsed_records(
+            raw,
+            "mixed.zip",
+            DataLoadOptions(
+                archive_process_mode="combine",
+                archive_header_mode="first",
+            ),
+        )
+    )
+    first_rows = [row for batch in first_batches for row in batch]
+    assert len(first_rows) == 2
+    assert "Phone" not in first_rows[1]
+    assert first_rows[1]["Email"] == "555-0100"
+
+    with pytest.raises(NodeExecutionError) as exc_info:
+        list(
+            DataLoadService.stream_parsed_records(
+                raw,
+                "mixed.zip",
+                DataLoadOptions(
+                    archive_process_mode="combine",
+                    archive_header_mode="strict",
+                ),
+            )
+        )
+    assert exc_info.value.code == "ARCHIVE_HEADER_MISMATCH"
+
+
+# 26. TAR and TAR.GZ archive support (advertised formats)
+def _tar_bytes(entries: dict[str, str] | None = None) -> bytes:
+    import tarfile
+
+    entries = entries or {
+        "data/contacts.csv": "FirstName,LastName,Email\nAda,Lovelace,ada@example.com\n"
+    }
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for name, text in entries.items():
+            data = text.encode("utf-8")
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def test_26_tar_and_tar_gz_archives():
+    import gzip as _gzip
+
+    from app.services.dataload.service import DataLoadService
+    from app.services.dataload.registry import DataLoadOptions
+
+    tar_raw = _tar_bytes()
+    rows = [
+        row
+        for batch in DataLoadService.stream_parsed_records(
+            tar_raw, "contacts.tar", DataLoadOptions()
+        )
+        for row in batch
+    ]
+    assert len(rows) == 1
+    assert rows[0]["FirstName"] == "Ada"
+    assert rows[0]["_archive_path"] == "data/contacts.csv"
+
+    rows = [
+        row
+        for batch in DataLoadService.stream_parsed_records(
+            _gzip.compress(tar_raw), "contacts.tar.gz", DataLoadOptions()
+        )
+        for row in batch
+    ]
+    assert len(rows) == 1
+    assert rows[0]["FirstName"] == "Ada"
+
+
+def test_27_tar_path_traversal_rejected():
+    from app.services.dataload.service import DataLoadService
+    from app.services.dataload.registry import DataLoadOptions
+
+    raw = _tar_bytes({"../outside.csv": "FirstName,LastName\nEvil,User\n"})
+    with pytest.raises(NodeExecutionError) as exc_info:
+        list(DataLoadService.stream_parsed_records(raw, "evil.tar", DataLoadOptions()))
+    assert exc_info.value.code == "TAR_PATH_TRAVERSAL"

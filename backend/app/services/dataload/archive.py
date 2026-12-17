@@ -27,6 +27,17 @@ SUPPORTED_TABULAR_EXTENSIONS = (".csv", ".tsv", ".tab", ".txt", ".dat")
 logger = logging.getLogger(__name__)
 
 
+def decode_tabular_bytes(data: bytes, encoding: str = "utf-8") -> str:
+    """Decode delimited/archive text bytes, stripping a UTF-8 BOM by default."""
+    enc = (encoding or "utf-8").strip() or "utf-8"
+    if enc.lower().replace("_", "-") in ("utf-8", "utf8"):
+        enc = "utf-8-sig"
+    try:
+        return data.decode(enc, errors="replace")
+    except LookupError:
+        return data.decode("utf-8-sig", errors="replace")
+
+
 @dataclass
 class ExtractedFileItem:
     filename: str
@@ -94,6 +105,7 @@ class ArchiveManager:
         max_nesting_depth: int = 2,
         current_depth: int = 0,
         parent_archive_path: str = "",
+        encoding: str = "utf-8",
         node_id: str = "data_load",
     ) -> tuple[list[ExtractedFileItem], list[str]]:
         """Safely extract tabular files from ZIP archive.
@@ -139,6 +151,7 @@ class ArchiveManager:
                         max_nesting_depth=max_nesting_depth,
                         current_depth=current_depth + 1,
                         parent_archive_path=sub_parent,
+                        encoding=encoding,
                         node_id=node_id,
                     )
                     extracted_items.extend(sub_items)
@@ -172,7 +185,7 @@ class ArchiveManager:
 
                     if matches_target and matches_pattern:
                         data_bytes = zf.read(info)
-                        text = data_bytes.decode("utf-8-sig", errors="replace")
+                        text = decode_tabular_bytes(data_bytes, encoding)
                         is_tsv = lower.endswith((".tsv", ".tab")) or (
                             "\t" in text and text.count("\t") > text.count(",")
                         )
