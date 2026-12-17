@@ -715,7 +715,7 @@ async def test_upsert_sends_external_id_patch(client: SalesforceProviderClient) 
         "https://myorg.salesforce.com/services/data/v63.0"
         "/sobjects/Account/Legacy_Id__c/L-42"
     )
-    assert kwargs["json"]["Name"] == "Acme"
+    assert kwargs["json"] == {"Name": "Acme"}
 
 
 async def test_upsert_created_true_on_insert_path(client: SalesforceProviderClient) -> None:

@@ -13,7 +13,7 @@ const RESOURCE_OPTIONS = [
   { value: 'Flow', label: 'Flow', desc: 'Represents an autolaunched flow' },
   { value: 'Lead', label: 'Lead', desc: 'Represents a prospect or potential' },
   { value: 'Opportunity', label: 'Opportunity', desc: 'Represents an opportunity, which is a sale or pending deal' },
-  { value: 'Search', label: 'Search', desc: 'Search records' },
+  { value: 'Search', label: 'Search', desc: 'Search records, run SOQL queries, list objects, and inspect org limits' },
   { value: 'Task', label: 'Task', desc: 'Represents a business activity such as making a phone call or other to-do items. In the user interface, and records are collectively referred to as activities.' },
   { value: 'User', label: 'User', desc: 'Represents a person, which is one user in system' },
   { value: 'CustomApiCall', label: 'Custom API Call', desc: 'Make a custom API call to Salesforce' },
@@ -34,6 +34,7 @@ const ALL_OPS = {
   flow_invoke: { label: 'Invoke Flow', hint: 'Invoke an autolaunched Flow', backend: 'flow_invoke' },
   search: { label: 'Search', hint: 'Search records', backend: 'search' },
   list: { label: 'List Objects', hint: 'List all objects', backend: 'list' },
+  org_limits: { label: 'Org Limits', hint: 'Inspect Salesforce org API and storage limits', backend: 'org_limits' },
   bulk: { label: 'Bulk Ingest', hint: 'High-volume batch ingest of records into Salesforce via Bulk API 2.0', backend: 'bulk' },
 }
 
@@ -73,7 +74,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
   const validBackendOps = useMemo(() => {
     if (matrix && matrix[resource]) return matrix[resource]
     // Fallback: curated 9 + search for Search resource, flow for Flow
-    if (resource === 'Search') return ['search','query']
+    if (resource === 'Search') return ['search','query','list','org_limits']
     if (resource === 'Flow') return ['flow_invoke','custom_api_call']
     if (resource === 'CustomApiCall') return ['custom_api_call']
     if (resource === 'User') return ['get','query','describe']
@@ -139,15 +140,19 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
 
   const getTargetObject = (res, objName) => {
     if (res === 'CustomObject') return objName || 'Recruitment__c'
-    if (res === 'CustomApiCall' || res === 'Flow' || res === 'Search') return objName || res
+    if (res === 'Search') return objName || 'Account'
+    if (res === 'CustomApiCall' || res === 'Flow') return objName || res
     return objName || res
   }
 
   const handleChange = (key, value) => {
     const next = { ...params, [key]: value }
-    // Keep SOQL in sync when Custom Object name changes and operation is Get Many
+    // Keep SOQL in sync when the object name changes while editing a query.
     if (key === 'object_name' && (params.operation === 'get_many' || params.operation === 'query')) {
-      const target = value || (params.resource === 'CustomObject' ? 'Recruitment__c' : params.resource || 'Account')
+      const fallback = params.resource === 'CustomObject'
+        ? 'Recruitment__c'
+        : params.resource === 'Search' ? 'Account' : (params.resource || 'Account')
+      const target = value || fallback
       if (next.soql && next.soql.includes('FROM')) {
         next.soql = next.soql.replace(/FROM\s+\S+/i, `FROM ${target}`)
       } else {
@@ -199,6 +204,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
       if (!next.object_name) next.object_name = resource === 'CustomObject' ? '' : resource
     } else if (val === 'search') {
       next.resource = 'Search'
+      if (!next.object_name || next.object_name === 'Search') next.object_name = 'Lead'
       if (!next.search_field) next.search_field = 'Email'
     }
     onParamsChange(next)
@@ -206,7 +212,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
 
   const handleResourceChange = (val) => {
     let nextOp = params.operation
-    const newValid = matrix?.[val] || (val === 'Search' ? ['search','query'] : val === 'Flow' ? ['flow_invoke'] : ['create','upsert','delete','get','query','describe','update'])
+    const newValid = matrix?.[val] || (val === 'Search' ? ['search','query','list','org_limits'] : val === 'Flow' ? ['flow_invoke'] : ['create','upsert','delete','get','query','describe','update'])
     const curatedForNew = newValid.includes('query') ? 'get_many' : newValid[0]
     const isValid = newValid.includes(ALL_OPS[nextOp]?.backend || nextOp) || newValid.includes(nextOp) || (val === 'Account' && nextOp === 'add_note')
     if (!isValid) nextOp = curatedForNew || newValid[0] || 'create'
@@ -218,7 +224,11 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
     } else if (val === 'CustomApiCall') {
       onParamsChange({ ...params, resource: val, object_name: '', operation: 'custom_api_call', custom_api_url: params.custom_api_url || '/services/data/v63.0/sobjects/Account' })
     } else if (val === 'Search') {
-      onParamsChange({ ...params, resource: val, object_name: '', operation: 'search' })
+      const isQueryOp = nextOp === 'get_many' || nextOp === 'query'
+      const target = isQueryOp ? 'Account' : 'Lead'
+      const fields = 'Id, Name'
+      const soql = isQueryOp ? `SELECT ${fields} FROM Account` : params.soql
+      onParamsChange({ ...params, resource: val, object_name: target, operation: nextOp, ...(soql ? { soql } : {}) })
     } else if (val === 'Flow') {
       onParamsChange({ ...params, resource: val, object_name: val, operation: 'flow_invoke' })
     } else {
@@ -256,9 +266,10 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         </label>
       </div>
 
+      {!(resource === 'Search' && !['search', 'query', 'get_many'].includes(operation)) && (
       <div className="sf-field">
         <label>
-          <span>Object {resource !== 'CustomApiCall' && resource !== 'Flow' && <span className="required-badge">*</span>}</span>
+          <span>Object {resource !== 'CustomApiCall' && resource !== 'Flow' && !(resource === 'Search' && operation !== 'search') && <span className="required-badge">*</span>}</span>
           {resource === 'CustomObject' ? (
             <input type="text" value={objectName} onChange={e => handleChange('object_name', e.target.value)} placeholder="My_Object__c" style={{ flex: 1 }} />
           ) : resource === 'CustomApiCall' ? (
@@ -266,17 +277,18 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
           ) : resource === 'Flow' ? (
             <input type="text" value={params.flow_api_name || ''} onChange={e => handleChange('flow_api_name', e.target.value)} placeholder="My_Flow" style={{ flex: 1 }} />
           ) : resource === 'Search' ? (
-            <input type="text" value={objectName} onChange={e => handleChange('object_name', e.target.value)} placeholder="Leave empty to search all objects" style={{ flex: 1 }} />
+            <input type="text" value={objectName} onChange={e => handleChange('object_name', e.target.value)} placeholder={operation === 'search' ? 'Lead' : 'Account'} style={{ flex: 1 }} />
           ) : (
             <div style={{ display: 'flex', gap: 6 }}>
               <input type="text" value={objectName} onChange={e => handleChange('object_name', e.target.value)} placeholder={resource} style={{ flex: 1 }} />
             </div>
           )}
           <span className="hint">
-            {resource === 'CustomObject' ? 'Custom object API name, e.g. My_Object__c' : resource === 'CustomApiCall' ? 'Custom Salesforce API endpoint' : resource === 'Flow' ? 'Flow API name' : `API name for ${resource}, e.g. ${resource}`}
+            {resource === 'CustomObject' ? 'Custom object API name, e.g. My_Object__c' : resource === 'CustomApiCall' ? 'Custom Salesforce API endpoint' : resource === 'Flow' ? 'Flow API name' : resource === 'Search' ? (operation === 'search' ? 'Object API name to search, e.g. Lead' : 'Object API name used in the SOQL FROM clause') : `API name for ${resource}, e.g. ${resource}`}
           </span>
         </label>
       </div>
+      )}
 
       <div className="sf-field">
         <label>
@@ -313,7 +325,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
           </>
         )}
         {(operation === 'get_many' || operation === 'query') && (
-          <label><span>SOQL query <span className="required-badge">*</span></span><textarea value={params.soql || ''} onChange={e => handleChange('soql', e.target.value)} placeholder={resource === 'Account' ? 'SELECT Id, Name, Type, LastModifiedDate FROM Account' : `SELECT Id, Name FROM ${resource === 'CustomObject' ? 'My_Object__c' : resource}`} rows={3} /></label>
+          <label><span>SOQL query <span className="required-badge">*</span></span><textarea value={params.soql || ''} onChange={e => handleChange('soql', e.target.value)} placeholder={resource === 'Account' ? 'SELECT Id, Name, Type, LastModifiedDate FROM Account' : resource === 'Search' ? 'SELECT Id, Name FROM Account' : `SELECT Id, Name FROM ${resource === 'CustomObject' ? 'My_Object__c' : resource}`} rows={3} /></label>
         )}
 
         {operation === 'search' && (

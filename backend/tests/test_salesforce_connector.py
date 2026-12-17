@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import json
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,7 +11,6 @@ import pytest
 from app.connectors import (
     ConnectorErrorCode,
     get_registry,
-    make_connector_error,
 )
 from app.connectors.salesforce_connector import SalesforceConnector
 from app.engine.executor import execute_workflow
@@ -778,6 +775,43 @@ async def test_upsert_routes_to_external_id_patch(connector: SalesforceConnector
     method, url, kwargs = fake.calls[1]
     assert method == "PATCH"
     assert url.endswith("/sobjects/Account/Legacy_Id__c/L-7")
+    assert kwargs["json"] == {"Name": "Acme"}
+
+
+async def test_org_limits_reachable_via_connector_without_explicit_resource(connector: SalesforceConnector) -> None:
+    patcher, fake = _patch_client([
+        *_UPSERT_TOKEN,
+        (_json_response(200, {"DailyApiRequests": {"Max": 15000, "Remaining": 123}}), None),
+    ])
+    try:
+        result = await connector.op_execute(
+            "org_limits", {}, {"credentials": CREDS}
+        )
+    finally:
+        patcher.stop()
+
+    assert result["output"]["limits"]["DailyApiRequests"]["Remaining"] == 123
+    assert fake.calls[1][1].endswith("/limits")
+
+
+async def test_upsert_strips_email_field_when_used_as_external_id(connector: SalesforceConnector) -> None:
+    patcher, fake = _patch_client([
+        *_UPSERT_TOKEN,
+        (_json_response(201, {"id": "00Qzz", "created": True}), None),
+    ])
+    try:
+        result = await connector.op_execute("execute", {
+            "operation": "upsert",
+            "object_name": "Lead",
+            "external_id_field": "Email",
+            "external_id": "lead@example.com",
+            "record": {"LastName": "Lead", "Email": "lead@example.com"},
+        }, {"credentials": CREDS})
+    finally:
+        patcher.stop()
+
+    assert result["output"] == {"id": "00Qzz", "created": True, "success": True}
+    assert fake.calls[1][2]["json"] == {"LastName": "Lead"}
 
 
 async def test_upsert_validation_rejects_bad_input(connector: SalesforceConnector) -> None:
@@ -897,7 +931,6 @@ async def test_bulk_validation_errors(connector: SalesforceConnector) -> None:
 async def test_bulk_insert_never_retried_by_engine() -> None:
     """A bulk-insert timeout must fail fast like create - the engine may
     not auto-retry a job that would duplicate every row."""
-    from app.engine.errors import NodeExecutionError
 
     responses = [
         *_UPSERT_TOKEN,

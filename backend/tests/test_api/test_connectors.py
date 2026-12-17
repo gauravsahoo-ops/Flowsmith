@@ -40,6 +40,37 @@ def test_catalog_includes_connector_only_node_types():
     assert sf["operations"]["upsert"]["retryable"] is True
 
 
+def test_salesforce_field_normalizer_unwraps_output_and_picklist_values():
+    from app.api.connectors import _normalize_field_rows
+    from app.connectors.salesforce_definition import get_resource_operation_matrix
+
+    assert "org_limits" in get_resource_operation_matrix()["Search"]
+    rows = _normalize_field_rows(
+        "salesforce",
+        {
+            "output": {
+                "fields": [
+                    {
+                        "name": "Industry",
+                        "label": "Industry",
+                        "type": "picklist",
+                        "createable": True,
+                        "updateable": True,
+                        "required": False,
+                        "picklist_values": ["Banking", "Technology"],
+                    }
+                ]
+            }
+        },
+    )
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Industry"
+    assert rows[0]["options"] == [
+        {"label": "Banking", "value": "Banking"},
+        {"label": "Technology", "value": "Technology"},
+    ]
+
+
 def test_catalog_does_not_shadow_node_classes():
     """Node classes always win: http_request is a node class, so the
     HTTP connector's node type must NOT appear as a connector entry."""

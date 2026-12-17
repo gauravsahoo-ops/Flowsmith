@@ -15,6 +15,7 @@ const CURATED_LABELS = {
   flow_invoke: { label: 'Invoke Flow', hint: 'Invoke an autolaunched Flow' },
   search: { label: 'Search', hint: 'Search records' },
   list: { label: 'List Objects', hint: 'List all objects' },
+  org_limits: { label: 'Org Limits', hint: 'Inspect org API and storage limits' },
   bulk: { label: 'Bulk', hint: 'Bulk load' },
   add_note: { label: 'Add Note', hint: 'Add note to an account' },
 }
@@ -129,7 +130,7 @@ export default function SalesforceBrowser({ onClose }) {
     }
     if (!opsData) return {}
     // Fallback: generic grouping (clean Account defaults, avoid duplicate 'Record' labels)
-    const CATEGORY_MAP = { search: 'Search', get: 'Account', create: 'Account', update: 'Account', upsert: 'Account', delete: 'Account', query: 'Query', describe: 'Discovery', list: 'Discovery', bulk: 'Bulk', custom_api_call: 'Custom', flow_invoke: 'Flow' }
+    const CATEGORY_MAP = { search: 'Search', get: 'Account', create: 'Account', update: 'Account', upsert: 'Account', delete: 'Account', query: 'Query', describe: 'Discovery', list: 'Discovery', org_limits: 'Discovery', bulk: 'Bulk', custom_api_call: 'Custom', flow_invoke: 'Flow' }
     const groups = {}
     for (const [key, op] of Object.entries(opsData)) {
       const cat = CATEGORY_MAP[key] || 'Other'
@@ -207,9 +208,10 @@ export default function SalesforceBrowser({ onClose }) {
         }
       } else if (op.key === 'query' || op.display_name === 'Get Many') {
         params.operation = 'query'
-        const soqlFields = resource === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
+        const queryObject = resource === 'CustomObject' ? 'My_Object__c' : resource === 'Search' ? 'Account' : resource
+        const soqlFields = queryObject === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
         // Unlimited — no LIMIT, paginated via max_pages (100)
-        params.soql = `SELECT ${soqlFields} FROM ${resource === 'CustomObject' ? 'My_Object__c' : resource}`
+        params.soql = `SELECT ${soqlFields} FROM ${queryObject}`
         params.max_pages = 100
         // normalize to curated alias for editor
         if (resource === 'Account') params.operation = 'get_many'
@@ -218,6 +220,7 @@ export default function SalesforceBrowser({ onClose }) {
         params.object_name = resource === 'CustomObject' ? '' : resource
       } else if (op.key === 'search') {
         params.operation = 'search'
+        params.object_name = 'Lead'
         params.search_field = 'Email'
         params.search_value = ''
       } else {

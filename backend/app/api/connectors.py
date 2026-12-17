@@ -754,6 +754,9 @@ async def connector_field_options(
 
 def _normalize_field_rows(connector_key: str, payload: dict) -> list[dict]:
     rows: list[dict] = []
+    # Connector operation envelopes wrap their metadata under "output".
+    if isinstance(payload, dict) and isinstance(payload.get("output"), dict):
+        payload = payload["output"]
 
     def collect(items):
         for item in items or []:
@@ -763,7 +766,12 @@ def _normalize_field_rows(connector_key: str, payload: dict) -> list[dict]:
             if not name:
                 continue
             options = []
-            for pick in item.get("picklistValues") or item.get("options") or []:
+            for pick in (
+                item.get("picklistValues")
+                or item.get("picklist_values")
+                or item.get("options")
+                or []
+            ):
                 if isinstance(pick, dict):
                     options.append({"label": pick.get("label") or pick.get("value"), "value": pick.get("value")})
                 else:

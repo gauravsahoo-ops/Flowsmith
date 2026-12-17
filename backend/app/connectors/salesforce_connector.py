@@ -403,9 +403,9 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             else:
                 resource = "Account"
             params.resource = resource
-        # Auto-correct: search/list/bulk/describe are global ops; if the
+        # Auto-correct: search/list/org_limits are global ops; if the
         # inferred resource doesn't support them, fall back to "Search".
-        if op in ("search", "list") and resource.lower() not in ("search", "customapicall", "flow"):
+        if op in ("search", "list", "org_limits") and resource.lower() not in ("search", "customapicall", "flow"):
             _allowed_for = RESOURCE_OPERATION_MATRIX.get(resource, [])
             if op not in _allowed_for:
                 resource = "Search"
@@ -452,7 +452,17 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             if op == "list":
                 return await self._op_list(creds, params)
             if op == "org_limits":
-                return await self._provider.org_limits(creds, timeout=params.timeout_seconds)
+                limits = await self._provider.org_limits(
+                    creds, timeout=params.timeout_seconds
+                )
+                return {
+                    "output": {
+                        "limits": limits.get("limits", {}),
+                        "success": True,
+                    },
+                    "success": True,
+                    "operation": "org_limits",
+                }
             if op == "bulk":
                 return await self._op_bulk(creds, params)
             if op == "custom_api_call":

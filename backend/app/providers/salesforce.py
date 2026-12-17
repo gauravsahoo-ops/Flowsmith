@@ -748,11 +748,20 @@ class SalesforceProviderClient:
         """
         object_name = _validated_identifier(object_name, "object name")
         external_id_field = _validated_identifier(external_id_field, "external id field")
+        # Salesforce rejects upsert bodies that repeat the Id or the URL's
+        # external-id field ("The Email field should not be specified in the
+        # sobject data."). Strip both case-insensitively before PATCHing.
+        excluded = {"id", external_id_field.lower()}
+        safe_record = {
+            key: value
+            for key, value in (record or {}).items()
+            if str(key).lower() not in excluded
+        }
         response = await self.request(
             creds,
             "PATCH",
             f"/sobjects/{object_name}/{external_id_field}/{external_id}",
-            json=record,
+            json=safe_record,
             timeout=timeout,
         )
         self._raise_for_status(response, expected=(200, 201, 204))
