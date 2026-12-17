@@ -61,6 +61,24 @@ const PROVIDER_INFO = {
     supported: false,
     note: 'Slack Events API requests are configured in the Slack app dashboard. Automatic registration is not supported.',
   },
+  hubspot_trigger: {
+    provider: 'hubspot',
+    label: 'HubSpot',
+    credentialType: 'hubspot_developer',
+    configFields: [
+      {
+        key: 'events',
+        label: 'Event types (comma-separated)',
+        placeholder: 'contact.creation,deal.propertyChange:dealstage',
+        hint: 'Property-change events need :property (e.g. contact.propertyChange:email). Supports contact, company, deal, ticket and conversation creation/deletion/propertyChange events.',
+      },
+      {
+        key: 'max_concurrent_requests',
+        label: 'Max concurrent requests (optional)',
+        placeholder: '5',
+      },
+    ],
+  },
 }
 
 export default function WebhookNodeEditor({ node, onParamsChange, workflowId }) {
@@ -491,7 +509,7 @@ print(response.status_code, response.json())`
               ) : providerRegistration ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                   <div style={{ color: '#34d399' }}>
-                    Registered · {providerRegistration.provider} · external ID{' '}
+                    Registered · {providerInfo.label} · external ID{' '}
                     <code>{providerRegistration.external_id}</code>
                   </div>
                   <div style={{ color: '#94a3b8', wordBreak: 'break-all' }}>
@@ -551,6 +569,11 @@ print(response.status_code, response.json())`
                           color: 'var(--text, #fff)',
                         }}
                       />
+                      {field.hint && (
+                        <span style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                          {field.hint}
+                        </span>
+                      )}
                     </label>
                   ))}
 

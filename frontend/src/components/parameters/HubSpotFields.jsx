@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import MappingInput from '../MappingField'
 import SearchableSelect from '../SearchableSelect'
+import HubSpotFieldValueInput from './HubSpotFieldValueInput'
 import { api } from '../../api'
 import {
   EMPTY_HUBSPOT_FIELDS,
@@ -258,7 +258,6 @@ export default function HubSpotFields({
           )}
           {fieldNames.map((fieldName, index) => {
             const meta = fieldMetaMap.get(fieldName)
-            const title = meta?.label || fieldName
             const fieldType = meta?.type || ''
             const isRequired = Boolean(meta?.required)
             const isOpen = Boolean(expanded[fieldName])
@@ -346,18 +345,13 @@ export default function HubSpotFields({
                     </label>
                     <div className="hs-field-control">
                       <span className="hs-field-control-label">Value</span>
-                      <MappingInput
-                        schema={{
-                          title: '',
-                          placeholder: meta?.description || `Value for ${title}`,
-                          type: fieldType,
-                        }}
+                      <HubSpotFieldValueInput
+                        field={meta}
+                        fieldName={fieldName}
                         value={record[fieldName] ?? ''}
                         onChange={(next) => setFieldValue(fieldName, next)}
-                        path={`properties.${fieldName}`}
                         mapping={mapping}
                         onPreview={onPreview}
-                        showLabel={false}
                       />
                     </div>
                     {hint && (

@@ -70,6 +70,7 @@ const aliases = {
   shopify_trigger: 'webhook',
   slack_trigger: 'webhook',
   typeform_trigger: 'webhook',
+  hubspot_trigger: 'webhook',
 }
 
 const resolvedCache = new Map()

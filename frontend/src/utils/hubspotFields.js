@@ -163,3 +163,65 @@ export function hubSpotFieldHint(field) {
   if (field.description) parts.push(String(field.description))
   return parts.join(' · ')
 }
+
+export function hubSpotFieldOptionsList(field) {
+  if (!field || !Array.isArray(field.options)) return []
+  return field.options
+    .filter((option) => option && typeof option === 'object' && option.value !== undefined && option.value !== null && option.value !== '')
+    .map((option) => ({
+      label: option.label !== undefined && option.label !== null && option.label !== '' ? String(option.label) : String(option.value),
+      value: String(option.value),
+    }))
+}
+
+export function hubSpotFieldControlKind(field) {
+  if (!field || typeof field !== 'object') return 'text'
+  const type = String(field.type || '').toLowerCase()
+  const options = hubSpotFieldOptionsList(field)
+  if (type === 'enumeration' || type === 'select' || type === 'radio') {
+    return options.length > 0 ? 'select' : 'text'
+  }
+  if (type === 'bool' || type === 'boolean' || type === 'checkbox') return 'boolean'
+  if (['number', 'integer', 'decimal', 'currency', 'percent'].includes(type)) return 'number'
+  if (type === 'date') return 'date'
+  if (type === 'datetime' || type === 'date_time') return 'datetime'
+  if (type === 'object_coordinates') return 'text'
+  return options.length > 0 ? 'select' : 'text'
+}
+
+export function hubSpotDateInputValue(value) {
+  if (value === undefined || value === null) return ''
+  const text = String(value).trim()
+  if (!text) return ''
+  const match = text.match(/^\d{4}-\d{2}-\d{2}/)
+  if (match) return match[0]
+  const parsed = Date.parse(text)
+  if (!Number.isNaN(parsed)) return new Date(parsed).toISOString().slice(0, 10)
+  return ''
+}
+
+function localDateTimeValue(date) {
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export function hubSpotDateTimeInputValue(value) {
+  if (value === undefined || value === null) return ''
+  const text = String(value).trim()
+  if (!text) return ''
+  if (/^\d{10,16}$/.test(text)) {
+    const numeric = Number(text)
+    const date = new Date(numeric < 1e12 ? numeric * 1000 : numeric)
+    return Number.isNaN(date.getTime()) ? '' : localDateTimeValue(date)
+  }
+  const parsed = Date.parse(text)
+  if (!Number.isNaN(parsed)) return localDateTimeValue(new Date(parsed))
+  const match = text.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/)
+  return match ? match[1] : ''
+}
+
+export function hubSpotDateTimeOutputValue(value) {
+  if (!value) return ''
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString()
+}

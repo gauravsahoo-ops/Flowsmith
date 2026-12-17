@@ -3,6 +3,10 @@ import {
   HUBSPOT_FALLBACK_FIELDS,
   hubSpotFieldHint,
   hubSpotFieldOptions,
+  hubSpotFieldControlKind,
+  hubSpotDateInputValue,
+  hubSpotDateTimeInputValue,
+  hubSpotDateTimeOutputValue,
   normalizeHubSpotProperties,
   parseHubSpotPropertiesInput,
   rawHubSpotProperties,
@@ -104,5 +108,27 @@ describe('hubspotFields helpers', () => {
     expect(HUBSPOT_FALLBACK_FIELDS.companies.some((field) => field.name === 'name')).toBe(true)
     expect(HUBSPOT_FALLBACK_FIELDS.deals.some((field) => field.name === 'dealstage')).toBe(true)
     expect(HUBSPOT_FALLBACK_FIELDS.tickets.some((field) => field.name === 'subject')).toBe(true)
+  })
+
+  it('chooses typed controls from property metadata', () => {
+    expect(hubSpotFieldControlKind({ type: 'number' })).toBe('number')
+    expect(hubSpotFieldControlKind({ type: 'date' })).toBe('date')
+    expect(hubSpotFieldControlKind({ type: 'datetime' })).toBe('datetime')
+    expect(hubSpotFieldControlKind({ type: 'bool', options: [{ value: 'true' }, { value: 'false' }] })).toBe('boolean')
+    expect(hubSpotFieldControlKind({ type: 'enumeration', options: [{ label: 'A', value: 'A' }] })).toBe('select')
+    expect(hubSpotFieldControlKind({ type: 'enumeration', options: [] })).toBe('text')
+    expect(hubSpotFieldControlKind({ type: 'string' })).toBe('text')
+    expect(hubSpotFieldControlKind({ type: 'object_coordinates' })).toBe('text')
+  })
+
+  it('converts date and datetime values for typed controls', () => {
+    expect(hubSpotDateInputValue('2026-12-31')).toBe('2026-12-31')
+    expect(hubSpotDateInputValue('2026-12-31T12:30:00.000Z')).toBe('2026-12-31')
+    expect(hubSpotDateInputValue('')).toBe('')
+    const iso = '2026-12-31T12:30:00.000Z'
+    const local = hubSpotDateTimeInputValue(iso)
+    expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+    expect(hubSpotDateTimeOutputValue(local)).toBe(iso)
+    expect(hubSpotDateTimeOutputValue('')).toBe('')
   })
 })

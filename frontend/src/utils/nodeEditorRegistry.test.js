@@ -54,6 +54,7 @@ describe('nodeEditorRegistry', () => {
       'shopify_trigger',
       'slack_trigger',
       'typeform_trigger',
+      'hubspot_trigger',
     ]) {
       expect(resolveNodeEditor(type).load, type).toBe(resolveNodeEditor('webhook').load)
     }

@@ -238,6 +238,43 @@
   overflow-wrap: anywhere;
 }
 
+.hs-typed-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hs-typed-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.hs-typed-control .dncp-input {
+  width: 100%;
+}
+
+.hs-typed-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text, #f8fafc);
+}
+
+.hs-typed-checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary, #10b981);
+  cursor: pointer;
+}
+
+.hs-typed-toggle {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .hs-fields-raw {
   border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   padding-top: 7px;

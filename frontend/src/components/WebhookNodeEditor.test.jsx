@@ -53,6 +53,30 @@ describe('WebhookNodeEditor Component', () => {
     expect(html).toContain('Register with GitLab')
   })
 
+  it('renders HubSpot provider registration fields', () => {
+    const node = {
+      id: 'hubspot_trigger_1',
+      type: 'hubspot_trigger',
+      parameters: {
+        path: 'hubspot-events',
+        method: 'POST',
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(WebhookNodeEditor, {
+        node,
+        onParamsChange: () => {},
+        workflowId: 'wf-hs',
+      })
+    )
+
+    expect(html).toContain('HubSpot Provider Webhook')
+    expect(html).toContain('Event types (comma-separated)')
+    expect(html).toContain('contact.propertyChange:email')
+    expect(html).toContain('Max concurrent requests (optional)')
+    expect(html).toContain('Register with HubSpot')
+  })
+
   it('renders synchronous response checkbox and snippet tabs', () => {
     const node = {
       id: 'webhook_2',
