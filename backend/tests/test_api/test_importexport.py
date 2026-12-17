@@ -155,6 +155,38 @@ def test_import_external_unknown_node_type_rejected(client):
     assert "external.unsupportedType" in resp.json()["detail"]
 
 
+def test_import_pinned_salesforce_get_many_alias_roundtrip(client):
+    headers = _setup(client)
+    doc = {
+        "id": "wf_sf_pinned_get_many",
+        "name": "Salesforce Get Many Import",
+        "version": 1,
+        "status": "draft",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "sf",
+                "type": "salesforce",
+                "connector_version": "1.2.0",
+                "parameters": {
+                    "resource": "Account",
+                    "object_name": "Account",
+                    "operation": "get_many",
+                    "soql": "SELECT Id, Name FROM Account",
+                },
+            },
+        ],
+        "connections": [{"source": "trigger", "target": "sf"}],
+        "settings": {},
+    }
+    resp = client.post("/api/workflows/import", json=doc, headers=headers)
+    assert resp.status_code == 201, resp.text
+    data = resp.json()["data"]
+    sf = next(n for n in data["nodes"] if n["type"] == "salesforce")
+    assert sf["parameters"]["operation"] == "get_many"
+    assert sf["connector_version"] == "1.2.0"
+
+
 def test_import_garbage_rejected(client):
     headers = _setup(client)
     assert client.post("/api/workflows/import", json={"foo": 1}, headers=headers).status_code == 422

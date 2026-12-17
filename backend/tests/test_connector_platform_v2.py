@@ -48,6 +48,63 @@ def test_workflow_rejects_unknown_pinned_version():
     assert exc.value.status_code == 422
 
 
+def test_workflow_accepts_pinned_salesforce_curated_alias():
+    from app.api.common import validate_workflow_payload
+    from app.connectors import ensure_builtin_connectors
+
+    ensure_builtin_connectors()
+    payload = {
+        "id": "wf_sf_get_many",
+        "name": "Salesforce Get Many",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "sf",
+                "type": "salesforce",
+                "connector_version": "1.2.0",
+                "parameters": {
+                    "resource": "Account",
+                    "object_name": "Account",
+                    "operation": "get_many",
+                    "soql": "SELECT Id, Name FROM Account",
+                },
+            },
+        ],
+        "connections": [{"source": "trigger", "target": "sf"}],
+        "settings": {},
+    }
+    workflow = validate_workflow_payload(payload)
+    sf = next(node for node in workflow.nodes if node.id == "sf")
+    assert sf.parameters["operation"] == "get_many"
+    assert sf.connector_version == "1.2.0"
+
+
+def test_workflow_rejects_unknown_salesforce_operation_when_pinned():
+    from app.api.common import validate_workflow_payload
+    from app.connectors import ensure_builtin_connectors
+
+    ensure_builtin_connectors()
+    payload = {
+        "id": "wf_sf_bad_op",
+        "name": "Salesforce Bad Op",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "sf",
+                "type": "salesforce",
+                "connector_version": "1.2.0",
+                "parameters": {"operation": "made_up_operation"},
+            },
+        ],
+        "connections": [{"source": "trigger", "target": "sf"}],
+        "settings": {},
+    }
+    with pytest.raises(HTTPException) as exc:
+        validate_workflow_payload(payload)
+    assert exc.value.status_code == 422
+    assert "does not exist in pinned version 1.2.0" in str(exc.value.detail)
+
+
 def test_connector_tool_catalog_exposes_risk(client):
     headers = auth_headers(register(client)["token"])
     resp = client.get("/api/connector-tools", headers=headers)

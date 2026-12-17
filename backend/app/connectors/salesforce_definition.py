@@ -29,6 +29,8 @@ truthful. Every operation requires 'salesforce' credential.
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.connectors import (
     ConnectorDefinitionV1,
     ConnectorOperationV1,
@@ -40,6 +42,31 @@ from app.connectors import (
 SALESFORCE_CONNECTOR_KEY = "salesforce"
 SALESFORCE_CONNECTOR_VERSION = "1.2.0"
 SALESFORCE_OPERATION_VERSION = "1.1.0"
+
+# Curated operation aliases accepted by runtime dispatch and by pinned-version
+# validation. The UI stores `get_many` for Get Many while the definition's
+# canonical operation key is `query`.
+SALESFORCE_OPERATION_ALIASES: dict[str, str] = {
+    "create or update": "upsert",
+    "create_or_update": "upsert",
+    "get many": "query",
+    "get_many": "query",
+    "get many accounts": "query",
+    "get an account summary": "describe",
+    "get_summary": "describe",
+    "get summary": "describe",
+    "custom": "custom_api_call",
+    "custom api call": "custom_api_call",
+    "add comment": "add_comment",
+    "add to campaign": "add_to_campaign",
+    "upload document": "upload_document",
+}
+
+
+def normalize_salesforce_operation(operation: Any) -> str:
+    """Resolve a curated/legacy Salesforce operation alias to its canonical id."""
+    raw = str(operation or "").strip().lower()
+    return SALESFORCE_OPERATION_ALIASES.get(raw, raw)
 
 # Single source: resource → valid backend operation ids (frontend derives from this).
 # Curated labels (Add Note etc.) are UI aliases → backend ids (Add Note→create with object Note).

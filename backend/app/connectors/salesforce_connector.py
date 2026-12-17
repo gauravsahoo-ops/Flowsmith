@@ -367,21 +367,8 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
         # Engine always calls op_execute("execute", payload) — real op is in payload["operation"] / payload["resource"]
         # Fix root cause: never treat first arg "execute" as Salesforce op; use payload's operation.
         # Curated UI aliases (Add Note → create, Get Many → query, etc.)
-        _CURATED_ALIASES = {
-            "create or update": "upsert",
-            "create_or_update": "upsert",
-            "get many": "query",
-            "get_many": "query",
-            "get many accounts": "query",
-            "get an account summary": "describe",
-            "get_summary": "describe",
-            "get summary": "describe",
-            "custom": "custom_api_call",
-            "custom api call": "custom_api_call",
-            "add comment": "add_comment",
-            "add to campaign": "add_to_campaign",
-            "upload document": "upload_document",
-        }
+        from app.connectors.salesforce_definition import SALESFORCE_OPERATION_ALIASES
+
         raw_engine_op = (operation or "").lower().strip()
         raw_payload_op = (payload.get("operation") or params.operation or "").lower().strip()
         # Engine generic "execute" → use payload op
@@ -402,9 +389,9 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
                 retryable=False,
             )
         # Curated alias → backend id (e.g. add_note → create)
-        norm_op = _CURATED_ALIASES.get(raw_op, raw_op)
+        norm_op = SALESFORCE_OPERATION_ALIASES.get(raw_op, raw_op)
         # Keep params in sync for downstream helpers
-        params.operation = _CURATED_ALIASES.get((params.operation or "").lower().strip(), (params.operation or "").lower().strip()) or norm_op
+        params.operation = SALESFORCE_OPERATION_ALIASES.get((params.operation or "").lower().strip(), (params.operation or "").lower().strip()) or norm_op
         if not params.operation:
             params.operation = norm_op
         # Special case is now handled, ensure not still "execute"

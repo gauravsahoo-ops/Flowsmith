@@ -89,7 +89,12 @@ def _pin_connector_definition_versions(payload: dict) -> None:
                     f"Node '{node_type}' is pinned to unavailable connector version {pinned}.",
                 )
             operation = str((node.get("parameters") or {}).get("operation") or "").strip()
-            if operation and operation not in definition.operations:
+            canonical_operation = operation
+            if operation and connector_key == "salesforce":
+                from app.connectors.salesforce_definition import normalize_salesforce_operation
+
+                canonical_operation = normalize_salesforce_operation(operation)
+            if operation and canonical_operation not in definition.operations:
                 raise HTTPException(
                     status.HTTP_422_UNPROCESSABLE_CONTENT,
                     f"Node '{node_type}' operation '{operation}' does not exist in pinned version {pinned}.",
