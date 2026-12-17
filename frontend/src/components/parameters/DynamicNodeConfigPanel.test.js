@@ -114,6 +114,50 @@ describe('DynamicNodeConfigPanel selector awareness', () => {
     expect(html).not.toContain('dncp-operation-section')
   })
 
+  it('renders Google Sheets append column cards from legacy row values', () => {
+    const meta = {
+      display_name: 'Google Sheets',
+      credential_types: [],
+      operations: {
+        append: {
+          display_name: 'Append Row',
+          properties: ['spreadsheet_id', 'range', 'columns'],
+          required: ['spreadsheet_id', 'columns'],
+        },
+      },
+      fields: [
+        { name: 'operation', title: 'Operation', type: 'select', group: 'main', enum: ['append'] },
+        { name: 'spreadsheet_id', title: 'Spreadsheet id', type: 'string', group: 'parameters', required: true },
+        { name: 'range', title: 'Range (A1)', type: 'string', group: 'parameters', default: 'Sheet1!A2:S1000' },
+        {
+          name: 'columns',
+          title: 'Columns and values',
+          type: 'json',
+          group: 'parameters',
+          required: true,
+          default: {},
+          show_if: { operation: ['append'] },
+        },
+        { name: 'values', title: 'Rows', type: 'list', group: 'parameters', show_if: { operation: ['update'] } },
+      ],
+    }
+    const html = renderPanel(meta, {
+      type: 'google_sheets',
+      parameters: {
+        operation: 'append',
+        spreadsheet_id: 'ssid123',
+        range: 'Sheet1!A2:S1000',
+        values: ['{{ $json.a }}', '{{ $json.b }}'],
+      },
+    })
+
+    expect(html).toContain('data-testid="dncp-field-columns"')
+    expect(html).toContain('data-testid="gs-fields-editor"')
+    expect(html).toContain('Column 1')
+    expect(html).toContain('Column 2')
+    expect(html).not.toContain('data-testid="dncp-field-values"')
+  })
+
   it('renders with missing meta rather than throwing', () => {
     const html = renderPanel(null, { parameters: {} })
     expect(typeof html).toBe('string')

@@ -30,6 +30,15 @@ _SSID = {"type": "string", "title": "Spreadsheet id", "description": "From the s
 _RANGE = {"type": "string", "title": "Range (A1)", "default": "Sheet1!A1:Z100"}
 _VALUES_ROW = {"type": "array", "title": "Row values", "items": {}}
 _VALUES_ROWS = {"type": "array", "title": "Rows", "items": {"type": "array"}}
+_COLUMNS = {
+    "type": "object",
+    "title": "Columns and values",
+    "default": {},
+    "description": (
+        "Map spreadsheet column numbers (1 = A, 2 = B, ...) to static or dynamic values, "
+        "for example {\"1\": \"{{ $json.name }}\", \"2\": \"{{ $json.email }}\"}."
+    ),
+}
 _SHEET_ID = {
     "type": "integer",
     "title": "Sheet id",
@@ -89,9 +98,9 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
             ),
             "append": _operation(
                 "append", "Append Row", "Append one row after the last data row.",
-                {"spreadsheet_id": _SSID, "range": _RANGE, "values": _VALUES_ROW,
+                {"spreadsheet_id": _SSID, "range": _RANGE, "columns": _COLUMNS,
                  "timeout_seconds": {"type": "number", "default": 30}},
-                ["spreadsheet_id", "values"],
+                ["spreadsheet_id", "columns"],
                 {"type": "object", "properties": {"appended": {"type": "boolean"}, "updated_cells": {"type": "integer"}}},
                 idempotency="non_idempotent",
             ),

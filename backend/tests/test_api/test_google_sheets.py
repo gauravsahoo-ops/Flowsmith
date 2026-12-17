@@ -225,6 +225,93 @@ def test_full_stack_google_sheets_append(client):
     assert "S_RT_SECRET_42" not in raw
 
 
+def test_append_columns_maps_to_row_with_column_numbers():
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT", "expires_in": 3600}),
+        _json(200, {"updates": {"updatedCells": 3, "updatedRange": "Sheet1!A9:C9"}}),
+    ])
+    try:
+        from app.connectors.google_sheets_connector import GoogleSheetsConnector
+
+        result = asyncio.new_event_loop().run_until_complete(
+            GoogleSheetsConnector().op_execute(
+                "append",
+                {
+                    "spreadsheet_id": "ssid123",
+                    "range": "Sheet1!A2:S1000",
+                    "columns": {"1": "Name", "3": "{{ $json.x }}", "2": 5},
+                },
+                {"credentials": {"google_sheets": CREDS}},
+            )
+        )
+    finally:
+        patcher.stop()
+
+    assert result["appended"] is True
+    append_call = fake.calls[1]
+    assert ":append" in append_call[1]
+    assert append_call[2]["json"]["values"] == [["Name", 5, "{{ $json.x }}"]]
+
+
+def test_append_columns_respects_range_start_column_and_letter_keys():
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT", "expires_in": 3600}),
+        _json(200, {"updates": {"updatedCells": 3, "updatedRange": "Sheet1!C9:E9"}}),
+    ])
+    try:
+        from app.connectors.google_sheets_connector import GoogleSheetsConnector
+
+        asyncio.new_event_loop().run_until_complete(
+            GoogleSheetsConnector().op_execute(
+                "append",
+                {
+                    "spreadsheet_id": "ssid123",
+                    "range": "Sheet1!C2:F100",
+                    "columns": {"C": "start", "5": 7},
+                },
+                {"credentials": {"google_sheets": CREDS}},
+            )
+        )
+    finally:
+        patcher.stop()
+
+    assert fake.calls[1][2]["json"]["values"] == [["start", "", 7]]
+
+
+def test_append_columns_rejects_duplicate_or_out_of_range_columns():
+    from app.connectors.google_sheets_connector import GoogleSheetsConnector
+
+    connector = GoogleSheetsConnector()
+
+    async def call(columns, range_="Sheet1!C2:F100"):
+        await connector.op_execute(
+            "append",
+            {"spreadsheet_id": "ssid123", "range": range_, "columns": columns},
+            {"credentials": {"google_sheets": CREDS}},
+        )
+
+    loop = asyncio.new_event_loop()
+    try:
+        for columns in ({"C": "a", "3": "b"}, {"1": "a"}, {"nope": "a"}):
+            try:
+                loop.run_until_complete(call(columns))
+                raise AssertionError(f"columns={columns} should raise")
+            except ConnectorError as exc:
+                assert exc.code == "CONNECTOR_BAD_REQUEST"
+    finally:
+        loop.close()
+
+
+def test_google_sheets_definition_exposes_columns_for_append():
+    definition = get_registry().get_definition("google_sheets")
+    assert definition is not None
+    op = definition.operations["append"]
+    props = op.input_schema["properties"]
+    assert "columns" in props
+    assert "columns" in op.input_schema["required"]
+    assert props["columns"]["type"] == "object"
+
+
 def test_google_sheets_definition_exposes_delete_rows():
     definition = get_registry().get_definition("google_sheets")
     assert definition is not None
@@ -238,6 +325,65 @@ def test_google_sheets_definition_exposes_delete_rows():
         prop = op.input_schema["properties"][name]
         assert prop["type"] == "string"
         assert "{{ $json.row_number }}" in prop["description"]
+
+
+def test_full_stack_google_sheets_append_columns(client):
+    headers = auth_headers(register(client)["token"])
+    cred = client.post(
+        "/api/credentials",
+        json={"name": "Sheets", "type": "google_sheets", "data": SHEETS_CRED},
+        headers=headers,
+    ).json()["data"]
+
+    wf = {
+        "id": "wf_gsheets_columns",
+        "name": "GS append columns",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {
+                "id": "sheet",
+                "type": "google_sheets",
+                "parameters": {
+                    "operation": "append",
+                    "spreadsheet_id": "ssidABC123",
+                    "range": "Sheet1!A2:S1000",
+                    "columns": {
+                        "1": "{{ $json.name }}",
+                        "3": "{{ $json.email }}",
+                    },
+                },
+                "credentials": {"google_sheets": cred["id"]},
+            },
+        ],
+        "connections": [{"source": "trigger", "target": "sheet"}],
+        "settings": {},
+    }
+    assert client.post("/api/workflows", json=wf, headers=headers).status_code == 201
+
+    patcher, fake = _patch([
+        _json(200, {"access_token": "AT_FS", "expires_in": 3600}),
+        _json(200, {"updates": {"updatedCells": 3, "updatedRange": "Sheet1!A9:S9"}}),
+    ])
+    try:
+        resp = client.post(
+            "/api/workflows/wf_gsheets_columns/run",
+            json={"data": {"name": "Ada", "email": "ada@b.io"}},
+            headers=headers,
+        )
+        eid = resp.json()["data"]["execution_id"]
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            data = client.get(f"/api/executions/{eid}", headers=headers).json()["data"]
+            if data["status"] not in ("running", "queued"):
+                break
+            time.sleep(0.05)
+    finally:
+        patcher.stop()
+
+    assert data["status"] == "success", data.get("error")
+    append_calls = [(m, u, k) for (m, u, k) in fake.calls if ":append" in u]
+    assert append_calls
+    assert append_calls[0][2]["json"]["values"] == [["Ada", "", "ada@b.io"]]
 
 
 def test_google_sheets_delete_row_fields_render_as_expression_inputs(client):
