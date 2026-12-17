@@ -486,6 +486,52 @@ async def _google_access_token(
     if not force_refresh and _has_fresh_access_token(creds):
         return creds
 
+    from app.providers.google_service_account import (
+        has_service_account,
+        mint_service_account_token,
+        service_account_cache_key,
+    )
+
+    try:
+        uses_service_account = has_service_account(creds)
+    except Exception as exc:
+        raise PollingError(
+            ConnectorErrorCode.BAD_REQUEST,
+            f"Invalid Google service account credentials: {exc}",
+            retryable=False,
+            provider="google",
+        ) from exc
+
+    if uses_service_account:
+        sa_key = service_account_cache_key(creds)
+        key = _token_cache_key("google-sa", creds, extra=sa_key[-32:])
+        if not force_refresh:
+            cached = _cached_access_token(key)
+            if cached:
+                return {**creds, "access_token": cached}
+        try:
+            token, expires_at = await mint_service_account_token(
+                creds, http_client=http_client
+            )
+        except Exception as exc:
+            code = ConnectorErrorCode.AUTH_FAILED
+            retryable = False
+            try:
+                raw_code = getattr(exc, "code", "")
+                if raw_code:
+                    code = ConnectorErrorCode(raw_code)
+                retryable = bool(getattr(exc, "retryable", False))
+            except ValueError:
+                pass
+            raise PollingError(
+                code,
+                str(exc),
+                retryable=retryable,
+                provider="google",
+            ) from exc
+        _store_access_token(key, token, expires_at)
+        return {**creds, "access_token": token, "expires_at": expires_at}
+
     refresh_token = str(creds.get("refresh_token") or "").strip()
     key = _token_cache_key("google", creds, extra=_sha256(refresh_token)[:16])
     if not force_refresh:
@@ -496,8 +542,9 @@ async def _google_access_token(
     if not refresh_token:
         raise PollingError(
             ConnectorErrorCode.NOT_CONFIGURED,
-            "This trigger needs a Google credential with a refresh_token "
-            f"({_GOOGLE_SCOPES_HINT}); reconnect the account in Credentials.",
+            "This trigger needs a Google credential with a refresh_token or "
+            f"service_account_json ({_GOOGLE_SCOPES_HINT}); reconnect or add the "
+            "service account in Credentials.",
             retryable=False,
             provider="google",
         )

@@ -243,6 +243,9 @@ const FRIENDLY_NODE_LABELS = {
   'chat_trigger': 'Chat Trigger',
   'form_trigger': 'Form Trigger',
   'salesforce_trigger': 'Salesforce Trigger',
+  'salesforce_poll_trigger': 'Salesforce Record Trigger',
+  'google_sheets_trigger': 'Google Sheets Trigger',
+  'hubspot_trigger': 'HubSpot Trigger',
   'sftp_trigger': 'SFTP Trigger',
   'error_trigger': 'Error Trigger',
   'execute_workflow_trigger': 'Workflow Trigger',
@@ -547,6 +550,10 @@ function CustomNode({ id, data, selected }) {
     subtitle = params.form_name ? `Form: ${params.form_name}` : 'Form Submit'
   } else if (nodeType === 'salesforce_trigger') {
     subtitle = params.event || params.object || 'Salesforce Event'
+  } else if (nodeType === 'salesforce_poll_trigger') {
+    subtitle = `${params.event_type || 'updated'}: ${params.object_name || 'Account'}`
+  } else if (nodeType === 'google_sheets_trigger') {
+    subtitle = params.event && params.event !== 'any' ? params.event : 'Sheet changes'
   } else if (nodeType === 'sftp_trigger') {
     subtitle = params.path ? `Watch: ${params.path}` : 'SFTP Watch'
   } else if (nodeType === 'error_trigger') {

@@ -524,8 +524,14 @@ def _build_and_cache_full_catalog() -> list[dict]:
             ]
             from app.connectors.option_sources import source_for
 
+            trigger_sources = {
+                "google_sheets_trigger": "google_sheets",
+                "salesforce_poll_trigger": "salesforce",
+                "hubspot_trigger": "hubspot",
+            }
+            source_key = trigger_sources.get(node.get("type") or "") or (node.get("type") or "")
             for field in node_copy["fields"]:
-                source = source_for(node.get("type") or "", field["name"])
+                source = source_for(source_key, field["name"])
                 if source:
                     field["options_source"] = source
             enriched_nodes.append(node_copy)
@@ -670,6 +676,19 @@ def get_node_parameters(
                 schema, operations_meta, selector=selector
             )
         ]
+        trigger_sources = {
+            "google_sheets_trigger": "google_sheets",
+            "salesforce_poll_trigger": "salesforce",
+            "hubspot_trigger": "hubspot",
+        }
+        source_key = trigger_sources.get(node_type)
+        if source_key:
+            from app.connectors.option_sources import source_for
+
+            for field in fields:
+                source = source_for(source_key, field["name"])
+                if source:
+                    field["options_source"] = source
         return ok({
             "node_type": node_type,
             "display_name": node_cls.display_name,

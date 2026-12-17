@@ -198,6 +198,15 @@ class BaseProviderClient:
             code, retryable = ConnectorErrorCode.UNAVAILABLE, True
         return code, retryable
 
+    def _can_refresh(self, creds: dict[str, Any]) -> bool:
+        """Whether a 401 can be retried after minting a fresh token."""
+        return bool(str(creds.get("refresh_token") or "").strip())
+
+    def _invalidate_token(self, creds: dict[str, Any]) -> None:
+        key = str(creds.get("refresh_token") or "").strip()
+        if key:
+            self._access_tokens.pop(key, None)
+
     async def authorized_request(
         self,
         *,
@@ -226,8 +235,8 @@ class BaseProviderClient:
         """
         token = await self._get_access_token(creds, private_token_field=private_token_field)
         # Static-token providers (no refresh_token) can never benefit from
-        # a 401 re-mint — retrying would just double the request.
-        can_refresh = bool(str(creds.get("refresh_token") or "").strip())
+        # a 401 re-mint - retrying would just double the request.
+        can_refresh = self._can_refresh(creds)
         force = False
         while True:
             headers = {
@@ -249,8 +258,7 @@ class BaseProviderClient:
                 raise make_connector_error(ConnectorErrorCode.UNAVAILABLE, f"Endpoint unreachable: {exc}", retryable=True) from exc
 
             if response.status_code == 401 and not force and can_refresh:
-                rt = str(creds.get("refresh_token") or "").strip()
-                self._access_tokens.pop(rt, None)
+                self._invalidate_token(creds)
                 token = await self._get_access_token(creds, private_token_field=private_token_field)
                 force = True
                 continue

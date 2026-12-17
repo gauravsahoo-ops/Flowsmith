@@ -84,7 +84,7 @@ _UI: dict[str, dict[str, Any]] = {
             "https://www.googleapis.com/auth/drive.metadata.readonly",
             "https://www.googleapis.com/auth/drive.file",
         ],
-        "field_widgets": {"refresh_token": "password"},
+        "field_widgets": {"refresh_token": "password", "service_account_json": "password"},
     },
     "wordpress": {
         "flow": "basic",

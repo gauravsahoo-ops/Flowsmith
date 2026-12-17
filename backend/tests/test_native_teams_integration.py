@@ -468,11 +468,11 @@ def test_final_trigger_partition_is_88_4_0_2():
         | set(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
     )
     assert len(NATIVE_TRIGGER_ALIAS_KEYS) == 4
-    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 88
+    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 89
     assert len(UNSUPPORTED_TRIGGER_ALIAS_KEYS) == 0
     assert len(DEPRECATED_TRIGGER_ALIAS_KEYS) == 2
-    assert len(all_keys) == 92
-    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 94
+    assert len(all_keys) == 93
+    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 95
 
     assert TEAMS_POLLER_KEY in EXTERNALLY_NATIVE_TRIGGER_KEYS
     assert TEAMS_POLLER_KEY not in UNSUPPORTED_TRIGGER_ALIAS_KEYS

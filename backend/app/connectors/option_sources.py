@@ -24,6 +24,11 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "placeholder": "Select a sheet or enter a range",
             "searchable": True,
         },
+        "match_column": {
+            "depends_on": ["spreadsheet_id", "range"],
+            "placeholder": "Select a header column",
+            "searchable": True,
+        },
     },
     "mailchimp": {
         "list_id": {
@@ -95,6 +100,16 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "searchable": True,
         },
         "unique_field": {
+            "depends_on": ["object_type"],
+            "placeholder": "Search HubSpot properties",
+            "searchable": True,
+        },
+        "sort_by": {
+            "depends_on": ["object_type"],
+            "placeholder": "Search HubSpot properties",
+            "searchable": True,
+        },
+        "result_properties": {
             "depends_on": ["object_type"],
             "placeholder": "Search HubSpot properties",
             "searchable": True,
@@ -204,6 +219,28 @@ async def load_options(
                 out.append({"label": str(title), "value": str(title)})
         return out
 
+    if connector_key == "google_sheets" and field == "match_column":
+        spreadsheet_id = str(depends.get("spreadsheet_id") or "").strip()
+        if not spreadsheet_id:
+            return []
+        range_ = str(depends.get("range") or "Sheet1!A1:Z100").strip() or "Sheet1!A1:Z100"
+        result = await run("read", {"spreadsheet_id": spreadsheet_id, "range": range_})
+        rows = _items(result, "rows")
+        headers = []
+        if rows and isinstance(rows[0], dict):
+            values = rows[0].get("values")
+            if isinstance(values, list):
+                headers = values
+        out = []
+        seen = set()
+        for header in headers:
+            label = str(header).strip() if header is not None else ""
+            if not label or label.lower() in seen:
+                continue
+            seen.add(label.lower())
+            out.append({"label": label, "value": label})
+        return out
+
     if connector_key == "mailchimp":
         result = await run("list_lists", {"limit": 100})
         return [
@@ -283,7 +320,7 @@ async def load_options(
                 )
                 if opt
             ]
-        if field in ("search_field", "property_names", "unique_field"):
+        if field in ("search_field", "property_names", "unique_field", "sort_by", "result_properties"):
             object_type = str(depends.get("object_type") or "").strip()
             if not object_type:
                 return []

@@ -25,6 +25,8 @@ duplicate_alert without a resolved id.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import logging
 import re
@@ -219,6 +221,46 @@ class SalesforceConnectorParams(BaseModel):
     custom_api_body: dict[str, Any] | None = Field(default=None, description="Body for custom_api_call.")
     flow_api_name: str = Field(default="", description="Flow API name (operation=flow_invoke).")
     flow_inputs: dict[str, Any] | None = Field(default=None, description="Flow inputs (operation=flow_invoke).")
+    # Convenience activity operations
+    parent_id: str = Field(default="", description="Parent record ID for add_note/add_comment/upload_document.")
+    title: str = Field(default="", description="Title for add_note/upload_document.")
+    body: str = Field(default="", description="Body for add_note.")
+    comment_body: str = Field(default="", description="Comment body for add_comment.")
+    is_published: bool = Field(default=True, description="Published flag for add_comment.")
+    campaign_id: str = Field(default="", description="Campaign ID for add_to_campaign.")
+    status: str = Field(default="", description="Campaign member status for add_to_campaign.")
+    member_type: str = Field(default="", description="Contact or Lead for add_to_campaign.")
+    filename: str = Field(default="", description="File name for upload_document.")
+    content_base64: str = Field(default="", description="Base64 encoded content for upload_document.")
+    description: str = Field(default="", description="Description for upload_document.")
+    # Visual condition query builder
+    query_mode: str = Field(default="soql", description="soql or conditions.")
+    fields: str = Field(default="", description="Comma-separated fields for query_mode=conditions.")
+    conditions: list[dict[str, Any]] = Field(default_factory=list, description="Visual query conditions.")
+    filter_logic: str = Field(default="AND", description="AND or OR between visual conditions.")
+    order_by: str = Field(default="", description="ORDER BY expression for query_mode=conditions.")
+    limit: int = Field(default=0, ge=0, le=50000, description="LIMIT for query_mode=conditions (0 = none).")
+
+    @field_validator("conditions", mode="before")
+    @classmethod
+    def _normalise_conditions(cls, v) -> list[dict[str, Any]]:
+        if v is None or v == "":
+            return []
+        if isinstance(v, list):
+            return v
+        if isinstance(v, str):
+            s = v.strip()
+            if not s:
+                return []
+            try:
+                parsed = json.loads(s)
+            except Exception as exc:
+                raise ValueError("conditions must be a JSON array of objects.") from exc
+            if isinstance(parsed, list):
+                return parsed
+        if isinstance(v, dict):
+            return [v]
+        return []
 
 
 class SalesforceConnector(ConnectorSDK, ConnectorOperations):
@@ -326,9 +368,6 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
         # Fix root cause: never treat first arg "execute" as Salesforce op; use payload's operation.
         # Curated UI aliases (Add Note → create, Get Many → query, etc.)
         _CURATED_ALIASES = {
-            "add_note": "create",
-            "add note": "create",
-            "add note to an account": "create",
             "create or update": "upsert",
             "create_or_update": "upsert",
             "get many": "query",
@@ -339,6 +378,9 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             "get summary": "describe",
             "custom": "custom_api_call",
             "custom api call": "custom_api_call",
+            "add comment": "add_comment",
+            "add to campaign": "add_to_campaign",
+            "upload document": "upload_document",
         }
         raw_engine_op = (operation or "").lower().strip()
         raw_payload_op = (payload.get("operation") or params.operation or "").lower().strip()
@@ -373,12 +415,6 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
                 retryable=False,
             )
         op = norm_op
-        # Add Note fix-up
-        if raw_op in ("add_note", "add note", "add note to an account") and (params.object_name or "").lower() in ("", "account"):
-            params.object_name = "Note"
-            # Ensure resource is Note-like for validation
-            if not params.resource or params.resource.lower() == "account":
-                params.resource = "Account"
         # --- Resource → Operation validation (single source) ---
         try:
             from app.connectors.salesforce_definition import RESOURCE_OPERATION_MATRIX  # local to avoid cycle
@@ -419,8 +455,8 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
                     allowed = v
                     break
         if allowed is not None and op not in allowed:
-            # bulk is a global SF operation — allowed for any sObject
-            if op != "bulk":
+            # Global operations that work regardless of the selected resource.
+            if op not in ("bulk", "add_note", "upload_document"):
                 raise make_connector_error(
                     ConnectorErrorCode.BAD_REQUEST,
                     f"Salesforce operation '{op}' is not supported for resource '{resource}'. Supported for {resource}: {', '.join(allowed)}. Change the Operation or Resource and Save.",
@@ -436,7 +472,7 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             if op == "search":
                 return await self._op_search(creds, params, payload)
             if op == "query":
-                return await self._op_query(creds, params)
+                return await self._op_query(creds, params, payload)
             if op == "get":
                 return await self._op_get(creds, params)
             if op == "create":
@@ -469,12 +505,20 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
                 return await self._op_custom_api_call(creds, params)
             if op == "flow_invoke":
                 return await self._op_flow_invoke(creds, params)
+            if op == "add_note":
+                return await self._op_add_note(creds, params, payload)
+            if op == "add_comment":
+                return await self._op_add_comment(creds, params, payload)
+            if op == "add_to_campaign":
+                return await self._op_add_to_campaign(creds, params, payload)
+            if op == "upload_document":
+                return await self._op_upload_document(creds, params, payload)
         except ConnectorError:
             raise
 
         raise make_connector_error(
             ConnectorErrorCode.BAD_REQUEST,
-            f"Unsupported Salesforce operation '{raw_op}' (normalized '{op}'). Supported: search, get, create, update, upsert, delete, query, describe, list, bulk, custom_api_call, flow_invoke.",
+            f"Unsupported Salesforce operation '{raw_op}' (normalized '{op}'). Supported: search, get, create, update, upsert, delete, query, describe, list, bulk, custom_api_call, flow_invoke, add_note, add_comment, add_to_campaign, upload_document.",
             retryable=False,
         )
 
@@ -525,9 +569,166 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             "operation": "search",
         }
 
-    async def _op_query(self, creds: dict[str, Any], params: SalesforceConnectorParams) -> dict[str, Any]:
+    @staticmethod
+    def _validate_query_field(value: str, label: str) -> str:
+        raw = str(value or "").strip()
+        if not raw or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", raw):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"operation=query requires a valid {label} (got '{raw}').",
+                retryable=False,
+            )
+        return raw
+
+    @staticmethod
+    def _default_query_fields(object_name: str) -> str:
+        obj = str(object_name or "").lower()
+        if obj == "task":
+            return "Id, Subject, Status, Priority, LastModifiedDate"
+        if obj == "case":
+            return "Id, CaseNumber, Subject, Status, LastModifiedDate"
+        if obj == "user":
+            return "Id, Name, Email, IsActive"
+        if obj in ("opportunity",):
+            return "Id, Name, StageName, Amount, LastModifiedDate"
+        return "Id, Name, LastModifiedDate"
+
+    @staticmethod
+    def _build_soql_from_conditions(
+        *, object_name: str, fields: str, conditions: list[dict[str, Any]],
+        filter_logic: str, order_by: str, limit: int,
+    ) -> str:
+        obj = SalesforceConnector._validate_query_field(object_name, "object_name")
+        raw_fields = str(fields or "").strip()
+        if raw_fields:
+            field_list = [part.strip() for part in raw_fields.split(",") if part.strip()]
+            if not field_list:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "operation=query fields must contain at least one field name.",
+                    retryable=False,
+                )
+            validated = [SalesforceConnector._validate_query_field(f, "field in fields") for f in field_list]
+            select_fields = ", ".join(validated)
+        else:
+            select_fields = SalesforceConnector._default_query_fields(obj)
+        soql = f"SELECT {select_fields} FROM {obj}"
+
+        clauses: list[str] = []
+        for idx, cond in enumerate(conditions or []):
+            if not isinstance(cond, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"operation=query conditions[{idx}] must be an object.",
+                    retryable=False,
+                )
+            field_name = cond.get("field", cond.get("field_name", cond.get("name")))
+            field_name = SalesforceConnector._validate_query_field(str(field_name or ""), f"conditions[{idx}].field")
+            operator = str(cond.get("operator") or "=").strip().upper()
+            operator = {"==": "=", "<>": "!=", "CONTAINS": "CONTAINS"}.get(operator, operator)
+            if operator not in ("=", "!=", "<", "<=", ">", ">=", "LIKE", "NOT LIKE", "CONTAINS", "IN", "NOT IN"):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"operation=query conditions[{idx}] has unsupported operator '{operator}'.",
+                    retryable=False,
+                )
+            value = cond.get("value")
+            if operator in ("IN", "NOT IN"):
+                values = value
+                if isinstance(value, str):
+                    values = [part.strip() for part in value.split(",") if part.strip()]
+                if not isinstance(values, (list, tuple)) or not values:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"operation=query conditions[{idx}] operator {operator} requires a comma-separated list or array.",
+                        retryable=False,
+                    )
+                rendered = ", ".join(
+                    f"'{SalesforceProviderClient.escape_soql_string(str(v))}'" for v in values
+                )
+                clauses.append(f"{field_name} {operator} ({rendered})")
+            elif operator in ("LIKE", "NOT LIKE", "CONTAINS"):
+                if value is None:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"operation=query conditions[{idx}] operator {operator} requires a value.",
+                        retryable=False,
+                    )
+                escaped = SalesforceProviderClient.escape_soql_string(str(value))
+                if operator == "CONTAINS":
+                    clauses.append(f"{field_name} LIKE '%{escaped}%'")
+                else:
+                    clauses.append(f"{field_name} {operator} '{escaped}'")
+            else:
+                if value is None:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"operation=query conditions[{idx}] requires a value.",
+                        retryable=False,
+                    )
+                if isinstance(value, bool):
+                    rendered_value = "true" if value else "false"
+                elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                    rendered_value = str(value)
+                else:
+                    rendered_value = f"'{SalesforceProviderClient.escape_soql_string(str(value))}'"
+                clauses.append(f"{field_name} {operator} {rendered_value}")
+        if clauses:
+            logic = "OR" if str(filter_logic or "").strip().upper() == "OR" else "AND"
+            soql += " WHERE " + f" {logic} ".join(clauses)
+        order = str(order_by or "").strip()
+        if order:
+            if not re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_.]*(?:\s+(?:ASC|DESC))?(?:\s+NULLS\s+(?:FIRST|LAST))?(?:\s*,\s*[A-Za-z_][A-Za-z0-9_.]*(?:\s+(?:ASC|DESC))?(?:\s+NULLS\s+(?:FIRST|LAST))?)*",
+                order,
+                re.IGNORECASE,
+            ):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "operation=query order_by must be a valid ORDER BY expression (e.g. 'Name ASC').",
+                    retryable=False,
+                )
+            soql += f" ORDER BY {order}"
+        if int(limit or 0) > 0:
+            soql += f" LIMIT {int(limit)}"
+        return soql
+
+    async def _op_query(
+        self,
+        creds: dict[str, Any],
+        params: SalesforceConnectorParams,
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        raw = payload or {}
+        mode = str(raw.get("query_mode") or params.query_mode or "soql").strip().lower()
+        soql = str(raw.get("soql") if "soql" in raw else (params.soql or "")).strip()
+        conditions = raw.get("conditions", params.conditions)
+        if mode == "conditions" or (
+            raw.get("conditions") and not raw.get("soql") and not raw.get("query_mode")
+        ):
+            raw_limit = raw.get("limit") if "limit" in raw else params.limit
+            limit_value = 0
+            if raw_limit is not None:
+                try:
+                    limit_value = int(raw_limit)
+                except (TypeError, ValueError):
+                    limit_value = int(params.limit or 0)
+            soql = self._build_soql_from_conditions(
+                object_name=str(raw.get("object_name") or params.object_name),
+                fields=str(raw.get("fields") if "fields" in raw else (params.fields or "")),
+                conditions=conditions if isinstance(conditions, list) else params.conditions,
+                filter_logic=str(raw.get("filter_logic") or params.filter_logic or "AND"),
+                order_by=str(raw.get("order_by") if "order_by" in raw else (params.order_by or "")),
+                limit=limit_value,
+            )
+        if not soql:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=query requires soql (or query_mode=conditions with conditions).",
+                retryable=False,
+            )
         body = await self._provider.query(
-            creds, params.soql, timeout=params.timeout_seconds,
+            creds, soql, timeout=params.timeout_seconds,
             max_pages=params.max_pages,
         )
         return {
@@ -896,6 +1097,175 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             creds, params.flow_api_name, params.flow_inputs, timeout=params.timeout_seconds
         )
         return {"output": result.get("output", result), "success": True, "operation": "flow_invoke"}
+
+    @staticmethod
+    def _valid_record_id(value: Any, label: str) -> str:
+        rid = _coerce_record_id(value)
+        if not re.fullmatch(r"[A-Za-z0-9]{15}(?:[A-Za-z0-9]{3})?", rid):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"{label} must be a valid 15- or 18-character Salesforce record id (got '{rid}').",
+                retryable=False,
+            )
+        return rid
+
+    async def _op_add_note(self, creds: dict[str, Any], params: SalesforceConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        raw_record = raw.get("record")
+        record: dict[str, Any] = raw_record if isinstance(raw_record, dict) else (params.record or {})
+        parent_id = self._valid_record_id(
+            raw.get("parent_id") or params.parent_id or record.get("ParentId") or record.get("parent_id"),
+            "add_note parent_id",
+        )
+        title = str(raw.get("title") or params.title or record.get("Title") or record.get("title") or "").strip()
+        if not title:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=add_note requires a non-empty title.",
+                retryable=False,
+            )
+        note_body = raw.get("body") if "body" in raw else (params.body or record.get("Body") or record.get("body") or "")
+        if note_body is None:
+            note_body = ""
+        created = await self._provider.create_record(
+            creds, "Note",
+            {"ParentId": parent_id, "Title": title, "Body": str(note_body)},
+            timeout=params.timeout_seconds,
+        )
+        return {
+            "output": {
+                "id": created.get("id"),
+                "object_type": "Note",
+                "success": created.get("success", True),
+            },
+            "success": True,
+            "operation": "add_note",
+        }
+
+    async def _op_add_comment(self, creds: dict[str, Any], params: SalesforceConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        parent_id = self._valid_record_id(
+            raw.get("parent_id") or params.parent_id or raw.get("record_id"),
+            "add_comment parent_id",
+        )
+        comment = str(
+            raw.get("comment_body") if "comment_body" in raw else (params.comment_body or "")
+        ).strip()
+        if not comment:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=add_comment requires a non-empty comment_body.",
+                retryable=False,
+            )
+        published = raw.get("is_published", params.is_published)
+        if isinstance(published, str):
+            published = published.strip().lower() in ("1", "true", "yes", "on")
+        created = await self._provider.create_record(
+            creds, "CaseComment",
+            {"ParentId": parent_id, "CommentBody": comment, "IsPublished": bool(published)},
+            timeout=params.timeout_seconds,
+        )
+        return {
+            "output": {
+                "id": created.get("id"),
+                "object_type": "CaseComment",
+                "success": created.get("success", True),
+            },
+            "success": True,
+            "operation": "add_comment",
+        }
+
+    async def _op_add_to_campaign(self, creds: dict[str, Any], params: SalesforceConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        campaign_id = self._valid_record_id(
+            raw.get("campaign_id") or params.campaign_id,
+            "add_to_campaign campaign_id",
+        )
+        record_id = self._valid_record_id(
+            raw.get("record_id") or params.record_id,
+            "add_to_campaign record_id",
+        )
+        member_type = str(raw.get("member_type") or params.member_type or "").strip().lower()
+        resource = str(params.resource or "").strip().lower()
+        if member_type == "lead" or resource == "lead" or record_id.startswith("00Q"):
+            id_field = "LeadId"
+        else:
+            id_field = "ContactId"
+        body: dict[str, Any] = {"CampaignId": campaign_id, id_field: record_id}
+        status = str(raw.get("status") if "status" in raw else (params.status or "")).strip()
+        if status:
+            body["Status"] = status
+        created = await self._provider.create_record(
+            creds, "CampaignMember", body, timeout=params.timeout_seconds
+        )
+        return {
+            "output": {
+                "id": created.get("id"),
+                "object_type": "CampaignMember",
+                "member_field": id_field,
+                "success": created.get("success", True),
+            },
+            "success": True,
+            "operation": "add_to_campaign",
+        }
+
+    async def _op_upload_document(self, creds: dict[str, Any], params: SalesforceConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        title = str(raw.get("title") or params.title or "").strip()
+        filename = str(
+            raw.get("filename") or raw.get("path_on_client") or params.filename or ""
+        ).strip()
+        content = raw.get("content_base64") if "content_base64" in raw else params.content_base64
+        content = str(content or "").strip()
+        if not title:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=upload_document requires a title.",
+                retryable=False,
+            )
+        if not filename:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=upload_document requires a filename (PathOnClient).",
+                retryable=False,
+            )
+        if not content:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=upload_document requires content_base64.",
+                retryable=False,
+            )
+        try:
+            base64.b64decode(content, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=upload_document content_base64 is not valid base64.",
+                retryable=False,
+            ) from exc
+        body: dict[str, Any] = {
+            "Title": title,
+            "PathOnClient": filename,
+            "VersionData": content,
+        }
+        parent_id = raw.get("parent_id") or params.parent_id
+        if parent_id:
+            body["FirstPublishLocationId"] = self._valid_record_id(parent_id, "upload_document parent_id")
+        description = raw.get("description") if "description" in raw else params.description
+        if description:
+            body["Description"] = str(description)
+        created = await self._provider.create_record(
+            creds, "ContentVersion", body, timeout=params.timeout_seconds
+        )
+        return {
+            "output": {
+                "id": created.get("id"),
+                "object_type": "ContentVersion",
+                "success": created.get("success", True),
+            },
+            "success": True,
+            "operation": "upload_document",
+        }
 
     async def op_health_check(self) -> ConnectorHealthCheck:
         """Report the connector as operational when configured; a live

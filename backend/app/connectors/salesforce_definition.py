@@ -44,32 +44,35 @@ SALESFORCE_OPERATION_VERSION = "1.1.0"
 # Single source: resource → valid backend operation ids (frontend derives from this).
 # Curated labels (Add Note etc.) are UI aliases → backend ids (Add Note→create with object Note).
 RESOURCE_OPERATION_MATRIX: dict[str, list[str]] = {
-    "Account": ["create", "upsert", "delete", "get", "query", "describe", "update", "bulk", "custom_api_call"],
+    "Account": ["add_note", "create", "upsert", "delete", "get", "query", "describe", "update", "bulk", "custom_api_call"],
     "Attachment": ["create", "delete", "get", "query", "describe"],
-    "Case": ["create", "upsert", "delete", "get", "query", "describe", "update"],
-    "Contact": ["create", "upsert", "delete", "get", "query", "describe", "update", "bulk"],
-    "CustomObject": ["create", "upsert", "delete", "get", "query", "describe", "update", "bulk", "custom_api_call"],
-    "Document": ["create", "delete", "get", "query", "describe"],
+    "Case": ["add_note", "add_comment", "create", "upsert", "delete", "get", "query", "describe", "update"],
+    "Contact": ["add_note", "add_to_campaign", "create", "upsert", "delete", "get", "query", "describe", "update", "bulk"],
+    "CustomObject": ["add_note", "create", "upsert", "delete", "get", "query", "describe", "update", "bulk", "custom_api_call"],
+    "Document": ["upload_document", "create", "delete", "get", "query", "describe"],
     "Flow": ["flow_invoke", "custom_api_call"],
-    "Lead": ["create", "upsert", "delete", "get", "query", "describe", "update", "bulk"],
-    "Opportunity": ["create", "upsert", "delete", "get", "query", "describe", "update"],
+    "Lead": ["add_note", "add_to_campaign", "create", "upsert", "delete", "get", "query", "describe", "update", "bulk"],
+    "Opportunity": ["add_note", "create", "upsert", "delete", "get", "query", "describe", "update"],
     "Search": ["search", "query", "list", "org_limits"],
-    "Task": ["create", "upsert", "delete", "get", "query", "describe", "update"],
+    "Task": ["add_note", "create", "upsert", "delete", "get", "query", "describe", "update"],
     "User": ["get", "query", "describe"],
     "CustomApiCall": ["custom_api_call"],
 }
 
 # Curated display mapping for frontend (label → backend id)
 CURATED_OPERATION_LABELS: dict[str, dict[str, str]] = {
-    "add_note": {"label": "Add Note", "hint": "Add note to an account", "backend": "create"},
-    "create": {"label": "Create", "hint": "Create an account", "backend": "create"},
-    "upsert": {"label": "Create or Update", "hint": "Create a new account, or update the current one if it already exists (upsert)", "backend": "upsert"},
-    "delete": {"label": "Delete", "hint": "Delete an account", "backend": "delete"},
-    "get": {"label": "Get", "hint": "Get an account", "backend": "get"},
-    "get_many": {"label": "Get Many", "hint": "Get many accounts", "backend": "query"},
+    "add_note": {"label": "Add Note", "hint": "Add a note to this record", "backend": "add_note"},
+    "add_comment": {"label": "Add Comment", "hint": "Add a comment to a case", "backend": "add_comment"},
+    "add_to_campaign": {"label": "Add to Campaign", "hint": "Add this contact or lead to a campaign", "backend": "add_to_campaign"},
+    "upload_document": {"label": "Upload Document", "hint": "Upload a base64-encoded file as a Salesforce document", "backend": "upload_document"},
+    "create": {"label": "Create", "hint": "Create a record", "backend": "create"},
+    "upsert": {"label": "Create or Update", "hint": "Create a new record, or update the current one if it already exists (upsert)", "backend": "upsert"},
+    "delete": {"label": "Delete", "hint": "Delete a record", "backend": "delete"},
+    "get": {"label": "Get", "hint": "Get a record", "backend": "get"},
+    "get_many": {"label": "Get Many", "hint": "Get many records", "backend": "query"},
     "org_limits": {"label": "Org Limits", "hint": "Inspect Salesforce org API and storage limits", "backend": "org_limits"},
-    "describe": {"label": "Get Summary", "hint": "Returns an overview of account's metadata", "backend": "describe"},
-    "update": {"label": "Update", "hint": "Update an account", "backend": "update"},
+    "describe": {"label": "Get Summary", "hint": "Returns an overview of the object's metadata", "backend": "describe"},
+    "update": {"label": "Update", "hint": "Update a record", "backend": "update"},
     "bulk": {"label": "Bulk Ingest", "hint": "High-volume batch ingest of records into Salesforce via Bulk API 2.0", "backend": "bulk"},
     "custom_api_call": {"label": "Custom API Call", "hint": "Make a custom API call", "backend": "custom_api_call"},
 }
@@ -295,8 +298,64 @@ def _salesforce_operations() -> dict[str, ConnectorOperationV1]:
         "query": _operation(
             "query",
             "SOQL Query",
-            "Run a SOQL query against the org, following nextRecordsUrl pages up to max_pages. When done=false, feed nextRecordsUrl back via SOQL-free continuation or raise max_pages.",
-            {"soql": soql, "max_pages": _MAX_PAGES_PROP, "timeout_seconds": _TIMEOUT_PROP},
+            "Run a SOQL query or build one from visual field conditions, following nextRecordsUrl pages up to max_pages.",
+            {
+                "soql": soql,
+                "query_mode": {
+                    "type": "string",
+                    "title": "Query mode",
+                    "enum": ["soql", "conditions"],
+                    "default": "soql",
+                    "description": "soql runs the SOQL query below; conditions builds SOQL from Fields + Conditions.",
+                },
+                "fields": {
+                    "type": "string",
+                    "title": "Fields to select",
+                    "placeholder": "Id, Name, Email",
+                    "description": "Comma-separated field list used when query_mode=conditions. Empty = sensible defaults (Id, Name, ...).",
+                },
+                "conditions": {
+                    "type": "array",
+                    "title": "Conditions",
+                    "default": [],
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "field": {"type": "string", "title": "Field"},
+                            "operator": {
+                                "type": "string",
+                                "title": "Operator",
+                                "enum": ["=", "!=", "<", "<=", ">", ">=", "LIKE", "NOT LIKE", "CONTAINS", "IN", "NOT IN"],
+                                "default": "=",
+                            },
+                            "value": {"title": "Value"},
+                        },
+                        "required": ["field", "operator", "value"],
+                    },
+                    "description": "Visual filters used when query_mode=conditions.",
+                },
+                "filter_logic": {
+                    "type": "string",
+                    "title": "Combine conditions",
+                    "enum": ["AND", "OR"],
+                    "default": "AND",
+                },
+                "order_by": {
+                    "type": "string",
+                    "title": "Order by",
+                    "placeholder": "Name ASC",
+                    "description": "Optional ORDER BY clause for query_mode=conditions.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "title": "Limit",
+                    "default": 0,
+                    "minimum": 0,
+                    "description": "Row limit for query_mode=conditions. 0 = no LIMIT (paginated via max_pages).",
+                },
+                "max_pages": _MAX_PAGES_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
             ["soql"],
             {
                 "type": "object",
@@ -456,6 +515,97 @@ def _salesforce_operations() -> dict[str, ConnectorOperationV1]:
             },
             retryable=True,
         ),
+        "add_note": _operation(
+            "add_note",
+            "Add Note",
+            "Create a Salesforce Note attached to a parent record (Account, Contact, Lead, Opportunity, Case, Task, or custom object).",
+            {
+                "parent_id": {"type": "string", "title": "Parent record ID", "placeholder": "001...", "description": "ID of the record the note is attached to."},
+                "title": {"type": "string", "title": "Title", "placeholder": "Note title"},
+                "body": {"type": "string", "title": "Body", "description": "Note content."},
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["parent_id", "title"],
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Created Note record id."},
+                    "object_type": {"type": "string"},
+                    "success": {"type": "boolean"},
+                },
+            },
+            retryable=False,
+            idempotency="non_idempotent",
+        ),
+        "add_comment": _operation(
+            "add_comment",
+            "Add Comment",
+            "Create a CaseComment on a Salesforce Case.",
+            {
+                "parent_id": {"type": "string", "title": "Case ID", "placeholder": "500..."},
+                "comment_body": {"type": "string", "title": "Comment body"},
+                "is_published": {"type": "boolean", "title": "Published", "default": True},
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["parent_id", "comment_body"],
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Created CaseComment id."},
+                    "object_type": {"type": "string"},
+                    "success": {"type": "boolean"},
+                },
+            },
+            retryable=False,
+            idempotency="non_idempotent",
+        ),
+        "add_to_campaign": _operation(
+            "add_to_campaign",
+            "Add to Campaign",
+            "Create a CampaignMember linking a Contact or Lead to a Campaign.",
+            {
+                "campaign_id": {"type": "string", "title": "Campaign ID", "placeholder": "701..."},
+                "record_id": {"type": "string", "title": "Contact or Lead ID", "placeholder": "003... or 00Q..."},
+                "status": {"type": "string", "title": "Member status", "description": "Optional campaign member status, e.g. Sent / Response Received."},
+                "member_type": {"type": "string", "title": "Member type", "enum": ["Contact", "Lead"], "description": "Optional override; inferred from the record id prefix."},
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["campaign_id", "record_id"],
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Created CampaignMember id."},
+                    "object_type": {"type": "string"},
+                    "success": {"type": "boolean"},
+                },
+            },
+            retryable=False,
+            idempotency="non_idempotent",
+        ),
+        "upload_document": _operation(
+            "upload_document",
+            "Upload Document",
+            "Upload a base64-encoded file as a Salesforce ContentVersion document, optionally linked to a record.",
+            {
+                "title": {"type": "string", "title": "Title"},
+                "filename": {"type": "string", "title": "File name", "placeholder": "contract.pdf"},
+                "content_base64": {"type": "string", "title": "Content (base64)", "description": "Base64-encoded file bytes."},
+                "parent_id": {"type": "string", "title": "Parent record ID", "description": "Optional record id to share the document with (FirstPublishLocationId)."},
+                "description": {"type": "string", "title": "Description"},
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["title", "filename", "content_base64"],
+            {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Created ContentVersion id."},
+                    "object_type": {"type": "string"},
+                    "success": {"type": "boolean"},
+                },
+            },
+            retryable=False,
+            idempotency="non_idempotent",
+        ),
     }
 
 
@@ -531,6 +681,40 @@ def _salesforce_triggers() -> dict[str, ConnectorTriggerV1]:
             },
             credential_require=None,
         ),
+        "record_events": ConnectorTriggerV1(
+            connector_key=SALESFORCE_CONNECTOR_KEY,
+            connector_version=SALESFORCE_CONNECTOR_VERSION,
+            trigger_key="record_events",
+            trigger_version="1.0.0",
+            trigger_type="polling",
+            configuration_schema={
+                "type": "object",
+                "properties": {
+                    "object_name": {
+                        "type": "string",
+                        "title": "Object",
+                        "default": "Account",
+                        "description": "Standard or custom sObject API name to watch (e.g. Account, Contact, Lead, Opportunity, Case, Task, Custom__c).",
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "title": "Event",
+                        "enum": ["updated", "created"],
+                        "default": "updated",
+                        "description": "Emit records created or modified since the previous poll.",
+                    },
+                    "fields": {
+                        "type": "string",
+                        "title": "Fields to return",
+                        "description": "Comma-separated field list. Empty = sensible defaults (Id, Name, ...).",
+                    },
+                    "interval_seconds": {"type": "integer", "title": "Interval (seconds)", "default": 60, "minimum": 30, "maximum": 86400},
+                },
+                "required": ["object_name"],
+            },
+            credential_require="salesforce",
+            node_types=["salesforce_poll_trigger"],
+        ),
     }
 
 
@@ -557,6 +741,7 @@ def build_salesforce_definition() -> ConnectorDefinitionV1:
         credential_types=_salesforce_credential_type(),
         metadata={
             "operations": [
+                "add_note", "add_comment", "add_to_campaign", "upload_document",
                 "search", "get", "create", "update", "upsert", "delete",
                 "query", "describe", "list", "bulk", "custom_api_call", "flow_invoke",
             ],

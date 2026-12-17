@@ -64,6 +64,97 @@ _END_ROW = {
     "placeholder": "Row number or expression, e.g. {{ $json.row_number }}",
     "description": "Last row number to delete, inclusive. Enter a number or map a value, e.g. {{ $json.row_number }}. Must be greater than or equal to Start row.",
 }
+_START_COLUMN = {
+    "type": "string",
+    "title": "Start column",
+    "default": "A",
+    "placeholder": "A or 1",
+    "description": "First column to delete (letter A, B, ... or 1-based column number).",
+}
+_END_COLUMN = {
+    "type": "string",
+    "title": "End column",
+    "default": "A",
+    "placeholder": "A or 1",
+    "description": "Last column to delete, inclusive (letter or 1-based number).",
+}
+_MATCH_COLUMN = {
+    "type": "string",
+    "title": "Column to match on",
+    "default": "Email",
+    "description": "Header name from row 1, or a column letter/number (A or 1), whose value identifies the row.",
+}
+_MATCH_VALUE = {
+    "type": "string",
+    "title": "Value of column to match on",
+    "default": "",
+    "description": "Value to look for in the match column, e.g. {{ $json.email }}.",
+}
+_FILTERS = {
+    "type": "array",
+    "title": "Filters",
+    "default": [],
+    "items": {
+        "type": "object",
+        "properties": {
+            "column": {"type": "string", "title": "Column", "description": "Header name, column letter, or 1-based number."},
+            "value": {"title": "Value", "description": "Value the column must match."},
+        },
+        "required": ["column", "value"],
+    },
+    "description": "Only return rows matching these column/value conditions.",
+}
+_COMBINE_FILTERS = {
+    "type": "string",
+    "title": "Combine filters",
+    "enum": ["AND", "OR"],
+    "default": "AND",
+    "description": "AND requires every filter to match; OR requires at least one.",
+}
+_FIRST_MATCH_ONLY = {
+    "type": "boolean",
+    "title": "Return only first matching row",
+    "default": False,
+    "description": "Stop after the first matching row (useful for lookups).",
+}
+_HEADER_ROW = {
+    "type": "integer",
+    "title": "Header row",
+    "default": 0,
+    "minimum": 0,
+    "description": "Absolute 1-based header row for column names in filters. 0 = first row of the selected range.",
+}
+_VALUE_RENDER = {
+    "type": "string",
+    "title": "Value render",
+    "enum": ["FORMATTED_VALUE", "UNFORMATTED_VALUE", "FORMULA"],
+    "default": "FORMATTED_VALUE",
+    "description": "How cell values are rendered: formatted text, raw values, or formulas.",
+}
+_DATE_TIME_RENDER = {
+    "type": "string",
+    "title": "Date/time render",
+    "enum": ["FORMATTED_STRING", "SERIAL_NUMBER"],
+    "default": "FORMATTED_STRING",
+    "description": "Render dates as formatted text or serial numbers.",
+}
+_UPSERT_OUTPUT = {
+    "type": "object",
+    "properties": {
+        "spreadsheet_id": {"type": "string"},
+        "sheet_title": {"type": "string"},
+        "match_column": {"type": "string"},
+        "match_value": {"type": "string"},
+        "matched_rows": {"type": "integer"},
+        "row_number": {"type": ["integer", "null"]},
+        "updated": {"type": "boolean"},
+        "appended": {"type": "boolean"},
+        "found": {"type": "boolean"},
+        "updated_range": {"type": "string"},
+        "updated_cells": {"type": "integer"},
+        "success": {"type": "boolean"},
+    },
+}
 
 
 def build_google_sheets_definition() -> ConnectorDefinitionV1:
@@ -76,8 +167,18 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
         lifecycle_status=ConnectorLifecycle.STABLE.value,
         operations={
             "read": _operation(
-                "read", "Read Rows", "Read values from an A1 range.",
-                {"spreadsheet_id": _SSID, "range": _RANGE, "timeout_seconds": {"type": "number", "default": 30}},
+                "read", "Read Rows", "Read values from an A1 range, optionally filtered by column values.",
+                {
+                    "spreadsheet_id": _SSID,
+                    "range": _RANGE,
+                    "filters": _FILTERS,
+                    "combine_filters": _COMBINE_FILTERS,
+                    "first_match_only": _FIRST_MATCH_ONLY,
+                    "header_row": _HEADER_ROW,
+                    "value_render_option": _VALUE_RENDER,
+                    "date_time_render_option": _DATE_TIME_RENDER,
+                    "timeout_seconds": {"type": "number", "default": 30},
+                },
                 ["spreadsheet_id"],
                 {
                     "type": "object",
@@ -148,6 +249,88 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 retryable=False,
                 idempotency="non_idempotent",
             ),
+            "append_or_update": _operation(
+                "append_or_update", "Append or Update Row",
+                "Find a row by a matching column (header name) and update it, or append a new row when no match exists.",
+                {
+                    "spreadsheet_id": _SSID,
+                    "range": {**_RANGE, "title": "Sheet / range", "description": "Sheet tab (e.g. Sheet1) or A1 range whose first sheet is used."},
+                    "match_column": _MATCH_COLUMN,
+                    "match_value": _MATCH_VALUE,
+                    "columns": {
+                        "type": "object",
+                        "title": "Columns and values",
+                        "default": {},
+                        "description": "Values to write. Keys may be header names (Email), column letters (C), or 1-based numbers (3). Missing header names are added to row 1.",
+                    },
+                    "timeout_seconds": {"type": "number", "default": 30},
+                },
+                ["spreadsheet_id", "match_column", "match_value", "columns"],
+                _UPSERT_OUTPUT,
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
+            "update_row": _operation(
+                "update_row", "Update Row by Match",
+                "Find a row by a matching column and update its mapped columns. Returns found=false when no row matches.",
+                {
+                    "spreadsheet_id": _SSID,
+                    "range": {**_RANGE, "title": "Sheet / range", "description": "Sheet tab (e.g. Sheet1) or A1 range whose first sheet is used."},
+                    "match_column": _MATCH_COLUMN,
+                    "match_value": _MATCH_VALUE,
+                    "columns": {
+                        "type": "object",
+                        "title": "Columns and values",
+                        "default": {},
+                        "description": "Values to write. Keys may be header names (Email), column letters (C), or 1-based numbers (3). Missing header names are added to row 1.",
+                    },
+                    "timeout_seconds": {"type": "number", "default": 30},
+                },
+                ["spreadsheet_id", "match_column", "match_value", "columns"],
+                _UPSERT_OUTPUT,
+                retryable=True,
+                idempotency="idempotent",
+            ),
+            "delete_columns": _operation(
+                "delete_columns", "Delete Columns", "Delete one or more columns from a sheet tab. Column indexes are 1-based (A=1) and inclusive.",
+                {
+                    "spreadsheet_id": _SSID,
+                    "sheet_id": _SHEET_ID,
+                    "start_column": _START_COLUMN,
+                    "end_column": _END_COLUMN,
+                    "timeout_seconds": {"type": "number", "default": 30},
+                },
+                ["spreadsheet_id", "start_column", "end_column"],
+                {
+                    "type": "object",
+                    "properties": {
+                        "success": {"type": "boolean"},
+                        "spreadsheet_id": {"type": "string"},
+                        "sheet_id": {"type": "integer"},
+                        "start_column": {"type": "integer"},
+                        "end_column": {"type": "integer"},
+                        "deleted_columns": {"type": "integer"},
+                    },
+                },
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
+            "delete_spreadsheet": _operation(
+                "delete_spreadsheet", "Delete Spreadsheet", "Delete a spreadsheet file through the Google Drive API (requires app access or Drive file scope).",
+                {"spreadsheet_id": _SSID, "timeout_seconds": {"type": "number", "default": 30}},
+                ["spreadsheet_id"],
+                {
+                    "type": "object",
+                    "properties": {
+                        "deleted": {"type": "boolean"},
+                        "spreadsheet_id": {"type": "string"},
+                        "http_status": {"type": "integer"},
+                        "success": {"type": "boolean"},
+                    },
+                },
+                retryable=False,
+                idempotency="non_idempotent",
+            ),
             "get_info": _operation(
                 "get_info", "Get Spreadsheet Info", "Retrieve metadata, sheet names and grid properties.",
                 {"spreadsheet_id": _SSID, "timeout_seconds": {"type": "number", "default": 30}},
@@ -198,12 +381,17 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                     "Google Sheets connection via 'Connect Google Sheets': refresh token stored "
                     "encrypted; access tokens minted server-side on demand."
                 ),
-                secret_fields=["refresh_token"],
+                secret_fields=["refresh_token", "service_account_json"],
                 validation_schema={
                     "type": "object",
                     "properties": {
                         "user": {"type": "string", "title": "Authorizing account (display)"},
-                        "refresh_token": {"type": "string", "title": "Refresh Token"},
+                        "refresh_token": {"type": "string", "title": "Refresh Token", "description": "Leave empty when using a service account JSON key."},
+                        "service_account_json": {
+                            "type": "string",
+                            "title": "Service account JSON (optional)",
+                            "description": "Paste the full Google service-account key JSON (client_email + private_key). Alternative to OAuth.",
+                        },
                         "oauth": {"type": "boolean", "title": "OAuth-connected", "default": False},
                     },
                     "required": ["refresh_token"],
@@ -212,8 +400,8 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
             )
         },
         metadata={
-            "initial_operations": ["read", "append", "update", "clear", "delete_rows", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
-            "auth": "OAuth2 offline access",
+            "initial_operations": ["read", "append", "append_or_update", "update_row", "update", "clear", "delete_rows", "delete_columns", "delete_spreadsheet", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
+            "auth": "OAuth2 offline access or Google service-account key (JWT bearer)",
         },
         icon="google_sheets",
     )

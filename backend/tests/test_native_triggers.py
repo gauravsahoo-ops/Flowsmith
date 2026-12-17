@@ -62,14 +62,14 @@ def test_audited_partition_is_exact():
     )
 
     assert NATIVE_TRIGGER_ALIAS_KEYS == _EXPECTED_NATIVE_KEYS
-    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 88
-    assert len(all_keys) == 92
+    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 89
+    assert len(all_keys) == 93
     assert len(UNSUPPORTED_TRIGGER_ALIAS_KEYS) == 0
     assert not NATIVE_TRIGGER_ALIAS_KEYS & set(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
     assert not EXTERNALLY_NATIVE_TRIGGER_KEYS & set(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
 
-    # Two retired keys sit outside the active partition: 92 + 2 = 94.
-    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 94
+    # Two retired keys sit outside the active partition: 93 + 2 = 95.
+    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 95
 
     # Retired trigger keys are hidden from discovery and live only in the
     # connector-status deprecated bucket; they are not native or unsupported

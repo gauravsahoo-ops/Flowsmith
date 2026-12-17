@@ -272,9 +272,9 @@ def test_stream_trigger_alias_partition_includes_external_runtime():
     )
     assert STREAM_KEYS <= EXTERNALLY_NATIVE_TRIGGER_KEYS
     assert STREAM_KEYS.isdisjoint(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
-    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 88
+    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 89
     assert len(UNSUPPORTED_TRIGGER_ALIAS_KEYS) == 0
-    assert len(all_keys) == 92
+    assert len(all_keys) == 93
 
 
 # ----------------------------------------------------------------------

@@ -9,10 +9,12 @@ exact runtime that gives it meaning:
 * ``e2e_test_polling_trigger`` resolves to the generic ``http_poll_trigger``
   node and the polling daemon in :mod:`app.services.polling_triggers`.
 
-The audited partition now covers 94 keys: 88 externally native runtimes, these
+The audited partition now covers 95 keys: 89 externally native runtimes, these
 four aliases, no remaining catalog-only key, and the two retired trigger
 keys (``flow_trigger``, ``workflow_trigger``) declared in
-:data:`app.connectors.naming.DEPRECATED_CONNECTOR_KEYS`.  The retired keys stay
+:data:`app.connectors.naming.DEPRECATED_CONNECTOR_KEYS`.  The additions after
+the original reference inventory (such as ``salesforce_poll_trigger``) are
+real runtime triggers audited here with the rest.  The retired keys stay
 hidden from discovery and are intentionally outside the active native/
 unsupported partition.
 
@@ -172,6 +174,10 @@ EXTERNALLY_NATIVE_TRIGGER_KEYS: frozenset[str] = frozenset({
     # app/triggers/native_teams_poller.py keeps one cursor per channel or chat
     # and runs through the shared polling daemon.
     "microsoft_teams_trigger",
+    # Parity wave: Salesforce record polling in
+    # app/triggers/native_pollers_extra.py uses CreatedDate/LastModifiedDate
+    # watermarks through the shared polling daemon.
+    "salesforce_poll_trigger",
 })
 
 _GENERIC_WEBHOOK_DETAIL = (
@@ -420,24 +426,24 @@ _ALL_TRIGGER_ALIAS_KEYS = (
 def _assert_audited_partition() -> None:
     """Fail loudly if the audited trigger partition ever drifts.
 
-    Phase 51 partition: 88 externally native keys, 4 native aliases and 0
+    Parity partition: 89 externally native keys, 4 native aliases and 0
     unsupported catalog-only keys, plus the two retired trigger keys
     (flow_trigger/workflow_trigger) in the connector-status deprecated bucket:
-    94 catalog trigger keys total.
+    95 trigger keys total.
     """
-    if len(_ALL_TRIGGER_ALIAS_KEYS) != 92:
+    if len(_ALL_TRIGGER_ALIAS_KEYS) != 93:
         raise RuntimeError(
-            "Catalog trigger alias audit drifted: expected 92 active keys, got "
+            "Catalog trigger alias audit drifted: expected 93 active keys, got "
             f"{len(_ALL_TRIGGER_ALIAS_KEYS)}."
         )
-    if len(_ALL_TRIGGER_ALIAS_KEYS | DEPRECATED_TRIGGER_ALIAS_KEYS) != 94:
+    if len(_ALL_TRIGGER_ALIAS_KEYS | DEPRECATED_TRIGGER_ALIAS_KEYS) != 95:
         raise RuntimeError(
-            "Catalog trigger alias audit drifted: expected 94 keys including "
+            "Catalog trigger alias audit drifted: expected 95 keys including "
             "deprecated, got "
             f"{len(_ALL_TRIGGER_ALIAS_KEYS | DEPRECATED_TRIGGER_ALIAS_KEYS)}."
         )
     expected = (
-        ("external native", len(EXTERNALLY_NATIVE_TRIGGER_KEYS), 88),
+        ("external native", len(EXTERNALLY_NATIVE_TRIGGER_KEYS), 89),
         ("native aliases", len(NATIVE_TRIGGER_ALIAS_KEYS), 4),
         ("unsupported", len(UNSUPPORTED_TRIGGER_ALIAS_KEYS), 0),
     )

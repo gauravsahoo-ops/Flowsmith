@@ -230,7 +230,20 @@ def test_extra_node_schemas_have_provider_fields_and_no_endpoint_url():
     schemas = {cls.node_type: cls.parameters_schema.model_json_schema() for cls in classes}
     expected_fields = {
         "google_drive_trigger": {"drive_id", "max_results"},
-        "google_sheets_trigger": {"spreadsheet_id", "range", "key_column", "max_rows"},
+        "google_sheets_trigger": {
+            "spreadsheet_id",
+            "range",
+            "key_column",
+            "max_rows",
+            "event",
+            "columns_to_watch",
+        },
+        "salesforce_poll_trigger": {
+            "object_name",
+            "event_type",
+            "fields",
+            "max_pages",
+        },
         "microsoft_one_drive_trigger": {"drive_id", "user_id", "folder_id"},
         "microsoft_share_point_trigger": {
             "site_id",

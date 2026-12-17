@@ -1,0 +1,82 @@
+.sf-query-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.sf-qb-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sf-qb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 160px;
+  min-width: 120px;
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+}
+
+.sf-qb-conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sf-qb-condition {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.sf-qb-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  margin-bottom: 4px;
+  background: transparent;
+  border: none;
+  color: var(--muted, #94a3b8);
+  cursor: pointer;
+}
+
+.sf-qb-remove:hover {
+  color: #f87171;
+}
+
+.sf-qb-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-qb-preview-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted, #94a3b8);
+}
+
+.sf-qb-preview pre {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text, #f8fafc);
+}

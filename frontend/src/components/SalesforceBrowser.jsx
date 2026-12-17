@@ -4,6 +4,10 @@ import { useUiStore } from '../stores/uiStore'
 import { getToken } from '../api'
 
 const CURATED_LABELS = {
+  add_note: { label: 'Add Note', hint: 'Add a note to this record' },
+  add_comment: { label: 'Add Comment', hint: 'Add a comment to a case' },
+  add_to_campaign: { label: 'Add to Campaign', hint: 'Add this contact or lead to a campaign' },
+  upload_document: { label: 'Upload Document', hint: 'Upload a base64-encoded file as a Salesforce document' },
   create: { label: 'Create', hint: 'Create a record' },
   upsert: { label: 'Create or Update', hint: 'Create a new record, or update the current one if it already exists (upsert)' },
   delete: { label: 'Delete', hint: 'Delete a record' },
@@ -17,7 +21,11 @@ const CURATED_LABELS = {
   list: { label: 'List Objects', hint: 'List all objects' },
   org_limits: { label: 'Org Limits', hint: 'Inspect org API and storage limits' },
   bulk: { label: 'Bulk', hint: 'Bulk load' },
-  add_note: { label: 'Add Note', hint: 'Add note to an account' },
+}
+
+const TRIGGER_LABELS = {
+  outbound_message: 'Salesforce Outbound Message Trigger',
+  record_events: 'Salesforce Record Trigger (polling)',
 }
 
 export default function SalesforceBrowser({ onClose }) {
@@ -152,18 +160,29 @@ export default function SalesforceBrowser({ onClose }) {
   const triggerCount = triggersData ? Object.keys(triggersData).length : 0
   // For header when not searching, show total unique backend ops or matrix total
   const totalActionCount = useMemo(() => {
-    if (matrix) return Object.values(matrix).reduce((s, arr) => s + arr.length, 0) + (matrix.Account?.includes('create') ? 1 : 0) // + Add Note
+    if (matrix) return Object.values(matrix).reduce((s, arr) => s + arr.length, 0)
     if (opsData) return Object.keys(opsData).length
     return 0
   }, [matrix, opsData])
   const filteredTriggerCount = Object.keys(filteredTriggers).length
   const filteredActionCount = Object.values(filteredOpsGroups).reduce((s, arr) => s + arr.length, 0)
 
-  const handleSelectTrigger = () => {
+  const handleSelectTrigger = (triggerKey) => {
     const addNode = useWorkflowStore.getState().addNode
     const openEditor = useUiStore.getState().openNodeEditor
-    const id = addNode('salesforce_trigger', { x: 200 + Math.random()*100, y: 200 + Math.random()*100 })
-    if (id) openEditor(id)
+    const isRecordPoll = triggerKey === 'record_events'
+    const id = addNode(isRecordPoll ? 'salesforce_poll_trigger' : 'salesforce_trigger', {
+      x: 200 + Math.random()*100,
+      y: 200 + Math.random()*100,
+    })
+    if (id) {
+      if (isRecordPoll) {
+        useWorkflowStore.getState().updateNode(id, {
+          parameters: { object_name: 'Account', event_type: 'updated', interval_seconds: 60 },
+        })
+      }
+      openEditor(id)
+    }
     onClose?.()
   }
 
@@ -186,8 +205,6 @@ export default function SalesforceBrowser({ onClose }) {
     const id = addNode('salesforce', { x: 300 + Math.random()*100, y: 200 + Math.random()*100 })
     if (id) {
       let backendOp = op.backendOp || op.key
-      // Map curated aliases to backend
-      if (backendOp === 'add_note') backendOp = 'create'
       const targetObj = (resource === 'CustomObject' || resource === 'CustomApiCall' || resource === 'Search' || resource === 'Flow')
         ? ''
         : resource
@@ -195,9 +212,30 @@ export default function SalesforceBrowser({ onClose }) {
       // Special handling per curated operation
       if (op.key === 'add_note') {
         params.operation = 'add_note'
-        params.resource = 'Account'
-        params.object_name = 'Note'
-        params.record = { ParentId: '', Title: '', Body: '' }
+        params.parent_id = ''
+        params.title = ''
+        params.body = ''
+        params.object_name = resource === 'CustomObject' ? '' : resource
+      } else if (op.key === 'add_comment') {
+        params.operation = 'add_comment'
+        params.parent_id = ''
+        params.comment_body = ''
+        params.is_published = true
+        params.object_name = 'Case'
+      } else if (op.key === 'add_to_campaign') {
+        params.operation = 'add_to_campaign'
+        params.campaign_id = ''
+        params.record_id = ''
+        params.status = ''
+        params.object_name = resource === 'Lead' ? 'Lead' : 'Contact'
+      } else if (op.key === 'upload_document') {
+        params.operation = 'upload_document'
+        params.title = ''
+        params.filename = ''
+        params.content_base64 = ''
+        params.parent_id = ''
+        params.description = ''
+        params.object_name = 'ContentVersion'
       } else if (op.key === 'custom_api_call') {
         params.operation = 'custom_api_call'
         params.custom_api_url = '/services/data/v63.0/sobjects/Account'
@@ -295,7 +333,9 @@ export default function SalesforceBrowser({ onClose }) {
                       title={trig.description || trig.trigger_key}
                     >
                       <span className="sf-op-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></span>
-                      <span className="sf-op-name">{trig.display_name || trig.trigger_key || key}</span>
+                      <span className="sf-op-name">
+                        {trig.display_name || TRIGGER_LABELS[trig.trigger_key || key] || trig.trigger_key || key}
+                      </span>
                       <span className="sf-op-type">{trig.trigger_type || 'webhook'}</span>
                     </button>
                   ))

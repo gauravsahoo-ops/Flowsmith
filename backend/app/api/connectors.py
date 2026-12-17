@@ -700,6 +700,12 @@ async def connector_field_options(
     from app.credentials.service import CredentialError, resolve_credentials
     from app.models import Credential
 
+    trigger_aliases = {
+        "google_sheets_trigger": "google_sheets",
+        "salesforce_poll_trigger": "salesforce",
+        "hubspot_trigger": "hubspot",
+    }
+    connector_key = trigger_aliases.get(connector_key, connector_key)
     definition = get_registry().get_definition(connector_key)
     if definition is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")

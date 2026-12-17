@@ -23,19 +23,32 @@ logger = logging.getLogger(__name__)
 
 
 class GoogleSheetsConnectorParams(BaseModel):
-    operation: str = Field(default="read", description="read | append | update | clear | delete_rows | get_info | create_spreadsheet.")
+    operation: str = Field(default="read", description="read | append | update | clear | delete_rows | delete_columns | append_or_update | update_row | get_info | batch_update | add_sheet | delete_sheet | create_spreadsheet | delete_spreadsheet.")
     spreadsheet_id: str = Field(default="", description="Spreadsheet id (from its URL).")
     title: str = Field(default="", description="Title for create_spreadsheet.")
-    sheet_id: int = Field(default=0, description="Numeric sheet id (0 = first tab; used by delete_rows/delete_sheet).")
+    sheet_id: int = Field(default=0, description="Numeric sheet id (0 = first tab; used by delete_rows/delete_columns/delete_sheet).")
     start_row: int = Field(default=2, description="First row to delete (1-based, inclusive); accepts a number or resolved expression.")
     end_row: int = Field(default=2, description="Last row to delete (1-based, inclusive); accepts a number or resolved expression.")
+    start_column: Any = Field(default="A", description="First column to delete (letter or 1-based number).")
+    end_column: Any = Field(default="A", description="Last column to delete (letter or 1-based number).")
     requests: list[dict[str, Any]] = Field(default_factory=list, description="Raw Sheets batchUpdate requests.")
-    range: str = Field(default="Sheet1!A1:Z100", description="A1-notation range.")
+    range: str = Field(default="Sheet1!A1:Z100", description="A1-notation range or sheet title.")
     values: list[Any] = Field(default_factory=list, description="Row values (append/update).")
     columns: dict[str, Any] = Field(
         default_factory=dict,
-        description="Column number (1-based, 1=A) to static/dynamic value map for append.",
+        description="Column mapping for append/append_or_update/update_row: header name, 1-based number, or column letter -> value.",
     )
+    match_column: str = Field(default="", description="Header name, column letter, or 1-based column number used to match a row.")
+    match_value: Any = Field(default="", description="Value to match in match_column.")
+    filters: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Read filters: [{column: header|letter|number, value: expected}].",
+    )
+    combine_filters: str = Field(default="AND", description="Combine read filters with AND or OR.")
+    first_match_only: bool = Field(default=False, description="Return only the first matching row.")
+    header_row: int = Field(default=0, description="Absolute 1-based header row for filter column names (0 = first row of range).")
+    value_render_option: str = Field(default="FORMATTED_VALUE", description="FORMATTED_VALUE | UNFORMATTED_VALUE | FORMULA.")
+    date_time_render_option: str = Field(default="FORMATTED_STRING", description="FORMATTED_STRING | SERIAL_NUMBER.")
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
 
 
@@ -147,7 +160,7 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
         return ["google_sheets"]
 
     async def connect(self, config: dict[str, Any]) -> bool:
-        if not config.get("refresh_token"):
+        if not (config.get("refresh_token") or config.get("service_account_json")):
             return False
         self.status = ConnectorStatus.CONNECTED
         return True
@@ -182,7 +195,41 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
         try:
             if op == "read":
                 sid, rng = self._require_ids(payload, params)
-                return await self._provider.read_values(creds, sid, rng, timeout=params.timeout_seconds)
+                raw = payload or {}
+                filters = raw.get("filters", params.filters)
+                if isinstance(filters, list) and not filters:
+                    filters = None
+                return await self._provider.read_values(
+                    creds, sid, rng,
+                    timeout=params.timeout_seconds,
+                    value_render_option=str(raw.get("value_render_option") or params.value_render_option or "FORMATTED_VALUE"),
+                    date_time_render_option=str(raw.get("date_time_render_option") or params.date_time_render_option or "FORMATTED_STRING"),
+                    filters=filters,
+                    combine_filters=str(raw.get("combine_filters") or params.combine_filters or "AND"),
+                    first_match_only=raw.get("first_match_only", params.first_match_only),
+                    header_row=raw.get("header_row", params.header_row) or 0,
+                )
+            if op in ("append_or_update", "update_row"):
+                sid, rng = self._require_ids(payload, params)
+                raw = payload or {}
+                raw_columns = raw.get("columns", params.columns)
+                if not isinstance(raw_columns, dict) or not raw_columns:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"operation={op} requires a non-empty columns mapping "
+                        "(header name/column -> value).",
+                        retryable=False,
+                    )
+                match_column = raw.get("match_column", params.match_column)
+                if "match_value" in raw:
+                    match_value = raw.get("match_value")
+                else:
+                    match_value = params.match_value
+                return await self._provider.upsert_row(
+                    creds, sid, rng, match_column, match_value, raw_columns,
+                    timeout=params.timeout_seconds,
+                    append_if_missing=(op == "append_or_update"),
+                )
             if op == "append":
                 sid, rng = self._require_ids(payload, params)
                 raw_columns = payload.get("columns", params.columns)
@@ -218,6 +265,24 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
                     params.end_row,
                     timeout=params.timeout_seconds,
                 )
+            if op == "delete_columns":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                if not sid:
+                    raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "A spreadsheet_id is required.", retryable=False)
+                raw = payload or {}
+                return await self._provider.delete_columns(
+                    creds,
+                    sid,
+                    params.sheet_id,
+                    raw.get("start_column", params.start_column),
+                    raw.get("end_column", params.end_column),
+                    timeout=params.timeout_seconds,
+                )
+            if op == "delete_spreadsheet":
+                sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
+                if not sid:
+                    raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "A spreadsheet_id is required.", retryable=False)
+                return await self._provider.delete_spreadsheet(creds, sid, timeout=params.timeout_seconds)
             if op in ("get_info", "get_spreadsheet"):
                 sid = str(payload.get("spreadsheet_id") or params.spreadsheet_id or "").strip()
                 if not sid:

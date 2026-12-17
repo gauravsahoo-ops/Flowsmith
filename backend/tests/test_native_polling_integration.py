@@ -99,13 +99,13 @@ def test_trigger_alias_partition_includes_native_pollers():
     }
 
     assert len(NATIVE_TRIGGER_ALIAS_KEYS) == 4
-    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 88
+    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 89
     assert len(UNSUPPORTED_TRIGGER_ALIAS_KEYS) == 0
     assert len(
         NATIVE_TRIGGER_ALIAS_KEYS
         | EXTERNALLY_NATIVE_TRIGGER_KEYS
         | set(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
-    ) == 92
+    ) == 93
     assert native_polling_keys <= EXTERNALLY_NATIVE_TRIGGER_KEYS
     assert native_polling_keys.isdisjoint(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
     assert "microsoft_teams_trigger" in EXTERNALLY_NATIVE_TRIGGER_KEYS

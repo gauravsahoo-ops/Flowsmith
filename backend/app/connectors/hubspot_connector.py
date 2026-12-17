@@ -59,6 +59,38 @@ class HubSpotConnectorParams(BaseModel):
     )
     search_field: str = Field(default="email", description="Property to search on (operation=search).")
     search_value: str = Field(default="", description="Value to search for (operation=search).")
+    operator: str = Field(default="EQ", description="Filter operator for the single search filter (EQ, NEQ, CONTAINS_TOKEN, ...).")
+    filter_groups: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Search filter groups: [{filters: [{property_name, operator, value}]}]. Groups are ORed, filters inside a group are ANDed.",
+    )
+    filters: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Optional single-group filters [{property_name, operator, value}].",
+    )
+    sort_by: str = Field(default="", description="Property to sort search results by (e.g. createdate, lastmodifieddate).")
+    sort_direction: str = Field(default="DESCENDING", description="Sort direction: ASCENDING or DESCENDING.")
+    result_properties: list[str] = Field(
+        default_factory=list,
+        description="Properties to include on each result (empty = HubSpot default properties).",
+    )
+    change_type: str = Field(default="any", description="recent: created, updated, or any.")
+    since: Any = Field(default="", description="recent: ISO timestamp, epoch ms, or epoch seconds; default last 24 hours.")
+    list_id: str = Field(default="", description="HubSpot static contact list id (operations add_to_list/remove_from_list).")
+    email: str = Field(default="", description="Contact email (operations add_to_list/remove_from_list).")
+    engagement_type: str = Field(
+        default="note",
+        description="Engagement type: note, task, call, email, or meeting.",
+    )
+    title: str = Field(default="", description="Engagement title/subject.")
+    body: str = Field(default="", description="Engagement body/notes.")
+    engagement_status: str = Field(default="", description="Engagement status (task/call/meeting), e.g. NOT_STARTED or COMPLETED.")
+    timestamp: Any = Field(default="", description="Engagement timestamp: ISO string or epoch ms/seconds; default now.")
+    duration_ms: int = Field(default=0, ge=0, description="Duration in milliseconds for call/meeting engagements.")
+    associations: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Engagement associations: [{object_type, record_id}] (e.g. contacts, companies, deals, tickets).",
+    )
 
     # Associations (operation=associate_records)
     from_object_type: str = Field(default="contacts", description="Source object type.")
@@ -194,6 +226,8 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
         try:
             if op == "search":
                 return await self._op_search(creds, params, payload)
+            if op == "recent":
+                return await self._op_recent(creds, params, payload)
             if op == "list":
                 return await self._op_list(creds, params, payload)
             if op == "get":
@@ -223,6 +257,18 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
             if op == "list_pipelines":
                 object_type = str(self._raw(payload, "object_type") or params.object_type)
                 return await self._provider.list_pipelines(creds, object_type, timeout=params.timeout_seconds)
+            if op == "add_to_list":
+                return await self._op_add_to_list(creds, params, payload)
+            if op == "remove_from_list":
+                return await self._op_remove_from_list(creds, params, payload)
+            if op == "create_engagement":
+                return await self._op_create_engagement(creds, params, payload)
+            if op == "get_engagement":
+                return await self._op_get_engagement(creds, params, payload)
+            if op == "list_engagements":
+                return await self._op_list_engagements(creds, params, payload)
+            if op == "delete_engagement":
+                return await self._op_delete_engagement(creds, params, payload)
         except ConnectorError:
 
             raise
@@ -271,18 +317,281 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
         return value
 
     async def _op_search(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
-        ot = str(self._raw(payload, "object_type") or params.object_type)
-        field_ = str(self._raw(payload, "search_field") or params.search_field)
-        value = self._require(self._raw(payload, "search_value"), "operation=search requires a non-empty search value.")
-        page = self._paging(payload, params)
+        raw = payload or {}
+        ot = str(raw.get("object_type") or params.object_type)
+        filter_groups = raw.get("filter_groups", params.filter_groups)
+        filters = raw.get("filters", params.filters)
+        search_field = str(raw.get("search_field") or params.search_field or "")
+        search_value = raw.get("search_value", params.search_value)
+        if not filter_groups and not filters:
+            if search_value is None or str(search_value) == "":
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "operation=search requires a non-empty search value or filter_groups.",
+                    retryable=False,
+                )
+        page = self._paging(raw, params)
+        operator = str(raw.get("operator") or params.operator or "EQ").strip().upper()
+        sort_by = str(raw.get("sort_by") or params.sort_by or "").strip()
+        sort_direction = str(raw.get("sort_direction") or params.sort_direction or "DESCENDING").strip().upper()
+        sorts = raw.get("sorts")
+        if not isinstance(sorts, list):
+            sorts = [{"propertyName": sort_by, "direction": sort_direction}] if sort_by else None
+        result_props = raw.get("result_properties", params.result_properties)
+        if not result_props and isinstance(raw.get("properties"), list):
+            result_props = raw.get("properties")
         return await self._provider.search_records(
-            creds, ot, field_, value,
+            creds, ot, search_field, search_value,
             timeout=params.timeout_seconds,
             limit=min(page["limit"], 100),
             after=page["after"],
             return_all=page["return_all"],
             max_pages=page["max_pages"],
+            filter_groups=filter_groups or None,
+            filters=filters or None,
+            operator=operator,
+            sorts=sorts,
+            properties=result_props or None,
         )
+
+    @staticmethod
+    def _timestamp_ms(value: Any, *, default_ms: int | None = None) -> int:
+        from datetime import UTC, datetime
+
+        if value is None or str(value).strip() == "":
+            if default_ms is not None:
+                return default_ms
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "A timestamp value is required.",
+                retryable=False,
+            )
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            number = int(value)
+            return number * 1000 if number < 100_000_000_000 else number
+        raw = str(value).strip()
+        if raw.isdigit():
+            number = int(raw)
+            return number * 1000 if number < 100_000_000_000 else number
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=UTC)
+            return int(parsed.timestamp() * 1000)
+        except ValueError as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Invalid timestamp '{raw}'. Use an ISO-8601 string or epoch milliseconds.",
+                retryable=False,
+            ) from exc
+
+    @staticmethod
+    def _timestamp_iso(value: Any) -> str:
+        from datetime import UTC, datetime
+
+        ms = HubSpotConnector._timestamp_ms(
+            value if value not in (None, "") else int(datetime.now(UTC).timestamp() * 1000)
+        )
+        return datetime.fromtimestamp(ms / 1000, tz=UTC).isoformat().replace("+00:00", "Z")
+
+    async def _op_recent(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        import time as _time
+
+        raw = payload or {}
+        ot = str(raw.get("object_type") or params.object_type)
+        change_type = str(raw.get("change_type") or params.change_type or "any").strip().lower()
+        if change_type not in ("created", "updated", "any"):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "operation=recent change_type must be created, updated, or any.",
+                retryable=False,
+            )
+        now_ms = int(_time.time() * 1000)
+        raw_since = raw.get("since", params.since)
+        since_ms = (
+            self._timestamp_ms(raw_since)
+            if raw_since not in (None, "")
+            else now_ms - 24 * 60 * 60 * 1000
+        )
+        field = "createdate" if change_type == "created" else "lastmodifieddate"
+        page = self._paging(raw, params)
+        result_props = raw.get("result_properties", params.result_properties)
+        if not result_props and isinstance(raw.get("properties"), list):
+            result_props = raw.get("properties")
+        result = await self._provider.search_records(
+            creds, ot,
+            timeout=params.timeout_seconds,
+            limit=min(page["limit"], 100),
+            after=page["after"],
+            return_all=page["return_all"],
+            max_pages=page["max_pages"],
+            filter_groups=[{
+                "filters": [{
+                    "propertyName": field,
+                    "operator": "GTE",
+                    "value": str(since_ms),
+                }]
+            }],
+            sorts=[{"propertyName": field, "direction": "DESCENDING"}],
+            properties=result_props or None,
+        )
+        result["change_type"] = change_type
+        result["since_ms"] = since_ms
+        result["timestamp_field"] = field
+        result["objects"] = result.get("records", [])
+        result["count"] = len(result.get("records", []))
+        result["success"] = True
+        return result
+
+    async def _op_add_to_list(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        list_id = self._require(
+            raw.get("list_id") or params.list_id,
+            "operation=add_to_list requires list_id.",
+        )
+        result = await self._provider.add_contact_to_list(
+            creds, list_id,
+            email=str(raw.get("email") or params.email or ""),
+            record_id=raw.get("record_id") or params.record_id or "",
+            timeout=params.timeout_seconds,
+        )
+        return {**result, "operation": "add_to_list"}
+
+    async def _op_remove_from_list(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        list_id = self._require(
+            raw.get("list_id") or params.list_id,
+            "operation=remove_from_list requires list_id.",
+        )
+        result = await self._provider.remove_contact_from_list(
+            creds, list_id,
+            record_id=raw.get("record_id") or params.record_id or "",
+            email=str(raw.get("email") or params.email or ""),
+            timeout=params.timeout_seconds,
+        )
+        return {**result, "operation": "remove_from_list"}
+
+    async def _op_create_engagement(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        etype = str(raw.get("engagement_type") or params.engagement_type or "note").strip().lower()
+        title = str(raw.get("title") or params.title or "").strip()
+        body = str(raw.get("body") or params.body or "")
+        status = str(raw.get("status") or raw.get("engagement_status") or params.engagement_status or "").strip()
+        timestamp = raw.get("timestamp", params.timestamp)
+        ts_iso = self._timestamp_iso(timestamp)
+        duration_ms = int(raw.get("duration_ms") or params.duration_ms or 0)
+        props: dict[str, Any] = {"hs_timestamp": ts_iso}
+        if etype in ("note", "notes"):
+            props["hs_note_body"] = body or title
+            normalized = "note"
+        elif etype in ("task", "tasks"):
+            props["hs_task_subject"] = title or "Task"
+            props["hs_task_body"] = body
+            props["hs_task_status"] = status or "NOT_STARTED"
+            normalized = "task"
+        elif etype in ("call", "calls"):
+            props["hs_call_title"] = title or "Call"
+            props["hs_call_body"] = body
+            if duration_ms:
+                props["hs_call_duration"] = str(duration_ms)
+            if status:
+                props["hs_call_status"] = status
+            normalized = "call"
+        elif etype in ("email", "emails"):
+            props["hs_email_subject"] = title or "Email"
+            props["hs_email_text"] = body
+            if status:
+                props["hs_email_status"] = status
+            normalized = "email"
+        elif etype in ("meeting", "meetings"):
+            props["hs_meeting_title"] = title or "Meeting"
+            props["hs_meeting_body"] = body
+            if status:
+                props["hs_meeting_outcome"] = status
+            normalized = "meeting"
+        else:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Unsupported engagement_type '{etype}'. Use note, task, call, email, or meeting.",
+                retryable=False,
+            )
+
+        associations = list(raw.get("associations") or params.associations or [])
+        to_object_type = str(raw.get("to_object_type") or params.to_object_type or "").strip()
+        to_record_id = str(raw.get("to_record_id") or params.to_record_id or "").strip()
+        if to_object_type and to_record_id:
+            associations.append({"object_type": to_object_type, "record_id": to_record_id})
+        result = await self._provider.create_engagement(
+            creds, normalized, props,
+            associations=associations,
+            timeout=params.timeout_seconds,
+        )
+        result["operation"] = "create_engagement"
+        return result
+
+    @staticmethod
+    def _engagement_object_type(raw: dict[str, Any], params: HubSpotConnectorParams) -> tuple[str, str]:
+        from app.providers.hubspot import ENGAGEMENT_OBJECT_TYPES
+
+        etype = str(raw.get("engagement_type") or params.engagement_type or "note").strip().lower()
+        object_type = ENGAGEMENT_OBJECT_TYPES.get(etype)
+        if not object_type:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Unsupported engagement_type '{etype}'. Use note, task, call, email, or meeting.",
+                retryable=False,
+            )
+        return etype, object_type
+
+    async def _op_get_engagement(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        etype, object_type = self._engagement_object_type(raw, params)
+        rid = self._require(
+            raw.get("record_id") or params.record_id,
+            "operation=get_engagement requires record_id.",
+        )
+        result = await self._provider.get_record(creds, object_type, rid, timeout=params.timeout_seconds)
+        return {
+            **result,
+            "id": rid,
+            "engagement_type": etype,
+            "object_type": object_type,
+            "success": True,
+        }
+
+    async def _op_list_engagements(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        etype, object_type = self._engagement_object_type(raw, params)
+        page = self._paging(raw, params)
+        props = raw.get("result_properties", raw.get("property_names", params.result_properties or params.property_names))
+        result = await self._provider.list_records(
+            creds, object_type,
+            timeout=params.timeout_seconds,
+            limit=page["limit"],
+            after=page["after"],
+            properties=props or None,
+            archived=False,
+            return_all=page["return_all"],
+            max_pages=page["max_pages"],
+        )
+        result["engagement_type"] = etype
+        result["success"] = True
+        return result
+
+    async def _op_delete_engagement(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
+        raw = payload or {}
+        etype, object_type = self._engagement_object_type(raw, params)
+        rid = self._require(
+            raw.get("record_id") or params.record_id,
+            "operation=delete_engagement requires record_id.",
+        )
+        result = await self._provider.delete_record(creds, object_type, rid, timeout=params.timeout_seconds)
+        return {
+            **result,
+            "engagement_type": etype,
+            "object_type": object_type,
+            "success": True,
+        }
 
     async def _op_list(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
         ot = str(self._raw(payload, "object_type") or params.object_type)

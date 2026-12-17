@@ -208,6 +208,7 @@ def test_all_extra_pollers_register_in_the_shared_runtime():
     assert set(EXTRA_POLLER_KEYS) == {
         "google_drive_trigger",
         "google_sheets_trigger",
+        "salesforce_poll_trigger",
         "microsoft_one_drive_trigger",
         "microsoft_share_point_trigger",
         "local_file_trigger",
@@ -233,6 +234,7 @@ def test_sync_creates_native_polling_rows_for_every_extra_poller(tmp_path):
     node_types = {
         "drive": "google_drive_trigger",
         "sheets": "google_sheets_trigger",
+        "salesforce": "salesforce_poll_trigger",
         "onedrive": "microsoft_one_drive_trigger",
         "sharepoint": "microsoft_share_point_trigger",
         "local": "local_file_trigger",
@@ -241,6 +243,7 @@ def test_sync_creates_native_polling_rows_for_every_extra_poller(tmp_path):
     parameters = {
         "drive": {},
         "sheets": {"spreadsheet_id": "sheet-1", "range": "Sheet1!A1:B10"},
+        "salesforce": {"object_name": "Account", "event_type": "updated"},
         "onedrive": {"drive_id": "drive-1"},
         "sharepoint": {"site_id": "contoso.sharepoint.com,site-id,web-id"},
         "local": {"path": str(tmp_path)},
@@ -501,10 +504,10 @@ def test_final_trigger_partition_is_88_4_0():
         | set(UNSUPPORTED_TRIGGER_ALIAS_KEYS)
     )
     assert len(NATIVE_TRIGGER_ALIAS_KEYS) == 4
-    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 88
+    assert len(EXTERNALLY_NATIVE_TRIGGER_KEYS) == 89
     assert len(UNSUPPORTED_TRIGGER_ALIAS_KEYS) == 0
-    assert len(all_keys) == 92
-    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 94
+    assert len(all_keys) == 93
+    assert len(all_keys | DEPRECATED_TRIGGER_ALIAS_KEYS) == 95
 
     integrated = set(EXTRA_POLLER_KEYS) | set(HANDSHAKE_KEYS) | {"simulate_trigger"}
     assert integrated <= EXTERNALLY_NATIVE_TRIGGER_KEYS

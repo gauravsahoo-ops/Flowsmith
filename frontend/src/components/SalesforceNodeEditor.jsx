@@ -1,5 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import SalesforceAdditionalFields from './SalesforceAdditionalFields'
+import SalesforceQueryBuilder, {
+  buildSalesforceSoql,
+  defaultSalesforceQueryFields,
+} from './SalesforceQueryBuilder'
 import SearchableSelect from './SearchableSelect'
 import { getToken } from '../api'
 
@@ -21,7 +25,10 @@ const RESOURCE_OPTIONS = [
 
 // Curated 9 + search/flow/list/bulk fallbacks — backend ids
 const ALL_OPS = {
-  add_note: { label: 'Add Note', hint: 'Add note to an account', backend: 'create' },
+  add_note: { label: 'Add Note', hint: 'Add a note to this record', backend: 'add_note' },
+  add_comment: { label: 'Add Comment', hint: 'Add a comment to a case', backend: 'add_comment' },
+  add_to_campaign: { label: 'Add to Campaign', hint: 'Add this contact or lead to a campaign', backend: 'add_to_campaign' },
+  upload_document: { label: 'Upload Document', hint: 'Upload a base64-encoded file as a Salesforce document', backend: 'upload_document' },
   create: { label: 'Create', hint: 'Create a record', backend: 'create' },
   upsert: { label: 'Create or Update', hint: 'Create a new record, or update the current one if it already exists (upsert)', backend: 'upsert' },
   delete: { label: 'Delete', hint: 'Delete a record', backend: 'delete' },
@@ -73,54 +80,38 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
   // Valid backend ops for current resource (single source)
   const validBackendOps = useMemo(() => {
     if (matrix && matrix[resource]) return matrix[resource]
-    // Fallback: curated 9 + search for Search resource, flow for Flow
     if (resource === 'Search') return ['search','query','list','org_limits']
     if (resource === 'Flow') return ['flow_invoke','custom_api_call']
     if (resource === 'CustomApiCall') return ['custom_api_call']
     if (resource === 'User') return ['get','query','describe']
-    if (resource === 'Attachment' || resource === 'Document') return ['create','delete','get','query','describe']
-    return ['create','upsert','delete','get','query','describe','update','bulk','custom_api_call']
+    if (resource === 'Document') return ['upload_document','create','delete','get','query','describe']
+    if (resource === 'Attachment') return ['create','delete','get','query','describe']
+    if (resource === 'Account') return ['add_note','create','upsert','delete','get','query','describe','update','bulk','custom_api_call']
+    if (resource === 'Case') return ['add_note','add_comment','create','upsert','delete','get','query','describe','update']
+    if (resource === 'Contact' || resource === 'Lead') return ['add_note','add_to_campaign','create','upsert','delete','get','query','describe','update','bulk']
+    if (resource === 'Opportunity') return ['add_note','create','upsert','delete','get','query','describe','update']
+    if (resource === 'Task') return ['add_note','create','upsert','delete','get','query','describe','update']
+    return ['add_note','create','upsert','delete','get','query','describe','update','bulk','custom_api_call']
   }, [matrix, resource])
 
   // Map backend ids to curated display values for dropdown
   const operationOptions = useMemo(() => {
     const opts = []
-    // For Account, inject add_note as alias to create
-    const withAlias = resource === 'Account' && validBackendOps.includes('create') ? ['add_note', ...validBackendOps] : validBackendOps
-    // Deduplicate backend create vs add_note (both map to create) — keep both for UI but ensure values distinct
-    const seenBackend = new Set()
-    for (const backendOp of withAlias) {
-      // Map backend id to curated value
-      let curatedVal = backendOp
-      if (backendOp === 'query') curatedVal = 'get_many'
-      else if (backendOp === 'describe') curatedVal = 'describe'
-      else if (backendOp === 'create') curatedVal = 'create'
-      // For add_note alias, keep distinct
-      if (backendOp === 'add_note') curatedVal = 'add_note'
-      const meta = ALL_OPS[curatedVal] || ALL_OPS[backendOp] || { label: backendOp, hint: '' }
-      // Avoid duplicate backend create (Create vs Add Note both create) — keep both as distinct curated values
-      if (backendOp !== 'add_note' && seenBackend.has(meta.backend)) {
-        // For create already seen via add_note, skip second create? Keep both but they share backend — allow duplicate
-        if (meta.backend === 'create' && opts.some(o => o.backend === 'create')) {
-          // Keep Add Note separate, skip duplicate Create? Actually we want both Add Note and Create distinct, so allow
-          if (curatedVal === 'create' && opts.some(o => o.value === 'add_note')) {
-            // allow Create as second entry
-          } else {
-            continue
-          }
-        }
-      }
-      if (backendOp !== 'add_note') seenBackend.add(meta.backend)
-      opts.push({ value: curatedVal, label: meta.label, hint: meta.hint, backend: meta.backend })
-    }
-    // Ensure unique values
-    const uniq = []
     const seenVal = new Set()
-    for (const o of opts) {
-      if (!seenVal.has(o.value)) { uniq.push(o); seenVal.add(o.value) }
+    for (const backendOp of validBackendOps) {
+      const curatedVal = backendOp === 'query' ? 'get_many' : backendOp
+      if (seenVal.has(curatedVal)) continue
+      seenVal.add(curatedVal)
+      const meta = ALL_OPS[curatedVal] || ALL_OPS[backendOp] || { label: backendOp, hint: '', backend: backendOp }
+      opts.push({
+        value: curatedVal,
+        label: meta.label || backendOp,
+        hint: meta.hint || '',
+        backend: meta.backend || backendOp,
+      })
     }
-    return uniq
-  }, [validBackendOps, resource])
+    return opts
+  }, [validBackendOps])
 
   // Normalize raw operation to curated value for display
   const operation = useMemo(() => {
@@ -153,7 +144,9 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         ? 'Recruitment__c'
         : params.resource === 'Search' ? 'Account' : (params.resource || 'Account')
       const target = value || fallback
-      if (next.soql && next.soql.includes('FROM')) {
+      if (next.query_mode === 'conditions') {
+        next.soql = buildSalesforceSoql({ ...next, object_name: target }, target)
+      } else if (next.soql && next.soql.includes('FROM')) {
         next.soql = next.soql.replace(/FROM\s+\S+/i, `FROM ${target}`)
       } else {
         const fields = target === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
@@ -167,29 +160,33 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
     const next = { ...params, operation: val, resource }
     const targetObj = getTargetObject(resource, objectName)
     if (val === 'add_note') {
-      next.object_name = 'Note'
-      next.resource = 'Account'
-      if (!next.record || typeof next.record !== 'object') next.record = { ParentId: '', Title: '', Body: '' }
-      // Strip Id from record — Salesforce rejects create when Id is in the body
-      if (next.record && typeof next.record === 'object') {
-        const cleaned = { ...next.record }
-        delete cleaned.Id
-        delete cleaned.id
-        next.record = cleaned
-      }
+      const legacy = next.record && typeof next.record === 'object' ? next.record : {}
+      if (next.parent_id === undefined) next.parent_id = legacy.ParentId || legacy.parent_id || ''
+      if (next.title === undefined) next.title = legacy.Title || legacy.title || ''
+      if (next.body === undefined) next.body = legacy.Body || legacy.body || ''
+    } else if (val === 'add_comment') {
+      if (!next.parent_id) next.parent_id = params.parent_id || ''
+    } else if (val === 'add_to_campaign') {
+      if (!next.record_id && params.record_id) next.record_id = params.record_id
+    } else if (val === 'upload_document') {
+      if (!next.title) next.title = params.title || ''
     } else if (val === 'create') {
       if ((next.object_name || '').toLowerCase() === 'note') next.object_name = resource === 'CustomObject' ? '' : resource
       if (!next.record || typeof next.record !== 'object') next.record = { Name: '' }
-      // Strip Id from record — Salesforce rejects create when Id is in the body
+      // Strip Id from record - Salesforce rejects create when Id is in the body
       if (next.record && typeof next.record === 'object') {
         const cleaned = { ...next.record }
         delete cleaned.Id
         delete cleaned.id
         next.record = cleaned
       }
-    } else if (val === 'get_many' || val === 'query') {      const fields = targetObj === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
-      // Always regenerate SOQL for CustomObject to avoid Account fallback
-      if (resource === 'CustomObject' || !next.soql || next.soql.includes('FROM Account') || next.soql.includes('LIMIT')) {
+    } else if (val === 'get_many' || val === 'query') {
+      const fields = targetObj === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
+      next.query_mode = next.query_mode || 'soql'
+      if (next.query_mode === 'conditions') {
+        if (!next.fields) next.fields = defaultSalesforceQueryFields(targetObj)
+        next.soql = buildSalesforceSoql(next, targetObj)
+      } else if (resource === 'CustomObject' || !next.soql || next.soql.includes('FROM Account') || next.soql.includes('LIMIT')) {
         next.soql = `SELECT ${fields} FROM ${targetObj}`
         next.max_pages = 100
       }
@@ -242,7 +239,11 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
   // Auto-fix stale SOQL that still points to Account when Custom Object is Recruitment__c (critical bug)
   const currentSoql = params.soql
   useEffect(() => {
-    if ((operation === 'get_many' || operation === 'query') && resource === 'CustomObject' && objectName && currentSoql) {
+    if (
+      (operation === 'get_many' || operation === 'query')
+      && (params.query_mode || 'soql') !== 'conditions'
+      && resource === 'CustomObject' && objectName && currentSoql
+    ) {
       const expectedFrom = `FROM ${objectName}`
       if (!currentSoql.includes(expectedFrom)) {
         const fields = objectName === 'Account' ? 'Id, Name, Type, LastModifiedDate' : 'Id, Name'
@@ -253,8 +254,43 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         }
       }
     }
-  }, [resource, objectName, operation, currentSoql, onParamsChange])
+  }, [resource, objectName, operation, currentSoql, params.query_mode, onParamsChange])
 
+  const queryTarget = resource === 'CustomObject'
+    ? (objectName || 'Recruitment__c')
+    : resource === 'Search'
+      ? (objectName || 'Account')
+      : (objectName || resource || 'Account')
+  const queryMode = params.query_mode || 'soql'
+
+  const handleQueryModeChange = (mode) => {
+    const next = { ...params, query_mode: mode }
+    if (mode === 'conditions') {
+      if (!next.fields) next.fields = defaultSalesforceQueryFields(queryTarget)
+      next.soql = buildSalesforceSoql({ ...next, object_name: queryTarget }, queryTarget)
+    }
+    onParamsChange(next)
+  }
+
+  const handleDocumentFile = (event) => {
+    const file = event.target.files && event.target.files[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const text = String(reader.result || '')
+      const comma = text.indexOf(',')
+      const base64 = comma >= 0 ? text.slice(comma + 1) : ''
+      onParamsChange({
+        ...paramsRef.current,
+        filename: file.name,
+        title: paramsRef.current.title || file.name.replace(/\.[^.]+$/, ''),
+        content_base64: base64,
+      })
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const isConvenienceOp = ['add_note', 'add_comment', 'add_to_campaign', 'upload_document'].includes(operation)
 
   return (
     <div className="sf-editor">
@@ -266,7 +302,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         </label>
       </div>
 
-      {!(resource === 'Search' && !['search', 'query', 'get_many'].includes(operation)) && (
+      {!(resource === 'Search' && !['search', 'query', 'get_many'].includes(operation)) && !isConvenienceOp && (
       <div className="sf-field">
         <label>
           <span>Object {resource !== 'CustomApiCall' && resource !== 'Flow' && !(resource === 'Search' && operation !== 'search') && <span className="required-badge">*</span>}</span>
@@ -310,9 +346,40 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
       <div className="sf-primary">
         {operation === 'add_note' && (
           <>
-            <label><span>Parent ID (Account) <span className="required-badge">*</span></span><input type="text" value={params.record?.ParentId || ''} onChange={e => handleChange('record', { ...(params.record || {}), ParentId: e.target.value })} placeholder="001..." /></label>
-            <label><span>Title <span className="required-badge">*</span></span><input type="text" value={params.record?.Title || ''} onChange={e => handleChange('record', { ...(params.record || {}), Title: e.target.value })} placeholder="Note title" /></label>
-            <label><span>Body</span><textarea value={params.record?.Body || ''} onChange={e => handleChange('record', { ...(params.record || {}), Body: e.target.value })} placeholder="Note content" rows={2} /></label>
+            <label><span>Parent record ID <span className="required-badge">*</span></span><input type="text" value={params.parent_id ?? params.record?.ParentId ?? ''} onChange={e => handleChange('parent_id', e.target.value)} placeholder="001..." /></label>
+            <label><span>Title <span className="required-badge">*</span></span><input type="text" value={params.title ?? params.record?.Title ?? ''} onChange={e => handleChange('title', e.target.value)} placeholder="Note title" /></label>
+            <label><span>Body</span><textarea value={params.body ?? params.record?.Body ?? ''} onChange={e => handleChange('body', e.target.value)} placeholder="Note content" rows={2} /></label>
+          </>
+        )}
+        {operation === 'add_comment' && (
+          <>
+            <label><span>Case ID <span className="required-badge">*</span></span><input type="text" value={params.parent_id ?? ''} onChange={e => handleChange('parent_id', e.target.value)} placeholder="500..." /></label>
+            <label><span>Comment body <span className="required-badge">*</span></span><textarea value={params.comment_body ?? ''} onChange={e => handleChange('comment_body', e.target.value)} placeholder="Comment text" rows={3} /></label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={params.is_published ?? true} onChange={e => handleChange('is_published', e.target.checked)} /><span>Published</span></label>
+          </>
+        )}
+        {operation === 'add_to_campaign' && (
+          <>
+            <label><span>Campaign ID <span className="required-badge">*</span></span><input type="text" value={params.campaign_id ?? ''} onChange={e => handleChange('campaign_id', e.target.value)} placeholder="701..." /></label>
+            <label><span>{resource === 'Lead' ? 'Lead' : 'Contact'} ID <span className="required-badge">*</span></span><input type="text" value={params.record_id ?? ''} onChange={e => handleChange('record_id', e.target.value)} placeholder={resource === 'Lead' ? '00Q...' : '003...'} /></label>
+            <label><span>Member status</span><input type="text" value={params.status ?? ''} onChange={e => handleChange('status', e.target.value)} placeholder="Sent / Response Received" /></label>
+            <label><span>Member type</span>
+              <select value={params.member_type ?? ''} onChange={e => handleChange('member_type', e.target.value)}>
+                <option value="">Auto ({resource === 'Lead' ? 'Lead' : 'Contact'})</option>
+                <option value="Contact">Contact</option>
+                <option value="Lead">Lead</option>
+              </select>
+            </label>
+          </>
+        )}
+        {operation === 'upload_document' && (
+          <>
+            <label><span>Pick a file (optional)</span><input type="file" onChange={handleDocumentFile} data-testid="sf-document-file" /></label>
+            <label><span>Title <span className="required-badge">*</span></span><input type="text" value={params.title ?? ''} onChange={e => handleChange('title', e.target.value)} placeholder="Contract" /></label>
+            <label><span>File name <span className="required-badge">*</span></span><input type="text" value={params.filename ?? ''} onChange={e => handleChange('filename', e.target.value)} placeholder="contract.pdf" /></label>
+            <label><span>Content (base64) <span className="required-badge">*</span></span><textarea value={params.content_base64 ?? ''} onChange={e => handleChange('content_base64', e.target.value)} placeholder="JVBERi0xLjQK..." rows={3} /></label>
+            <label><span>Parent record ID (optional)</span><input type="text" value={params.parent_id ?? ''} onChange={e => handleChange('parent_id', e.target.value)} placeholder="001..." /></label>
+            <label><span>Description</span><input type="text" value={params.description ?? ''} onChange={e => handleChange('description', e.target.value)} /></label>
           </>
         )}
         {['get', 'delete', 'update'].includes(operation) && (
@@ -325,7 +392,30 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
           </>
         )}
         {(operation === 'get_many' || operation === 'query') && (
-          <label><span>SOQL query <span className="required-badge">*</span></span><textarea value={params.soql || ''} onChange={e => handleChange('soql', e.target.value)} placeholder={resource === 'Account' ? 'SELECT Id, Name, Type, LastModifiedDate FROM Account' : resource === 'Search' ? 'SELECT Id, Name FROM Account' : `SELECT Id, Name FROM ${resource === 'CustomObject' ? 'My_Object__c' : resource}`} rows={3} /></label>
+          <>
+            <label>
+              <span>Query mode</span>
+              <select
+                value={queryMode}
+                onChange={e => handleQueryModeChange(e.target.value)}
+                data-testid="sf-query-mode"
+              >
+                <option value="soql">SOQL query</option>
+                <option value="conditions">Visual conditions</option>
+              </select>
+            </label>
+            {queryMode === 'conditions' ? (
+              <SalesforceQueryBuilder
+                params={params}
+                objectName={queryTarget}
+                onParamsChange={onParamsChange}
+                mapping={mapping}
+                onPreview={onPreview}
+              />
+            ) : (
+              <label><span>SOQL query <span className="required-badge">*</span></span><textarea value={params.soql || ''} onChange={e => handleChange('soql', e.target.value)} placeholder={resource === 'Account' ? 'SELECT Id, Name, Type, LastModifiedDate FROM Account' : resource === 'Search' ? 'SELECT Id, Name FROM Account' : `SELECT Id, Name FROM ${resource === 'CustomObject' ? 'My_Object__c' : resource}`} rows={3} /></label>
+            )}
+          </>
         )}
 
         {operation === 'search' && (
@@ -377,7 +467,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         )}
       </div>
 
-      {['create', 'add_note', 'update', 'upsert'].includes(operation) && (
+      {['create', 'update', 'upsert'].includes(operation) && (
         <SalesforceAdditionalFields node={node} onParamsChange={onParamsChange} mapping={mapping} onPreview={onPreview} />
       )}
 
@@ -392,7 +482,7 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
             {(operation === 'get_many' || operation === 'query') && (
               <label><span>Max pages (100 = unlimited)</span><input type="number" min={1} max={100} value={params.max_pages ?? 100} onChange={e => handleChange('max_pages', Number(e.target.value))} /></label>
             )}
-            {['get', 'update', 'upsert', 'delete', 'search', 'add_note'].includes(operation) && (
+            {['get', 'update', 'upsert', 'delete', 'search'].includes(operation) && (
               <label><span>Record fields (JSON)</span><textarea value={typeof params.record === 'string' ? params.record : JSON.stringify(params.record || {}, null, 2)} onChange={e => { try { handleChange('record', JSON.parse(e.target.value)) } catch { handleChange('record', e.target.value) } }} placeholder='{"Custom_Field__c": "value"}' rows={2} /><span className="hint">Rarely needed — use Additional Fields above.</span></label>
             )}
           </div>

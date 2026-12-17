@@ -3,6 +3,8 @@ import MappingField from '../MappingField'
 import RevenueFieldMapper from './RevenueFieldMapper'
 import HubSpotFields from './HubSpotFields'
 import GoogleSheetsFields from './GoogleSheetsFields'
+import GoogleSheetsFilters from './GoogleSheetsFilters'
+import HubSpotSearchFilters from './HubSpotSearchFilters'
 import MultiValueSelect from './MultiValueSelect'
 import SearchableSelect from '../SearchableSelect'
 import { CollapsibleSection } from '../shared/CollapsibleSection'
@@ -294,12 +296,25 @@ export default function DynamicNodeConfigPanel({
     () => fields.filter((f) => f.options_source),
     [fields],
   )
+  const fieldDefaults = useMemo(() => {
+    const map = {}
+    for (const field of fields) {
+      if (field?.name && field.default !== undefined) map[field.name] = field.default
+    }
+    return map
+  }, [fields])
+  const effectiveParam = (name) => (
+    params?.[name] !== undefined ? params[name] : fieldDefaults[name]
+  )
   const dynamicDependencySignature = useMemo(
     () => JSON.stringify(sourcedFields.map((f) => [
       f.name,
-      (f.options_source?.depends_on || []).map((dep) => [dep, params?.[dep] ?? '']),
+      (f.options_source?.depends_on || []).map((dep) => [
+        dep,
+        params?.[dep] !== undefined ? params[dep] : fieldDefaults[dep] ?? '',
+      ]),
     ])),
-    [sourcedFields, params],
+    [sourcedFields, params, fieldDefaults],
   )
   const credentialId = useMemo(() => {
     const map = node?.credentials || {}
@@ -340,8 +355,11 @@ export default function DynamicNodeConfigPanel({
       await Promise.all(sourcedFields.map(async (field) => {
         const dependsOn = field.options_source?.depends_on || []
         const depends = {}
-        for (const dep of dependsOn) depends[dep] = params?.[dep]
-        const missingDependency = dependsOn.some((dep) => params?.[dep] === undefined || params?.[dep] === '')
+        for (const dep of dependsOn) depends[dep] = effectiveParam(dep)
+        const missingDependency = dependsOn.some((dep) => {
+          const value = effectiveParam(dep)
+          return value === undefined || value === ''
+        })
         if (missingDependency) {
           next[field.name] = { options: [], loading: false, error: null }
           return
@@ -573,8 +591,14 @@ export default function DynamicNodeConfigPanel({
             fieldType === 'select' || isHubspotObjectField || isDynamicField
           )
 
-          if (isGoogleSheets && propKey === 'columns' && currentOp === 'append') {
-            const legacyValues = Array.isArray(params.values) ? params.values : []
+          if (
+            isGoogleSheets
+            && propKey === 'columns'
+            && ['append', 'append_or_update', 'update_row'].includes(currentOp)
+          ) {
+            const legacyValues = currentOp === 'append' && Array.isArray(params.values)
+              ? params.values
+              : []
             return (
               <div
                 key={propKey}
@@ -587,12 +611,50 @@ export default function DynamicNodeConfigPanel({
                   range={params.range || ''}
                   onChange={(next) => {
                     const nextParams = { ...params, columns: next }
-                    delete nextParams.values
+                    if (currentOp === 'append') delete nextParams.values
                     onParamsChange(nextParams)
                   }}
                   mapping={mapping}
                   onPreview={onPreview}
                   required={isRequired}
+                  error={error}
+                />
+              </div>
+            )
+          }
+
+          if (isGoogleSheets && propKey === 'filters' && currentOp === 'read') {
+            return (
+              <div
+                key={propKey}
+                className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}
+                data-testid="dncp-field-filters"
+              >
+                <GoogleSheetsFilters
+                  value={val}
+                  onChange={(next) => handleParamChange(propKey, next)}
+                  mapping={mapping}
+                  onPreview={onPreview}
+                  error={error}
+                />
+              </div>
+            )
+          }
+
+          if (isHubspot && propKey === 'filter_groups' && currentOp === 'search') {
+            return (
+              <div
+                key={propKey}
+                className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}
+                data-testid="dncp-field-filter_groups"
+              >
+                <HubSpotSearchFilters
+                  value={val}
+                  onChange={(next) => handleParamChange(propKey, next)}
+                  objectName={crmObjectName}
+                  credentialId={credentialId}
+                  mapping={mapping}
+                  onPreview={onPreview}
                   error={error}
                 />
               </div>

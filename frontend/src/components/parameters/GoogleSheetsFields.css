@@ -183,3 +183,38 @@
   margin-top: 8px;
   align-self: flex-start;
 }
+
+.gs-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gs-filters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gs-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+  flex-wrap: wrap;
+}
+
+.gs-filter-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 140px;
+  min-width: 110px;
+}
+
+.gs-filter-row .gs-field-remove {
+  margin-bottom: 4px;
+}

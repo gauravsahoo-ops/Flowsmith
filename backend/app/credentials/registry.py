@@ -266,16 +266,23 @@ class GoogleCalendarCredential(BaseModel):
 
 
 class GoogleSheetsCredential(BaseModel):
-    """Google Sheets connection (Phase 39). OAuth-only, like Calendar."""
+    """Google Sheets connection: OAuth2 refresh token or service-account JSON key."""
 
     user: str = Field(default="", description="Authorizing account email (display label).")
-    refresh_token: str = Field(description="OAuth2 refresh token from the authorization flow.")
+    refresh_token: str = Field(default="", description="OAuth2 refresh token from the authorization flow.")
+    service_account_json: str = Field(
+        default="",
+        description="Google service-account JSON key (alternative to OAuth; client_email + private_key).",
+    )
     oauth: bool = Field(default=False, description="True when created by the 'Connect Google Sheets' flow.")
 
     @model_validator(mode="after")
     def _require_auth_method(self) -> "GoogleSheetsCredential":
-        if not self.refresh_token.strip():
-            raise ValueError("A Google Sheets credential needs a refresh_token (use 'Connect Google Sheets').")
+        if not self.refresh_token.strip() and not self.service_account_json.strip():
+            raise ValueError(
+                "A Google Sheets credential needs a refresh_token (use 'Connect Google Sheets') "
+                "or a service_account_json key."
+            )
         return self
 
 
@@ -994,7 +1001,7 @@ SECRET_FIELDS: dict[str, frozenset[str]] = {
     "hubspot_developer": frozenset({"api_key", "client_secret"}),
     "dynamics_crm": frozenset({"client_secret", "refresh_token", "access_token"}),
     "google_calendar": frozenset({"refresh_token"}),
-    "google_sheets": frozenset({"refresh_token"}),
+    "google_sheets": frozenset({"refresh_token", "service_account_json"}),
     "telegram": frozenset({"bot_token"}),
     "gmail": frozenset({"refresh_token"}),
     # Phase 11 business connectors

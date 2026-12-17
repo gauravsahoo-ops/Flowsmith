@@ -154,6 +154,7 @@ def test_native_nodes_register_with_exact_node_types():
         # Phase 46 W27 extras are registered by the built-in node loader.
         "google_drive_trigger",
         "google_sheets_trigger",
+        "salesforce_poll_trigger",
         "microsoft_one_drive_trigger",
         "microsoft_share_point_trigger",
         "local_file_trigger",

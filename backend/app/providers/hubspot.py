@@ -36,7 +36,26 @@ HUBSPOT_API_BASE = "https://api.hubapi.com"
 # portal's schema scope is unavailable.
 STANDARD_OBJECTS = frozenset({
     "contacts", "companies", "deals", "tickets", "products", "quotes",
+    "notes", "tasks", "calls", "emails", "meetings",
 })
+ENGAGEMENT_OBJECT_TYPES = {
+    "note": "notes",
+    "notes": "notes",
+    "task": "tasks",
+    "tasks": "tasks",
+    "call": "calls",
+    "calls": "calls",
+    "email": "emails",
+    "emails": "emails",
+    "meeting": "meetings",
+    "meetings": "meetings",
+}
+SEARCH_OPERATORS = frozenset({
+    "EQ", "NEQ", "LT", "LTE", "GT", "GTE",
+    "CONTAINS_TOKEN", "NOT_CONTAINS_TOKEN",
+    "HAS_PROPERTY", "NOT_HAS_PROPERTY", "IN", "NOT_IN",
+})
+_PROPERTY_NAME_RE = re.compile(r"^[A-Za-z0-9_.]{1,255}$")
 
 # HubSpot object type identifiers are the plural API name (contacts) or a
 # custom-object type id such as "2-12345678". Validate the shape rather
@@ -51,6 +70,11 @@ _STANDARD_OBJECT_LABELS = {
     "tickets": "Tickets",
     "products": "Products",
     "quotes": "Quotes",
+    "notes": "Notes",
+    "tasks": "Tasks",
+    "calls": "Calls",
+    "emails": "Emails",
+    "meetings": "Meetings",
 }
 
 
@@ -448,30 +472,222 @@ class HubSpotProviderClient:
     # Operations (CRM v3 is uniform across standard objects)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _normalize_filters(raw_filters: Any, *, where: str) -> list[dict[str, Any]]:
+        if not isinstance(raw_filters, list):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"HubSpot {where} must be an array of filter objects.",
+                retryable=False,
+            )
+        normalized: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_filters):
+            if not isinstance(item, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot {where}[{idx}] must be an object.",
+                    retryable=False,
+                )
+            prop = item.get("propertyName") or item.get("property_name") or item.get("property")
+            prop = str(prop or "").strip()
+            if not _PROPERTY_NAME_RE.fullmatch(prop):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot {where}[{idx}] has an invalid property name '{prop}'.",
+                    retryable=False,
+                )
+            operator = str(item.get("operator") or "EQ").strip().upper()
+            if operator not in SEARCH_OPERATORS:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot {where}[{idx}] has unsupported operator '{operator}'. "
+                    f"Supported: {', '.join(sorted(SEARCH_OPERATORS))}.",
+                    retryable=False,
+                )
+            entry: dict[str, Any] = {"propertyName": prop, "operator": operator}
+            if operator not in ("HAS_PROPERTY", "NOT_HAS_PROPERTY"):
+                if "value" not in item or item.get("value") is None:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"HubSpot {where}[{idx}] operator {operator} requires a value.",
+                        retryable=False,
+                    )
+                value = item.get("value")
+                if isinstance(value, (dict, list)):
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"HubSpot {where}[{idx}] value must be a scalar or scalar array.",
+                        retryable=False,
+                    )
+                entry["value"] = value
+            normalized.append(entry)
+        return normalized
+
+    @classmethod
+    def _normalize_filter_groups(
+        cls,
+        filter_groups: Any,
+        filters: Any,
+        search_field: str,
+        search_value: Any,
+        operator: str,
+    ) -> list[dict[str, Any]]:
+        groups: list[dict[str, Any]] = []
+        raw_groups = filter_groups
+        if isinstance(raw_groups, dict):
+            raw_groups = [raw_groups]
+        if raw_groups:
+            if not isinstance(raw_groups, list):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "HubSpot filter_groups must be an array of {filters:[...]} groups.",
+                    retryable=False,
+                )
+            for g_idx, group in enumerate(raw_groups):
+                if isinstance(group, list):
+                    entries = cls._normalize_filters(group, where=f"filter_groups[{g_idx}]")
+                elif isinstance(group, dict):
+                    entries = cls._normalize_filters(
+                        group.get("filters", []), where=f"filter_groups[{g_idx}].filters"
+                    )
+                else:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"HubSpot filter_groups[{g_idx}] must be an object or array.",
+                        retryable=False,
+                    )
+                if entries:
+                    groups.append({"filters": entries})
+        elif filters:
+            entries = cls._normalize_filters(filters, where="filters")
+            if entries:
+                groups.append({"filters": entries})
+        if not groups:
+            if search_value is None or str(search_value) == "":
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "HubSpot search requires search_value (with search_field) or a non-empty filter_groups array.",
+                    retryable=False,
+                )
+            field_name = str(search_field or "email").strip()
+            if not _PROPERTY_NAME_RE.fullmatch(field_name):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot search has an invalid search_field '{field_name}'.",
+                    retryable=False,
+                )
+            op = str(operator or "EQ").strip().upper()
+            if op not in SEARCH_OPERATORS:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot search has unsupported operator '{op}'.",
+                    retryable=False,
+                )
+            entry = {"propertyName": field_name, "operator": op}
+            if op not in ("HAS_PROPERTY", "NOT_HAS_PROPERTY"):
+                entry["value"] = search_value
+            groups.append({"filters": [entry]})
+        return groups
+
+    @classmethod
+    def _normalize_sorts(cls, sorts: Any) -> list[dict[str, str]]:
+        normalized: list[dict[str, str]] = []
+        if not sorts:
+            return normalized
+        if isinstance(sorts, dict):
+            sorts = [sorts]
+        if not isinstance(sorts, list):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot sorts must be an array of {propertyName, direction} objects.",
+                retryable=False,
+            )
+        for idx, item in enumerate(sorts):
+            if not isinstance(item, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot sorts[{idx}] must be an object.",
+                    retryable=False,
+                )
+            prop = str(
+                item.get("propertyName") or item.get("property_name") or item.get("property") or ""
+            ).strip()
+            if not _PROPERTY_NAME_RE.fullmatch(prop):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot sorts[{idx}] has an invalid property name '{prop}'.",
+                    retryable=False,
+                )
+            direction = str(item.get("direction") or "DESCENDING").strip().upper()
+            if direction not in ("ASCENDING", "DESCENDING"):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot sorts[{idx}] direction must be ASCENDING or DESCENDING.",
+                    retryable=False,
+                )
+            normalized.append({"propertyName": prop, "direction": direction})
+        return normalized
+
+    @staticmethod
+    def _normalize_property_list(properties: Any) -> list[str]:
+        if not properties:
+            return []
+        if isinstance(properties, str):
+            properties = [part.strip() for part in properties.split(",") if part.strip()]
+        if not isinstance(properties, (list, tuple)):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot properties must be an array of property names.",
+                retryable=False,
+            )
+        out: list[str] = []
+        for prop in properties:
+            name = str(prop or "").strip()
+            if not name:
+                continue
+            if not _PROPERTY_NAME_RE.fullmatch(name):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot search has an invalid property name '{name}'.",
+                    retryable=False,
+                )
+            out.append(name)
+        return out
+
     async def search_records(
         self,
         creds: dict[str, Any],
         object_type: str,
-        search_field: str,
-        search_value: str,
+        search_field: str = "",
+        search_value: Any = None,
         timeout: float = 30.0,
         *,
         limit: int = 10,
         after: str | None = None,
         return_all: bool = False,
         max_pages: int = 10,
+        filter_groups: Any = None,
+        filters: Any = None,
+        operator: str = "EQ",
+        sorts: Any = None,
+        properties: Any = None,
     ) -> dict[str, Any]:
-        """Find records whose property equals the value (search endpoint).
+        """Search records with filter groups, sorting and cursor pagination.
 
-        Paging follows HubSpot's v3 search contract: each request carries a
-        ``limit`` and, from the second page on, the ``offset.after`` cursor the
-        service returned in ``paging.next.offset.after``. Pages are only fetched
-        while the caller asked for everything (``return_all``) and the service
-        actually reported more results.
+        Without ``filter_groups``/``filters`` this preserves the legacy
+        ``search_field = search_value`` contract. Page two onward carries
+        HubSpot's ``offset.after`` cursor in the request body.
         """
         ot = self._object_type(object_type)
-        if limit < 1 or limit > 100:
+        if limit < 1:
             limit = 10
+        if limit > 100:
+            limit = 100
+        groups = self._normalize_filter_groups(
+            filter_groups, filters, search_field, search_value, operator
+        )
+        sorts_norm = self._normalize_sorts(sorts)
+        props_norm = self._normalize_property_list(properties)
 
         results: list[dict[str, Any]] = []
         cursor = str(after).strip() if after else None
@@ -480,15 +696,13 @@ class HubSpotProviderClient:
 
         while True:
             body: dict[str, Any] = {
-                "filterGroups": [{
-                    "filters": [{
-                        "propertyName": search_field,
-                        "operator": "EQ",
-                        "value": search_value,
-                    }],
-                }],
+                "filterGroups": groups,
                 "limit": limit,
             }
+            if sorts_norm:
+                body["sorts"] = sorts_norm
+            if props_norm:
+                body["properties"] = props_norm
             if cursor:
                 body["offset"] = {"after": cursor}
 
@@ -534,6 +748,200 @@ class HubSpotProviderClient:
             "pages_fetched": pages,
             "has_more": bool(cursor),
             "next_offset": cursor or None,
+            "filter_groups_count": len(groups),
+        }
+
+    async def create_engagement(
+        self,
+        creds: dict[str, Any],
+        engagement_type: str,
+        properties: dict[str, Any],
+        *,
+        associations: list[dict[str, Any]] | None = None,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        """Create an activity object (note/task/call/email/meeting) and link it."""
+        key = str(engagement_type or "").strip().lower()
+        object_type = ENGAGEMENT_OBJECT_TYPES.get(key)
+        if not object_type:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Unsupported HubSpot engagement_type '{engagement_type}'. "
+                "Use note, task, call, email, or meeting.",
+                retryable=False,
+            )
+        if not isinstance(properties, dict) or not properties:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "create_engagement requires a non-empty properties map.",
+                retryable=False,
+            )
+        created = await self.create_record(creds, object_type, properties, timeout=timeout)
+        record_id = str(created.get("id") or "")
+        linked: list[dict[str, Any]] = []
+        for entry in associations or []:
+            if not isinstance(entry, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "associations entries must be {object_type, record_id} objects.",
+                    retryable=False,
+                )
+            to_type = entry.get("object_type") or entry.get("to_object_type")
+            to_id = entry.get("record_id") or entry.get("to_record_id") or entry.get("id")
+            if not to_type or not to_id:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "Each association requires object_type and record_id.",
+                    retryable=False,
+                )
+            linked.append(
+                await self.associate_default(
+                    creds, object_type, record_id, str(to_type), str(to_id), timeout=timeout
+                )
+            )
+        return {
+            "id": record_id,
+            "object_type": object_type,
+            "engagement_type": key,
+            "record": created.get("record"),
+            "associations": linked,
+            "success": True,
+        }
+
+    async def associate_default(
+        self,
+        creds: dict[str, Any],
+        from_object_type: str,
+        from_record_id: str,
+        to_object_type: str,
+        to_record_id: str,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        from_ot = self._object_type(from_object_type)
+        to_ot = self._object_type(to_object_type)
+        fid = str(from_record_id or "").strip()
+        tid = str(to_record_id or "").strip()
+        if not fid or not tid:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "associate_default requires from_record_id and to_record_id.",
+                retryable=False,
+            )
+        response = await self.request(
+            creds, "PUT",
+            f"/crm/v4/objects/{from_ot}/{fid}/associations/default/{to_ot}/{tid}",
+            timeout=timeout,
+        )
+        self._raise_for_status(response, "associate")
+        return {
+            "from_object_type": from_ot,
+            "from_record_id": fid,
+            "to_object_type": to_ot,
+            "to_record_id": tid,
+            "success": True,
+        }
+
+    @staticmethod
+    def _list_id(value: Any) -> str:
+        raw = str(value or "").strip()
+        if not re.fullmatch(r"\d{1,32}", raw):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot list_id must be a numeric list id.",
+                retryable=False,
+            )
+        return raw
+
+    async def add_contact_to_list(
+        self,
+        creds: dict[str, Any],
+        list_id: Any,
+        *,
+        email: str = "",
+        record_id: Any = "",
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        lid = self._list_id(list_id)
+        email_clean = str(email or "").strip()
+        rid_clean = str(record_id or "").strip()
+        if not email_clean and not rid_clean:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "add_to_list requires an email or a record_id.",
+                retryable=False,
+            )
+        body: dict[str, Any] = {}
+        if email_clean:
+            body["emails"] = [email_clean]
+        if rid_clean:
+            if not rid_clean.isdigit():
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "HubSpot contact record_id must be numeric (legacy vid).",
+                    retryable=False,
+                )
+            body["vids"] = [int(rid_clean)]
+        response = await self.request(
+            creds, "POST", f"/contacts/v1/lists/{lid}/add",
+            json_body=body, timeout=timeout,
+        )
+        self._raise_for_status(response, "add to list")
+        return {
+            "success": True,
+            "list_id": lid,
+            "email": email_clean or None,
+            "record_id": rid_clean or None,
+            "http_status": response.status_code,
+        }
+
+    async def remove_contact_from_list(
+        self,
+        creds: dict[str, Any],
+        list_id: Any,
+        *,
+        record_id: Any = "",
+        email: str = "",
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        lid = self._list_id(list_id)
+        rid_clean = str(record_id or "").strip()
+        email_clean = str(email or "").strip()
+        if not rid_clean and email_clean:
+            found = await self.search_records(
+                creds, "contacts", "email", email_clean,
+                timeout=timeout, limit=1,
+            )
+            record = found.get("record") if found.get("found") else None
+            if not isinstance(record, dict) or not record.get("id"):
+                raise make_connector_error(
+                    ConnectorErrorCode.NOT_FOUND,
+                    f"No HubSpot contact found for email '{email_clean}'.",
+                    retryable=False,
+                )
+            rid_clean = str(record.get("id"))
+        if not rid_clean:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "remove_from_list requires a record_id (or email to resolve it).",
+                retryable=False,
+            )
+        if not rid_clean.isdigit():
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot contact record_id must be numeric (legacy vid).",
+                retryable=False,
+            )
+        response = await self.request(
+            creds, "POST", f"/contacts/v1/lists/{lid}/remove",
+            json_body={"vids": [int(rid_clean)]}, timeout=timeout,
+        )
+        self._raise_for_status(response, "remove from list")
+        return {
+            "success": True,
+            "list_id": lid,
+            "email": email_clean or None,
+            "record_id": rid_clean,
+            "http_status": response.status_code,
         }
 
     async def list_records(

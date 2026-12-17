@@ -49,9 +49,10 @@ import asyncio
 import fnmatch
 import logging
 import os
+import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, AsyncIterator, Mapping
+from typing import Any, AsyncIterator, Literal, Mapping
 from urllib.parse import quote, urlparse
 
 import httpx
@@ -329,12 +330,12 @@ class GoogleSheetsPoller(NativePoller):
         self, credentials: Mapping[str, Any], *, force_refresh: bool = False
     ) -> dict[str, Any]:
         creds = dict(credentials or {})
-        if not force_refresh and not creds.get("refresh_token") and not _has_fresh_access_token(creds):
+        if not force_refresh and not creds.get("refresh_token") and not creds.get("service_account_json") and not _has_fresh_access_token(creds):
             raise PollingError(
                 ConnectorErrorCode.NOT_CONFIGURED,
-                "Google Sheets needs a google_sheets credential with a refresh_token "
-                "(spreadsheets.readonly or spreadsheets); reconnect the account in "
-                "Credentials.",
+                "Google Sheets needs a google_sheets credential with a refresh_token or "
+                "service_account_json (spreadsheets.readonly or spreadsheets); reconnect "
+                "the account in Credentials.",
                 retryable=False,
                 provider=self.provider,
             )
@@ -346,9 +347,9 @@ class GoogleSheetsPoller(NativePoller):
             if exc.code == ConnectorErrorCode.NOT_CONFIGURED.value:
                 raise PollingError(
                     ConnectorErrorCode.NOT_CONFIGURED,
-                    "Google Sheets needs a google_sheets credential with a refresh_token "
-                    "(spreadsheets.readonly or spreadsheets); reconnect the account in "
-                    "Credentials.",
+                    "Google Sheets needs a google_sheets credential with a refresh_token or "
+                    "service_account_json (spreadsheets.readonly or spreadsheets); reconnect "
+                    "the account in Credentials.",
                     retryable=False,
                     provider=self.provider,
                 ) from exc
@@ -400,6 +401,7 @@ class GoogleSheetsPoller(NativePoller):
 
     def _snapshot(self, values: list[Any]) -> list[dict[str, Any]]:
         key_column = _cfg_int(self.options, "key_column", -1, -1, 1000)
+        track_values = self._track_values()
         rows: list[dict[str, Any]] = []
         seen: dict[str, int] = {}
         for index, row in enumerate(values):
@@ -416,8 +418,96 @@ class GoogleSheetsPoller(NativePoller):
                 seen[key] = count
                 if count > 1:
                     key = f"{key}#{count}"
-            rows.append({"key": key, "hash": _sha256(row), "row": index})
+            entry = {"key": key, "hash": _sha256(row), "row": index}
+            if track_values:
+                entry["values"] = list(row)
+            rows.append(entry)
         return rows
+
+    def _track_values(self) -> bool:
+        return bool(str(self.options.get("columns_to_watch") or "").strip()) or bool(
+            self.options.get("include_previous_values")
+        )
+
+    def _watch_columns(self) -> list[int]:
+        raw = str(self.options.get("columns_to_watch") or "").strip()
+        if not raw:
+            return []
+        out: list[int] = []
+        for token in raw.replace(";", ",").split(","):
+            value = token.strip()
+            if not value:
+                continue
+            if value.isdigit():
+                number = int(value)
+                if number >= 1:
+                    out.append(number - 1)
+                    continue
+            elif re.fullmatch(r"[A-Za-z]{1,3}", value):
+                number = 0
+                for char in value.upper():
+                    number = number * 26 + (ord(char) - ord("A") + 1)
+                out.append(number - 1)
+                continue
+            raise PollingError(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"columns_to_watch token '{value}' is invalid; use column letters (A,C) or 1-based numbers (1,3).",
+                retryable=False,
+                provider=self.provider,
+            )
+        return sorted(set(out))
+
+    def _event_filter(self) -> str:
+        raw = str(self.options.get("event") or self.options.get("event_filter") or "any").strip().lower()
+        aliases = {
+            "": "any",
+            "any": "any",
+            "anyupdate": "row_added_or_updated",
+            "any_update": "row_added_or_updated",
+            "rowadded": "row_added",
+            "row_added": "row_added",
+            "rowupdate": "row_updated",
+            "row_updated": "row_updated",
+            "rowdelete": "row_deleted",
+            "row_deleted": "row_deleted",
+            "row_added_or_updated": "row_added_or_updated",
+        }
+        normalized = aliases.get(raw)
+        if normalized is None:
+            raise PollingError(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Unsupported Google Sheets trigger event '{raw}'.",
+                retryable=False,
+                provider=self.provider,
+            )
+        return normalized
+
+    def _apply_item_filters(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        event_filter = self._event_filter()
+        watch = self._watch_columns()
+        if event_filter == "any" and not watch:
+            return items
+        kept: list[dict[str, Any]] = []
+        for item in items:
+            event = str(item.get("event") or "")
+            if event_filter != "any":
+                if event_filter == "row_added_or_updated":
+                    if event not in ("row_added", "row_updated"):
+                        continue
+                elif event != event_filter:
+                    continue
+            if event == "row_updated" and watch:
+                previous = item.get("previous_values")
+                current = item.get("values")
+                if isinstance(previous, list) and isinstance(current, list):
+                    def _at(row: list[Any], idx: int) -> str:
+                        cell = row[idx] if idx < len(row) else ""
+                        return "" if cell is None else str(cell).strip()
+
+                    if all(_at(previous, idx) == _at(current, idx) for idx in watch):
+                        continue
+            kept.append(item)
+        return kept
 
     def _revision(self, spreadsheet_id: str, range_: str, values: list[Any]) -> str:
         return _sha256(
@@ -507,6 +597,7 @@ class GoogleSheetsPoller(NativePoller):
         range_: str,
         revision: str,
         previous_hash: Any = None,
+        previous_values: Any = None,
     ) -> dict[str, Any]:
         item: dict[str, Any] = {
             "event": event,
@@ -520,6 +611,8 @@ class GoogleSheetsPoller(NativePoller):
             item["values"] = values[int(entry["row"])]
         if previous_hash is not None:
             item["previous_hash"] = previous_hash
+        if event == "row_updated" and previous_values is not None:
+            item["previous_values"] = previous_values
         return item
 
     def _diff_unkeyed(
@@ -652,6 +745,7 @@ class GoogleSheetsPoller(NativePoller):
                     range_=range_,
                     revision=revision,
                     previous_hash=prior.get("hash"),
+                    previous_values=prior.get("values"),
                 )
             )
             handled_previous.add(key)
@@ -743,6 +837,12 @@ class GoogleSheetsPoller(NativePoller):
                 range_=range_,
                 revision=revision,
             )
+            items = self._apply_item_filters(items)
+            counts = {
+                "added": sum(1 for item in items if item.get("event") == "row_added"),
+                "updated": sum(1 for item in items if item.get("event") == "row_updated"),
+                "deleted": sum(1 for item in items if item.get("event") == "row_deleted"),
+            }
             return PollResult(
                 items=items,
                 next_cursor=self._cursor(spreadsheet_id, range_, values, current),
@@ -761,12 +861,10 @@ class GoogleSheetsPoller(NativePoller):
         }
         current_by_key = {str(entry["key"]): entry for entry in current}
         items: list[dict[str, Any]] = []
-        added = updated = 0
         for entry in current:
             key = str(entry["key"])
             prior = previous_by_key.get(key)
             if prior is None:
-                added += 1
                 items.append(
                     self._row_item(
                         "row_added",
@@ -778,7 +876,6 @@ class GoogleSheetsPoller(NativePoller):
                     )
                 )
             elif prior.get("hash") != entry["hash"]:
-                updated += 1
                 items.append(
                     self._row_item(
                         "row_updated",
@@ -788,13 +885,12 @@ class GoogleSheetsPoller(NativePoller):
                         range_=range_,
                         revision=revision,
                         previous_hash=prior.get("hash"),
+                        previous_values=prior.get("values"),
                     )
                 )
-        deleted = 0
         for key, prior in previous_by_key.items():
             if key in current_by_key:
                 continue
-            deleted += 1
             items.append(
                 self._row_item(
                     "row_deleted",
@@ -805,6 +901,10 @@ class GoogleSheetsPoller(NativePoller):
                     revision=revision,
                 )
             )
+        items = self._apply_item_filters(items)
+        added = sum(1 for item in items if item.get("event") == "row_added")
+        updated = sum(1 for item in items if item.get("event") == "row_updated")
+        deleted = sum(1 for item in items if item.get("event") == "row_deleted")
         return PollResult(
             items=items,
             next_cursor=self._cursor(spreadsheet_id, range_, values, current),
@@ -831,6 +931,203 @@ class GoogleSheetsPoller(NativePoller):
         return (
             f"sheets:row:{spreadsheet_id}:{key}:{event}:"
             f"{_sha256(item.get('values'))}"
+        )
+
+
+# ----------------------------------------------------------------------
+# Salesforce record polling
+# ----------------------------------------------------------------------
+
+
+def _salesforce_default_fields(object_name: str) -> str:
+    obj = str(object_name or "").lower()
+    if obj == "task":
+        return "Id, Subject, Status, Priority, LastModifiedDate"
+    if obj == "case":
+        return "Id, CaseNumber, Subject, Status, LastModifiedDate"
+    if obj == "user":
+        return "Id, Name, Email, IsActive"
+    if obj == "opportunity":
+        return "Id, Name, StageName, Amount, LastModifiedDate"
+    if obj in ("contact", "lead", "account"):
+        return "Id, Name, LastModifiedDate"
+    return "Id, Name, LastModifiedDate"
+
+
+_SF_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+
+
+class SalesforcePollPoller(NativePoller):
+    """Poll Salesforce for records created/updated since the last poll."""
+
+    key = "salesforce_poll_trigger"
+    provider = "salesforce"
+    credential_type = "salesforce"
+    supports_oauth = True
+
+    async def resolve_credentials(
+        self, credentials: Mapping[str, Any], *, force_refresh: bool = False
+    ) -> dict[str, Any]:
+        from app.connectors import ConnectorError
+        from app.providers.salesforce import SalesforceProviderClient
+
+        creds = dict(credentials or {})
+        if not creds:
+            raise PollingError(
+                ConnectorErrorCode.NOT_CONFIGURED,
+                "Salesforce trigger needs a salesforce credential; connect Salesforce in Credentials.",
+                retryable=False,
+                provider=self.provider,
+            )
+        provider = SalesforceProviderClient()
+        try:
+            await provider.authenticate(creds, force=force_refresh)
+        except ConnectorError as exc:
+            code = ConnectorErrorCode.PROVIDER_ERROR
+            try:
+                code = ConnectorErrorCode(exc.code)
+            except ValueError:
+                pass
+            raise PollingError(
+                code,
+                str(exc),
+                retryable=bool(exc.retryable),
+                provider=self.provider,
+            ) from exc
+        except Exception as exc:
+            raise PollingError(
+                ConnectorErrorCode.AUTH_FAILED,
+                f"Salesforce authentication failed: {exc}",
+                retryable=False,
+                provider=self.provider,
+            ) from exc
+        if getattr(provider, "_instance_url", None):
+            creds["instance_url"] = provider._instance_url
+        return creds
+
+    def _config(self) -> tuple[str, str, str]:
+        object_name = str(self.options.get("object_name") or "Account").strip()
+        if not _SF_IDENT_RE.fullmatch(object_name):
+            raise PollingError(
+                ConnectorErrorCode.BAD_REQUEST,
+                "Salesforce trigger object_name must be a valid sObject API name.",
+                retryable=False,
+                provider=self.provider,
+            )
+        raw_event = str(self.options.get("event_type") or "updated").strip().lower()
+        if raw_event in ("created", "create"):
+            event_type = "created"
+        elif raw_event in ("updated", "update", "any", "modified"):
+            event_type = "updated"
+        else:
+            raise PollingError(
+                ConnectorErrorCode.BAD_REQUEST,
+                "Salesforce trigger event_type must be created or updated.",
+                retryable=False,
+                provider=self.provider,
+            )
+        fields = str(self.options.get("fields") or "").strip() or _salesforce_default_fields(object_name)
+        parts = [part.strip() for part in fields.split(",") if part.strip()]
+        if not parts or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", p) for p in parts):
+            raise PollingError(
+                ConnectorErrorCode.BAD_REQUEST,
+                "Salesforce trigger fields must be a comma-separated list of field names.",
+                retryable=False,
+                provider=self.provider,
+            )
+        return object_name, event_type, ", ".join(parts)
+
+    async def _fetch_once(
+        self, credentials: Mapping[str, Any], cursor: dict[str, Any]
+    ) -> PollResult:
+        from app.connectors import ConnectorError
+        from app.providers.salesforce import SalesforceProviderClient
+
+        object_name, event_type, fields = self._config()
+        now_iso = _now_iso()
+        since = str((cursor or {}).get("last_checked") or "").strip()
+        if not since:
+            # Baseline on first poll so activation never replays history.
+            return PollResult(
+                items=[],
+                next_cursor={"last_checked": now_iso},
+                metadata={
+                    "baseline": True,
+                    "mode": "baseline",
+                    "object_name": object_name,
+                    "event_type": event_type,
+                },
+            )
+        field = "CreatedDate" if event_type == "created" else "LastModifiedDate"
+        soql = (
+            f"SELECT {fields} FROM {object_name} "
+            f"WHERE {field} >= {since} AND {field} <= {now_iso} "
+            f"ORDER BY {field} ASC"
+        )
+        provider = SalesforceProviderClient()
+        creds = dict(credentials or {})
+        try:
+            body = await provider.query(
+                creds,
+                soql,
+                timeout=float(self.options.get("timeout_seconds") or DEFAULT_TIMEOUT),
+                max_pages=_cfg_int(self.options, "max_pages", 10, 1, 100),
+            )
+        except ConnectorError as exc:
+            code = ConnectorErrorCode.PROVIDER_ERROR
+            try:
+                code = ConnectorErrorCode(exc.code)
+            except ValueError:
+                pass
+            raise PollingError(
+                code,
+                str(exc),
+                retryable=bool(exc.retryable),
+                provider=self.provider,
+            ) from exc
+        except Exception as exc:
+            raise PollingError(
+                ConnectorErrorCode.UNAVAILABLE,
+                f"Salesforce poll failed: {exc}",
+                retryable=True,
+                provider=self.provider,
+            ) from exc
+        records = body.get("records") if isinstance(body, dict) else []
+        if not isinstance(records, list):
+            records = []
+        items: list[dict[str, Any]] = []
+        for rec in records:
+            if not isinstance(rec, dict):
+                continue
+            timestamp = str(
+                rec.get(field)
+                or rec.get("LastModifiedDate")
+                or rec.get("CreatedDate")
+                or now_iso
+            )
+            items.append({
+                "event": event_type,
+                "object_name": object_name,
+                "id": str(rec.get("Id") or rec.get("id") or ""),
+                "record": rec,
+                "timestamp": timestamp,
+                "soql": soql,
+            })
+        return PollResult(
+            items=items,
+            next_cursor={"last_checked": now_iso},
+            metadata={
+                "count": len(items),
+                "event_type": event_type,
+                "object_name": object_name,
+                "soql": soql,
+            },
+        )
+
+    def dedupe_key(self, item: Mapping[str, Any]) -> str:
+        return (
+            f"salesforce:{item.get('object_name')}:{item.get('event')}:"
+            f"{item.get('id')}:{item.get('timestamp')}"
         )
 
 
@@ -1783,6 +2080,7 @@ class SsePoller(NativePoller):
 EXTRA_NATIVE_POLLERS: dict[str, type[NativePoller]] = {
     GoogleDrivePoller.key: GoogleDrivePoller,
     GoogleSheetsPoller.key: GoogleSheetsPoller,
+    SalesforcePollPoller.key: SalesforcePollPoller,
     MicrosoftOneDrivePoller.key: MicrosoftOneDrivePoller,
     MicrosoftSharePointPoller.key: MicrosoftSharePointPoller,
     LocalFilePoller.key: LocalFilePoller,
@@ -1801,6 +2099,16 @@ EXTRA_NODE_OPTION_FIELDS: dict[str, tuple[str, ...]] = {
         "key_column",
         "max_rows",
         "value_render_option",
+        "event",
+        "columns_to_watch",
+        "include_previous_values",
+        "timeout_seconds",
+    ),
+    "salesforce_poll_trigger": (
+        "object_name",
+        "event_type",
+        "fields",
+        "max_pages",
         "timeout_seconds",
     ),
     "microsoft_one_drive_trigger": (
@@ -1887,6 +2195,43 @@ class GoogleSheetsTriggerParams(BaseModel):
     )
     max_rows: int = Field(default=2000, ge=1, le=MAX_SNAPSHOT_ROWS)
     value_render_option: str = Field(default="FORMATTED_VALUE", max_length=32)
+    event: Literal[
+        "any", "row_added", "row_updated", "row_deleted", "row_added_or_updated"
+    ] = Field(
+        default="any",
+        description="Only emit this row event (any = added, updated and deleted).",
+    )
+    columns_to_watch: str = Field(
+        default="",
+        max_length=500,
+        description="Comma-separated column letters (A,C) or 1-based numbers (1,3) to watch; empty = all columns.",
+    )
+    include_previous_values: bool = Field(
+        default=False,
+        description="Include previous_values on row_updated events.",
+    )
+    timeout_seconds: float = Field(default=30.0, ge=5, le=120)
+
+
+class SalesforcePollTriggerParams(BaseModel):
+    interval_seconds: int = Field(default=60, ge=30, le=86400)
+    object_name: str = Field(
+        default="Account",
+        min_length=1,
+        max_length=255,
+        pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
+        description="Standard or custom sObject API name to watch.",
+    )
+    event_type: Literal["updated", "created"] = Field(
+        default="updated",
+        description="Emit records created or modified since the previous poll.",
+    )
+    fields: str = Field(
+        default="",
+        max_length=2000,
+        description="Comma-separated fields to return; empty = sensible defaults.",
+    )
+    max_pages: int = Field(default=10, ge=1, le=100)
     timeout_seconds: float = Field(default=30.0, ge=5, le=120)
 
 
@@ -1969,11 +2314,20 @@ def _extra_node_classes():
     class GoogleSheetsTriggerNode(NativePollingTriggerNode):
         node_type = "google_sheets_trigger"
         display_name = "Google Sheets Trigger"
-        description = "Poll sheet values and diff rows against a snapshot cursor."
+        description = "Poll sheet values and emit row_added, row_updated and row_deleted events."
         icon = "google_sheets"
         credential_types = ["google_sheets"]
         parameters_schema = GoogleSheetsTriggerParams
         native_poller_key = GoogleSheetsPoller.key
+
+    class SalesforcePollTriggerNode(NativePollingTriggerNode):
+        node_type = "salesforce_poll_trigger"
+        display_name = "Salesforce Record Trigger"
+        description = "Poll Salesforce for records created or updated since the previous poll."
+        icon = "salesforce"
+        credential_types = ["salesforce"]
+        parameters_schema = SalesforcePollTriggerParams
+        native_poller_key = SalesforcePollPoller.key
 
     class MicrosoftOneDriveTriggerNode(NativePollingTriggerNode):
         node_type = "microsoft_one_drive_trigger"
@@ -2014,6 +2368,7 @@ def _extra_node_classes():
     return (
         GoogleDriveTriggerNode,
         GoogleSheetsTriggerNode,
+        SalesforcePollTriggerNode,
         MicrosoftOneDriveTriggerNode,
         MicrosoftSharePointTriggerNode,
         LocalFileTriggerNode,

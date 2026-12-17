@@ -340,3 +340,65 @@
   background: rgba(239, 68, 68, 0.18);
   color: #f87171;
 }
+
+.hs-search-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hs-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.hs-filter-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted, #94a3b8);
+}
+
+.hs-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hs-filter-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 130px;
+  min-width: 105px;
+}
+
+.hs-filter-control-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted, #94a3b8);
+}
+
+.hs-filter-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  color: var(--muted, #94a3b8);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.hs-filter-remove:hover {
+  color: #f87171;
+}
