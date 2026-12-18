@@ -3,6 +3,7 @@ import MappingField from './MappingField'
 import SearchableSelect from './SearchableSelect'
 import QuickAddCredentialModal from './QuickAddCredentialModal'
 import { getToken } from '../api'
+import './HttpRequestNodeEditor.css'
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 const AUTHENTICATION_OPTIONS = [
@@ -1324,7 +1325,7 @@ export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, o
       </ToggleSection>
 
       <ToggleSection label="Send Body" checked={sendBody} onChange={(v) => patch({ sendBody: v, ...(v ? {} : { body: null, rawBody: '', bodyParameters: [] }) })} hint="Request body (not for GET/HEAD)">
-        <div style={{ borderLeft: '2px solid var(--border)', paddingLeft: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderLeft: '2px solid var(--border)', paddingLeft: 8 }}>
           <label>
             <span>Body Content Type</span>
             <select value={bodyContentType} onChange={(e) => {

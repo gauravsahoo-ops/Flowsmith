@@ -1,0 +1,35 @@
+/* HTTP Request editor form fields */
+.http-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.http-editor label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.http-editor label:not(.check) > input:not([type='checkbox']):not([type='radio']),
+.http-editor label:not(.check) > select,
+.http-editor label:not(.check) > textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.http-editor label > textarea {
+  min-height: 120px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.http-editor label > .hint {
+  line-height: 1.45;
+}

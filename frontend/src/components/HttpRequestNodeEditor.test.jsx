@@ -157,6 +157,33 @@ describe('HttpRequestNodeEditor Suite', () => {
     expect(html).not.toContain('Use as Bearer Token')
   })
 
+  it('renders the raw JSON body editor fields for Send Body', () => {
+    const node = {
+      id: 'http_7',
+      type: 'http_request',
+      parameters: {
+        method: 'POST',
+        url: 'https://api.example.com/products',
+        sendBody: true,
+        bodyContentType: 'json',
+        jsonBodyMode: 'raw',
+        rawBody: "{{ $json['emmas_diary_payload'] }}",
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(HttpRequestNodeEditor, {
+        node,
+        onParamsChange: () => {},
+      })
+    )
+    expect(html).toContain('Send Body')
+    expect(html).toContain('Body Content Type')
+    expect(html).toContain('Specify Body')
+    expect(html).toContain('JSON / Raw')
+    expect(html).toContain('emmas_diary_payload')
+    expect(html).toContain('Supports expressions. Invalid JSON will be rejected before execution.')
+  })
+
   it('renders method lifecycle hooks (on_init, on_success, on_error)', () => {
     const node = {
       id: 'http_6',
