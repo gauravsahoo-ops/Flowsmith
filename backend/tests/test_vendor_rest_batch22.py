@@ -33,6 +33,7 @@ class UnauthorizedResponse(FakeResponse):
 
 _PARAM_VALUES: dict[str, str] = {
     "customer_id": "customer1",
+    "form_id": "12",
     "host": "vendor.example.com",
     "media_id": "media1",
     "message_id": "message1",
@@ -267,6 +268,61 @@ async def test_batch22_woocommerce_delete_forces_permanent_deletion():
         "Basic " + base64.b64encode(b"ck_test:cs_test").decode()
     )
     assert request_kwargs["json"] is None
+
+
+@pytest.mark.asyncio
+async def test_batch22_wordpress_lists_forms_and_form_submissions():
+    connector = _connector_for("wordpress")
+    client = AsyncMock()
+    client.request.return_value = FakeResponse()
+    credentials = {
+        "credentials": {
+            "wordpress": {"username": "editor", "password": "application-password"}
+        }
+    }
+
+    with patch("app.security.safe_http_client.get_safe_http_client", return_value=client):
+        forms = await connector.op_execute(
+            "list_forms",
+            {"params": {"host": "blog.example.com"}},
+            credentials,
+        )
+        assert forms["success"] is True
+        assert (
+            client.request.await_args.args[1]
+            == "https://blog.example.com/wp-json/flowsmith/v1/forms"
+        )
+
+        submissions = await connector.op_execute(
+            "list_submissions",
+            {
+                "params": {
+                    "host": "blog.example.com",
+                    "form_id": "12",
+                    "per_page": "50",
+                    "after": "2026-12-01",
+                }
+            },
+            credentials,
+        )
+        assert submissions["success"] is True
+        assert (
+            client.request.await_args.args[1]
+            == "https://blog.example.com/wp-json/flowsmith/v1/forms/12/submissions"
+        )
+        assert client.request.await_args.kwargs["params"]["per_page"] == "50"
+        assert client.request.await_args.kwargs["params"]["after"] == "2026-12-01"
+
+
+def test_batch22_wordpress_advertises_forminator_operations():
+    spec = VENDOR_SPECS["wordpress"]
+    assert spec.base_url == "https://{host}/wp-json"
+    assert spec.operations["list_forms"].path == "/flowsmith/v1/forms"
+    assert spec.operations["list_submissions"].path == (
+        "/flowsmith/v1/forms/{form_id}/submissions"
+    )
+    assert spec.operations["list_submissions"].requires == ("form_id",)
+    assert spec.operations["update_post"].path == "/wp/v2/posts/{post_id}"
 
 
 @pytest.mark.asyncio

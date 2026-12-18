@@ -165,11 +165,12 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         key="wordpress",
         display_name="WordPress",
         description=(
-            "WordPress posts, pages, and users through the REST API on a "
-            "self-hosted site. Provide the site hostname without a URL scheme."
+            "WordPress posts, pages, users, and Forminator forms/submissions "
+            "through the REST API on a self-hosted site. Provide the site "
+            "hostname without a URL scheme."
         ),
         category="productivity",
-        base_url="https://{host}/wp-json/wp/v2",
+        base_url="https://{host}/wp-json",
         auth_kind="basic",
         basic_user_field="username",
         basic_password_field="password",
@@ -178,85 +179,101 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
         required_fields=("username", "password"),
         operations={
             "create_post": VendorOperation(
-                "create_post", "Create Post", "POST", "/posts", (),
+                "create_post", "Create Post", "POST", "/wp/v2/posts", (),
                 retryable=False, idempotency="non_idempotent",
                 description="Create a post from a WordPress post object.",
             ),
             "update_post": VendorOperation(
-                "update_post", "Update Post", "POST", "/posts/{post_id}", ("post_id",),
+                "update_post", "Update Post", "POST", "/wp/v2/posts/{post_id}", ("post_id",),
                 description="Update a post; WordPress accepts POST for updates.",
             ),
             "get_post": VendorOperation(
-                "get_post", "Get Post", "GET", "/posts/{post_id}", ("post_id",),
+                "get_post", "Get Post", "GET", "/wp/v2/posts/{post_id}", ("post_id",),
                 description="Get a post; pass context as a query parameter.",
             ),
             "list_posts": VendorOperation(
-                "list_posts", "List Posts", "GET", "/posts",
+                "list_posts", "List Posts", "GET", "/wp/v2/posts",
                 description="List posts; pass search, status, and pagination as query parameters.",
             ),
             "delete_post": VendorOperation(
-                "delete_post", "Delete Post", "DELETE", "/posts/{post_id}", ("post_id",),
+                "delete_post", "Delete Post", "DELETE", "/wp/v2/posts/{post_id}", ("post_id",),
                 description="Delete a post; pass force=true to bypass the trash.",
             ),
             "create_page": VendorOperation(
-                "create_page", "Create Page", "POST", "/pages", (),
+                "create_page", "Create Page", "POST", "/wp/v2/pages", (),
                 retryable=False, idempotency="non_idempotent",
                 description="Create a page from a WordPress page object.",
             ),
             "update_page": VendorOperation(
-                "update_page", "Update Page", "POST", "/pages/{page_id}", ("page_id",),
+                "update_page", "Update Page", "POST", "/wp/v2/pages/{page_id}", ("page_id",),
                 description="Update a page; WordPress accepts POST for updates.",
             ),
             "get_page": VendorOperation(
-                "get_page", "Get Page", "GET", "/pages/{page_id}", ("page_id",),
+                "get_page", "Get Page", "GET", "/wp/v2/pages/{page_id}", ("page_id",),
                 description="Get a page; pass context as a query parameter.",
             ),
             "list_pages": VendorOperation(
-                "list_pages", "List Pages", "GET", "/pages",
+                "list_pages", "List Pages", "GET", "/wp/v2/pages",
                 description="List pages; pass search, status, and pagination as query parameters.",
             ),
             "delete_page": VendorOperation(
-                "delete_page", "Delete Page", "DELETE", "/pages/{page_id}", ("page_id",),
+                "delete_page", "Delete Page", "DELETE", "/wp/v2/pages/{page_id}", ("page_id",),
                 description="Delete a page; pass force=true to bypass the trash.",
             ),
             "create_user": VendorOperation(
-                "create_user", "Create User", "POST", "/users", (),
+                "create_user", "Create User", "POST", "/wp/v2/users", (),
                 retryable=False, idempotency="non_idempotent",
                 description="Create a user with username, email, password, and name fields.",
             ),
             "update_user": VendorOperation(
-                "update_user", "Update User", "POST", "/users/{user_id}", ("user_id",),
+                "update_user", "Update User", "POST", "/wp/v2/users/{user_id}", ("user_id",),
                 description="Update a user; WordPress accepts POST for updates.",
             ),
             "get_user": VendorOperation(
-                "get_user", "Get User", "GET", "/users/{user_id}", ("user_id",),
+                "get_user", "Get User", "GET", "/wp/v2/users/{user_id}", ("user_id",),
                 description="Get a user; pass context as a query parameter.",
             ),
             "list_users": VendorOperation(
-                "list_users", "List Users", "GET", "/users",
+                "list_users", "List Users", "GET", "/wp/v2/users",
                 description="List users; pass search, roles, and pagination as query parameters.",
             ),
             "delete_current_user": VendorOperation(
-                "delete_current_user", "Delete Current User", "DELETE", "/users/me",
+                "delete_current_user", "Delete Current User", "DELETE", "/wp/v2/users/me",
                 description="Delete the authenticated user; pass force=true to reassign content.",
             ),
             "list_categories": VendorOperation(
-                "list_categories", "List Categories", "GET", "/categories",
+                "list_categories", "List Categories", "GET", "/wp/v2/categories",
                 description="List post categories; pass search, per_page, and page as query parameters.",
             ),
             "create_category": VendorOperation(
-                "create_category", "Create Category", "POST", "/categories", (),
+                "create_category", "Create Category", "POST", "/wp/v2/categories", (),
                 retryable=False, idempotency="non_idempotent",
                 description="Create a category from a WordPress category object.",
             ),
             "list_tags": VendorOperation(
-                "list_tags", "List Tags", "GET", "/tags",
+                "list_tags", "List Tags", "GET", "/wp/v2/tags",
                 description="List post tags; pass search, per_page, and page as query parameters.",
             ),
             "create_tag": VendorOperation(
-                "create_tag", "Create Tag", "POST", "/tags", (),
+                "create_tag", "Create Tag", "POST", "/wp/v2/tags", (),
                 retryable=False, idempotency="non_idempotent",
                 description="Create a tag from a WordPress tag object.",
+            ),
+            "list_forms": VendorOperation(
+                "list_forms", "List Forms", "GET", "/flowsmith/v1/forms",
+                description=(
+                    "List all Forminator forms with their IDs, titles and fields. "
+                    "Requires the Flowsmith Forminator Bridge plugin on WordPress."
+                ),
+            ),
+            "list_submissions": VendorOperation(
+                "list_submissions", "List Form Submissions", "GET",
+                "/flowsmith/v1/forms/{form_id}/submissions", ("form_id",),
+                description=(
+                    "Get all Forminator submissions for one form ID. Optional query "
+                    "parameters: page, per_page, status (active/all), after, before "
+                    "(YYYY-MM-DD). Requires the Flowsmith Forminator Bridge plugin."
+                ),
             ),
         },
     ),
