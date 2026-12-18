@@ -1,0 +1,309 @@
+/* FlowSmith standalone node workspace
+   Loaded with the lazy NodeEditorModal so the initial bundle stays unchanged.
+   Each panel (Input / Parameters / Output) is a self-contained card that
+   follows the same Foundry surface, grid-line and emerald-accent language as
+   the rest of FlowSmith for every connector editor. */
+
+.node-editor-modal {
+  background: #090b0e;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-modal, 0 30px 80px rgba(0, 0, 0, 0.6));
+}
+
+.node-editor-modal .nem-header {
+  background: #0d0f13;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.node-editor-modal .nem-body {
+  gap: 12px;
+  padding: 12px;
+  background: #080a0d;
+}
+
+.node-editor-modal .nem-body > .nem-panel {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #0c0e12;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+}
+
+.node-editor-modal .nem-body > .nem-panel.nem-params {
+  border-color: var(--border);
+  background: #0f1115;
+}
+
+/* Keep every panel as a separate card when viewed in the 3-pane layout. */
+.node-editor-modal .nem-body > .nem-panel.nem-input,
+.node-editor-modal .nem-body > .nem-panel.nem-output {
+  background: #0c0e12;
+}
+
+.node-editor-modal .nem-panel > .nem-panel-head,
+.node-editor-modal .nem-panel .nem-input-header {
+  position: relative;
+  top: auto;
+  z-index: 1;
+  min-height: 46px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #0b0d11;
+  backdrop-filter: none;
+}
+
+.node-editor-modal .nem-panel-head h3,
+.node-editor-modal .nem-input-title {
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.node-editor-modal .nem-input-panel,
+.node-editor-modal .op-container {
+  height: 100%;
+  min-height: 0;
+  background: transparent;
+}
+
+/* Tighter, consistent header controls for both Input and Output panels. */
+.node-editor-modal .nem-input-header {
+  gap: 4px;
+}
+
+.node-editor-modal .nem-input-title-group {
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.node-editor-modal .nem-input-title-group > * {
+  flex-shrink: 0;
+}
+
+.node-editor-modal .nem-input-controls {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 1px;
+  min-width: 0;
+}
+
+.node-editor-modal .nem-input-tabs {
+  gap: 1px;
+  padding: 1px;
+  border-radius: 6px;
+}
+
+.node-editor-modal .nem-input-tabs button {
+  min-height: 0;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 9px;
+}
+
+.node-editor-modal .nem-input-icon-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border-radius: 5px;
+}
+
+.node-editor-modal .nem-output .op-count {
+  height: 18px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+}
+
+.node-editor-modal .nem-output .nem-input-header {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+
+.node-editor-modal .nem-output .nem-input-controls {
+  margin-left: auto;
+}
+
+.node-editor-modal .nem-panel-body {
+  padding: 14px 16px 22px;
+  background: transparent;
+}
+
+.node-editor-modal .nem-input-body {
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: transparent;
+}
+
+.node-editor-modal .nem-upstream-node-card {
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+  background: var(--panel-2);
+  box-shadow: none;
+}
+
+.node-editor-modal .nem-upstream-node-card:hover {
+  border-color: var(--border-strong);
+}
+
+.node-editor-modal .nem-upstream-node-card.is-open {
+  border-color: rgba(16, 185, 129, 0.32);
+  background: #12151a;
+  box-shadow: none;
+}
+
+.node-editor-modal .op-body {
+  gap: 0;
+  padding: 10px 12px 12px;
+  background: transparent;
+}
+
+.node-editor-modal .op-body > .op-preview-banner {
+  margin: 0 0 8px;
+}
+
+.node-editor-modal .op-preview-banner {
+  border-radius: 8px;
+  border-color: var(--border-subtle);
+  background: var(--panel-2);
+}
+
+.node-editor-modal .op-json-scroll,
+.node-editor-modal .op-schema-wrap,
+.node-editor-modal .op-table-wrap,
+.node-editor-modal .op-error-pre {
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+  background: #090b0e;
+}
+
+.node-editor-modal .op-footer {
+  padding: 8px 12px;
+  border-top-color: var(--border-subtle);
+  background: #0b0d11;
+}
+
+/* Normalize every connector's schema-driven Parameters form. */
+.node-editor-modal .nem-params .nem-panel-body > * {
+  min-width: 0;
+}
+
+.node-editor-modal .nem-params .dncp-container {
+  gap: 14px;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.node-editor-modal .nem-params .dncp-credential-section,
+.node-editor-modal .nem-params .dncp-op-section,
+.node-editor-modal .nem-params .dncp-test-bar {
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+  background: var(--panel-2);
+  backdrop-filter: none;
+}
+
+.node-editor-modal .nem-params .dncp-credential-select,
+.node-editor-modal .nem-params .dncp-input,
+.node-editor-modal .nem-params .dncp-op-select {
+  border-color: var(--border);
+  border-radius: 7px;
+  background: #0b0d11;
+}
+
+.node-editor-modal .nem-params .dncp-field-label,
+.node-editor-modal .nem-params .dncp-op-label {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.node-editor-modal .nem-params .dncp-field-hint,
+.node-editor-modal .nem-params .dncp-op-desc {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.node-editor-modal .nem-params .dncp-advanced-box {
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+  background: #0c0e12;
+}
+
+.node-editor-modal .nem-params .dncp-advanced-header {
+  background: #0b0d11;
+}
+
+.node-editor-modal .nem-params .dncp-advanced-header:hover {
+  background: var(--panel-2);
+}
+
+.node-editor-modal .nem-params .cfg-section {
+  max-width: none;
+}
+
+/* Every dedicated connector editor fills its standalone Parameters card. */
+.node-editor-modal .nem-params .nem-panel-body :is(
+  .ai-node-editor,
+  .code-editor,
+  .compare-editor,
+  .emmas-diary-editor,
+  .filter-editor,
+  .flowsmith-dataload-editor,
+  .http-editor,
+  .if-editor,
+  .set-variable-editor,
+  .sf-editor,
+  .split-node-editor,
+  .st-editor,
+  .stop-and-error-editor,
+  .subwf-editor,
+  .subwf-trig-editor,
+  .switch-editor,
+  .token-fetch-editor,
+  .token-manager-editor,
+  .token-store-editor,
+  .wait-editor,
+  .webhook-editor
+) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.node-editor-modal .nem-footer {
+  border-top-color: var(--border-subtle);
+  background: #0d0f13;
+  backdrop-filter: none;
+}
+
+@media (max-width: 1150px) {
+  .node-editor-modal .nem-body {
+    gap: 0;
+    padding: 10px;
+  }
+
+  .node-editor-modal .nem-body > .nem-panel.mobile-active {
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .node-editor-modal .nem-body {
+    padding: 8px;
+  }
+}

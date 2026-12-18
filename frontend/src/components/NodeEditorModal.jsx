@@ -21,6 +21,7 @@ import ExpressionHelper from './ExpressionHelper'
 import NodeAutoRepair from './NodeAutoRepair'
 import NodeAIAssist from './NodeAIAssist'
 import './parameters/DynamicNodeConfigPanel.css'
+import './NodeEditorStandalone.css'
 
 import { resolveNodeEditor, lazyEditor } from '../utils/nodeEditorRegistry'
 import {
@@ -928,8 +929,12 @@ export function NodeEditorModalDialog({ onClosed }) {
 
         {/* Three-panel body */}
         <div className="nem-body">
-          {/* INPUT panel — multi-node upstream tree */}
-          <div className={`nem-panel nem-input ${activeTab === 'input' ? 'mobile-active' : ''}`}>
+          {/* INPUT panel - multi-node upstream tree */}
+          <div
+            className={`nem-panel nem-input ${activeTab === 'input' ? 'mobile-active' : ''}`}
+            data-panel="input"
+            aria-label="Input data"
+          >
             <InputPanel
               currentNodeId={selectedId}
               nodes={nodes}
@@ -946,6 +951,8 @@ export function NodeEditorModalDialog({ onClosed }) {
           {/* PARAMETERS / SETTINGS panel */}
           <div
             className={`nem-panel nem-params ${activeTab === 'parameters' ? 'mobile-active' : ''}`}
+            data-panel="parameters"
+            aria-label="Parameters"
             ref={paramsPanelRef}
             onFocus={handleParamsFocus}
             onDragOver={handleParamsDragOver}
@@ -1137,8 +1144,12 @@ export function NodeEditorModalDialog({ onClosed }) {
             </div>
           </div>
 
-          {/* OUTPUT panel — execution results */}
-          <div className={`nem-panel nem-output ${activeTab === 'output' ? 'mobile-active' : ''}`}>
+          {/* OUTPUT panel - execution results */}
+          <div
+            className={`nem-panel nem-output ${activeTab === 'output' ? 'mobile-active' : ''}`}
+            data-panel="output"
+            aria-label="Output data"
+          >
             <OutputPanel
               data={outputData}
               status={status}
