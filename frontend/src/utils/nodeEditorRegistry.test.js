@@ -24,6 +24,7 @@ describe('nodeEditorRegistry', () => {
       'token_fetch',
       'token_store',
       'ai',
+      'emmas_diary',
       'csv',
     ]) {
       const resolved = resolveNodeEditor(type)

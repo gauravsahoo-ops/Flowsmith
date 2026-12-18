@@ -632,21 +632,23 @@ export default function IntegrationsPage() {
             </p>
 
             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.75rem' }}>
-              <button
-                className="primary"
-                onClick={() => {
-                  const typeKey = selectedConnector.connector_key || selectedConnector.id
-                  setSelectedConnector(null)
-                  navigate(`/credentials?type=${encodeURIComponent(typeKey)}`)
-                }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 2l-2 2m-1.5 1.5L14 9l-3-3 2.5-2.5a2.12 2.12 0 0 1 3 0l4.5 4.5" />
-                  <path d="M15.5 10.5L8 18l-3-1-1 3 3 1 1-3 7.5-7.5" />
-                </svg>
-                Configure Credentials
-              </button>
+              {(selectedConnector.credential_types || []).length > 0 && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const typeKey = selectedConnector.connector_key || selectedConnector.id
+                    setSelectedConnector(null)
+                    navigate(`/credentials?type=${encodeURIComponent(typeKey)}`)
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 2l-2 2m-1.5 1.5L14 9l-3-3 2.5-2.5a2.12 2.12 0 0 1 3 0l4.5 4.5" />
+                    <path d="M15.5 10.5L8 18l-3-1-1 3 3 1 1-3 7.5-7.5" />
+                  </svg>
+                  Configure Credentials
+                </button>
+              )}
               <button
                 className="ghost"
                 onClick={() => {

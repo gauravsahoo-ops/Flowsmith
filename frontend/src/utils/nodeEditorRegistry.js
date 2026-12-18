@@ -36,6 +36,7 @@ const editors = {
   token_fetch: () => import('../components/TokenFetchNodeEditor'),
   token_store: () => import('../components/TokenStoreNodeEditor'),
   ai: () => import('../components/AINodeEditor'),
+  emmas_diary: () => import('../components/EmmasDiaryNodeEditor'),
   csv: () => import('../components/CsvNodeEditor'),
 }
 

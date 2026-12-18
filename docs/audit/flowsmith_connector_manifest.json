@@ -1,26 +1,26 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-15T16:17:25.303211+00:00",
+  "generated_at": "2026-12-18T09:26:58.217406+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
-    "total_registered_connectors": 529,
-    "total_canonical_connectors": 486,
+    "total_registered_connectors": 530,
+    "total_canonical_connectors": 487,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1875,
-    "total_connector_triggers": 18,
-    "distinct_credential_types": 318,
-    "total_canonical_nodes": 188,
+    "total_connector_operations": 1894,
+    "total_connector_triggers": 19,
+    "distinct_credential_types": 319,
+    "total_canonical_nodes": 189,
     "certification_tiers": {
       "PRODUCTION_CERTIFIED": 0,
       "LIVE_API_VALIDATED": 12,
       "CONTRACT_VALIDATED": 62,
-      "MOCK_VALIDATED": 455,
+      "MOCK_VALIDATED": 456,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 516,
+      "LIVE_TEST_UNAVAILABLE": 517,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -11558,6 +11558,56 @@
       }
     },
     {
+      "connector_key": "emmas_diary",
+      "display_name": "Emma's Diary",
+      "category": "marketing",
+      "version": "1.0.0",
+      "lifecycle_status": "beta",
+      "quality_tier": "NATIVE",
+      "catalog_hidden": false,
+      "alias_of": null,
+      "internal": false,
+      "node_types": [
+        "emmas_diary"
+      ],
+      "schema_hash": "sha256:3b7ffa7f927ed720",
+      "certification_tier": "MOCK_VALIDATED",
+      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "operations_count": 1,
+      "operations": {
+        "upsert_product": {
+          "operation_key": "upsert_product",
+          "display_name": "Upsert Product",
+          "description": "Upsert a product through Emma's Diary pushproducts in the selected environment.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": null,
+          "input_schema_fields": [
+            "api_key",
+            "environment",
+            "fields",
+            "operation",
+            "url"
+          ],
+          "timeout_seconds": 30.0
+        }
+      },
+      "triggers_count": 0,
+      "triggers": {},
+      "credential_types_count": 0,
+      "credential_types": {},
+      "test_suite_coverage": [
+        "backend/tests/test_all_connectors_and_nodes_operational.py",
+        "backend/tests/test_no_fake_success.py"
+      ],
+      "evidence": {
+        "timestamp": null,
+        "expires_at": null,
+        "is_stale": false,
+        "is_expired": false
+      }
+    },
+    {
       "connector_key": "error_trigger",
       "display_name": "Error Trigger",
       "category": "Triggers",
@@ -16683,22 +16733,28 @@
       "node_types": [
         "google_sheets"
       ],
-      "schema_hash": "sha256:84d2efc2dc43e678",
+      "schema_hash": "sha256:98a89d74d61e7be2",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 9,
+      "operations_count": 14,
       "operations": {
         "read": {
           "operation_key": "read",
           "display_name": "Read Rows",
-          "description": "Read values from an A1 range.",
+          "description": "Read values from an A1 range, optionally filtered by column values.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "google_sheets",
           "input_schema_fields": [
+            "combine_filters",
+            "date_time_render_option",
+            "filters",
+            "first_match_only",
+            "header_row",
             "range",
             "spreadsheet_id",
-            "timeout_seconds"
+            "timeout_seconds",
+            "value_render_option"
           ],
           "timeout_seconds": 30.0
         },
@@ -16710,10 +16766,10 @@
           "idempotency": "non_idempotent",
           "credential_require": "google_sheets",
           "input_schema_fields": [
+            "columns",
             "range",
             "spreadsheet_id",
-            "timeout_seconds",
-            "values"
+            "timeout_seconds"
           ],
           "timeout_seconds": 30.0
         },
@@ -16741,6 +16797,85 @@
           "credential_require": "google_sheets",
           "input_schema_fields": [
             "range",
+            "spreadsheet_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_rows": {
+          "operation_key": "delete_rows",
+          "display_name": "Delete Rows",
+          "description": "Delete one or more rows from a sheet. Row numbers are 1-based and inclusive.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "end_row",
+            "sheet_id",
+            "spreadsheet_id",
+            "start_row",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "append_or_update": {
+          "operation_key": "append_or_update",
+          "display_name": "Append or Update Row",
+          "description": "Find a row by a matching column (header name) and update it, or append a new row when no match exists.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "columns",
+            "match_column",
+            "match_value",
+            "range",
+            "spreadsheet_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "update_row": {
+          "operation_key": "update_row",
+          "display_name": "Update Row by Match",
+          "description": "Find a row by a matching column and update its mapped columns. Returns found=false when no row matches.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "columns",
+            "match_column",
+            "match_value",
+            "range",
+            "spreadsheet_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_columns": {
+          "operation_key": "delete_columns",
+          "display_name": "Delete Columns",
+          "description": "Delete one or more columns from a sheet tab. Column indexes are 1-based (A=1) and inclusive.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
+            "end_column",
+            "sheet_id",
+            "spreadsheet_id",
+            "start_column",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_spreadsheet": {
+          "operation_key": "delete_spreadsheet",
+          "display_name": "Delete Spreadsheet",
+          "description": "Delete a spreadsheet file through the Google Drive API (requires app access or Drive file scope).",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "google_sheets",
+          "input_schema_fields": [
             "spreadsheet_id",
             "timeout_seconds"
           ],
@@ -16823,7 +16958,8 @@
           "type_key": "google_sheets",
           "display_name": "Google Sheets",
           "secret_fields": [
-            "refresh_token"
+            "refresh_token",
+            "service_account_json"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -16865,6 +17001,9 @@
           "idempotency": "idempotent",
           "credential_require": "google_sheets",
           "input_schema_fields": [
+            "columns_to_watch",
+            "event",
+            "include_previous_values",
             "interval_seconds",
             "key_column",
             "max_rows",
@@ -16884,7 +17023,8 @@
           "type_key": "google_sheets",
           "display_name": "Google Sheets",
           "secret_fields": [
-            "refresh_token"
+            "refresh_token",
+            "service_account_json"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -18725,6 +18865,8 @@
             "bodyContentType",
             "bodyParameters",
             "body_format",
+            "cursor_param",
+            "cursor_path",
             "follow_redirects",
             "headerJson",
             "headerMode",
@@ -18734,6 +18876,7 @@
             "ignore_ssl_issues",
             "importCurl",
             "jsonBodyMode",
+            "limit_param",
             "max_pages",
             "max_redirects",
             "max_response_bytes",
@@ -18742,7 +18885,11 @@
             "on_error_fallback",
             "on_init_headers",
             "on_success_expression",
+            "page_param",
+            "page_size",
+            "paginate",
             "pagination_mode",
+            "pagination_type",
             "path_params",
             "predefinedType",
             "query",
@@ -18750,6 +18897,7 @@
             "queryMode",
             "queryParameters",
             "rawBody",
+            "records_path",
             "response_format",
             "sendBody",
             "sendHeaders",
@@ -18757,6 +18905,7 @@
             "specifyBody",
             "specifyHeaders",
             "specifyQuery",
+            "stop_when_short",
             "timeout_seconds",
             "url"
           ],
@@ -18965,7 +19114,8 @@
           "type_key": "google_sheets",
           "display_name": "Google Sheets",
           "secret_fields": [
-            "refresh_token"
+            "refresh_token",
+            "service_account_json"
           ],
           "required_fields": [],
           "encryption_required": true
@@ -19286,26 +19436,51 @@
       "node_types": [
         "hubspot"
       ],
-      "schema_hash": "sha256:eefa14aa05fb6ce2",
+      "schema_hash": "sha256:9c2a9790631daf91",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "PASSED",
-      "operations_count": 12,
+      "operations_count": 21,
       "operations": {
         "search": {
           "operation_key": "search",
           "display_name": "Search Record",
-          "description": "Find records by property value (e.g. contacts by email), with cursor pagination.",
+          "description": "Find records with filter groups (AND/OR), operators, sorting and cursor pagination.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "hubspot",
           "input_schema_fields": [
             "after",
+            "filter_groups",
             "limit",
             "max_pages",
             "object_type",
+            "operator",
+            "result_properties",
             "return_all",
             "search_field",
             "search_value",
+            "sort_by",
+            "sort_direction",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "recent": {
+          "operation_key": "recent",
+          "display_name": "Recently Created/Updated",
+          "description": "List records created or modified since a timestamp (default last 24 hours), newest first.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "after",
+            "change_type",
+            "limit",
+            "max_pages",
+            "object_type",
+            "result_properties",
+            "return_all",
+            "since",
             "timeout_seconds"
           ],
           "timeout_seconds": 30.0
@@ -19369,6 +19544,22 @@
             "properties",
             "record_id",
             "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "upsert": {
+          "operation_key": "upsert",
+          "display_name": "Create or Update Record",
+          "description": "Find a record by a unique property value and update it, or create it when it does not exist.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "object_type",
+            "properties",
+            "timeout_seconds",
+            "unique_field",
+            "unique_value"
           ],
           "timeout_seconds": 30.0
         },
@@ -19466,6 +19657,116 @@
             "timeout_seconds"
           ],
           "timeout_seconds": 30.0
+        },
+        "list_contact_lists": {
+          "operation_key": "list_contact_lists",
+          "display_name": "List Contact Lists",
+          "description": "List HubSpot contact lists (static and active) for the connected account.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "limit",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "add_to_list": {
+          "operation_key": "add_to_list",
+          "display_name": "Add Contact to List",
+          "description": "Add a contact (by email or numeric contact id) to a HubSpot list.",
+          "retryable": false,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "email",
+            "list_id",
+            "record_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "remove_from_list": {
+          "operation_key": "remove_from_list",
+          "display_name": "Remove Contact from List",
+          "description": "Remove a contact from a HubSpot list by contact id (or email, resolved automatically).",
+          "retryable": false,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "email",
+            "list_id",
+            "record_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "create_engagement": {
+          "operation_key": "create_engagement",
+          "display_name": "Create Engagement",
+          "description": "Log a note, task, call, email, or meeting activity and optionally associate it with CRM records.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "associations",
+            "body",
+            "duration_ms",
+            "engagement_status",
+            "engagement_type",
+            "timeout_seconds",
+            "timestamp",
+            "title",
+            "to_object_type",
+            "to_record_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_engagement": {
+          "operation_key": "get_engagement",
+          "display_name": "Get Engagement",
+          "description": "Fetch a single note, task, call, email, or meeting by id.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "engagement_type",
+            "record_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_engagements": {
+          "operation_key": "list_engagements",
+          "display_name": "List Engagements",
+          "description": "Page through notes, tasks, calls, emails, or meetings.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "after",
+            "engagement_type",
+            "limit",
+            "max_pages",
+            "result_properties",
+            "return_all",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_engagement": {
+          "operation_key": "delete_engagement",
+          "display_name": "Delete Engagement",
+          "description": "Delete a note, task, call, email, or meeting by id.",
+          "retryable": false,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "engagement_type",
+            "record_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
         }
       },
       "triggers_count": 0,
@@ -19520,7 +19821,7 @@
           "description": "Run the native HubSpot Trigger node.",
           "retryable": false,
           "idempotency": "idempotent",
-          "credential_require": null,
+          "credential_require": "hubspot_developer",
           "input_schema_fields": [
             "addon_id",
             "addon_key",
@@ -19560,8 +19861,20 @@
       },
       "triggers_count": 0,
       "triggers": {},
-      "credential_types_count": 0,
-      "credential_types": {},
+      "credential_types_count": 1,
+      "credential_types": {
+        "hubspot_developer": {
+          "type_key": "hubspot_developer",
+          "display_name": "HubSpot Trigger Credentials",
+          "secret_fields": [
+            "api_key",
+            "access_token",
+            "password"
+          ],
+          "required_fields": [],
+          "encryption_required": true
+        }
+      },
       "test_suite_coverage": [
         "backend/tests/test_all_connectors_and_nodes_operational.py",
         "backend/tests/test_no_fake_success.py"
@@ -37789,10 +38102,10 @@
       "node_types": [
         "salesforce"
       ],
-      "schema_hash": "sha256:e721557fb499161e",
+      "schema_hash": "sha256:4c697c9d2b45e0e6",
       "certification_tier": "CONTRACT_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 13,
+      "operations_count": 17,
       "operations": {
         "search": {
           "operation_key": "search",
@@ -37885,12 +38198,18 @@
         "query": {
           "operation_key": "query",
           "display_name": "SOQL Query",
-          "description": "Run a SOQL query against the org, following nextRecordsUrl pages up to max_pages. When done=false, feed nextRecordsUrl back via SOQL-free continuation or raise max_pages.",
+          "description": "Run a SOQL query or build one from visual field conditions, following nextRecordsUrl pages up to max_pages.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "salesforce",
           "input_schema_fields": [
+            "conditions",
+            "fields",
+            "filter_logic",
+            "limit",
             "max_pages",
+            "order_by",
+            "query_mode",
             "soql",
             "timeout_seconds"
           ],
@@ -37979,15 +38298,85 @@
             "timeout_seconds"
           ],
           "timeout_seconds": 30.0
+        },
+        "add_note": {
+          "operation_key": "add_note",
+          "display_name": "Add Note",
+          "description": "Create a Salesforce Note attached to a parent record (Account, Contact, Lead, Opportunity, Case, Task, or custom object).",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "salesforce",
+          "input_schema_fields": [
+            "body",
+            "parent_id",
+            "timeout_seconds",
+            "title"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "add_comment": {
+          "operation_key": "add_comment",
+          "display_name": "Add Comment",
+          "description": "Create a CaseComment on a Salesforce Case.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "salesforce",
+          "input_schema_fields": [
+            "comment_body",
+            "is_published",
+            "parent_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "add_to_campaign": {
+          "operation_key": "add_to_campaign",
+          "display_name": "Add to Campaign",
+          "description": "Create a CampaignMember linking a Contact or Lead to a Campaign.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "salesforce",
+          "input_schema_fields": [
+            "campaign_id",
+            "member_type",
+            "record_id",
+            "status",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "upload_document": {
+          "operation_key": "upload_document",
+          "display_name": "Upload Document",
+          "description": "Upload a base64-encoded file as a Salesforce ContentVersion document, optionally linked to a record.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "salesforce",
+          "input_schema_fields": [
+            "content_base64",
+            "description",
+            "filename",
+            "parent_id",
+            "timeout_seconds",
+            "title"
+          ],
+          "timeout_seconds": 30.0
         }
       },
-      "triggers_count": 1,
+      "triggers_count": 2,
       "triggers": {
         "outbound_message": {
           "trigger_key": "outbound_message",
           "display_name": "outbound_message",
           "trigger_type": "webhook",
           "credential_require": null,
+          "config_schema_fields": []
+        },
+        "record_events": {
+          "trigger_key": "record_events",
+          "display_name": "record_events",
+          "trigger_type": "polling",
+          "credential_require": "salesforce",
           "config_schema_fields": []
         }
       },
@@ -50327,6 +50716,15 @@
         "response_format",
         "binary_property",
         "pagination_mode",
+        "paginate",
+        "pagination_type",
+        "page_param",
+        "limit_param",
+        "page_size",
+        "cursor_param",
+        "cursor_path",
+        "records_path",
+        "stop_when_short",
         "max_pages",
         "idempotency_key",
         "importCurl",
@@ -54840,6 +55238,30 @@
         "key_column",
         "max_rows",
         "value_render_option",
+        "event",
+        "columns_to_watch",
+        "include_previous_values",
+        "timeout_seconds"
+      ],
+      "is_alias": false,
+      "alias_target": null
+    },
+    {
+      "node_type": "salesforce_poll_trigger",
+      "display_name": "Salesforce Record Trigger",
+      "category": "Triggers",
+      "version": 1,
+      "idempotency": "idempotent",
+      "input_handles": [],
+      "output_handles": [
+        "main"
+      ],
+      "parameters_properties": [
+        "interval_seconds",
+        "object_name",
+        "event_type",
+        "fields",
+        "max_pages",
         "timeout_seconds"
       ],
       "is_alias": false,
