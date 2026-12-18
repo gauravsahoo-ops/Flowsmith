@@ -532,7 +532,10 @@ export default function OutputPanel({
   const hasMoreItems = filteredItems.length > DISPLAY_LIMIT && !showAllItems
 
   const totalItemsCount = branchItems.length
-  const isEmpty = !extracted.hasData && !executing && !error && !pinned
+  const hasPinnedData = pinned !== null && pinned !== undefined
+  const hasCapturedData = data != null || hasPinnedData
+  const isEmpty = hasCapturedData && !extracted.hasData && !executing && !error && !hasPinnedData
+  const isMissingData = !hasCapturedData && !executing && !error
   const isError = !!error || status === 'error' || status === 'failed'
   const isSuccess = status === 'success' && !executing && !isError
   const execStatus = (executing || status === 'running' || status === 'queued' || status === 'cancelling')
@@ -1053,6 +1056,44 @@ export default function OutputPanel({
                 onExecuteStep={onExecuteStep}
                 executing={executing}
               />
+            )}
+          </div>
+        )}
+
+        {!executing && !isError && isMissingData && (
+          <div className="nem-empty-state">
+            <div className="nem-empty-icon-wrap output-glow">
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+              </svg>
+            </div>
+            <h4>No Step Output Captured Yet</h4>
+            <p className="hint">
+              {status === 'success'
+                ? 'This step completed, but its output payload has not been loaded yet. Wait for the execution trace to finish loading.'
+                : status === 'running' || status === 'queued'
+                  ? 'Waiting for this step to produce output.'
+                  : 'Execute this step or the entire workflow to capture output data.'}
+            </p>
+            {onExecuteStep && (
+              <button
+                className="primary small nem-empty-btn"
+                onClick={onExecuteStep}
+                disabled={executing}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Execute Step</span>
+              </button>
             )}
           </div>
         )}

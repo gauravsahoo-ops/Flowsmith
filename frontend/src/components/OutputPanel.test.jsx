@@ -130,6 +130,38 @@ describe('OutputPanel Error & Server Response Suite', () => {
     expect(html).not.toContain('array[51]')
   })
 
+  it('does not label missing unloaded output data as a zero-output stop', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OutputPanel, {
+        status: 'success',
+        executing: false,
+        data: null,
+        nodeId: 'if_unloaded',
+        nodeLabel: 'If',
+        onExecuteStep: () => {},
+      })
+    )
+
+    expect(html).toContain('No Step Output Captured Yet')
+    expect(html).toContain('has not been loaded yet')
+    expect(html).not.toContain('0 Output Items')
+  })
+
+  it('shows the zero-output stop state only when empty output was actually captured', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OutputPanel, {
+        status: 'success',
+        executing: false,
+        data: { true: [], false: [] },
+        nodeId: 'if_empty',
+        nodeLabel: 'If',
+      })
+    )
+
+    expect(html).toContain('0 Output Items — Workflow Stopped Here')
+    expect(html).toContain('produced 0 items')
+  })
+
   it('renders structured error table when view is table', () => {
     const error = {
       message: 'Salesforce connection timeout',
