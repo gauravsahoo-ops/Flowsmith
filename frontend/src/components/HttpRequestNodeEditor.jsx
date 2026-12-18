@@ -421,28 +421,51 @@ function ToggleSection({ label, checked, onChange, children, hint }) {
   )
 }
 
-export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, onPreview, credentials, credentialTypes, onCredentialChange, inputData }) {
+export function detectUpstreamTokenPath(mapping, inputData, upstreamNodeId = null) {
+  const isTokenField = (path) => {
+    const p = String(path || '').toLowerCase()
+    return p === 'access_token' || p === 'token' || p === 'id_token' || p === 'apikey' || p === 'api_key'
+      || p.endsWith('.access_token') || p.endsWith('.token') || p.endsWith('.id_token')
+  }
+  // 1. Check typed upstream fields, restricted to the immediate predecessor
+  // when known. Fields from earlier nodes are NOT reachable via $json.
+  const fields = (mapping || []).filter((f) => (
+    f && isTokenField(f.path) && (!upstreamNodeId || f.node_id === upstreamNodeId)
+  ))
+  const topLevel = fields.find((f) => !String(f.path || '').includes('.'))
+  if (topLevel?.path) return String(topLevel.path)
+  if (fields[0]?.path) return String(fields[0].path)
+
+  // 2. Fallback: inspect the actual input item for the current node.
+  if (inputData && typeof inputData === 'object') {
+    let item = inputData
+    if (Array.isArray(item)) item = item[0]
+    if (item && typeof item === 'object' && item.main) item = item.main[0] || null
+    const target = item && typeof item === 'object' ? (item.json || item) : null
+    if (target && typeof target === 'object') {
+      for (const k of ['access_token', 'token', 'id_token', 'apiKey', 'api_key']) {
+        if (target[k]) return k
+      }
+      if (target.body && typeof target.body === 'object') {
+        for (const k of ['access_token', 'token', 'id_token', 'apiKey', 'api_key']) {
+          if (target.body[k]) return `body.${k}`
+        }
+      }
+    }
+  }
+  return null
+}
+
+export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, onPreview, credentials, credentialTypes, onCredentialChange, inputData, upstreamNodeId = null }) {
   const params = node.parameters || {}
   const [curlOpen, setCurlOpen] = useState(false)
   const [quickCredOpen, setQuickCredOpen] = useState(false)
   const [quickCredType, setQuickCredType] = useState('bearer_auth')
 
-  const detectedTokenPath = useMemo(() => {
-    // 1. Check mapping
-    const match = (mapping || []).find((f) => {
-      const p = (f.path || '').toLowerCase()
-      return p === 'access_token' || p === 'token' || p.endsWith('.access_token') || p.endsWith('.token') || p === 'id_token'
-    })
-    if (match) return match.path
-    // 2. Check inputData
-    if (inputData && typeof inputData === 'object') {
-      const target = inputData.json || inputData
-      for (const k of ['access_token', 'token', 'id_token', 'apiKey', 'api_key']) {
-        if (target[k]) return k
-      }
-    }
-    return null
-  }, [mapping, inputData])
+  const detectedTokenPath = useMemo(
+    () => detectUpstreamTokenPath(mapping, inputData, upstreamNodeId),
+    [mapping, inputData, upstreamNodeId],
+  )
 
   const [optionsList, setOptionsList] = useState(() => {
     const o = []
@@ -706,10 +729,18 @@ export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, o
             }}
             onClick={() => {
               patch({
-                authentication: 'bearer',
+                authentication: 'generic',
                 auth_type: 'bearer',
+                predefinedType: '',
                 auth_token: `{{ $json.${detectedTokenPath} }}`,
               })
+              // Direct bearer auth must actually take effect: clear any saved
+              // credential bindings that would otherwise override it.
+              if (onCredentialChange && node?.credentials) {
+                for (const credType of Object.keys(node.credentials)) {
+                  if (node.credentials[credType]) onCredentialChange(credType, '')
+                }
+              }
             }}
           >
             Use as Bearer Token

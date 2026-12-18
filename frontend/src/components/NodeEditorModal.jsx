@@ -472,6 +472,7 @@ export function NodeEditorModalDialog({ onClosed }) {
     if (node?.type === 'http_request') {
       base.inputData = _upstreamData
       base.credentialTypes = credentialTypes
+      base.upstreamNodeId = upstreamNode?.id || null
     }
     if (node?.type === 'schedule') {
       // Schedule editor only takes node + onParamsChange.
@@ -482,7 +483,7 @@ export function NodeEditorModalDialog({ onClosed }) {
     }
     return base
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editorBaseProps, node?.type, credentials, workflow?.id, credentialTypes, _upstreamData])
+  }, [editorBaseProps, node?.type, credentials, workflow?.id, credentialTypes, _upstreamData, upstreamNode?.id])
 
   async function previewExpression(expression) {
     return api.previewExpression(workflow.id, { expression, node_id: selectedId })

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import HttpRequestNodeEditor from './HttpRequestNodeEditor'
+import HttpRequestNodeEditor, { detectUpstreamTokenPath } from './HttpRequestNodeEditor'
 
 describe('HttpRequestNodeEditor Suite', () => {
   it('renders direct authorization and authentication options', () => {
@@ -120,6 +120,41 @@ describe('HttpRequestNodeEditor Suite', () => {
     )
     expect(html).toContain('Upstream Token Detected')
     expect(html).toContain('Use as Bearer Token')
+  })
+
+  it('detects tokens only from the direct upstream node when upstreamNodeId is known', () => {
+    const mapping = [
+      { node_id: 'login', path: 'body.access_token', type: 'str' },
+      { node_id: 'login', path: 'access_token', type: 'str' },
+    ]
+    // Direct upstream is the Login node -> prefer top-level access_token.
+    expect(detectUpstreamTokenPath(mapping, null, 'login')).toBe('access_token')
+    // Direct upstream is a loop/code node -> earlier Login token is NOT reachable via $json.
+    expect(detectUpstreamTokenPath(mapping, null, 'code_2')).toBeNull()
+  })
+
+  it('falls back to nested body token in actual input data', () => {
+    expect(
+      detectUpstreamTokenPath([], [{ json: { body: { access_token: 'tok' } } }], 'loop')
+    ).toBe('body.access_token')
+  })
+
+  it('hides the token banner when the token belongs to a non-direct upstream node', () => {
+    const node = {
+      id: 'http_loop_1',
+      type: 'http_request',
+      parameters: { method: 'GET', url: 'https://api.example.com/items' },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(HttpRequestNodeEditor, {
+        node,
+        onParamsChange: () => {},
+        upstreamNodeId: 'code_2',
+        mapping: [{ node_id: 'login', path: 'body.access_token', type: 'str' }],
+      })
+    )
+    expect(html).not.toContain('Upstream Token Detected')
+    expect(html).not.toContain('Use as Bearer Token')
   })
 
   it('renders method lifecycle hooks (on_init, on_success, on_error)', () => {
