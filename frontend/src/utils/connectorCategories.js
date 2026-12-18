@@ -42,6 +42,7 @@ export const CONNECTOR_CATEGORY_MAP = {
   whatsapp: ['communication'],
   sendgrid: ['communication', 'marketing'],
   resend: ['communication', 'developer'],
+  emmas_diary: ['marketing'],
   mailchimp: ['communication', 'marketing'],
   mailgun: ['communication', 'developer'],
   postmark: ['communication', 'developer'],

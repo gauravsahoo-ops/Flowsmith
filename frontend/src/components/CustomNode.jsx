@@ -350,6 +350,7 @@ const FRIENDLY_NODE_LABELS = {
   'gmail': 'Gmail',
   'outlook': 'Outlook',
   'resend': 'Resend',
+  'emmas_diary': "Emma's Diary",
   'sendgrid': 'SendGrid',
   'mailchimp': 'Mailchimp',
   'brevo': 'Brevo',

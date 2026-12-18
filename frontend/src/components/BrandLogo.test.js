@@ -22,6 +22,21 @@ describe('Self-hosted brand mark system', () => {
     expect(html).toContain('/brand-logos/')
   })
 
+  it('resolves the official Emma\'s Diary logo by key and display name', () => {
+    const byKey = getBrandLogo({ type: 'emmas_diary' })
+    expect(byKey?.key).toBe('emmas_diary')
+    expect(byKey?.entry.src).toBe('/brand-logos/official-emmas-diary.png')
+
+    const byName = getBrandLogo({ name: "Emma's Diary" })
+    expect(byName?.key).toBe('emmas_diary')
+
+    const html = renderToStaticMarkup(
+      React.createElement(NodeIcon, { type: 'emmas_diary', name: "Emma's Diary", size: 38 }),
+    )
+    expect(html).toContain('data-brand-key="emmas_diary"')
+    expect(html).toContain('/brand-logos/official-emmas-diary.png')
+  })
+
   it('keeps protocol and logic nodes on the semantic vector path', () => {
     const html = renderToStaticMarkup(React.createElement(NodeIcon, { type: 'http_request', size: 32 }))
     expect(html).toContain('<svg')

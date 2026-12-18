@@ -315,6 +315,13 @@
       "label": "Resend",
       "color": null
     },
+    "emmas_diary": {
+      "src": "/brand-logos/official-emmas-diary.png",
+      "kind": "official",
+      "tone": "light",
+      "label": "Emma's Diary",
+      "color": null
+    },
     "pinecone": {
       "src": "/brand-logos/iconify-pinecone-icon.svg",
       "kind": "iconify",
@@ -2825,6 +2832,8 @@
     "monday": "monday",
     "supabase": "supabase",
     "resend": "resend",
+    "emma s diary": "emmas_diary",
+    "emmas diary": "emmas_diary",
     "pinecone": "pinecone",
     "sentry": "sentry",
     "aws s3 object storage": "s3",
