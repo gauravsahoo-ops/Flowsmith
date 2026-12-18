@@ -16,6 +16,7 @@ import MCPServersPanel from '../features/mcp/MCPServersPanel'
 
 import { CATEGORIES, matchesCategory } from '../utils/connectorCategories'
 import { connectorSummaryText, summarizeConnectors } from '../utils/connectorStats'
+import './IntegrationsPage.css'
 
 export default function IntegrationsPage() {
   const navigate = useNavigate()
@@ -415,6 +416,14 @@ export default function IntegrationsPage() {
             const isAlias = ['native_alias', 'native_trigger'].includes(conn.metadata?.implementation)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
             const trigCount = Array.isArray(conn.triggers) ? conn.triggers.length : 0
+            const certification = conn.certification?.certification
+              ? String(conn.certification.certification)
+              : ''
+            const certificationTone = certification.includes('LIVE')
+              ? 'is-live'
+              : certification.includes('CONTRACT')
+                ? 'is-contract'
+                : 'is-mock'
             return (
               <div
                 key={conn.connector_key}
@@ -502,50 +511,35 @@ export default function IntegrationsPage() {
                   {conn.description || `Integrate with ${conn.display_name} to trigger workflows and run automated operations.`}
                 </p>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingTop: '0.75rem',
-                    borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                    fontSize: '12px',
-                    color: '#94a3b8',
-                  }}
-                >
-                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
+                <div className="connector-card-footer">
+                  <div className="connector-card-metrics">
+                    <span className="connector-card-metric">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                       </svg>
                       {opCount} action{opCount !== 1 ? 's' : ''}
                     </span>
                     {trigCount > 0 && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.7 }}>
+                      <span className="connector-card-metric">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
                           <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
                         </svg>
                         {trigCount} trigger{trigCount !== 1 ? 's' : ''}
                       </span>
                     )}
-                    {conn.certification?.certification && (
-                      <span
-                        title="Implementation evidence level, not vendor certification"
-                        style={{
-                          color: String(conn.certification.certification).includes('LIVE')
-                            ? '#34d399'
-                            : String(conn.certification.certification).includes('CONTRACT')
-                              ? '#60a5fa'
-                              : '#94a3b8',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {String(conn.certification.certification).replaceAll('_', ' ')}
-                      </span>
-                    )}
                   </div>
-                  <span style={{ color: '#34d399', fontWeight: 500 }}>Inspect →</span>
+                  <span className="connector-card-inspect">
+                    Inspect <span aria-hidden="true">→</span>
+                  </span>
+                  {certification && (
+                    <span
+                      className={`connector-card-cert ${certificationTone}`}
+                      title="Implementation evidence level, not vendor certification"
+                    >
+                      {certification.replaceAll('_', ' ')}
+                    </span>
+                  )}
                 </div>
               </div>
             )
