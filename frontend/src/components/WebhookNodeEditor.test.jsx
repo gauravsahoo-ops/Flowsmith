@@ -110,4 +110,26 @@ describe('WebhookNodeEditor Component', () => {
     expect(queuedHtml).toContain('Queue concurrent deliveries instead of skipping while a run is active')
     expect(queuedHtml).toContain('checked=""')
   })
+
+  it('renders webhook secret control and authenticates generated snippets', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(WebhookNodeEditor, {
+        node: {
+          id: 'webhook_5',
+          type: 'webhook',
+          parameters: {
+            path: 'secured-hook',
+            method: 'POST',
+            secret: 'test-secret-token-123',
+          },
+        },
+        onParamsChange: () => {},
+        workflowId: 'wf-s1',
+      })
+    )
+
+    expect(html).toContain('Webhook Secret / Token (required in production)')
+    expect(html).toContain('Authorization: Bearer &lt;secret&gt;')
+    expect(html).toContain('Authorization: Bearer test-secret-token-123')
+  })
 })
