@@ -1,6 +1,6 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-18T09:26:58.217406+00:00",
+  "generated_at": "2026-12-18T10:23:16.388853+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
@@ -13,14 +13,14 @@
     "total_canonical_nodes": 189,
     "certification_tiers": {
       "PRODUCTION_CERTIFIED": 0,
-      "LIVE_API_VALIDATED": 12,
+      "LIVE_API_VALIDATED": 13,
       "CONTRACT_VALIDATED": 62,
-      "MOCK_VALIDATED": 456,
+      "MOCK_VALIDATED": 455,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 517,
+      "LIVE_TEST_UNAVAILABLE": 516,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -11571,8 +11571,8 @@
         "emmas_diary"
       ],
       "schema_hash": "sha256:3b7ffa7f927ed720",
-      "certification_tier": "MOCK_VALIDATED",
-      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "certification_tier": "LIVE_API_VALIDATED",
+      "availability_status": "PASSED",
       "operations_count": 1,
       "operations": {
         "upsert_product": {
@@ -11601,8 +11601,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": null,
-        "expires_at": null,
+        "timestamp": "2026-12-18T10:03:52.407120+00:00",
+        "expires_at": "2027-03-18T10:03:52.407120+00:00",
         "is_stale": false,
         "is_expired": false
       }

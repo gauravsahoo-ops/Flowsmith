@@ -310,6 +310,53 @@ async def test_emmas_diary_timeout_is_mapped(monkeypatch):
     assert exc.value.retryable is True
 
 
+@pytest.mark.asyncio
+async def test_emmas_diary_test_connection_probe(monkeypatch):
+    connector = EmmasDiaryConnector()
+    assert (await connector.test_connection({}))["ok"] is False
+
+    fake = _patch_client(monkeypatch, _FakeResponse(422, [{"status": "422"}]))
+    ok = await connector.test_connection({"api_key": "valid-key", "environment": "staging"})
+    assert ok["ok"] is True
+    assert "accepted" in ok["message"].lower()
+    assert fake.calls[0][0] == "POST"
+    assert fake.calls[0][1] == EMMAS_DIARY_STAGING_URL
+    assert fake.calls[0][2]["headers"]["AuthKey"] == "valid-key"
+    assert fake.calls[0][2]["json"] == {}
+
+    _patch_client(monkeypatch, _FakeResponse(401, text="invalid"))
+    rejected = await connector.test_connection({"api_key": "bad-key"})
+    assert rejected["ok"] is False
+    assert "rejected" in rejected["message"].lower()
+
+
+def test_emmas_diary_has_live_certification_evidence():
+    from app.integrations.catalog.certification_state_machine import (
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    register_builtin_connectors()
+    definition = get_registry().get_definition("emmas_diary")
+    assert definition is not None
+
+    summary = get_certification_summary()
+    row = next(
+        item for item in summary["connectors"]
+        if item["connector"] == "emmas_diary"
+    )
+
+    assert row["certification"] == "LIVE_API_VALIDATED"
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(definition)
+    assert row["operations"]["implemented"] == 1
+    assert row["operations"]["live_validated"] == 1
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
+
+
 def test_emmas_diary_appears_in_connector_and_node_catalogs(client):
     from tests.test_api.conftest import auth_headers, register
 
@@ -360,3 +407,12 @@ def test_emmas_diary_appears_in_connector_and_node_catalogs(client):
     assert fields_by_name["url"]["default"] == EMMAS_DIARY_STAGING_URL
     assert fields_by_name["api_key"]["format"] == "password"
     assert fields_by_name["fields"]["type"] == "json"
+
+    trust_response = client.get("/api/connectors/emmas_diary/trust", headers=headers)
+    assert trust_response.status_code == 200, trust_response.text
+    trust = trust_response.json()["data"]
+    assert trust["certification"]["state"] == "LIVE_API_VALIDATED"
+    assert trust["certification"]["availability"] == "PASSED"
+    assert trust["live_evidence"]["status"] == "LIVE_SUCCESS"
+    assert trust["live_evidence"]["environment"] == "vendor_sandbox"
+    assert trust["probe_supported"] is True

@@ -480,6 +480,15 @@ ENTERPRISE_PROBES: dict[str, ProbeSpec] = {
         required_groups=(("api_key",),),
         target_host="api.linear.app",
     ),
+    "emmas_diary": ProbeSpec(
+        connector_key="emmas_diary",
+        operation="test_connection",
+        mode="test_connection",
+        auth="api key (AuthKey header, node parameter; no stored credential)",
+        required_groups=(("api_key",),),
+        target_host="stagingeapi.emmasdiary.co.uk",
+        note="Read-only POST {} auth probe; HTTP 422 with a valid AuthKey confirms auth without creating a product.",
+    ),
 }
 
 ALL_PROBES: dict[str, ProbeSpec] = {**PUBLIC_PROBES, **ENTERPRISE_PROBES}

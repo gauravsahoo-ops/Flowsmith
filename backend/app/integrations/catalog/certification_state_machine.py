@@ -175,6 +175,8 @@ CONTRACT_TESTED_CONNECTORS: Set[str] = {
     "sqlite",
     "rabbitmq",
     "mqtt",
+    # Native Emma's Diary connector (live upsert_product evidence).
+    "emmas_diary",
     # Real clients implemented and live-tested on 2026-11-20.
     "kafka",
     "oracle",

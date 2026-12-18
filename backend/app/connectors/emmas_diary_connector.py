@@ -71,6 +71,56 @@ class EmmasDiaryConnector(ConnectorSDK):
         self.status = "disconnected"
         self._metadata.clear()
 
+    async def test_connection(self, creds: Dict[str, Any]) -> Dict[str, Any]:
+        """Verify the API key against the partner endpoint without writing data."""
+        creds = creds or {}
+        api_key = str(creds.get("api_key") or "").strip()
+        if not api_key:
+            return {"ok": False, "message": "Missing Emma's Diary API Key."}
+        environment = str(creds.get("environment") or "staging").strip().lower()
+        url = EMMAS_DIARY_ENVIRONMENT_URLS.get(environment)
+        if not url:
+            return {
+                "ok": False,
+                "message": "environment must be 'staging' or 'production'.",
+            }
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json; charset=utf-8",
+            "AuthKey": api_key,
+        }
+        from app.security.safe_http_client import get_safe_http_client
+
+        try:
+            response = await get_safe_http_client().request(
+                "POST",
+                url,
+                headers=headers,
+                json={},
+                timeout=15.0,
+                max_response_bytes=MAX_RESPONSE_BYTES,
+            )
+        except ConnectorError as exc:
+            return {"ok": False, "message": f"Emma's Diary connection test failed: {exc.code}."}
+        except Exception as exc:
+            return {
+                "ok": False,
+                "message": f"Emma's Diary connection test failed: {type(exc).__name__}.",
+            }
+
+        status_code = int(getattr(response, "status_code", 0))
+        if status_code in (200, 201, 202, 422):
+            return {
+                "ok": True,
+                "message": "Emma's Diary API reachable and API Key accepted.",
+            }
+        if status_code in (401, 403):
+            return {"ok": False, "message": "Emma's Diary rejected the API Key."}
+        return {
+            "ok": False,
+            "message": f"Emma's Diary returned HTTP {status_code}.",
+        }
+
     @staticmethod
     def _validation_error_message(exc: ValidationError) -> str:
         parts: list[str] = []

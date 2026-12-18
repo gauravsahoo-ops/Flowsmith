@@ -145,6 +145,8 @@ CONTRACT_TESTED_CONNECTORS = {
     "sqlite",
     "rabbitmq",
     "mqtt",
+    # Native Emma's Diary connector (live upsert_product evidence).
+    "emmas_diary",
 }
 
 

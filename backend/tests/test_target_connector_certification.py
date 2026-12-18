@@ -70,6 +70,7 @@ TARGETS = {
     "linear": "Linear",
     "supabase": "Supabase",
     "resend": "Resend",
+    "emmas_diary": "Emma's Diary",
     "pinecone": "Pinecone",
     "twilio": "Twilio",
     "sentry": "Sentry",
@@ -84,7 +85,7 @@ TARGETS = {
 
 LIVE_TARGETS = {
     "hubspot", "postgres", "redis", "sqlite", "s3", "rabbitmq", "mqtt",
-    "mysql", "mongodb", "mssql", "kafka", "oracle",
+    "mysql", "mongodb", "mssql", "kafka", "oracle", "emmas_diary",
 }
 
 EXPECTED_TIERS = {

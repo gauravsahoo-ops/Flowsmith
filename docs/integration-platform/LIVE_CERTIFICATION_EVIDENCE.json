@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-20T06:02:43.333898+00:00",
+  "generated_at": "2026-12-18T10:21:23.326793+00:00",
   "validity_window_days": 90,
-  "total_profiles_audited": 32,
-  "live_success_count": 13,
+  "total_profiles_audited": 33,
+  "live_success_count": 14,
   "live_unavailable_count": 19,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
@@ -1382,6 +1382,87 @@
           "get_organization",
           "execute_report"
         ]
+      }
+    },
+    {
+      "connector": "emmas_diary",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
+      "vendor": "Emma's Diary",
+      "wave": 4,
+      "sandbox": "Emma's Diary staging partner API (stagingeapi.emmasdiary.co.uk), workflow wf_4578faca33c8 preview",
+      "test_type": "AUTHENTICATED_LIVE_CALL",
+      "result": "LIVE_SUCCESS",
+      "message": "Live staging pushproducts upsert succeeded (HTTP 201).",
+      "latency_ms": 1063.0,
+      "http_status": 201,
+      "environment": "vendor_sandbox",
+      "started_at": "2026-12-18T10:03:51.333721+00:00",
+      "completed_at": "2026-12-18T10:03:52.407120+00:00",
+      "validated_at": "2026-12-18T10:03:52.407120+00:00",
+      "expires_at": "2027-03-18T10:03:52.407120+00:00",
+      "is_stale": false,
+      "schema_hash": "sha256:3b7ffa7f927ed720",
+      "certification_version": "2.1.0",
+      "certification_impact": "PROMOTED_TO_LIVE_API_VALIDATED",
+      "sanitized_response": {
+        "status": 201,
+        "data": [
+          {
+            "status": "201"
+          }
+        ],
+        "environment": "staging",
+        "endpoint": "/v1/shop.asmx/pushproducts",
+        "product_count": 1,
+        "product_merchant_id": "41484837290190"
+      },
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "api_key (AuthKey header)"
+      },
+      "operations": {
+        "upsert_product": "passed"
+      },
+      "search": {
+        "status": "not_applicable"
+      },
+      "pagination": {
+        "status": "not_applicable"
+      },
+      "dynamic_schema": {
+        "status": "not_tested",
+        "detail": "Static product fields schema; no dynamic discovery operation."
+      },
+      "webhook": {
+        "status": "not_applicable"
+      },
+      "cleanup": {
+        "status": "not_applicable",
+        "disposable_record_deleted": false,
+        "detail": "Partner WSDL exposes only pushproducts; no delete operation. The preview upserted the existing staging catalog SKU idempotently."
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true,
+        "ssrf_protection": "passed"
+      },
+      "disposable_data_prefix": "",
+      "details": {
+        "workflow_id": "wf_4578faca33c8",
+        "execution_id": "exec_6f225afe7f88",
+        "operations_audited": [
+          "upsert_product"
+        ],
+        "http_status": 201,
+        "response_body": [
+          {
+            "status": "201"
+          }
+        ],
+        "product_count": 1,
+        "notes": "Live staging execution through workflow wf_4578faca33c8 preview (one catalog item, all 19 product fields mapped). API key sent in AuthKey header and omitted from evidence."
       }
     }
   ]

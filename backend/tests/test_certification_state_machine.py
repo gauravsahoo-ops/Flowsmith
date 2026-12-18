@@ -51,7 +51,7 @@ def test_reconciled_counts_exact_mathematical_equality():
     )
 
     # Verify exact counts against the connector registry.
-    # The count tracks the live registry (527 registered connectors across all categories).
+    # The count tracks the live registry (530 registered connectors across all categories).
     from app.connectors import get_registry
 
     registry = get_registry()
@@ -59,16 +59,16 @@ def test_reconciled_counts_exact_mathematical_equality():
     assert len(definitions) == total, (
         "certification ledger is out of step with the registered connectors"
     )
-    assert total == 527
+    assert total == 530
     assert prod == 0, "No commercial vendor sandboxes have live credentials configured yet"
     # Counts come from docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json.
     assert live == 13, "13 connectors have current live evidence"
-    assert contract == 61, "61 connectors are contract validated after live promotion"
-    assert mock == 453, "453 connectors are verified via mock/unit schemas"
+    assert contract == 62, "62 connectors are contract validated after live promotion"
+    assert mock == 455, "455 connectors are verified via mock/unit schemas"
     assert static == 0
 
     # Availability state must be tracked orthogonally
-    assert summary["live_test_unavailable"] == 514, "514 connectors are awaiting live vault/sandbox credentials"
+    assert summary["live_test_unavailable"] == 516, "516 connectors are awaiting live vault/sandbox credentials"
     assert summary["blocked"] == 0
     assert summary["stale_certifications"] == 0
     assert summary["expired_certifications"] == 0
