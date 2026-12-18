@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T12:55:29.256838+00:00",
+  "generated_at": "2026-12-18T13:22:40.937210+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 33,
   "live_success_count": 15,
@@ -114,12 +114,12 @@
       "sandbox": "Microsoft Dataverse cloud tenant orgf17eb2b7.crm8.dynamics.com (user-connected OAuth2 credential)",
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
-      "message": "Live Dataverse Web API v9.2 certification passed: CRUD, upsert, search, OData nextLink pagination, FetchXML, metadata discovery, and cleanup.",
+      "message": "Live Dataverse Web API v9.2 certification passed all 11 declared operations: CRUD, upsert, search, OData nextLink pagination, FetchXML, metadata discovery, execute_action, and cleanup.",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-18T12:53:44.648551+00:00",
-      "completed_at": "2026-12-18T12:53:53.819165+00:00",
-      "validated_at": "2026-12-18T12:53:53.819165+00:00",
-      "expires_at": "2027-03-18T12:53:53.819165+00:00",
+      "started_at": "2026-12-18T13:22:08.455416+00:00",
+      "completed_at": "2026-12-18T13:22:21.122259+00:00",
+      "validated_at": "2026-12-18T13:22:21.122259+00:00",
+      "expires_at": "2027-03-18T13:22:21.122259+00:00",
       "is_stale": false,
       "schema_hash": "sha256:1a3c626a89a6f969",
       "certification_version": "2.1.0",
@@ -137,7 +137,7 @@
         "update": "passed",
         "upsert": "passed",
         "delete": "passed",
-        "execute_action": "not_applicable",
+        "execute_action": "passed",
         "whoami": "passed",
         "list_tables": "passed",
         "describe_entity": "passed"
@@ -190,33 +190,45 @@
           "execute_action"
         ],
         "durations_ms": {
-          "whoami": 1552.8,
-          "list_tables": 793.7,
-          "describe_account": 155.8,
-          "describe_contact": 172.7,
-          "create_1": 133.0,
-          "create_2": 137.9,
-          "create_3": 126.6,
-          "get": 64.6,
-          "update": 225.1,
-          "get_after_update": 70.5,
-          "search": 117.8,
-          "query": 240.3,
-          "query_cursor_page1": 65.3,
-          "query_cursor_page2": 67.5,
-          "query_fetchxml": 68.4,
-          "upsert_create": 138.9,
-          "get_upsert_created": 64.4,
-          "upsert_update": 278.0,
-          "get_upsert_updated": 82.7
+          "whoami": 908.7,
+          "list_tables": 682.0,
+          "describe_account": 233.5,
+          "describe_contact": 207.5,
+          "create_1": 576.1,
+          "create_2": 137.0,
+          "create_3": 138.2,
+          "get": 77.3,
+          "update": 698.8,
+          "get_after_update": 79.4,
+          "search": 73.7,
+          "query": 238.3,
+          "query_cursor_page1": 69.5,
+          "query_cursor_page2": 72.5,
+          "query_fetchxml": 74.3,
+          "upsert_create": 126.8,
+          "get_upsert_created": 67.4,
+          "upsert_update": 146.5,
+          "get_upsert_updated": 67.5,
+          "execute_action": 200.4
         },
         "cleanup": {
           "deleted_count": 4,
           "remaining": [],
           "passed": true
         },
-        "execute_action_note": "Tenant has no safe side-effect-free unbound Dataverse action; no action call was executed.",
-        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone."
+        "execute_action": {
+          "action": "IsPaiEnabled",
+          "status": "passed",
+          "response_keys": [
+            "@odata.context",
+            "ispaienabled",
+            "templates",
+            "arePreviewScenarioEnabled",
+            "paigastatus",
+            "isdatamodelv2enabled"
+          ]
+        },
+        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone. All 11 declared operations exercised live."
       }
     },
     {

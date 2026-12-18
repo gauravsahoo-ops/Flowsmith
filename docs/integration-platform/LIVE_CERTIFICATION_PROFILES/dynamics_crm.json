@@ -20,6 +20,7 @@
     "update",
     "upsert",
     "delete",
+    "execute_action",
     "whoami",
     "list_tables",
     "describe_entity"

@@ -14,6 +14,8 @@ Every assertion is backed by a request captured from the mock transport.
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 import respx
@@ -282,6 +284,24 @@ async def test_describe_entity_accepts_entity_set_and_uses_required_level(connec
     by_name = {f["name"]: f for f in out["fields"]}
     assert by_name["lastname"]["required"] is True
     assert by_name["description"]["required"] is False
+
+
+@pytest.mark.asyncio
+async def test_execute_action_forwards_payload_field(connector):
+    with respx.mock:
+        route = respx.post(f"{API}/SampleAction").mock(
+            return_value=httpx.Response(200, json={"ok": True})
+        )
+        out = await connector.op_execute(
+            "execute_action",
+            {"action_name": "SampleAction", "payload": {"record": "abc"}},
+            context=CTX,
+        )
+
+    assert out == {"ok": True}
+    assert route.call_count == 1
+    body = json.loads(route.calls.last.request.content.decode("utf-8"))
+    assert body == {"record": "abc"}
 
 
 @pytest.mark.asyncio

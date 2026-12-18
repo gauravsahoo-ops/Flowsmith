@@ -5446,8 +5446,8 @@
       "schema_hash": "sha256:1a3c626a89a6f969",
       "certification": "PRODUCTION_CERTIFIED",
       "availability": "PASSED",
-      "evidence_timestamp": "2026-12-18T12:53:53.819165+00:00",
-      "expires_at": "2027-03-18T12:53:53.819165+00:00",
+      "evidence_timestamp": "2026-12-18T13:22:21.122259+00:00",
+      "expires_at": "2027-03-18T13:22:21.122259+00:00",
       "is_stale": false,
       "is_expired": false,
       "authentication": {

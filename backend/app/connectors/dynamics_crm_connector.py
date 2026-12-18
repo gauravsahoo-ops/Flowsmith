@@ -100,6 +100,10 @@ class DynamicsCrmConnectorParams(BaseModel):
         default="",
         description="Name of custom or unbound Dataverse action (for execute_action).",
     )
+    payload: dict[str, Any] = Field(
+        default_factory=dict,
+        description="JSON payload for the Dataverse action (for execute_action).",
+    )
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
 
 
@@ -285,14 +289,14 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
             )
 
         if op == "execute_action":
-            payload = parsed_params.data or {}
+            action_payload = parsed_params.payload or parsed_params.data or {}
             result = await self._provider.execute_action(
-                creds, parsed_params.action_name, payload
+                creds, parsed_params.action_name, action_payload
             )
             return result
 
         raise make_connector_error(
             ConnectorErrorCode.INVALID_OPERATION,
-            f"Unsupported Dynamics 365 operation '{op}'. Supported: query, search, get, create, update, upsert, delete, execute_action, whoami, list_tables.",
+            f"Unsupported Dynamics 365 operation '{op}'. Supported: query, search, get, create, update, upsert, delete, execute_action, whoami, list_tables, describe_entity.",
             retryable=False,
         )
