@@ -177,15 +177,24 @@ async def test_fetchxml_is_accepted_under_both_spellings(connector):
 
 
 @pytest.mark.asyncio
-async def test_page_size_is_sent_as_top(connector):
+async def test_page_size_is_sent_as_maxpagesize_prefer_header(connector):
     with respx.mock:
         route = respx.get(f"{API}/accounts").mock(return_value=_page([]))
 
         await connector.op_execute(
-            "query", {"entity": "accounts", "page_size": 250, "return_all": False}, context=CTX
+            "query",
+            {
+                "entity": "accounts",
+                "top": 400,
+                "page_size": 250,
+                "return_all": False,
+            },
+            context=CTX,
         )
 
-        assert route.calls.last.request.url.params["$top"] == "250"
+    request = route.calls.last.request
+    assert request.headers.get("prefer") == "odata.maxpagesize=250"
+    assert "$top" not in request.url.params
 
 
 @pytest.mark.asyncio
@@ -198,6 +207,108 @@ async def test_missing_credentials_raises_before_any_request(connector):
 
         assert exc.value.code == ConnectorErrorCode.NOT_CONFIGURED.value
         assert route.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_upsert_by_record_id_uses_guid_patch_without_if_match(connector):
+    guid = "11111111-2222-3333-4444-555555555555"
+    with respx.mock:
+        route = respx.patch(f"{INSTANCE}/api/data/v9.2/accounts({guid})").mock(
+            return_value=httpx.Response(204)
+        )
+        out = await connector.op_execute(
+            "upsert",
+            {"entity": "accounts", "record_id": guid, "data": {"name": "Upserted"}},
+            context=CTX,
+        )
+
+    assert route.call_count == 1
+    request = route.calls.last.request
+    assert request.method == "PATCH"
+    assert "if-match" not in {k.lower() for k in request.headers}
+    assert out["id"] == guid
+    assert out["upserted"] is True
+
+
+@pytest.mark.asyncio
+async def test_upsert_requires_guid_or_alternate_key(connector):
+    with respx.mock:
+        route = respx.patch(url__regex=r".*").mock(return_value=httpx.Response(204))
+        with pytest.raises(ConnectorError) as exc:
+            await connector.op_execute(
+                "upsert", {"entity": "accounts", "data": {"name": "Missing key"}}, context=CTX
+            )
+        assert exc.value.code == ConnectorErrorCode.VALIDATION_ERROR.value
+        assert route.call_count == 0
+
+
+@pytest.mark.asyncio
+async def test_describe_entity_accepts_entity_set_and_uses_required_level(connector):
+    with respx.mock:
+        route = respx.get(
+            url__regex=r".*/EntityDefinitions\(LogicalName='contact'\)/Attributes.*"
+        ).mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "value": [
+                        {
+                            "LogicalName": "lastname",
+                            "DisplayName": {"UserLocalizedLabel": {"Label": "Last Name"}},
+                            "AttributeType": "String",
+                            "RequiredLevel": {"Value": "ApplicationRequired"},
+                            "IsValidForCreate": True,
+                            "IsValidForUpdate": True,
+                        },
+                        {
+                            "LogicalName": "description",
+                            "DisplayName": {"UserLocalizedLabel": {"Label": "Description"}},
+                            "AttributeType": "Memo",
+                            "RequiredLevel": {"Value": "Recommended"},
+                            "IsValidForCreate": True,
+                            "IsValidForUpdate": True,
+                        },
+                    ]
+                },
+            )
+        )
+        out = await connector.op_execute(
+            "describe_entity", {"entity": "contacts"}, context=CTX
+        )
+
+    assert route.call_count == 1
+    assert out["entity"] == "contact"
+    assert out["count"] == 2
+    by_name = {f["name"]: f for f in out["fields"]}
+    assert by_name["lastname"]["required"] is True
+    assert by_name["description"]["required"] is False
+
+
+@pytest.mark.asyncio
+async def test_dynamics_crm_is_production_certified_with_fresh_evidence():
+    from app.connectors import get_registry, register_builtin_connectors
+    from app.integrations.catalog.certification_state_machine import (
+        CertificationState,
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    register_builtin_connectors()
+    definition = get_registry().get_definition("dynamics_crm")
+    summary = get_certification_summary()
+    row = next(c for c in summary["connectors"] if c["connector"] == "dynamics_crm")
+    assert row["certification"] == CertificationState.PRODUCTION_CERTIFIED.value
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(definition)
+    assert row["operations"] == {
+        "implemented": 11,
+        "contract_validated": 11,
+        "live_validated": 11,
+    }
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
 
 
 @pytest.mark.asyncio

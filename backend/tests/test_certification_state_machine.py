@@ -60,15 +60,15 @@ def test_reconciled_counts_exact_mathematical_equality():
         "certification ledger is out of step with the registered connectors"
     )
     assert total == 530
-    assert prod == 0, "No commercial vendor sandboxes have live credentials configured yet"
+    assert prod == 1, "Microsoft Dynamics 365 has genuine live production-cloud evidence and cleanup"
     # Counts come from docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json.
     assert live == 13, "13 connectors have current live evidence"
-    assert contract == 62, "62 connectors are contract validated after live promotion"
+    assert contract == 61, "61 connectors are contract validated after live promotion"
     assert mock == 455, "455 connectors are verified via mock/unit schemas"
     assert static == 0
 
     # Availability state must be tracked orthogonally
-    assert summary["live_test_unavailable"] == 516, "516 connectors are awaiting live vault/sandbox credentials"
+    assert summary["live_test_unavailable"] == 515, "515 connectors are awaiting live vault/sandbox credentials"
     assert summary["blocked"] == 0
     assert summary["stale_certifications"] == 0
     assert summary["expired_certifications"] == 0

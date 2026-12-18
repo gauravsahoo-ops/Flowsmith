@@ -38,6 +38,7 @@ SUMMARY_LABELS = {
     "Catalog only",
     "Deprecated",
     "Testing Status",
+    "Production certified",
     "Mock validated",
     "Contract validated",
     "Live API validated",
@@ -45,6 +46,7 @@ SUMMARY_LABELS = {
 }
 
 TIER_STATUS = {
+    "PRODUCTION_CERTIFIED": "Production certified",
     "LIVE_API_VALIDATED": "Live API validated",
     "CONTRACT_VALIDATED": "Contract validated",
     "MOCK_VALIDATED": "Mock validated",
@@ -52,6 +54,7 @@ TIER_STATUS = {
 
 NOTES = {
     "hubspot": "Live API CRUD, search, and associations PASS.",
+    "dynamics_crm": "Live Dataverse CRUD, search, pagination, FetchXML, metadata, upsert and cleanup PASS.",
     "postgres": "Live local PostgreSQL evidence.",
     "redis": "Live local Redis evidence.",
     "sqlite": "Live local SQLite evidence.",
@@ -214,7 +217,7 @@ def main() -> None:
         for label in ["Stable native", "Beta native", "Native alias", "Generated beta", "Catalog only", "Deprecated"]:
             writer.writerow(["", label, development_counts.get(label, 0), "", "", "", "", "", ""])
         writer.writerow(["", "Testing Status", "Count", "", "", "", "", "", ""])
-        for label in ["Mock validated", "Contract validated", "Live API validated"]:
+        for label in ["Production certified", "Mock validated", "Contract validated", "Live API validated"]:
             writer.writerow(["", label, testing_counts.get(label, 0), "", "", "", "", "", ""])
         writer.writerow(["", "Total connectors", len(output), "", "", "", "", "", ""])
 

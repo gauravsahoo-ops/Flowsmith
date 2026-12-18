@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import MappingInput from './MappingField'
+import { api } from '../api'
 
 const EXPRESSION_NOTE_STYLE = {
   display: 'flex',
@@ -99,17 +100,62 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
   const operation = params.operation || 'create'
 
   const [expanded, setExpanded] = useState({})
+  const [liveFields, setLiveFields] = useState(null)
+  const [loadingFields, setLoadingFields] = useState(false)
+  const [fieldsError, setFieldsError] = useState(null)
+  const credentialId = node?.credentials?.dynamics_crm || Object.values(node?.credentials || {})[0] || ''
 
   const showAdditional = ['create', 'update', 'upsert'].includes(operation)
 
+  useEffect(() => {
+    if (!showAdditional || !entity) {
+      setLiveFields(null)
+      setFieldsError(null)
+      setLoadingFields(false)
+      return undefined
+    }
+    let active = true
+    setLoadingFields(true)
+    setFieldsError(null)
+    api
+      .connectorObjectFields('dynamics_crm', entity, credentialId)
+      .then((result) => {
+        if (!active) return
+        const rows = Array.isArray(result?.fields)
+          ? result.fields
+          : Array.isArray(result?.data?.fields)
+            ? result.data.fields
+            : []
+        setLiveFields(rows)
+      })
+      .catch((err) => {
+        if (!active) return
+        setLiveFields(null)
+        setFieldsError(err?.message || 'Live Dataverse metadata is unavailable.')
+      })
+      .finally(() => {
+        if (active) setLoadingFields(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [showAdditional, entity, credentialId])
+
   const effectiveFields = useMemo(() => {
+    if (Array.isArray(liveFields) && liveFields.length > 0) {
+      return liveFields.map((field) => ({
+        ...field,
+        label: field.label || field.name,
+        type: field.type || 'string',
+      }))
+    }
     return ENTITY_FALLBACK_FIELDS[entity] || [
       { name: 'name', label: 'Name', type: 'string' },
       { name: 'description', label: 'Description', type: 'textarea' },
       { name: 'emailaddress1', label: 'Email', type: 'email' },
       { name: 'telephone1', label: 'Phone', type: 'phone' },
     ]
-  }, [entity])
+  }, [entity, liveFields])
 
   const addedFieldNames = Object.keys(data)
 
@@ -202,6 +248,9 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
           {addedFieldNames.length > 0 && (
             <span className="sf-fields-count">({addedFieldNames.length})</span>
           )}
+          {loadingFields && (
+            <span className="sf-fields-count" data-testid="dyn-fields-loading">syncing metadata…</span>
+          )}
         </h4>
         <div className="sf-additional-line" />
         {addedFieldNames.length > 0 && !isExpression && (
@@ -218,6 +267,12 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
           </div>
         )}
       </div>
+
+      {fieldsError && !isExpression && (
+        <div className="hint" data-testid="dyn-fields-error" style={{ marginBottom: 8 }}>
+          {fieldsError} Showing curated standard fields.
+        </div>
+      )}
 
       {isExpression ? (
         <div className="sf-fields-expression" data-testid="dyn-fields-expression-note" style={EXPRESSION_NOTE_STYLE}>

@@ -62,6 +62,31 @@ STANDARD_ENTITY_SETS: dict[str, str] = {
     "appointments": "appointments",
 }
 
+ENTITY_SET_TO_LOGICAL: dict[str, str] = {
+    "accounts": "account",
+    "contacts": "contact",
+    "leads": "lead",
+    "opportunities": "opportunity",
+    "incidents": "incident",
+    "tasks": "task",
+    "systemusers": "systemuser",
+    "phonecalls": "phonecall",
+    "emails": "email",
+    "appointments": "appointment",
+}
+
+
+def normalize_entity_logical_name(name: str) -> str:
+    """Resolve an entity set/alias to its Dataverse logical name."""
+    cleaned = (name or "").strip().lower()
+    if not cleaned:
+        return ""
+    if cleaned in ENTITY_SET_TO_LOGICAL:
+        return ENTITY_SET_TO_LOGICAL[cleaned]
+    if cleaned in STANDARD_ENTITY_SETS:
+        return ENTITY_SET_TO_LOGICAL.get(STANDARD_ENTITY_SETS[cleaned], cleaned)
+    return cleaned
+
 
 def normalize_entity_set(name: str) -> str:
     """Normalize entity logical name or entity set name into its plural EntitySet identifier."""
@@ -396,7 +421,7 @@ class DynamicsCrmProviderClient:
 
     async def describe_entity(self, creds: dict[str, Any], entity: str, timeout: float = 30.0) -> dict[str, Any]:
         """Return attribute metadata for one Dataverse entity."""
-        logical = str(entity or "").strip()
+        logical = normalize_entity_logical_name(entity)
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", logical):
             raise make_connector_error(
                 ConnectorErrorCode.BAD_REQUEST,
@@ -416,7 +441,10 @@ class DynamicsCrmProviderClient:
         fields = []
         for item in data.get("value", []) or []:
             display = ((item.get("DisplayName") or {}).get("UserLocalizedLabel") or {}).get("Label")
-            required = ((item.get("RequiredLevel") or {}).get("Value") or "").lower() in ("applicationrequired", "recommended")
+            required = str((item.get("RequiredLevel") or {}).get("Value") or "").lower() in (
+                "applicationrequired",
+                "systemrequired",
+            )
             fields.append(
                 {
                     "name": item.get("LogicalName"),
@@ -496,15 +524,28 @@ class DynamicsCrmProviderClient:
         """
         canonical_set = normalize_entity_set(entity_set)
         max_pages = max(1, int(max_pages or 10))
+        target_top = int(top) if top and int(top) > 0 else 0
+        requested_page_size = int(page_size) if page_size and int(page_size) > 0 else 0
+        # Dataverse only emits @odata.nextLink when paging is driven by the
+        # Prefer: odata.maxpagesize header; $top is treated as a total cap and
+        # suppresses the next link. Keep the legacy single-shot $top behavior
+        # when no explicit page size is requested, and switch to maxpagesize
+        # whenever callers ask for server-driven paging (or a >5000 cap).
+        prefer_headers: dict[str, str] | None = None
+        use_top_param = False
+        if requested_page_size > 0:
+            prefer_headers = {"Prefer": f"odata.maxpagesize={requested_page_size}"}
+        elif target_top > 5000:
+            prefer_headers = {"Prefer": "odata.maxpagesize=5000"}
+        elif target_top > 0:
+            use_top_param = True
 
-        # FetchXML pages internally; Dataverse returns the next link in the body
-        # but ignores $top/$skip on fetchXml queries, so paging is link-driven.
+        # FetchXML pages internally; Dataverse ignores $skip and $top query
+        # options on fetchXml queries, so paging is link-driven.
         if fetch_xml and fetch_xml.strip():
             encoded_xml = quote(fetch_xml.strip())
             path = f"/api/data/v9.2/{canonical_set}?fetchXml={encoded_xml}"
-            if page_size:
-                path += f"&$top={int(page_size)}"
-            resp = await self.request(creds, "GET", path)
+            resp = await self.request(creds, "GET", path, headers=prefer_headers)
             data = resp.json()
             records = list(data.get("value", []))
             next_link = data.get("@odata.nextLink") or ""
@@ -513,7 +554,10 @@ class DynamicsCrmProviderClient:
             while return_all and next_link and page < max_pages:
                 page += 1
                 next_resp = await self.request(
-                    creds, "GET", relativize_odata_url(next_link, base)
+                    creds,
+                    "GET",
+                    relativize_odata_url(next_link, base),
+                    headers=prefer_headers,
                 )
                 next_data = next_resp.json()
                 page_records = next_data.get("value", [])
@@ -521,6 +565,9 @@ class DynamicsCrmProviderClient:
                     break
                 records.extend(page_records)
                 next_link = next_data.get("@odata.nextLink") or ""
+            if target_top and len(records) > target_top:
+                records = records[:target_top]
+                next_link = ""
             return {
                 "records": records,
                 "count": len(records),
@@ -538,16 +585,8 @@ class DynamicsCrmProviderClient:
             params["$expand"] = expand.strip()
         if orderby.strip():
             params["$orderby"] = orderby.strip()
-
-        # `page_size` is the per-request $top; `top` caps the whole result set.
-        # When the caller only sets `top` (the pre-pagination contract) it drives
-        # the request size too, so a single-call query behaves exactly as before.
-        target_top = int(top) if top and int(top) > 0 else 0
-        per_request = int(page_size) if page_size and int(page_size) > 0 else 0
-        if per_request == 0 and target_top:
-            per_request = target_top
-        if per_request > 0:
-            params["$top"] = str(per_request)
+        if use_top_param:
+            params["$top"] = str(target_top)
 
         query_str = f"?{urlencode(params)}" if params else ""
         path = f"/api/data/v9.2/{canonical_set}{query_str}"
@@ -565,7 +604,7 @@ class DynamicsCrmProviderClient:
         while True:
             page += 1
             target = relativize_odata_url(next_link, instance_url) if next_link else path
-            resp = await self.request(creds, "GET", target)
+            resp = await self.request(creds, "GET", target, headers=prefer_headers)
             data = resp.json()
             records.extend(data.get("value", []))
             next_link = data.get("@odata.nextLink") or ""
@@ -688,15 +727,41 @@ class DynamicsCrmProviderClient:
         key_field: str,
         key_value: str,
         data: dict[str, Any],
+        *,
+        record_id: str = "",
     ) -> dict[str, Any]:
-        """Upsert a record using an alternate key."""
+        """Create or update a record using a primary-key GUID or alternate key.
+
+        Dataverse treats a PATCH without ``If-Match`` as an upsert. A GUID URI
+        lets callers upsert without pre-configuring an alternate key (parity
+        with the n8n Dataverse Create or Update row-ID mode), while an
+        alternate-key URI preserves the existing key-based behavior.
+        """
         canonical_set = normalize_entity_set(entity_set)
+        if not data or not isinstance(data, dict):
+            raise make_connector_error(
+                ConnectorErrorCode.VALIDATION_ERROR,
+                "Dynamics 365 upsert operation requires record data to apply.",
+                retryable=False,
+            )
+
+        guid = clean_guid(record_id) if str(record_id or "").strip() else ""
+        if guid:
+            path = f"/api/data/v9.2/{canonical_set}({guid})"
+            resp = await self.request(creds, "PATCH", path, json_body=data)
+            if resp.text:
+                try:
+                    return resp.json()
+                except Exception:
+                    pass
+            return {"id": guid, "entity_set": canonical_set, "upserted": True}
+
         k_field = (key_field or "").strip()
         k_val = (key_value or "").strip()
         if not k_field or not k_val:
             raise make_connector_error(
                 ConnectorErrorCode.VALIDATION_ERROR,
-                "Dynamics 365 upsert operation requires key_field and key_value.",
+                "Dynamics 365 upsert operation requires a record_id GUID or key_field and key_value.",
                 retryable=False,
             )
 

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-18T10:21:23.326793+00:00",
+  "generated_at": "2026-12-18T12:55:29.256838+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 33,
-  "live_success_count": 14,
-  "live_unavailable_count": 19,
+  "live_success_count": 15,
+  "live_unavailable_count": 18,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
   "evidence": [
@@ -107,39 +107,116 @@
     },
     {
       "connector": "dynamics_crm",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
       "vendor": "Microsoft Corporation",
       "wave": 1,
-      "sandbox": "Microsoft 365 Developer Program / Dynamics 365 Sales Trial",
+      "sandbox": "Microsoft Dataverse cloud tenant orgf17eb2b7.crm8.dynamics.com (user-connected OAuth2 credential)",
       "test_type": "AUTHENTICATED_LIVE_CALL",
-      "result": "LIVE_TEST_UNAVAILABLE",
-      "reason": "Missing required environment variables: DYNAMICS_TENANT_ID, DYNAMICS_CLIENT_ID, DYNAMICS_CLIENT_SECRET, DYNAMICS_RESOURCE_URL",
-      "environment": "none",
-      "validated_at": null,
-      "expires_at": null,
+      "result": "LIVE_SUCCESS",
+      "message": "Live Dataverse Web API v9.2 certification passed: CRUD, upsert, search, OData nextLink pagination, FetchXML, metadata discovery, and cleanup.",
+      "environment": "vendor_cloud",
+      "started_at": "2026-12-18T12:53:44.648551+00:00",
+      "completed_at": "2026-12-18T12:53:53.819165+00:00",
+      "validated_at": "2026-12-18T12:53:53.819165+00:00",
+      "expires_at": "2027-03-18T12:53:53.819165+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:074a7b37fedb4812",
+      "schema_hash": "sha256:1a3c626a89a6f969",
       "certification_version": "2.1.0",
-      "certification_impact": "REMAINS_VALIDATED_FUNCTIONAL",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "OAuth2 refresh token (Dataverse Web API v9.2)"
+      },
+      "operations": {
+        "query": "passed",
+        "search": "passed",
+        "get": "passed",
+        "create": "passed",
+        "update": "passed",
+        "upsert": "passed",
+        "delete": "passed",
+        "execute_action": "not_applicable",
+        "whoami": "passed",
+        "list_tables": "passed",
+        "describe_entity": "passed"
+      },
+      "search": {
+        "status": "passed",
+        "detail": "Search accounts by unique FSC-CERT name prefix returned 3 matches."
+      },
+      "pagination": {
+        "status": "passed",
+        "mechanism": "ODATA_NEXTLINK",
+        "detail": "3 accounts paged across 3 pages using Prefer: odata.maxpagesize=1; cursor resume returned a distinct next record."
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "list_tables returned 881 Dataverse tables; describe_entity returned 215 account and 311 contact attributes."
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The connector exposes no trigger or webhook operations."
+      },
+      "cleanup": {
+        "status": "passed",
+        "disposable_record_deleted": true,
+        "detail": "4 temporary FSC-CERT-* accounts (3 created + 1 GUID upsert) deleted and verified 404 after Dataverse async delete propagation."
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true,
+        "ssrf_protection": "passed",
+        "negative_auth": "Invalid bearer token mapped to CONNECTOR_AUTH_FAILED."
+      },
+      "disposable_data_prefix": "FSC-CERT-",
       "details": {
-        "required_credentials": [
-          "DYNAMICS_TENANT_ID",
-          "DYNAMICS_CLIENT_ID",
-          "DYNAMICS_CLIENT_SECRET",
-          "DYNAMICS_RESOURCE_URL"
-        ],
-        "missing_credentials": [
-          "DYNAMICS_TENANT_ID",
-          "DYNAMICS_CLIENT_ID",
-          "DYNAMICS_CLIENT_SECRET",
-          "DYNAMICS_RESOURCE_URL"
-        ],
+        "instance_host": "orgf17eb2b7.crm8.dynamics.com",
+        "credential_id": "cred_c4505d83af4f",
         "operations_audited": [
-          "list_accounts",
-          "create_contact",
-          "get_entity",
-          "update_lead",
-          "delete_entity"
-        ]
+          "whoami",
+          "list_tables",
+          "describe_entity",
+          "create",
+          "get",
+          "update",
+          "search",
+          "query",
+          "pagination",
+          "query_fetchxml",
+          "upsert",
+          "auth_negative",
+          "execute_action"
+        ],
+        "durations_ms": {
+          "whoami": 1552.8,
+          "list_tables": 793.7,
+          "describe_account": 155.8,
+          "describe_contact": 172.7,
+          "create_1": 133.0,
+          "create_2": 137.9,
+          "create_3": 126.6,
+          "get": 64.6,
+          "update": 225.1,
+          "get_after_update": 70.5,
+          "search": 117.8,
+          "query": 240.3,
+          "query_cursor_page1": 65.3,
+          "query_cursor_page2": 67.5,
+          "query_fetchxml": 68.4,
+          "upsert_create": 138.9,
+          "get_upsert_created": 64.4,
+          "upsert_update": 278.0,
+          "get_upsert_updated": 82.7
+        },
+        "cleanup": {
+          "deleted_count": 4,
+          "remaining": [],
+          "passed": true
+        },
+        "execute_action_note": "Tenant has no safe side-effect-free unbound Dataverse action; no action call was executed.",
+        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone."
       }
     },
     {

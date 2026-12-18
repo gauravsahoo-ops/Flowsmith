@@ -68,9 +68,11 @@ describe('DynamicsCrmNodeEditor Suite', () => {
         onParamsChange: () => {},
       })
     )
+    expect(html).toContain('Record ID (GUID)')
     expect(html).toContain('Alternate Key Field')
     expect(html).toContain('Alternate Key Value')
     expect(html).toContain('alex@contoso.com')
+    expect(html).toContain('Leave empty to use an alternate key instead')
   })
 
   it('renders query parameters when operation is query', () => {

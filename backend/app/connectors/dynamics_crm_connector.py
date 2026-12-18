@@ -259,6 +259,7 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                 parsed_params.key_field,
                 parsed_params.key_value,
                 data,
+                record_id=parsed_params.record_id,
             )
             return result
 

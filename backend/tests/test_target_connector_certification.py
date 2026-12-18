@@ -19,6 +19,7 @@ from app.integrations.catalog.certification_state_machine import (
 TARGETS = {
     "salesforce": "Salesforce",
     "hubspot": "HubSpot",
+    "dynamics_crm": "Microsoft Dynamics 365",
     "csv": "CSV Parser",
     "airtable": "Airtable",
     "brevo": "Brevo",
@@ -88,8 +89,16 @@ LIVE_TARGETS = {
     "mysql", "mongodb", "mssql", "kafka", "oracle", "emmas_diary",
 }
 
+PRODUCTION_TARGETS = {"dynamics_crm"}
+
 EXPECTED_TIERS = {
-    key: ("LIVE_API_VALIDATED" if key in LIVE_TARGETS else "CONTRACT_VALIDATED")
+    key: (
+        "PRODUCTION_CERTIFIED"
+        if key in PRODUCTION_TARGETS
+        else "LIVE_API_VALIDATED"
+        if key in LIVE_TARGETS
+        else "CONTRACT_VALIDATED"
+    )
     for key in TARGETS
 }
 
@@ -141,11 +150,18 @@ def test_status_csv_reflects_offline_certification():
     live_names = {
         "HubSpot", "PostgreSQL", "Redis", "SQLite", "AWS S3 / Object Storage",
         "RabbitMQ", "MQTT", "MySQL", "MongoDB", "Microsoft SQL Server",
-        "Apache Kafka", "Oracle Database",
+        "Apache Kafka", "Oracle Database", "Emma's Diary",
     }
+    production_names = {"Microsoft Dynamics 365"}
 
     for name in TARGETS.values():
-        expected_status = "Live API validated" if name in live_names else "Contract validated"
+        expected_status = (
+            "Production certified"
+            if name in production_names
+            else "Live API validated"
+            if name in live_names
+            else "Contract validated"
+        )
         native_rows = [
             row for row in rows
             if row.get("Connector Name") == name

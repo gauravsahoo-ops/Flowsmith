@@ -289,18 +289,23 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
         "upsert": _operation(
             "upsert",
             "Upsert Record",
-            "Insert or update a record using an alternate key.",
+            "Create or update a record using a primary-key GUID or an alternate key.",
             {
                 "entity": entity_type_prop,
+                "record_id": {
+                    "type": "string",
+                    "title": "Record ID (GUID)",
+                    "description": "Optional primary key GUID. Dataverse creates the record with this ID if it does not exist, or updates it.",
+                },
                 "key_field": {
                     "type": "string",
                     "title": "Alternate Key Field",
-                    "description": "Name of the alternate key column.",
+                    "description": "Name of the alternate key column (used when record_id is empty).",
                 },
                 "key_value": {
                     "type": "string",
                     "title": "Alternate Key Value",
-                    "description": "Value of the alternate key to match.",
+                    "description": "Value of the alternate key to match (used when record_id is empty).",
                 },
                 "data": {
                     "type": "object",
@@ -309,11 +314,12 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                 },
                 "timeout": _TIMEOUT_PROP,
             },
-            ["entity", "key_field", "key_value", "data"],
+            ["entity", "data"],
             {
                 "type": "object",
                 "properties": {
                     "upserted": {"type": "boolean"},
+                    "id": {"type": "string"},
                 },
             },
             retryable=True,

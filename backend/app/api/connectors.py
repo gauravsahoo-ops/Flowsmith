@@ -879,6 +879,12 @@ async def get_connector_object_fields(
                 {"table": object_name},
                 {"credentials": {connector_key: creds}},
             )
+        elif connector_key == "dynamics_crm":
+            result = await connector.op_execute(
+                "describe_entity",
+                {"entity": object_name},
+                {"credentials": {connector_key: creds}},
+            )
         elif connector_key == "mssql":
             result = await connector.op_execute(
                 "describe",
@@ -886,21 +892,10 @@ async def get_connector_object_fields(
                 {"credentials": {connector_key: creds}},
             )
         else:
-            # Dynamics metadata requires an entity definition call; until that
-            # operation exists, expose the common contact/account fields and be
-            # explicit that the list is not provider-discovered.
-            return ok({
-                "connector": connector_key,
-                "object": object_name,
-                "fields": [
-                    {"name": "name", "label": "Name", "type": "string", "required": False, "options": []},
-                    {"name": "emailaddress1", "label": "Email", "type": "email", "required": False, "options": []},
-                    {"name": "telephone1", "label": "Phone", "type": "phone", "required": False, "options": []},
-                    {"name": "firstname", "label": "First Name", "type": "string", "required": False, "options": []},
-                    {"name": "lastname", "label": "Last Name", "type": "string", "required": False, "options": []},
-                ],
-                "source": "standard_fallback",
-            })
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "Field mapping is supported for CRM and relational connectors.",
+            )
     except CredentialError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.message)
     except Exception as exc:

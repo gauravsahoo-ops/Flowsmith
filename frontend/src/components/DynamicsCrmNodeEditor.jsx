@@ -17,7 +17,7 @@ const RESOURCE_OPTIONS = [
 const ALL_OPS = {
   create: { label: 'Create', hint: 'Create a new record in Dataverse' },
   update: { label: 'Update', hint: 'Update an existing record by GUID' },
-  upsert: { label: 'Create or Update (Upsert)', hint: 'Create a new record or update an existing one using an alternate key' },
+  upsert: { label: 'Create or Update (Upsert)', hint: 'Create or update using a record ID GUID or an alternate key' },
   get: { label: 'Get', hint: 'Retrieve a single record by primary key GUID' },
   query: { label: 'Get Many (Query)', hint: 'Query records using OData filters, select, orderby, or FetchXML' },
   search: { label: 'Search', hint: 'Search records matching keyword across entity fields' },
@@ -192,11 +192,21 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
           </label>
         )}
 
-        {/* Alternate Key for Upsert */}
+        {/* Primary-key GUID or Alternate Key for Upsert */}
         {operation === 'upsert' && (
           <>
             <label>
-              <span>Alternate Key Field <span className="required-badge">*</span></span>
+              <span>Record ID (GUID) <span className="hint">(optional)</span></span>
+              <input
+                type="text"
+                value={params.record_id || ''}
+                onChange={e => handleChange('record_id', e.target.value)}
+                placeholder="00000000-0000-0000-0000-000000000000"
+              />
+              <span className="hint">Upsert by primary key GUID. Leave empty to use an alternate key instead.</span>
+            </label>
+            <label>
+              <span>Alternate Key Field <span className="hint">(when no Record ID)</span></span>
               <input
                 type="text"
                 value={params.key_field || ''}
@@ -206,14 +216,14 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
               <span className="hint">Name of the alternate key column defined on the table.</span>
             </label>
             <label>
-              <span>Alternate Key Value <span className="required-badge">*</span></span>
+              <span>Alternate Key Value</span>
               <input
                 type="text"
                 value={params.key_value || ''}
                 onChange={e => handleChange('key_value', e.target.value)}
                 placeholder="john@contoso.com"
               />
-              <span className="hint">Value of the alternate key to match existing record.</span>
+              <span className="hint">Value of the alternate key to match an existing record.</span>
             </label>
           </>
         )}
