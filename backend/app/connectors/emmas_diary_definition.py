@@ -10,7 +10,6 @@ from app.connectors import (
     ConnectorDefinitionV1,
     ConnectorLifecycle,
     ConnectorOperationV1,
-    CredentialTypeV1,
 )
 
 EMMAS_DIARY_CONNECTOR_KEY = "emmas_diary"
@@ -43,48 +42,16 @@ def build_emmas_diary_definition() -> ConnectorDefinitionV1:
                 ),
                 input_schema={"type": "object", "properties": {}},
                 output_schema={"type": "object", "properties": {}},
-                credential_require="emmas_diary",
+                credential_require=None,
                 retryable=False,
                 idempotency="non_idempotent",
                 node_types=["emmas_diary"],
             )
         },
         triggers={},
-        credential_types={
-            "emmas_diary": CredentialTypeV1(
-                type_key="emmas_diary",
-                display_name="Emma's Diary API Credentials",
-                description=(
-                    "Emma's Diary partner API credentials. The AuthKey is sent "
-                    "in the AuthKey request header."
-                ),
-                secret_fields=["api_key"],
-                validation_schema={
-                    "type": "object",
-                    "required": ["api_key"],
-                    "properties": {
-                        "api_key": {
-                            "type": "string",
-                            "title": "AuthKey",
-                            "format": "password",
-                            "description": "Emma's Diary partner API AuthKey.",
-                        },
-                        "base_url": {
-                            "type": "string",
-                            "title": "API Base URL (optional)",
-                            "description": (
-                                "Override the Emma's Diary API base URL for "
-                                "staging or production."
-                            ),
-                        },
-                    },
-                },
-                encryption_required=True,
-            )
-        },
+        credential_types={},
         metadata={
             "scaffold": True,
-            "auth": "API key (AuthKey header)",
             "operations_pending": True,
         },
         icon="emmas_diary",

@@ -16,8 +16,6 @@ from app.connectors import (
     make_connector_error,
 )
 
-EMMAS_DIARY_CREDENTIAL_TYPE = "emmas_diary"
-
 
 class EmmasDiaryConnector(ConnectorSDK):
     """Connector scaffold for Emma's Diary workflows."""
@@ -30,25 +28,20 @@ class EmmasDiaryConnector(ConnectorSDK):
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
-        self.credentials: Dict[str, Any] = {}
 
     @property
     def node_types(self) -> List[str]:
         return ["emmas_diary"]
 
     async def connect(self, config: Dict[str, Any]) -> bool:
-        self.credentials = dict(config or {})
         return True
 
     async def disconnect(self) -> None:
-        self.credentials = {}
         self.status = "disconnected"
+        self._metadata.clear()
 
     async def test_connection(self, creds: Dict[str, Any]) -> Dict[str, Any]:
-        """Report credential presence without fabricating a live probe."""
-        key = str((creds or {}).get("api_key") or "").strip()
-        if not key:
-            return {"ok": False, "message": "Missing Emma's Diary AuthKey."}
+        """Do not fabricate a live probe while operations are undefined."""
         return {
             "ok": False,
             "message": (
@@ -58,11 +51,6 @@ class EmmasDiaryConnector(ConnectorSDK):
         }
 
     async def op_health_check(self) -> ConnectorHealthCheck:
-        if not str(self.credentials.get("api_key") or "").strip():
-            return ConnectorHealthCheck(
-                healthy=False,
-                message="Missing Emma's Diary AuthKey.",
-            )
         return ConnectorHealthCheck(
             healthy=False,
             message=(
@@ -77,18 +65,6 @@ class EmmasDiaryConnector(ConnectorSDK):
         payload: Dict[str, Any],
         context: Dict[str, Any] | None = None,
     ) -> Dict[str, Any]:
-        creds = (
-            ((context or {}).get("credentials") or {}).get(EMMAS_DIARY_CREDENTIAL_TYPE)
-            or self.credentials
-            or {}
-        )
-        if not str(creds.get("api_key") or "").strip():
-            raise make_connector_error(
-                ConnectorErrorCode.NOT_CONFIGURED,
-                "Emma's Diary AuthKey is required.",
-                retryable=False,
-            )
-
         op = (operation or "execute").strip().lower()
         if op != "execute":
             raise make_connector_error(

@@ -52,8 +52,9 @@ def _visible_credential_types() -> set[str]:
 
 def test_credential_catalog_matches_visible_connectors_and_nodes():
     types = {entry["type"] for entry in list_types()}
-    # 309 = 308 baseline plus the Emma's Diary credential type.
-    assert len(types) == 309
+    # 308 = 305 baseline plus the Meta Lead Ads, LinkedIn Ads, and HubSpot
+    # Developer App credential types.
+    assert len(types) == 308
     assert types == _visible_credential_types()
     assert types.isdisjoint(HIDDEN_CREDENTIAL_TYPE_IDS)
     assert types.isdisjoint(_REMOVED_PLACEHOLDERS)
