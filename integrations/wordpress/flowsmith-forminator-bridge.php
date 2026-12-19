@@ -27,6 +27,30 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @return bool
  */
+function flowsmith_forminator_requested_plugin( WP_REST_Request $request ) {
+	$plugin = (string) $request->get_param( 'form_plugin' );
+	if ( '' === trim( $plugin ) ) {
+		$plugin = (string) $request->get_param( 'plugin' );
+	}
+	$plugin = sanitize_key( '' !== trim( $plugin ) ? $plugin : 'forminator' );
+	if ( 'forminator' !== $plugin ) {
+		return new WP_Error(
+			'flowsmith_form_plugin_unsupported',
+			sprintf(
+				'Form plugin "%s" is not supported by this bridge yet. Currently supported: forminator.',
+				$plugin
+			),
+			array( 'status' => 400 )
+		);
+	}
+	return $plugin;
+}
+
+/**
+ * Check whether the current application-password user can read Forminator data.
+ *
+ * @return bool
+ */
 function flowsmith_forminator_can_read() {
 	return current_user_can( 'manage_options' ) || current_user_can( 'manage_forminator_submissions' );
 }
@@ -34,9 +58,14 @@ function flowsmith_forminator_can_read() {
 /**
  * List Forminator forms and their fields.
  *
+ * @param WP_REST_Request $request Request object.
  * @return WP_REST_Response|WP_Error
  */
-function flowsmith_forminator_list_forms() {
+function flowsmith_forminator_list_forms( WP_REST_Request $request ) {
+	$plugin = flowsmith_forminator_requested_plugin( $request );
+	if ( is_wp_error( $plugin ) ) {
+		return $plugin;
+	}
 	if ( ! class_exists( 'Forminator_API' ) ) {
 		return new WP_Error(
 			'flowsmith_forminator_unavailable',
@@ -122,8 +151,9 @@ function flowsmith_forminator_list_forms() {
 
 	return rest_ensure_response(
 		array(
-			'count' => count( $forms ),
-			'forms' => $forms,
+			'form_plugin' => $plugin,
+			'count'       => count( $forms ),
+			'forms'       => $forms,
 		)
 	);
 }
@@ -135,6 +165,10 @@ function flowsmith_forminator_list_forms() {
  * @return WP_REST_Response|WP_Error
  */
 function flowsmith_forminator_list_submissions( WP_REST_Request $request ) {
+	$plugin = flowsmith_forminator_requested_plugin( $request );
+	if ( is_wp_error( $plugin ) ) {
+		return $plugin;
+	}
 	if ( ! class_exists( 'Forminator_API' ) || ! class_exists( 'Forminator_Form_Entry_Model' ) ) {
 		return new WP_Error(
 			'flowsmith_forminator_unavailable',
@@ -241,6 +275,7 @@ function flowsmith_forminator_list_submissions( WP_REST_Request $request ) {
 
 	return rest_ensure_response(
 		array(
+			'form_plugin' => $plugin,
 			'form_id'     => $form_id,
 			'count'       => count( $submissions ),
 			'total'       => is_wp_error( $total ) ? null : (int) $total,
@@ -262,6 +297,13 @@ add_action(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => 'flowsmith_forminator_list_forms',
 				'permission_callback' => 'flowsmith_forminator_can_read',
+				'args'                => array(
+					'form_plugin' => array(
+						'required'          => false,
+						'default'           => 'forminator',
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
 			)
 		);
 
@@ -273,7 +315,12 @@ add_action(
 				'callback'            => 'flowsmith_forminator_list_submissions',
 				'permission_callback' => 'flowsmith_forminator_can_read',
 				'args'                => array(
-					'form_id'  => array(
+					'form_plugin' => array(
+						'required'          => false,
+						'default'           => 'forminator',
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'form_id'     => array(
 						'required'          => true,
 						'validate_callback' => function ( $value ) {
 							return absint( $value ) > 0;

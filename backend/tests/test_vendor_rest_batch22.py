@@ -34,6 +34,7 @@ class UnauthorizedResponse(FakeResponse):
 _PARAM_VALUES: dict[str, str] = {
     "customer_id": "customer1",
     "form_id": "12",
+    "form_plugin": "forminator",
     "host": "vendor.example.com",
     "media_id": "media1",
     "message_id": "message1",
@@ -284,7 +285,7 @@ async def test_batch22_wordpress_lists_forms_and_form_submissions():
     with patch("app.security.safe_http_client.get_safe_http_client", return_value=client):
         forms = await connector.op_execute(
             "list_forms",
-            {"params": {"host": "blog.example.com"}},
+            {"params": {"host": "blog.example.com", "form_plugin": "forminator"}},
             credentials,
         )
         assert forms["success"] is True
@@ -292,6 +293,7 @@ async def test_batch22_wordpress_lists_forms_and_form_submissions():
             client.request.await_args.args[1]
             == "https://blog.example.com/wp-json/flowsmith/v1/forms"
         )
+        assert client.request.await_args.kwargs["params"]["form_plugin"] == "forminator"
 
         submissions = await connector.op_execute(
             "list_submissions",
@@ -299,6 +301,7 @@ async def test_batch22_wordpress_lists_forms_and_form_submissions():
                 "params": {
                     "host": "blog.example.com",
                     "form_id": "12",
+                    "form_plugin": "forminator",
                     "per_page": "50",
                     "after": "2026-12-01",
                 }
@@ -321,7 +324,8 @@ def test_batch22_wordpress_advertises_forminator_operations():
     assert spec.operations["list_submissions"].path == (
         "/flowsmith/v1/forms/{form_id}/submissions"
     )
-    assert spec.operations["list_submissions"].requires == ("form_id",)
+    assert spec.operations["list_submissions"].requires == ("form_id", "form_plugin")
+    assert spec.operations["list_forms"].requires == ("form_plugin",)
     assert spec.operations["update_post"].path == "/wp/v2/posts/{post_id}"
 
 

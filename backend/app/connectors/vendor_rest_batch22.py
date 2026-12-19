@@ -261,18 +261,21 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
             ),
             "list_forms": VendorOperation(
                 "list_forms", "List Forms", "GET", "/flowsmith/v1/forms",
+                ("form_plugin",),
                 description=(
-                    "List all Forminator forms with their IDs, titles and fields. "
-                    "Requires the Flowsmith Forminator Bridge plugin on WordPress."
+                    "List all forms from a supported WordPress form plugin. Set "
+                    "form_plugin to the plugin name (currently forminator). Requires "
+                    "the Flowsmith Forminator Bridge plugin on WordPress."
                 ),
             ),
             "list_submissions": VendorOperation(
                 "list_submissions", "List Form Submissions", "GET",
-                "/flowsmith/v1/forms/{form_id}/submissions", ("form_id",),
+                "/flowsmith/v1/forms/{form_id}/submissions", ("form_id", "form_plugin"),
                 description=(
-                    "Get all Forminator submissions for one form ID. Optional query "
-                    "parameters: page, per_page, status (active/all), after, before "
-                    "(YYYY-MM-DD). Requires the Flowsmith Forminator Bridge plugin."
+                    "Get all submissions for one form ID from a supported WordPress "
+                    "form plugin. Set form_plugin (currently forminator). Optional "
+                    "query parameters: page, per_page, status (active/all), after, "
+                    "before (YYYY-MM-DD). Requires the Flowsmith Forminator Bridge plugin."
                 ),
             ),
         },
