@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Flowsmith Forminator Bridge
  * Description: Exposes Forminator forms and submissions through authenticated WordPress REST endpoints for the Flowsmith WordPress connector.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: Flowsmith
  *
  * Install this file in wp-content/mu-plugins/ (recommended) or
@@ -15,7 +15,9 @@
  *
  * Optional submission query parameters:
  *   page, per_page, status (default active; use "all" to include every status),
- *   after (YYYY-MM-DD), before (YYYY-MM-DD).
+ *   after (YYYY-MM-DD), before (YYYY-MM-DD), submitted_after (date/time —
+ *   returns submissions created at or after that moment, e.g.
+ *   "2026-12-19 09:30:00", "2026-12-19T09:30", or ISO 8601 with timezone).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -159,6 +161,42 @@ function flowsmith_forminator_list_forms( WP_REST_Request $request ) {
 }
 
 /**
+ * Normalize a date/time filter into WordPress site-local MySQL datetime.
+ *
+ * Naive values are interpreted in the WordPress site timezone. Values with an
+ * explicit timezone offset (or trailing Z) are converted to the site timezone.
+ *
+ * @param string $raw        Raw date/time value.
+ * @param string $param_name Parameter name for error messages.
+ * @return string|WP_Error
+ */
+function flowsmith_forminator_normalize_datetime( $raw, $param_name ) {
+	$value = trim( (string) $raw );
+	if ( '' === $value ) {
+		return '';
+	}
+	$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	try {
+		if ( preg_match( '/(Z|[+-]\d{2}:?\d{2})$/i', $value ) ) {
+			$dt = new DateTimeImmutable( $value );
+			$dt = $dt->setTimezone( $tz );
+		} else {
+			$dt = new DateTimeImmutable( $value, $tz );
+		}
+	} catch ( Exception $e ) {
+		return new WP_Error(
+			'flowsmith_invalid_datetime',
+			sprintf(
+				'%s must be a valid date/time, for example 2026-12-19 09:30:00.',
+				$param_name
+			),
+			array( 'status' => 400 )
+		);
+	}
+	return $dt->format( 'Y-m-d H:i:s' );
+}
+
+/**
  * List submissions for one Forminator form.
  *
  * @param WP_REST_Request $request Request object.
@@ -200,12 +238,37 @@ function flowsmith_forminator_list_submissions( WP_REST_Request $request ) {
 		$args['status'] = sanitize_key( $status );
 	}
 
-	$after  = sanitize_text_field( (string) $request->get_param( 'after' ) );
-	$before = sanitize_text_field( (string) $request->get_param( 'before' ) );
-	if ( '' !== $after || '' !== $before ) {
+	$submitted_after = sanitize_text_field( (string) $request->get_param( 'submitted_after' ) );
+	$after           = sanitize_text_field( (string) $request->get_param( 'after' ) );
+	$before          = sanitize_text_field( (string) $request->get_param( 'before' ) );
+
+	if ( '' !== $submitted_after ) {
+		$normalized_submitted_after = flowsmith_forminator_normalize_datetime( $submitted_after, 'submitted_after' );
+		if ( is_wp_error( $normalized_submitted_after ) ) {
+			return $normalized_submitted_after;
+		}
+		$after = $normalized_submitted_after;
+	} elseif ( '' !== $after ) {
+		$normalized_after = flowsmith_forminator_normalize_datetime( $after, 'after' );
+		if ( is_wp_error( $normalized_after ) ) {
+			return $normalized_after;
+		}
+		$after = $normalized_after;
+	}
+
+	$before_date = '';
+	if ( '' !== $before ) {
+		$normalized_before = flowsmith_forminator_normalize_datetime( $before, 'before' );
+		if ( is_wp_error( $normalized_before ) ) {
+			return $normalized_before;
+		}
+		$before_date = substr( $normalized_before, 0, 10 );
+	}
+
+	if ( '' !== $after || '' !== $before_date ) {
 		$args['date_created'] = array(
-			'' !== $after ? $after : '1970-01-01',
-			'' !== $before ? $before : current_time( 'Y-m-d' ),
+			'' !== $after ? $after : '1970-01-01 00:00:00',
+			'' !== $before_date ? $before_date : current_time( 'Y-m-d' ),
 		);
 	}
 
@@ -326,17 +389,20 @@ add_action(
 							return absint( $value ) > 0;
 						},
 					),
-					'page'     => array(
+					'page'            => array(
 						'required'          => false,
 						'validate_callback' => function ( $value ) {
 							return absint( $value ) > 0;
 						},
 					),
-					'per_page' => array(
+					'per_page'        => array(
 						'required'          => false,
 						'validate_callback' => function ( $value ) {
 							return absint( $value ) > 0 && absint( $value ) <= 500;
 						},
+					),
+					'submitted_after' => array(
+						'required' => false,
 					),
 				),
 			)

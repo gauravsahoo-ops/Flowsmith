@@ -326,7 +326,34 @@ def test_batch22_wordpress_advertises_forminator_operations():
     )
     assert spec.operations["list_submissions"].requires == ("form_id", "form_plugin")
     assert spec.operations["list_forms"].requires == ("form_plugin",)
+    assert "submitted_after" in spec.operations["list_submissions"].optional_properties
     assert spec.operations["update_post"].path == "/wp/v2/posts/{post_id}"
+
+
+def test_batch22_wordpress_submitted_after_is_mirrored_into_query_params():
+    from app.connectors import register_builtin_connectors
+    from app.engine.executor import (
+        _connector_missing_required_fields,
+        _normalize_connector_payload,
+    )
+
+    register_builtin_connectors()
+
+    class _Connector:
+        connector_id = "wordpress"
+
+    payload = {
+        "operation": "list_submissions",
+        "host": "blog.example.com",
+        "form_id": "12",
+        "form_plugin": "forminator",
+        "submitted_after": "2026-12-19 09:30:00",
+    }
+    mirrored = _connector_missing_required_fields(_Connector(), payload)
+    assert "submitted_after" in mirrored
+    normalized = _normalize_connector_payload(payload, mirrored)
+    assert normalized["params"]["submitted_after"] == "2026-12-19 09:30:00"
+    assert normalized["params"]["form_plugin"] == "forminator"
 
 
 @pytest.mark.asyncio

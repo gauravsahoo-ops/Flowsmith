@@ -274,9 +274,23 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
                 description=(
                     "Get all submissions for one form ID from a supported WordPress "
                     "form plugin. Set form_plugin (currently forminator). Optional "
-                    "query parameters: page, per_page, status (active/all), after, "
-                    "before (YYYY-MM-DD). Requires the Flowsmith Forminator Bridge plugin."
+                    "query parameters: submitted_after (date/time), page, per_page, "
+                    "status (active/all), after, before (YYYY-MM-DD). Requires the "
+                    "Flowsmith Forminator Bridge plugin."
                 ),
+                optional_properties={
+                    "submitted_after": {
+                        "type": "string",
+                        "title": "Submitted after (date/time)",
+                        "description": (
+                            "Only return submissions created at or after this date/time. "
+                            "Use site-local examples like 2026-12-19 09:30:00 or "
+                            "2026-12-19T09:30, or an ISO-8601 timestamp with timezone. "
+                            "Also accepts a dynamic expression such as {{ $json.since }}."
+                        ),
+                        "x-mirror-into-params": True,
+                    },
+                },
             ),
         },
     ),
@@ -402,6 +416,7 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
                 "properties": {
                     "params": {"type": "object"},
                     "body": {"type": "object"},
+                    **dict(getattr(op, "optional_properties", {}) or {}),
                 },
                 "required": list(dict.fromkeys((*getattr(spec, "extra_required", ()), *op.requires))),
             },
