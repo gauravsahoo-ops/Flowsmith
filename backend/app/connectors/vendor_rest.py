@@ -39,6 +39,8 @@ class VendorOperation:
     retryable: bool = True
     idempotency: str = "idempotent"
     description: str = ""
+    # Optional operation-specific top-level inputs (e.g. date filters).
+    optional_properties: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

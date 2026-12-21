@@ -146,19 +146,28 @@ def _connector_parameters_schema(connector_key: str) -> dict:
     # but move the raw optional envelopes into Advanced so the primary form is
     # not just two empty JSON boxes. Native connectors that declare their own
     # fields (PostgreSQL bind params, for example) are untouched.
+    generic_envelope_keys = {
+        "params",
+        "body",
+        "operation",
+        "timeout_seconds",
+        "query",
+        "resource",
+        "mode",
+        "max_results",
+        "limit",
+    }
     generic_contract = bool(definition.operations) and all(
-        set(((op.input_schema or {}).get("properties") or {}).keys())
-        <= {
-            "params",
-            "body",
-            "operation",
-            "timeout_seconds",
-            "query",
-            "resource",
-            "mode",
-            "max_results",
-            "limit",
-        }
+        all(
+            name in generic_envelope_keys
+            or (
+                isinstance(prop, dict)
+                and bool(prop.get("x-mirror-into-params"))
+            )
+            for name, prop in (
+                ((op.input_schema or {}).get("properties") or {}).items()
+            )
+        )
         for op in definition.operations.values()
     )
     if generic_contract:

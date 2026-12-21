@@ -576,7 +576,12 @@ def _connector_missing_required_fields(connector: Any, payload: Any) -> set[str]
         if isinstance(nested_params, dict):
             nested_fields = set((nested_params.get("properties") or {}).keys())
             nested_fields.update(nested_params.get("required") or [])
-        return (required - properties) | nested_fields
+        optional_fields = {
+            name
+            for name, prop in schema_properties.items()
+            if isinstance(prop, dict) and bool(prop.get("x-mirror-into-params"))
+        }
+        return (required - properties) | nested_fields | optional_fields
     except Exception:
         return set()
 

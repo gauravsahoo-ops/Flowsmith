@@ -105,6 +105,7 @@ export default function WebhookNodeEditor({ node, onParamsChange, workflowId }) 
   const [viewTab, setViewTab] = useState('config') // config | deliveries
   const [listening, setListening] = useState(false)
   const [capturedEvent, setCapturedEvent] = useState(null)
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false)
   const listenStartTimeRef = useRef(null)
 
   const providerInfo = node?.type ? PROVIDER_INFO[node.type] : null
@@ -277,14 +278,30 @@ export default function WebhookNodeEditor({ node, onParamsChange, workflowId }) 
     return respond ? `${base}?respond=true` : base
   }, [origin, path, respond])
 
+  const webhookSecret = String(params.secret || '').trim()
+
+  const generateWebhookSecret = () => {
+    let secret = ''
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(24)
+      crypto.getRandomValues(bytes)
+      secret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    } else {
+      secret = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`
+    }
+    onParamsChange({ ...params, secret })
+    setShowWebhookSecret(true)
+  }
+
   const snippets = useMemo(() => {
+    const authCurl = webhookSecret ? ` \\\n  -H "Authorization: Bearer ${webhookSecret}"` : ''
     const curl = `curl -X ${method} "${webhookUrl}" \\
-  -H "Content-Type: application/json" \\
+  -H "Content-Type: application/json"${authCurl} \\
   -d '${testPayload.replace(/\n\s*/g, ' ')}'`
 
     const js = `const response = await fetch("${webhookUrl}", {
   method: "${method}",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json"${webhookSecret ? `, "Authorization": "Bearer ${webhookSecret}"` : ''} },
   body: JSON.stringify(${testPayload})
 });
 const data = await response.json();
@@ -294,11 +311,12 @@ console.log(data);`
 
 url = "${webhookUrl}"
 payload = ${testPayload}
-response = requests.${method.toLowerCase()}(url, json=payload)
+headers = {${webhookSecret ? `"Authorization": "Bearer ${webhookSecret}"` : ''}}
+response = requests.${method.toLowerCase()}(url, json=payload, headers=headers)
 print(response.status_code, response.json())`
 
     return { curl, js, python }
-  }, [method, webhookUrl, testPayload])
+  }, [method, webhookUrl, testPayload, webhookSecret])
 
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(webhookUrl)
@@ -359,7 +377,10 @@ print(response.status_code, response.json())`
       }
       const res = await fetch(webhookUrl, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(webhookSecret ? { Authorization: `Bearer ${webhookSecret}` } : {}),
+        },
         body: bodyData ? JSON.stringify(bodyData) : undefined,
       })
       const text = await res.text()
@@ -483,6 +504,50 @@ print(response.status_code, response.json())`
               />
               <span>Queue concurrent deliveries instead of skipping while a run is active</span>
             </label>
+
+            {!providerInfo && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 14, fontSize: 12 }}>
+                <span>Webhook Secret / Token (required in production)</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type={showWebhookSecret ? 'text' : 'password'}
+                    value={params.secret || ''}
+                    maxLength={256}
+                    autoComplete="off"
+                    placeholder="Required in production — sent as Authorization: Bearer <token>"
+                    onChange={(e) => onParamsChange({ ...params, secret: e.target.value })}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      background: 'var(--panel-2, #090b10)',
+                      border: '1px solid var(--border, rgba(255, 255, 255, 0.12))',
+                      borderRadius: 6,
+                      padding: '8px 10px',
+                      color: 'var(--text, #fff)',
+                      fontFamily: 'monospace',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="ghost small"
+                    onClick={() => setShowWebhookSecret((v) => !v)}
+                  >
+                    {showWebhookSecret ? 'Hide' : 'Show'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost small"
+                    onClick={generateWebhookSecret}
+                  >
+                    Generate
+                  </button>
+                </div>
+                <span style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                  Production requires this secret. Send it as <code>Authorization: Bearer &lt;secret&gt;</code>,{' '}
+                  <code>x-webhook-token: &lt;secret&gt;</code>, or <code>?token=&lt;secret&gt;</code>.
+                </span>
+              </div>
+            )}
 
             <div className="we-url-box">
               <span className="we-method-badge">{method}</span>
