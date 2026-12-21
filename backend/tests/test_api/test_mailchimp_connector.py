@@ -122,6 +122,70 @@ def test_test_connection_reports_account():
     assert out == {"ok": True, "message": "Connected (account ACC1)."}
 
 
+@pytest.mark.asyncio
+async def test_mailchimp_offset_pagination_and_merge_field_update(monkeypatch):
+    from app.connectors.mailchimp_connector import MailchimpConnector
+    from app.providers.mailchimp import MailchimpProviderClient
+
+    calls = []
+
+    async def fake_request(creds, method, path, what, **kwargs):
+        calls.append((method, path, kwargs))
+        return {}
+
+    client = MailchimpProviderClient()
+    monkeypatch.setattr(client, "_request", fake_request)
+    creds = {"api_key": "k-us1"}
+
+    await client.list_members(creds, "L1", limit=2, status="subscribed", offset=3)
+    assert calls[-1][0] == "GET"
+    assert calls[-1][1] == "/lists/L1/members"
+    assert calls[-1][2]["params"] == {"count": 2, "offset": 3, "status": "subscribed"}
+
+    connector = MailchimpConnector()
+    connector._provider = client
+    ctx = {"credentials": {"mailchimp": creds}}
+    await connector.op_execute("list_members", {"list_id": "L1", "limit": 2, "offset": 4}, ctx)
+    assert calls[-1][2]["params"] == {"count": 2, "offset": 4}
+
+    await connector.op_execute(
+        "update_member",
+        {"list_id": "L1", "email": "ada@example.com", "merge_fields": {"FNAME": "Ada", "LNAME": "Lovelace"}},
+        ctx,
+    )
+    assert calls[-1][0] == "PATCH"
+    assert calls[-1][2]["body"] == {"merge_fields": {"FNAME": "Ada", "LNAME": "Lovelace"}}
+
+    await connector.op_execute(
+        "update_member",
+        {"list_id": "L1", "email": "ada@example.com", "status": "unsubscribed"},
+        ctx,
+    )
+    assert calls[-1][2]["body"] == {"status": "unsubscribed"}
+
+
+def test_mailchimp_is_production_certified_with_fresh_live_evidence():
+    from app.integrations.catalog.certification_state_machine import (
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    summary = get_certification_summary()
+    row = next(c for c in summary["connectors"] if c["connector"] == "mailchimp")
+    assert row["certification"] == "PRODUCTION_CERTIFIED"
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(get_registry().get_definition("mailchimp"))
+    assert row["operations"] == {
+        "implemented": 8,
+        "contract_validated": 8,
+        "live_validated": 8,
+    }
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
+
+
 def test_connector_dispatch_and_discovery():
     import pytest as _pytest
 

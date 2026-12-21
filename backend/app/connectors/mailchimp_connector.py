@@ -24,6 +24,8 @@ class MailchimpConnectorParams(BaseModel):
     status: str = "subscribed"
     member_status: str = ""
     limit: int = Field(default=25, ge=1, le=1000)
+    offset: int = Field(default=0, ge=0)
+    merge_fields: dict[str, Any] = Field(default_factory=dict)
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
 
 
@@ -82,6 +84,7 @@ class MailchimpConnector(ConnectorSDK):
                     creds, str(raw.get("list_id") or params.list_id),
                     int(raw.get("limit") or params.limit),
                     status=str(raw.get("member_status") or params.member_status),
+                    offset=int(raw.get("offset") or params.offset),
                     timeout=timeout,
                 )
             if op == "delete_member":
@@ -99,7 +102,14 @@ class MailchimpConnector(ConnectorSDK):
                     creds, str(raw.get("list_id") or params.list_id),
                     str(raw.get("email") or params.email), timeout=timeout)
             if op == "update_member":
-                fields = {"status": str(raw.get("status") or params.status)} if (raw.get("status") or params.status) else {}
+                fields: dict[str, Any] = {}
+                if "status" in raw and str(raw.get("status") or "").strip():
+                    fields["status"] = str(raw["status"])
+                elif "status" in getattr(params, "model_fields_set", set()) and str(params.status or "").strip():
+                    fields["status"] = str(params.status)
+                merge = raw.get("merge_fields") if "merge_fields" in raw else params.merge_fields
+                if isinstance(merge, dict) and merge:
+                    fields["merge_fields"] = merge
                 return await self._provider.update_member(
                     creds, str(raw.get("list_id") or params.list_id),
                     str(raw.get("email") or params.email), fields, timeout=timeout)

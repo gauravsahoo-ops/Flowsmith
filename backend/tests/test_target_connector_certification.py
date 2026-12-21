@@ -91,7 +91,7 @@ LIVE_TARGETS = {
 
 PRODUCTION_TARGETS = {
     "dynamics_crm", "hubspot", "salesforce", "google_sheets",
-    "csv", "emmas_diary",
+    "csv", "emmas_diary", "mailchimp",
 }
 
 EXPECTED_TIERS = {
@@ -157,7 +157,7 @@ def test_status_csv_reflects_offline_certification():
     }
     production_names = {
         "Microsoft Dynamics 365", "HubSpot", "Salesforce", "Google Sheets",
-        "CSV Parser", "Emma's Diary",
+        "CSV Parser", "Emma's Diary", "Mailchimp",
     }
 
     for name in TARGETS.values():

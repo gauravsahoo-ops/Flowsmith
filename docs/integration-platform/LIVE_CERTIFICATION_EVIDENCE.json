@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-21T09:03:07.729368+00:00",
+  "generated_at": "2026-12-21T09:24:44.859401+00:00",
   "validity_window_days": 90,
-  "total_profiles_audited": 35,
-  "live_success_count": 19,
+  "total_profiles_audited": 36,
+  "live_success_count": 20,
   "live_unavailable_count": 16,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
@@ -2145,6 +2145,119 @@
           "forms_read_only": true
         },
         "notes": "Live create/get/update/delete for posts/pages/users, category/tag creation and listing, Forminator form/submission listing with submitted_after (2026 date count 1; 2099 date count 0), search filter and page/per_page pagination. Temporary resources verified 404. delete_current_user was not executed because it would delete the connected admin account. Submission data was sanitized to counts only; no credentials or PII stored."
+      }
+    },
+    {
+      "connector": "mailchimp",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
+      "vendor": "Intuit Mailchimp",
+      "wave": 3,
+      "sandbox": "Mailchimp production account (IDS Logic private audience, datacenter us22)",
+      "test_type": "AUTHENTICATED_LIVE_CALL",
+      "result": "LIVE_SUCCESS",
+      "message": "Live Mailchimp verification passed all 8 declared operations including audience/member CRUD, merge-field update, status filtering, count/offset pagination, and permanent cleanup.",
+      "environment": "vendor_cloud",
+      "started_at": "2026-12-21T09:24:12.863970+00:00",
+      "completed_at": "2026-12-21T09:24:24.490813+00:00",
+      "validated_at": "2026-12-21T09:24:24.490813+00:00",
+      "expires_at": "2027-03-21T09:24:24.490813+00:00",
+      "is_stale": false,
+      "schema_hash": "sha256:522d76a10c2762a2",
+      "certification_version": "2.1.0",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "Mailchimp API key (HTTP Basic Auth, datacenter us22)"
+      },
+      "operations": {
+        "add_member": "passed",
+        "delete_member": "passed",
+        "get_list": "passed",
+        "get_member": "passed",
+        "list_campaigns": "passed",
+        "list_lists": "passed",
+        "list_members": "passed",
+        "update_member": "passed"
+      },
+      "search": {
+        "detail": "Connector exposes no free-text search operation; list_members supports a member_status filter.",
+        "status": "not_applicable"
+      },
+      "pagination": {
+        "detail": "list_members limit=1 offset=0 and offset=1 returned two distinct contacts.",
+        "mechanism": "COUNT_OFFSET",
+        "page1_count": 1,
+        "page2_count": 1,
+        "status": "passed"
+      },
+      "dynamic_schema": {
+        "detail": "Mailchimp connector exposes a fixed audience/member field schema; no schema discovery operation.",
+        "status": "not_applicable"
+      },
+      "webhook": {
+        "detail": "The Mailchimp connector declares no trigger or webhook operations.",
+        "status": "not_applicable"
+      },
+      "cleanup": {
+        "baseline_member_count": 1,
+        "detail": "Temporary contact was added as unsubscribed (no emails), updated via merge fields, listed with status filter and count/offset pagination, archived via the connector delete_member, then permanently deleted through Mailchimp's delete-permanent action; get_member returned 404 and the audience member count returned to baseline.",
+        "disposable_record_deleted": true,
+        "duration_ms": 11627.1,
+        "errors": [],
+        "final_member_count": 1,
+        "member_archived": true,
+        "member_permanently_deleted": true,
+        "status": "passed"
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "FSC-CERT-",
+      "details": {
+        "credentials_used": {
+          "mailchimp": "cred_ee85e800e93f"
+        },
+        "operations_audited": [
+          "add_member",
+          "delete_member",
+          "get_list",
+          "get_member",
+          "list_campaigns",
+          "list_lists",
+          "list_members",
+          "update_member"
+        ],
+        "durations_ms": {
+          "add_member": 1039.3,
+          "delete_member": 1539.9,
+          "get_list": 606.6,
+          "get_member": 622.5,
+          "list_campaigns": 513.5,
+          "list_lists": 1306.4,
+          "list_members_page1": 641.2,
+          "list_members_page2": 623.8,
+          "list_members_status": 622.6,
+          "update_member": 731.2
+        },
+        "campaigns_returned": 0,
+        "campaigns_total": 0,
+        "member_status_on_add": "unsubscribed",
+        "merge_fields_updated": {
+          "FNAME": "FlowSmith",
+          "LNAME": "Cert-F6B9"
+        },
+        "unsubscribed_filter_count": 1,
+        "archived_status_confirmed": true,
+        "cleanup_summary": {
+          "baseline_member_count": 1,
+          "final_member_count": 1,
+          "member_archived": true,
+          "member_permanently_deleted": true
+        },
+        "notes": "Disposable contact added as unsubscribed (no emails), merge fields updated and read back, unsubscribed status filter returned 1, count/offset pagination returned distinct members, delete_member archived the contact, then Mailchimp delete-permanent removed it and get_member returned 404; audience count returned to baseline. Email address and API key omitted."
       }
     }
   ]

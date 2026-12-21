@@ -122,12 +122,15 @@ class MailchimpProviderClient:
                                    body={"email_address": email, "status": status}, timeout=timeout)
 
     async def list_members(self, creds: dict, list_id: str, limit: int = 25,
-                           status: str = "", timeout: float = 30.0) -> dict:
+                           status: str = "", timeout: float = 30.0, offset: int = 0) -> dict:
         if not str(list_id or "").strip():
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "list_members needs a list_id.", retryable=False)
-        params: dict[str, Any] = {"count": max(1, min(int(limit or 25), 1000))}
+        params: dict[str, Any] = {
+            "count": max(1, min(int(limit or 25), 1000)),
+            "offset": max(0, int(offset or 0)),
+        }
         if str(status or "").strip():
-            params["status"] = status
+            params["status"] = str(status).strip()
         return await self._get(
             creds, f"/lists/{list_id}/members", "list_members",
             params=params, timeout=timeout,

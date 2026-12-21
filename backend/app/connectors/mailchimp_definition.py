@@ -61,7 +61,8 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 "list_members", "List Contacts", "List contacts in an audience.",
                 {
                     "list_id": {"type": "string", "title": "Audience id"},
-                    "limit": {"type": "integer", "title": "Limit"},
+                    "limit": {"type": "integer", "title": "Limit", "description": "Number of contacts per page (count)."},
+                    "offset": {"type": "integer", "title": "Offset", "default": 0, "minimum": 0, "description": "Zero-based index of the first contact to return."},
                     "member_status": {"type": "string", "title": "Status filter (optional)"},
                 },
                 ["list_id"],
@@ -92,11 +93,17 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 ["list_id", "email"],
             ),
             "update_member": _operation(
-                "update_member", "Update Contact", "Patch contact fields by email.",
+                "update_member", "Update Contact", "Patch contact status and merge fields by email.",
                 {
                     "list_id": {"type": "string", "title": "Audience id"},
                     "email": {"type": "string", "title": "Email address"},
-                    "status": {"type": "string", "title": "Status"},
+                    "status": {"type": "string", "title": "Status (optional)", "description": "New status: subscribed, pending, unsubscribed, or cleaned."},
+                    "merge_fields": {
+                        "type": "object",
+                        "title": "Merge fields",
+                        "default": {},
+                        "description": "Audience merge fields to update, e.g. {\"FNAME\": \"Ada\", \"LNAME\": \"Lovelace\"}.",
+                    },
                 },
                 ["list_id", "email"],
             ),
