@@ -1,20 +1,20 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-18T13:22:52.861719+00:00",
+  "generated_at": "2026-12-21T07:24:40.062855+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
     "total_registered_connectors": 530,
     "total_canonical_connectors": 487,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1894,
+    "total_connector_operations": 1896,
     "total_connector_triggers": 19,
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
     "certification_tiers": {
       "PRODUCTION_CERTIFIED": 1,
-      "LIVE_API_VALIDATED": 13,
-      "CONTRACT_VALIDATED": 61,
+      "LIVE_API_VALIDATED": 14,
+      "CONTRACT_VALIDATED": 60,
       "MOCK_VALIDATED": 455,
       "STATIC_VALIDATED": 0
     },
@@ -19438,7 +19438,7 @@
         "hubspot"
       ],
       "schema_hash": "sha256:9c2a9790631daf91",
-      "certification_tier": "CONTRACT_VALIDATED",
+      "certification_tier": "LIVE_API_VALIDATED",
       "availability_status": "PASSED",
       "operations_count": 21,
       "operations": {
@@ -19792,8 +19792,8 @@
         "backend/tests/test_api/test_salesforce_hubspot_sync_workflow.py"
       ],
       "evidence": {
-        "timestamp": "2026-11-19T09:17:55.901471+00:00",
-        "expires_at": "2027-02-17T09:17:55.901471+00:00",
+        "timestamp": "2026-12-21T07:23:34.553317+00:00",
+        "expires_at": "2027-03-21T07:23:34.553317+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -48250,10 +48250,10 @@
       "node_types": [
         "wordpress"
       ],
-      "schema_hash": "sha256:6790a5d1d68d01c2",
+      "schema_hash": "sha256:0b007d494a0781e5",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
-      "operations_count": 19,
+      "operations_count": 21,
       "operations": {
         "create_post": {
           "operation_key": "create_post",
@@ -48499,6 +48499,33 @@
           "input_schema_fields": [
             "body",
             "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_forms": {
+          "operation_key": "list_forms",
+          "display_name": "List Forms",
+          "description": "List all forms from a supported WordPress form plugin. Set form_plugin to the plugin name (currently forminator). Requires the Flowsmith Forminator Bridge plugin on WordPress.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_submissions": {
+          "operation_key": "list_submissions",
+          "display_name": "List Form Submissions",
+          "description": "Get all submissions for one form ID from a supported WordPress form plugin. Set form_plugin (currently forminator). Optional query parameters: submitted_after (date/time), page, per_page, status (active/all), after, before (YYYY-MM-DD). Requires the Flowsmith Forminator Bridge plugin.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "wordpress",
+          "input_schema_fields": [
+            "body",
+            "params",
+            "submitted_after"
           ],
           "timeout_seconds": 30.0
         }

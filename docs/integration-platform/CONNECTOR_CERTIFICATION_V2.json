@@ -4,8 +4,8 @@
   "summary": {
     "total_connectors": 530,
     "production_certified": 1,
-    "live_api_validated": 13,
-    "contract_validated": 61,
+    "live_api_validated": 14,
+    "contract_validated": 60,
     "mock_validated": 455,
     "static_validated": 0,
     "live_test_unavailable": 515,
@@ -10196,24 +10196,24 @@
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:9c2a9790631daf91",
-      "certification": "CONTRACT_VALIDATED",
+      "certification": "LIVE_API_VALIDATED",
       "availability": "PASSED",
-      "evidence_timestamp": "2026-11-19T09:17:55.901471+00:00",
-      "expires_at": "2027-02-17T09:17:55.901471+00:00",
+      "evidence_timestamp": "2026-12-21T07:23:34.553317+00:00",
+      "expires_at": "2027-03-21T07:23:34.553317+00:00",
       "is_stale": false,
       "is_expired": false,
       "authentication": {
         "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
+        "live": "AUTH_LIVE_VALIDATED"
       },
       "operations": {
         "implemented": 21,
         "contract_validated": 21,
-        "live_validated": 0
+        "live_validated": 21
       },
       "search": {
         "implemented": true,
-        "live_tested": false
+        "live_tested": true
       },
       "triggers": {
         "registered": 0,
@@ -10226,7 +10226,7 @@
       "pagination": {
         "mechanism": "CURSOR",
         "implemented": true,
-        "live_tested": false
+        "live_tested": true
       },
       "dynamic_schema": {
         "type": "STATIC_SCHEMA",
@@ -24643,7 +24643,7 @@
       "application": "WordPress",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:6790a5d1d68d01c2",
+      "schema_hash": "sha256:0b007d494a0781e5",
       "certification": "MOCK_VALIDATED",
       "availability": "LIVE_TEST_UNAVAILABLE",
       "evidence_timestamp": null,
@@ -24655,7 +24655,7 @@
         "live": "AUTH_LIVE_UNAVAILABLE"
       },
       "operations": {
-        "implemented": 19,
+        "implemented": 21,
         "contract_validated": 0,
         "live_validated": 0
       },

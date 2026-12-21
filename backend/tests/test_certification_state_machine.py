@@ -62,8 +62,8 @@ def test_reconciled_counts_exact_mathematical_equality():
     assert total == 530
     assert prod == 1, "Microsoft Dynamics 365 has genuine live production-cloud evidence and cleanup"
     # Counts come from docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json.
-    assert live == 13, "13 connectors have current live evidence"
-    assert contract == 61, "61 connectors are contract validated after live promotion"
+    assert live == 14, "14 connectors have current live evidence"
+    assert contract == 60, "60 connectors are contract validated after live promotion"
     assert mock == 455, "455 connectors are verified via mock/unit schemas"
     assert static == 0
 
