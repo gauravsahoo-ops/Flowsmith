@@ -44,6 +44,141 @@ def test_node_catalog_marks_provider_backed_fields(client):
         assert field["options_source"]["searchable"] is True
     search_field = next(f for f in hubspot["fields"] if f["name"] == "search_field")
     assert search_field["options_source"]["depends_on"] == ["object_type"]
+    analytics = next((n for n in nodes if n.get("type") == "google_analytics"), None)
+    assert analytics is not None
+    property_field = next(
+        f for f in analytics["fields"] if f["name"] == "property_id"
+    )
+    assert property_field["options_source"]["searchable"] is True
+    assert property_field["options_source"]["allow_custom"] is True
+    for name in ("metrics", "dimensions"):
+        field = next(f for f in analytics["fields"] if f["name"] == name)
+        assert field["options_source"]["depends_on"] == ["property_id"]
+        assert field["options_source"]["searchable"] is True
+
+
+@pytest.mark.asyncio
+async def test_google_analytics_option_sources_list_properties_and_metadata():
+    from app.connectors.option_sources import load_options
+
+    class FakeConnector:
+        async def list_properties(self, credentials):
+            assert credentials == {"refresh_token": "rt"}
+            return [
+                {
+                    "property_id": "123456789",
+                    "display_name": "FlowSmith Website",
+                    "account_display_name": "IDS Logic",
+                },
+                {
+                    "property_id": "987654321",
+                    "display_name": "Docs Demo",
+                    "account_display_name": "IDS Logic",
+                },
+            ]
+
+        async def op_execute(self, operation, payload, context):
+            assert operation == "get_metadata"
+            assert payload == {"params": {"property_id": "123456789"}}
+            return {
+                "success": True,
+                "data": {
+                    "dimensions": [
+                        {
+                            "apiName": "date",
+                            "uiName": "Date",
+                            "description": "The date of the event.",
+                        },
+                        {
+                            "apiName": "country",
+                            "uiName": "Country",
+                            "description": "The country of the user.",
+                        },
+                    ],
+                    "metrics": [
+                        {
+                            "apiName": "activeUsers",
+                            "uiName": "Active users",
+                            "description": "Users who visited.",
+                        },
+                        {
+                            "apiName": "sessions",
+                            "uiName": "Sessions",
+                            "description": "Sessions started.",
+                        },
+                    ],
+                },
+            }
+
+    connector = FakeConnector()
+    credentials = {"refresh_token": "rt"}
+    properties = await load_options(
+        connector_key="google_analytics",
+        field="property_id",
+        connector=connector,
+        credentials=credentials,
+        depends={},
+    )
+    assert properties == [
+        {
+            "label": "FlowSmith Website (123456789)",
+            "value": "123456789",
+            "description": "GA4 account: IDS Logic",
+        },
+        {
+            "label": "Docs Demo (987654321)",
+            "value": "987654321",
+            "description": "GA4 account: IDS Logic",
+        },
+    ]
+
+    metrics = await load_options(
+        connector_key="google_analytics",
+        field="metrics",
+        connector=connector,
+        credentials=credentials,
+        depends={"property_id": "123456789"},
+    )
+    assert metrics == [
+        {
+            "label": "Active users",
+            "value": "activeUsers",
+            "description": "Users who visited.",
+        },
+        {
+            "label": "Sessions",
+            "value": "sessions",
+            "description": "Sessions started.",
+        },
+    ]
+
+    dimensions = await load_options(
+        connector_key="google_analytics",
+        field="dimensions",
+        connector=connector,
+        credentials=credentials,
+        depends={"property_id": "123456789"},
+    )
+    assert dimensions == [
+        {
+            "label": "Country",
+            "value": "country",
+            "description": "The country of the user.",
+        },
+        {
+            "label": "Date",
+            "value": "date",
+            "description": "The date of the event.",
+        },
+    ]
+
+    assert await load_options(
+        connector_key="google_analytics",
+        field="metrics",
+        connector=connector,
+        credentials=credentials,
+        depends={},
+    ) == []
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,7 @@
   "connector": "google_analytics",
   "vendor": "Google LLC",
   "wave": 2,
-  "sandbox": "GA4 test property",
+  "sandbox": "GA4 production property",
   "required_credentials": [
     "GOOGLE_ANALYTICS_CLIENT_ID",
     "GOOGLE_ANALYTICS_CLIENT_SECRET",
@@ -15,17 +15,20 @@
   "operations_to_test": [
     "run_report",
     "run_realtime_report",
+    "run_pivot_report",
+    "batch_run_reports",
+    "check_compatibility",
     "get_metadata"
   ],
   "searches_to_test": [],
   "triggers_to_test": [],
   "webhooks_to_test": [],
   "pagination_to_test": [
-    "limit/offset report pagination"
+    "limit/offset report pagination and return_all auto-pagination (JSON body limit/offset until rowCount)"
   ],
   "dynamic_schema_to_test": [
-    "get_metadata dimensions and metrics"
+    "get_metadata dimensions and metrics; live property/metric/dimension pickers"
   ],
-  "expected_certification": "LIVE_API_VALIDATED",
-  "notes": "Read-only GA4 Data API. Managed Google OAuth connect uses the analytics.readonly scope; the connection probe lists accessible properties via the Admin API. Property ID is passed to operations (property_id). Streaming export and mutations are not implemented."
+  "expected_certification": "PRODUCTION_CERTIFIED",
+  "notes": "Read-only GA4 Data API v1beta. Managed Google OAuth connect uses the analytics.readonly scope; the connection probe and property picker list accessible properties via Admin API v1beta accountSummaries. Guided report builder exposes live metadata-backed metric/dimension pickers, date presets/custom dates, dimension/metric filters, ordering, aggregations, and auto-pagination, while raw params/body remain available. Property ID is passed to operations (property_id). Streaming export and mutations are not implemented."
 }

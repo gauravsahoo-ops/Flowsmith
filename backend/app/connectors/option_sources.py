@@ -11,6 +11,27 @@ from typing import Any
 
 # connector key -> field -> frontend metadata
 OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
+    "google_analytics": {
+        "property_id": {
+            "depends_on": [],
+            "placeholder": "Search GA4 properties or paste a property ID",
+            "searchable": True,
+            "allow_custom": True,
+            "empty_message": "No GA4 properties found. Paste a numeric property ID to continue.",
+        },
+        "metrics": {
+            "depends_on": ["property_id"],
+            "placeholder": "Search GA4 metrics",
+            "searchable": True,
+            "allow_custom": True,
+        },
+        "dimensions": {
+            "depends_on": ["property_id"],
+            "placeholder": "Search GA4 dimensions",
+            "searchable": True,
+            "allow_custom": True,
+        },
+    },
     "google_sheets": {
         "spreadsheet_id": {
             "depends_on": [],
@@ -166,6 +187,56 @@ async def load_options(
         return await connector.op_execute(
             operation, payload, {"credentials": {connector_key: credentials}}
         )
+
+    if connector_key == "google_analytics" and field == "property_id":
+        lister = getattr(connector, "list_properties", None)
+        if not callable(lister):
+            return []
+        properties = await lister(credentials)
+        options: list[dict[str, str]] = []
+        for prop in properties or []:
+            if not isinstance(prop, dict):
+                continue
+            property_id = str(prop.get("property_id") or "").strip()
+            if not property_id:
+                continue
+            display_name = str(prop.get("display_name") or property_id).strip()
+            option: dict[str, str] = {
+                "label": f"{display_name} ({property_id})",
+                "value": property_id,
+            }
+            account_name = str(prop.get("account_display_name") or "").strip()
+            if account_name:
+                option["description"] = f"GA4 account: {account_name}"
+            options.append(option)
+        return options
+
+    if connector_key == "google_analytics" and field in ("metrics", "dimensions"):
+        property_id = str(depends.get("property_id") or "").strip()
+        if not property_id:
+            return []
+        result = await run("get_metadata", {"params": {"property_id": property_id}})
+        payload = result.get("data") if isinstance(result, dict) else None
+        if not isinstance(payload, dict):
+            payload = result if isinstance(result, dict) else {}
+        raw_items = payload.get(field)
+        if not isinstance(raw_items, list):
+            return []
+        options = []
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            value = str(item.get("apiName") or item.get("name") or "").strip()
+            if not value:
+                continue
+            label = str(item.get("uiName") or value).strip()
+            option = {"label": label, "value": value}
+            description = str(item.get("description") or "").strip()
+            if description:
+                option["description"] = description
+            options.append(option)
+        options.sort(key=lambda option: option["label"].lower())
+        return options
 
     if connector_key == "google_sheets" and field == "spreadsheet_id":
         provider = getattr(connector, "_provider", None)

@@ -16,12 +16,13 @@ timeout, and response-size policy apply uniformly.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
 from typing import Any
 from urllib.parse import quote
 
@@ -37,6 +38,12 @@ from app.connectors import (
     ConnectorSDK,
     CredentialTypeV1,
     make_connector_error,
+)
+from app.connectors.google_analytics import (
+    GA4_REPORT_OPERATIONS,
+    GA4_STRUCTURED_FIELDS,
+    MAX_AUTO_PAGES,
+    build_ga4_request,
 )
 
 
@@ -83,6 +90,10 @@ class GoogleOperation:
     # Path parameters that must be URL-encoded (for example GCS object names
     # may contain slashes that are part of the object key, not the URL path).
     encoded_path_params: tuple[str, ...] = ()
+    # Friendly top-level operation properties (for example GA4 guided report
+    # fields). They are emitted into the operation's input schema so the node
+    # form can render them, and are marked x-mirror-into-params where needed.
+    extra_properties: dict[str, Any] = dataclass_field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -483,22 +494,116 @@ class GoogleNativeConnector(ConnectorSDK):
         self._metadata.clear()
         self.clear_token_cache()
 
+    async def _fetch_ga4_account_summaries(
+        self,
+        creds: dict[str, Any],
+        *,
+        timeout: float = 15.0,
+    ) -> tuple[int, list[dict[str, Any]]]:
+        """Fetch accessible GA4 properties through the read-only Admin API.
+
+        Returns ``(status_code, properties)``. HTTP error statuses are returned
+        rather than raised so the credential probe can keep its sanitized
+        "connection failed (HTTP n)" message while option discovery can raise a
+        typed ConnectorError.
+        """
+        token = await self._get_access_token(creds)
+        client = get_safe_http_client()
+        properties: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        page_token = ""
+        for _ in range(50):
+            query: dict[str, Any] = {"pageSize": 200}
+            if page_token:
+                query["pageToken"] = page_token
+            response = await client.request(
+                "GET",
+                "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+                headers={
+                    "Accept": "application/json",
+                    "Authorization": f"Bearer {token}",
+                },
+                params=query,
+                timeout=timeout,
+            )
+            status = int(getattr(response, "status_code", 0) or 0)
+            if status >= 400:
+                return status, properties
+            try:
+                payload = response.json()
+            except Exception:
+                payload = {}
+            summaries = (
+                payload.get("accountSummaries")
+                if isinstance(payload, dict)
+                else None
+            )
+            if isinstance(summaries, list):
+                for summary in summaries:
+                    if not isinstance(summary, dict):
+                        continue
+                    props = summary.get("propertySummaries")
+                    if not isinstance(props, list):
+                        continue
+                    for prop in props:
+                        if not isinstance(prop, dict):
+                            continue
+                        raw_property = str(prop.get("property") or "").strip()
+                        property_id = raw_property.rsplit("/", 1)[-1].strip()
+                        if not property_id or property_id in seen:
+                            continue
+                        seen.add(property_id)
+                        properties.append(
+                            {
+                                "property_id": property_id,
+                                "display_name": str(
+                                    prop.get("displayName")
+                                    or raw_property
+                                    or property_id
+                                ),
+                                "account": str(summary.get("account") or ""),
+                                "account_display_name": str(
+                                    summary.get("displayName") or ""
+                                ),
+                            }
+                        )
+            next_token = (
+                str(payload.get("nextPageToken") or "").strip()
+                if isinstance(payload, dict)
+                else ""
+            )
+            if not next_token or next_token == page_token:
+                break
+            page_token = next_token
+        return 200, properties
+
+    async def list_properties(self, creds: dict[str, Any]) -> list[dict[str, Any]]:
+        """List GA4 properties accessible to a credential (Admin API v1beta)."""
+        status, properties = await self._fetch_ga4_account_summaries(creds)
+        if status >= 400:
+            if status == 403:
+                code = ConnectorErrorCode.FORBIDDEN
+            elif status == 401:
+                code = ConnectorErrorCode.AUTH_FAILED
+            elif status == 429:
+                code = ConnectorErrorCode.RATE_LIMITED
+            elif status >= 500:
+                code = ConnectorErrorCode.UNAVAILABLE
+            else:
+                code = ConnectorErrorCode.BAD_REQUEST
+            raise make_connector_error(
+                code,
+                f"{self.display_name} property discovery failed (HTTP {status}).",
+                retryable=status == 429 or status >= 500,
+            )
+        return properties
+
     async def test_connection(self, creds: dict[str, Any]) -> dict[str, Any]:
         """Live credential probe using this connector's fixed-host API."""
         creds = dict(creds or {})
         if self.spec.key == "google_analytics":
             try:
-                token = await self._get_access_token(creds)
-                client = get_safe_http_client()
-                response = await client.request(
-                    "GET",
-                    "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
-                    headers={
-                        "Accept": "application/json",
-                        "Authorization": f"Bearer {token}",
-                    },
-                    timeout=15.0,
-                )
+                status, properties = await self._fetch_ga4_account_summaries(creds)
             except ConnectorError as exc:
                 return {
                     "ok": False,
@@ -509,28 +614,12 @@ class GoogleNativeConnector(ConnectorSDK):
                     "ok": False,
                     "message": f"{self.display_name} connection failed.",
                 }
-            status = int(getattr(response, "status_code", 0) or 0)
             if status >= 400:
                 return {
                     "ok": False,
                     "message": f"{self.display_name} connection failed (HTTP {status}).",
                 }
-            try:
-                payload = response.json()
-            except Exception:
-                payload = {}
-            summaries = (
-                payload.get("accountSummaries")
-                if isinstance(payload, dict)
-                else None
-            )
-            property_count = 0
-            if isinstance(summaries, list):
-                for summary in summaries:
-                    if isinstance(summary, dict):
-                        props = summary.get("propertySummaries")
-                        if isinstance(props, list):
-                            property_count += len(props)
+            property_count = len(properties)
             label = (
                 f"{property_count} "
                 f"propert{'y' if property_count == 1 else 'ies'} accessible"
@@ -648,7 +737,13 @@ class GoogleNativeConnector(ConnectorSDK):
                 retryable=False,
             )
 
-        values = {**creds, **params.params}
+        effective_params = dict(params.params)
+        if self.spec.key == "google_analytics":
+            for name in (*GA4_STRUCTURED_FIELDS, "property_id"):
+                if name in raw_payload and name not in effective_params:
+                    effective_params[name] = raw_payload[name]
+
+        values = {**creds, **effective_params}
         missing_required = [
             name for name in op.requires if values.get(name) in (None, "")
         ]
@@ -661,6 +756,21 @@ class GoogleNativeConnector(ConnectorSDK):
                 ),
                 retryable=False,
             )
+
+        ga_plan = None
+        if self.spec.key == "google_analytics" and op.key in GA4_REPORT_OPERATIONS:
+            try:
+                ga_plan = build_ga4_request(
+                    op.key,
+                    effective_params,
+                    params.body if isinstance(params.body, dict) else None,
+                )
+            except ValueError as exc:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"{self.display_name} {op.key}: {exc}",
+                    retryable=False,
+                ) from exc
 
         path_fields = _template_fields(op.path)
         header_fields: set[str] = set()
@@ -685,65 +795,143 @@ class GoogleNativeConnector(ConnectorSDK):
         query = remaining if op.method == "GET" else {}
         body: dict[str, Any] | None = None
         if op.method in {"POST", "PUT", "PATCH"}:
-            body = dict(params.body) if params.body is not None else dict(remaining)
+            if ga_plan is not None:
+                body = dict(ga_plan.body)
+            else:
+                body = dict(params.body) if params.body is not None else dict(remaining)
 
         token = await self._get_access_token(creds)
         key = self._identity(creds)
-        attempts = 0
-        while True:
-            headers = {
-                "Accept": "application/json",
-                "Authorization": f"Bearer {token}",
-            }
-            for name, template in self.spec.extra_headers:
-                headers[name] = self._format(
-                    template,
-                    values,
-                    what=f"{self.display_name} header '{name}'",
+
+        async def _send_request(request_body: dict[str, Any] | None) -> Any:
+            nonlocal token
+            attempts = 0
+            while True:
+                headers = {
+                    "Accept": "application/json",
+                    "Authorization": f"Bearer {token}",
+                }
+                for name, template in self.spec.extra_headers:
+                    headers[name] = self._format(
+                        template,
+                        values,
+                        what=f"{self.display_name} header '{name}'",
+                    )
+                for name, template in self.spec.optional_headers:
+                    fields = _template_fields(template)
+                    if not any(str(values.get(field) or "").strip() for field in fields):
+                        continue
+                    headers[name] = self._format(
+                        template,
+                        values,
+                        what=f"{self.display_name} header '{name}'",
+                    )
+                if request_body is not None:
+                    headers["Content-Type"] = "application/json"
+
+                response = await self._send(
+                    method=op.method,
+                    url=url,
+                    headers=headers,
+                    query=query,
+                    body=request_body,
+                    timeout=params.timeout_seconds,
                 )
-            for name, template in self.spec.optional_headers:
-                fields = _template_fields(template)
-                if not any(str(values.get(field) or "").strip() for field in fields):
+                if (
+                    response.status_code == 401
+                    and attempts == 0
+                    and self._can_refresh(creds)
+                ):
+                    attempts += 1
+                    self._token_cache.pop(key, None)
+                    token = await self._get_access_token(creds, force_refresh=True)
                     continue
-                headers[name] = self._format(
-                    template,
-                    values,
-                    what=f"{self.display_name} header '{name}'",
-                )
-            if body is not None:
-                headers["Content-Type"] = "application/json"
+                return response
 
-            response = await self._send(
-                method=op.method,
-                url=url,
-                headers=headers,
-                query=query,
-                body=body,
-                timeout=params.timeout_seconds,
-            )
-            if (
-                response.status_code == 401
-                and attempts == 0
-                and self._can_refresh(creds)
-            ):
-                attempts += 1
-                self._token_cache.pop(key, None)
-                token = await self._get_access_token(creds, force_refresh=True)
-                continue
-            break
-
+        response = await _send_request(body)
         self._raise_for_status(response, op.key)
         try:
             data = response.json()
         except (ValueError, json.JSONDecodeError):
             data = {"text": getattr(response, "text", "")}
-        return {
+
+        pagination_info: dict[str, Any] | None = None
+        if (
+            ga_plan is not None
+            and ga_plan.return_all
+            and op.key in GA4_REPORT_OPERATIONS
+            and isinstance(data, dict)
+            and body is not None
+        ):
+            rows = list(data.get("rows") or [])
+            raw_row_count = data.get("rowCount")
+            try:
+                row_count = (
+                    int(raw_row_count) if raw_row_count is not None else None
+                )
+            except (TypeError, ValueError):
+                row_count = None
+            try:
+                page_limit = int(body.get("limit") or 10000)
+            except (TypeError, ValueError):
+                page_limit = 10000
+            if page_limit <= 0:
+                page_limit = 10000
+            try:
+                next_offset = int(body.get("offset") or 0) + len(rows)
+            except (TypeError, ValueError):
+                next_offset = len(rows)
+            pages_fetched = 1
+            hit_page_cap = False
+            while True:
+                if pages_fetched >= MAX_AUTO_PAGES:
+                    hit_page_cap = True
+                    break
+                if row_count is not None and next_offset >= row_count:
+                    break
+                if not rows and pages_fetched == 1:
+                    # Empty report: nothing to page through.
+                    break
+                next_body = dict(body)
+                next_body["limit"] = page_limit
+                next_body["offset"] = next_offset
+                page_response = await _send_request(next_body)
+                self._raise_for_status(page_response, op.key)
+                try:
+                    page_data = page_response.json()
+                except (ValueError, json.JSONDecodeError):
+                    page_data = {}
+                page_rows = (
+                    page_data.get("rows") if isinstance(page_data, dict) else None
+                )
+                if not isinstance(page_rows, list) or not page_rows:
+                    break
+                rows.extend(page_rows)
+                pages_fetched += 1
+                next_offset += len(page_rows)
+                if row_count is None and len(page_rows) < page_limit:
+                    break
+            data = dict(data)
+            data["rows"] = rows
+            pagination_info = {
+                "pages_fetched": pages_fetched,
+                "rows_returned": len(rows),
+                "row_count": row_count,
+                "return_all": True,
+                "max_pages": MAX_AUTO_PAGES,
+                "truncated": bool(hit_page_cap and (row_count is None or next_offset < row_count)),
+            }
+
+        result: dict[str, Any] = {
             "success": True,
             "connector": self.spec.key,
             "operation": op.key,
             "status_code": response.status_code,
             "data": data,
         }
+        if pagination_info is not None:
+            result["pagination"] = pagination_info
+        return result
 
 
 def build_google_definition(spec: GoogleSpec) -> ConnectorDefinitionV1:
@@ -759,6 +947,7 @@ def build_google_definition(spec: GoogleSpec) -> ConnectorDefinitionV1:
             input_schema={
                 "type": "object",
                 "properties": {
+                    **copy.deepcopy(op.extra_properties or {}),
                     "params": {"type": "object"},
                     "body": {"type": "object"},
                 },

@@ -8275,11 +8275,11 @@
       "application": "Google Analytics",
       "implementation_type": "NATIVE",
       "version": "1.0.0",
-      "schema_hash": "sha256:84bb05e1b072788b",
+      "schema_hash": "sha256:b66eee56c0f9b5db",
       "certification": "PRODUCTION_CERTIFIED",
       "availability": "PASSED",
-      "evidence_timestamp": "2026-12-21T11:35:48.055251+00:00",
-      "expires_at": "2027-03-21T11:35:48.055251+00:00",
+      "evidence_timestamp": "2026-12-21T12:06:14.561939+00:00",
+      "expires_at": "2027-03-21T12:06:14.561939+00:00",
       "is_stale": false,
       "is_expired": false,
       "authentication": {
@@ -8287,9 +8287,9 @@
         "live": "AUTH_LIVE_VALIDATED"
       },
       "operations": {
-        "implemented": 3,
-        "contract_validated": 3,
-        "live_validated": 3
+        "implemented": 6,
+        "contract_validated": 6,
+        "live_validated": 6
       },
       "search": {
         "implemented": false,

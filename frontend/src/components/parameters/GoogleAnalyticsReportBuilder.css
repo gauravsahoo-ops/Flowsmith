@@ -1,0 +1,301 @@
+/* Google Analytics 4 guided report builder. */
+
+.ga4-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(245, 158, 11, 0.22);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.12), transparent 42%),
+    rgba(15, 18, 28, 0.62);
+}
+
+.ga4-builder-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ga4-builder-head h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text, #f8fafc);
+}
+
+.ga4-builder-head p {
+  margin: 0;
+}
+
+.ga4-builder-badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ga4-builder-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  background: rgba(10, 13, 21, 0.55);
+}
+
+.ga4-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ga4-section-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text, #f8fafc);
+}
+
+.ga4-required {
+  color: #fb7185;
+}
+
+.ga4-date-grid,
+.ga4-number-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.ga4-number-grid {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.ga4-rule-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ga4-control-label {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--text-dim, #94a3b8);
+}
+
+.ga4-option-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 15px;
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  line-height: 1.35;
+}
+
+.ga4-option-error {
+  color: #fbbf24;
+}
+
+.ga4-builder .multi-value-chips {
+  margin-bottom: 6px;
+}
+
+.ga4-builder .dncp-input {
+  background: rgba(7, 10, 17, 0.86);
+}
+
+.ga4-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 7px;
+  background: rgba(17, 21, 34, 0.48);
+  cursor: pointer;
+}
+
+.ga4-toggle input {
+  margin-top: 2px;
+  accent-color: #f59e0b;
+}
+
+.ga4-toggle > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ga4-toggle-label {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text, #f8fafc);
+}
+
+.ga4-toggle-hint {
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  line-height: 1.35;
+}
+
+.ga4-rule-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  background: rgba(20, 25, 39, 0.72);
+}
+
+.ga4-rule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 9px;
+}
+
+.ga4-rule-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.ga4-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-dim, #94a3b8);
+  cursor: pointer;
+}
+
+.ga4-inline-check input {
+  accent-color: #f59e0b;
+}
+
+.ga4-inline-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-dim, #94a3b8);
+}
+
+.ga4-inline-select .dncp-input {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.ga4-add-btn,
+.ga4-remove-btn {
+  align-self: flex-start;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim, #cbd5e1);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.ga4-add-btn:hover {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+}
+
+.ga4-remove-btn:hover {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.1);
+  color: #fb7185;
+}
+
+.ga4-advanced {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  background: rgba(10, 13, 21, 0.55);
+  overflow: hidden;
+}
+
+.ga4-advanced summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim, #cbd5e1);
+}
+
+.ga4-advanced summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ga4-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.ga4-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.ga4-aggregation-chip {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim, #cbd5e1);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ga4-aggregation-chip.is-active {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.ga4-builder-footnote {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted, #64748b);
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .ga4-builder-head {
+    flex-direction: column;
+  }
+
+  .ga4-rule-grid,
+  .ga4-date-grid,
+  .ga4-number-grid {
+    grid-template-columns: 1fr;
+  }
+}

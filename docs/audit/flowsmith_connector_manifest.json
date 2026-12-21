@@ -1,13 +1,13 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T11:38:34.691046+00:00",
+  "generated_at": "2026-12-21T12:07:06.395859+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
     "total_registered_connectors": 530,
     "total_canonical_connectors": 487,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1896,
+    "total_connector_operations": 1899,
     "total_connector_triggers": 19,
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
@@ -15174,34 +15174,107 @@
       "node_types": [
         "google_analytics"
       ],
-      "schema_hash": "sha256:84bb05e1b072788b",
+      "schema_hash": "sha256:b66eee56c0f9b5db",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
-      "operations_count": 3,
+      "operations_count": 6,
       "operations": {
         "run_report": {
           "operation_key": "run_report",
           "display_name": "Run Report",
-          "description": "Run a GA4 report; provide dateRanges and metrics in body.",
+          "description": "Run a GA4 report using guided date/metric/dimension/filter/order fields or a raw request body.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "google_analytics",
           "input_schema_fields": [
             "body",
-            "params"
+            "currency_code",
+            "date_range",
+            "dimension_filter_logic",
+            "dimension_filters",
+            "dimensions",
+            "end_date",
+            "keep_empty_rows",
+            "limit",
+            "metric_aggregations",
+            "metric_filter_logic",
+            "metric_filters",
+            "metrics",
+            "offset",
+            "order_by",
+            "params",
+            "property_id",
+            "return_all",
+            "return_property_quota",
+            "start_date"
           ],
           "timeout_seconds": 30.0
         },
         "run_realtime_report": {
           "operation_key": "run_realtime_report",
           "display_name": "Run Realtime Report",
-          "description": "Run a GA4 realtime report.",
+          "description": "Run a GA4 realtime report with guided metrics, dimensions, filters, ordering, and auto-pagination fields.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "google_analytics",
           "input_schema_fields": [
             "body",
-            "params"
+            "dimension_filter_logic",
+            "dimension_filters",
+            "dimensions",
+            "limit",
+            "metric_aggregations",
+            "metric_filter_logic",
+            "metric_filters",
+            "metrics",
+            "offset",
+            "order_by",
+            "params",
+            "property_id",
+            "return_all",
+            "return_property_quota"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "run_pivot_report": {
+          "operation_key": "run_pivot_report",
+          "display_name": "Run Pivot Report",
+          "description": "Run a GA4 pivot report; provide dateRanges, metrics, dimensions, and pivots in body.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "google_analytics",
+          "input_schema_fields": [
+            "body",
+            "params",
+            "property_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "batch_run_reports": {
+          "operation_key": "batch_run_reports",
+          "display_name": "Batch Run Reports",
+          "description": "Run up to five GA4 reports in one request; provide requests in body.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "google_analytics",
+          "input_schema_fields": [
+            "body",
+            "params",
+            "property_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "check_compatibility": {
+          "operation_key": "check_compatibility",
+          "display_name": "Check Compatibility",
+          "description": "Check whether requested GA4 dimensions and metrics are compatible before running a report.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "google_analytics",
+          "input_schema_fields": [
+            "body",
+            "params",
+            "property_id"
           ],
           "timeout_seconds": 30.0
         },
@@ -15214,7 +15287,8 @@
           "credential_require": "google_analytics",
           "input_schema_fields": [
             "body",
-            "params"
+            "params",
+            "property_id"
           ],
           "timeout_seconds": 30.0
         }
@@ -15240,8 +15314,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T11:35:48.055251+00:00",
-        "expires_at": "2027-03-21T11:35:48.055251+00:00",
+        "timestamp": "2026-12-21T12:06:14.561939+00:00",
+        "expires_at": "2027-03-21T12:06:14.561939+00:00",
         "is_stale": false,
         "is_expired": false
       }

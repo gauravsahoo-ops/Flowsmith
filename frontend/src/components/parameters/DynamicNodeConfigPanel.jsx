@@ -4,7 +4,9 @@ import RevenueFieldMapper from './RevenueFieldMapper'
 import HubSpotFields from './HubSpotFields'
 import GoogleSheetsFields from './GoogleSheetsFields'
 import GoogleSheetsFilters from './GoogleSheetsFilters'
+import GoogleAnalyticsReportBuilder from './GoogleAnalyticsReportBuilder'
 import HubSpotSearchFilters from './HubSpotSearchFilters'
+import { GA4_BUILDER_FIELD_SET, GA4_REPORT_OPERATIONS } from '../../utils/googleAnalyticsBuilder'
 import MultiValueSelect from './MultiValueSelect'
 import SearchableSelect from '../SearchableSelect'
 import { CollapsibleSection } from '../shared/CollapsibleSection'
@@ -81,6 +83,7 @@ export default function DynamicNodeConfigPanel({
 
   const isHubspot = node?.type === 'hubspot'
   const isGoogleSheets = node?.type === 'google_sheets'
+  const isGoogleAnalytics = node?.type === 'google_analytics'
   const hubspotCredentialId = node?.credentials?.hubspot || ''
 
   // HubSpot custom objects are portal-specific and can be created after the
@@ -404,6 +407,9 @@ export default function DynamicNodeConfigPanel({
     const formFields = fields.filter((f) => f.name !== selectorName)
     return groupFields(formFields, visibilityState)
   }, [fields, visibilityState, selectorName])
+  const showGoogleAnalyticsBuilder = Boolean(
+    isGoogleAnalytics && GA4_REPORT_OPERATIONS.includes(currentOp),
+  )
 
   // ---- validation: computed for visible fields, reported inline ----
   const fieldErrors = useMemo(() => {
@@ -566,8 +572,26 @@ export default function DynamicNodeConfigPanel({
             </button>
           </div>
         )}
+        {showGoogleAnalyticsBuilder && (
+          <GoogleAnalyticsReportBuilder
+            operation={currentOp}
+            params={params}
+            onChange={onParamsChange}
+            propertyId={params.property_id || ''}
+            metricOptions={dynamicOptions.metrics?.options || []}
+            dimensionOptions={dynamicOptions.dimensions?.options || []}
+            metricsLoading={Boolean(dynamicOptions.metrics?.loading)}
+            dimensionsLoading={Boolean(dynamicOptions.dimensions?.loading)}
+            metricsError={dynamicOptions.metrics?.error || ''}
+            dimensionsError={dynamicOptions.dimensions?.error || ''}
+            errors={fieldErrors}
+          />
+        )}
         {mainFields.map((field) => {
           const propKey = field.name
+          if (showGoogleAnalyticsBuilder && GA4_BUILDER_FIELD_SET.has(propKey)) {
+            return null
+          }
           const propDef = field
           const val = params[propKey]
           const effectiveVal = val === undefined ? field.default : val

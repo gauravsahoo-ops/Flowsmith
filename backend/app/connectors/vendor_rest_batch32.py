@@ -21,6 +21,11 @@ from app.connectors.google_native import (
     GoogleSpec,
     build_google_connectors,
 )
+from app.connectors.google_analytics import (
+    ga4_property_field,
+    ga4_realtime_field_schemas,
+    ga4_report_field_schemas,
+)
 
 
 BATCH32_CATALOG_KEYS = frozenset({
@@ -124,7 +129,10 @@ VENDOR_SPECS: dict[str, GoogleSpec] = {
     "google_analytics": GoogleSpec(
         key="google_analytics",
         display_name="Google Analytics",
-        description="Google Analytics 4 Data API reports and metadata.",
+        description=(
+            "Google Analytics 4 Data API reports, realtime reports, pivot "
+            "reports, batch reports, compatibility checks, and metadata."
+        ),
         category="analytics",
         base_url="https://analyticsdata.googleapis.com/v1beta",
         operations={
@@ -133,20 +141,63 @@ VENDOR_SPECS: dict[str, GoogleSpec] = {
                 "/properties/{property_id}:runReport",
                 ("property_id",),
                 description=(
-                    "Run a GA4 report; provide dateRanges and metrics in body."
+                    "Run a GA4 report using guided date/metric/dimension/filter/"
+                    "order fields or a raw request body."
                 ),
+                extra_properties={
+                    **ga4_property_field(),
+                    **ga4_report_field_schemas(),
+                },
             ),
             "run_realtime_report": GoogleOperation(
                 "run_realtime_report", "Run Realtime Report", "POST",
                 "/properties/{property_id}:runRealtimeReport",
                 ("property_id",),
-                description="Run a GA4 realtime report.",
+                description=(
+                    "Run a GA4 realtime report with guided metrics, dimensions, "
+                    "filters, ordering, and auto-pagination fields."
+                ),
+                extra_properties={
+                    **ga4_property_field(),
+                    **ga4_realtime_field_schemas(),
+                },
+            ),
+            "run_pivot_report": GoogleOperation(
+                "run_pivot_report", "Run Pivot Report", "POST",
+                "/properties/{property_id}:runPivotReport",
+                ("property_id",),
+                description=(
+                    "Run a GA4 pivot report; provide dateRanges, metrics, "
+                    "dimensions, and pivots in body."
+                ),
+                extra_properties=ga4_property_field(),
+            ),
+            "batch_run_reports": GoogleOperation(
+                "batch_run_reports", "Batch Run Reports", "POST",
+                "/properties/{property_id}:batchRunReports",
+                ("property_id",),
+                description=(
+                    "Run up to five GA4 reports in one request; provide "
+                    "requests in body."
+                ),
+                extra_properties=ga4_property_field(),
+            ),
+            "check_compatibility": GoogleOperation(
+                "check_compatibility", "Check Compatibility", "POST",
+                "/properties/{property_id}:checkCompatibility",
+                ("property_id",),
+                description=(
+                    "Check whether requested GA4 dimensions and metrics are "
+                    "compatible before running a report."
+                ),
+                extra_properties=ga4_property_field(),
             ),
             "get_metadata": GoogleOperation(
                 "get_metadata", "Get Metadata", "GET",
                 "/properties/{property_id}/metadata",
                 ("property_id",),
                 description="List dimensions and metrics for a GA4 property.",
+                extra_properties=ga4_property_field(),
             ),
         },
     ),

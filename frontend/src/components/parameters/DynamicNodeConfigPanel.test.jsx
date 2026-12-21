@@ -368,4 +368,94 @@ describe('DynamicNodeConfigPanel Suite', () => {
     expect(html).toContain('firstname')
     expect(html).toContain('aria-label="Remove email"')
   })
+
+  it('renders the GA4 report builder instead of raw GA4 transport envelopes', () => {
+    const gaMeta = {
+      display_name: 'Google Analytics',
+      credential_types: ['google_analytics'],
+      operations: {
+        run_report: {
+          display_name: 'Run Report',
+          description: 'Run a GA4 report.',
+          properties: [
+            'property_id',
+            'date_range',
+            'metrics',
+            'dimensions',
+          ],
+          required: ['property_id'],
+        },
+        run_realtime_report: {
+          display_name: 'Run Realtime Report',
+          description: 'Run a GA4 realtime report.',
+          properties: ['property_id', 'metrics', 'dimensions'],
+          required: ['property_id'],
+        },
+      },
+      parameters_schema: { type: 'object', properties: {} },
+      fields: [
+        { name: 'operation', title: 'Operation', type: 'select', required: true },
+        {
+          name: 'property_id',
+          title: 'GA4 Property',
+          type: 'string',
+          required: true,
+          options_source: {
+            placeholder: 'Search GA4 properties',
+            searchable: true,
+            allow_custom: true,
+          },
+        },
+        {
+          name: 'date_range',
+          title: 'Date range',
+          type: 'select',
+          show_if: { operation: ['run_report'] },
+        },
+        {
+          name: 'metrics',
+          title: 'Metrics',
+          type: 'list',
+          options_source: { depends_on: ['property_id'], searchable: true },
+          show_if: { operation: ['run_report', 'run_realtime_report'] },
+        },
+        {
+          name: 'dimensions',
+          title: 'Dimensions',
+          type: 'list',
+          options_source: { depends_on: ['property_id'], searchable: true },
+          show_if: { operation: ['run_report', 'run_realtime_report'] },
+        },
+      ],
+    }
+    const gaNode = {
+      id: 'ga-1',
+      type: 'google_analytics',
+      parameters: {
+        operation: 'run_report',
+        property_id: '571143877',
+        date_range: 'last_7_days',
+        metrics: ['activeUsers'],
+        dimensions: ['date'],
+      },
+      credentials: { google_analytics: 'cred-ga' },
+      settings: {},
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: gaNode,
+        meta: gaMeta,
+        onParamsChange: () => {},
+        credentials: [{ id: 'cred-ga', name: 'Google Analytics OAuth', type: 'google_analytics' }],
+      }),
+    )
+
+    expect(html).toContain('data-testid="dncp-field-property_id"')
+    expect(html).toContain('data-testid="ga4-report-builder"')
+    expect(html).toContain('GA4 report builder')
+    expect(html).toContain('571143877')
+    // Builder fields are rendered by the guided component, not duplicated as raw inputs.
+    expect(html).not.toContain('data-testid="dncp-field-date_range"')
+    expect(html).not.toContain('data-testid="dncp-field-metrics"')
+  })
 })
