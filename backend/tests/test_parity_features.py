@@ -270,6 +270,47 @@ async def test_google_sheets_upsert_new_header_column_and_letter_keys():
 
 
 @pytest.mark.asyncio
+async def test_google_sheets_short_header_names_match_before_column_tokens():
+    with respx.mock:
+        respx.post(SHEETS_TOKEN_URL).mock(return_value=_sheet_token())
+        respx.get(
+            "https://sheets.googleapis.com/v4/spreadsheets/ssid123/values/Sheet1"
+        ).mock(return_value=httpx.Response(200, json={
+            "values": [
+                ["id", "name", "status"],
+                ["1", "Ada", "open"],
+                ["2", "Bob", "closed"],
+            ],
+        }))
+        update_route = respx.put(
+            "https://sheets.googleapis.com/v4/spreadsheets/ssid123/values/Sheet1!A3:C3"
+        ).mock(return_value=httpx.Response(200, json={"updatedCells": 3, "updatedRows": 1}))
+        result = await GoogleSheetsProviderClient().upsert_row(
+            SHEETS_CREDS, "ssid123", "Sheet1",
+            "id", "2",
+            {"status": "updated"},
+        )
+        assert result["updated"] is True and result["found"] is True
+        assert result["match_column_index"] == 1
+        assert result["row_number"] == 3
+        sent = json.loads(update_route.calls.last.request.content)
+        assert sent["values"] == [["2", "Bob", "updated"]]
+
+
+def test_google_sheets_oauth_preferred_when_both_auth_modes_present():
+    provider = GoogleSheetsProviderClient()
+    service_account = json.dumps({
+        "client_email": "flowsmith-sheets@example.iam.gserviceaccount.com",
+        "private_key": "test-key",
+    })
+    assert provider._use_service_account({"service_account_json": service_account}) is True
+    assert provider._use_service_account({
+        "refresh_token": "RT_PARITY",
+        "service_account_json": service_account,
+    }) is False
+
+
+@pytest.mark.asyncio
 async def test_google_sheets_delete_columns_and_spreadsheet():
     with respx.mock:
         respx.post(SHEETS_TOKEN_URL).mock(return_value=_sheet_token())

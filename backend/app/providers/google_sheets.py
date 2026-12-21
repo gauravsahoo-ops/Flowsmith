@@ -272,8 +272,18 @@ class GoogleSheetsProviderClient(BaseProviderClient):
     def _can_refresh(self, creds: dict[str, Any]) -> bool:
         return bool(str(creds.get("refresh_token") or "").strip()) or self._has_service_account(creds)
 
+    def _use_service_account(self, creds: dict[str, Any] | None) -> bool:
+        """Prefer a user OAuth refresh token when both auth modes are present.
+
+        OAuth tokens can create and delete spreadsheets in the user's Drive;
+        service-account keys are the fallback when no refresh token exists.
+        """
+        if str((creds or {}).get("refresh_token") or "").strip():
+            return False
+        return self._has_service_account(creds)
+
     def _invalidate_token(self, creds: dict[str, Any]) -> None:
-        if self._has_service_account(creds):
+        if self._use_service_account(creds):
             try:
                 key = service_account_cache_key(creds)
             except ConnectorError:
@@ -286,7 +296,7 @@ class GoogleSheetsProviderClient(BaseProviderClient):
     async def _get_access_token(
         self, creds: dict[str, Any], *, private_token_field: str | None = None
     ) -> str:
-        if self._has_service_account(creds):
+        if self._use_service_account(creds):
             key = service_account_cache_key(creds)
             async with self._lock:
                 cached = self._access_tokens.get(key)
@@ -696,9 +706,9 @@ class GoogleSheetsProviderClient(BaseProviderClient):
             if key and key not in header_map:
                 header_map[key] = idx
 
-        match_col = _column_from_token(match_token)
+        match_col = header_map.get(match_token.lower())
         if match_col is None:
-            match_col = header_map.get(match_token.lower())
+            match_col = _column_from_token(match_token)
         if match_col is None:
             raise make_connector_error(
                 ConnectorErrorCode.BAD_REQUEST,
@@ -711,23 +721,25 @@ class GoogleSheetsProviderClient(BaseProviderClient):
         new_headers: dict[int, str] = {}
         next_col = max([len(header)] + list(header_map.values()) + [0]) + 1
         for raw_key, value in columns.items():
-            col = _column_from_token(raw_key)
-            if col is None:
-                name = str(raw_key or "").strip()
-                if not name:
-                    raise make_connector_error(
-                        ConnectorErrorCode.BAD_REQUEST,
-                        "columns mapping contains an empty column key.",
-                        retryable=False,
-                    )
-                existing = header_map.get(name.lower())
-                if existing is None:
+            name = str(raw_key or "").strip()
+            # Prefer an explicit matching header name (including short names
+            # like "id" that also look like 1-3 letter A1 column tokens).
+            existing = header_map.get(name.lower()) if name else None
+            if existing is not None:
+                col = existing
+            else:
+                col = _column_from_token(raw_key)
+                if col is None:
+                    if not name:
+                        raise make_connector_error(
+                            ConnectorErrorCode.BAD_REQUEST,
+                            "columns mapping contains an empty column key.",
+                            retryable=False,
+                        )
                     col = next_col
                     next_col += 1
                     new_headers[col] = name
                     header_map[name.lower()] = col
-                else:
-                    col = existing
             if col in mapped:
                 raise make_connector_error(
                     ConnectorErrorCode.BAD_REQUEST,
