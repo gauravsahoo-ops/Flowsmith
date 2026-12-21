@@ -1,6 +1,6 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T07:49:41.018507+00:00",
+  "generated_at": "2026-12-21T07:58:03.818429+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
@@ -12,15 +12,15 @@
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
     "certification_tiers": {
-      "PRODUCTION_CERTIFIED": 4,
-      "LIVE_API_VALIDATED": 13,
-      "CONTRACT_VALIDATED": 58,
+      "PRODUCTION_CERTIFIED": 7,
+      "LIVE_API_VALIDATED": 11,
+      "CONTRACT_VALIDATED": 57,
       "MOCK_VALIDATED": 455,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 513,
+      "LIVE_TEST_UNAVAILABLE": 512,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -8882,8 +8882,8 @@
         "data_load"
       ],
       "schema_hash": "sha256:65a0df6e933a32c6",
-      "certification_tier": "CONTRACT_VALIDATED",
-      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "certification_tier": "PRODUCTION_CERTIFIED",
+      "availability_status": "PASSED",
       "operations_count": 4,
       "operations": {
         "parse": {
@@ -8960,8 +8960,8 @@
         "backend/tests/test_csv_connector_and_10k_perf.py"
       ],
       "evidence": {
-        "timestamp": null,
-        "expires_at": null,
+        "timestamp": "2026-12-21T07:55:54.000668+00:00",
+        "expires_at": "2027-03-21T07:55:54.000668+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -11572,7 +11572,7 @@
         "emmas_diary"
       ],
       "schema_hash": "sha256:3b7ffa7f927ed720",
-      "certification_tier": "LIVE_API_VALIDATED",
+      "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 1,
       "operations": {
@@ -11602,8 +11602,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-18T10:03:52.407120+00:00",
-        "expires_at": "2027-03-18T10:03:52.407120+00:00",
+        "timestamp": "2026-12-21T07:56:02.350536+00:00",
+        "expires_at": "2027-03-21T07:56:02.350536+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -18716,7 +18716,7 @@
         "http_request"
       ],
       "schema_hash": "sha256:051b5bb6569c26f1",
-      "certification_tier": "LIVE_API_VALIDATED",
+      "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 8,
       "operations": {
@@ -18820,8 +18820,8 @@
         "backend/tests/test_http_universal_connector.py"
       ],
       "evidence": {
-        "timestamp": "2026-09-29T13:03:04.731379+00:00",
-        "expires_at": "2026-12-28T13:03:04.731379+00:00",
+        "timestamp": "2026-12-21T07:57:21.744902+00:00",
+        "expires_at": "2027-03-21T07:57:21.744902+00:00",
         "is_stale": false,
         "is_expired": false
       }

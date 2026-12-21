@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-21T07:49:34.731001+00:00",
+  "generated_at": "2026-12-21T07:57:57.521289+00:00",
   "validity_window_days": 90,
-  "total_profiles_audited": 33,
-  "live_success_count": 17,
+  "total_profiles_audited": 34,
+  "live_success_count": 18,
   "live_unavailable_count": 16,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
@@ -384,40 +384,100 @@
     },
     {
       "connector": "http",
+      "connector_version": "2.0.0",
+      "runner_version": "2.1.0",
       "vendor": "Universal API Standard (W3C / IETF / OpenAPI)",
       "wave": 3,
-      "sandbox": "Public Live Sandboxes: https://httpbin.org, https://jsonplaceholder.typicode.com",
+      "sandbox": "Public live endpoints: https://httpbin.org, https://jsonplaceholder.typicode.com",
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
-      "latency_ms": 1631.79,
-      "http_status": 200,
+      "message": "Live Universal HTTP verification passed all 8 declared operations, page pagination, dynamic schema inference, bearer auth, and SSRF blocking.",
       "environment": "public_sandbox",
-      "validated_at": "2026-09-29T13:03:04.731379+00:00",
-      "expires_at": "2026-12-28T13:03:04.731379+00:00",
+      "started_at": "2026-12-21T07:57:17.767950+00:00",
+      "completed_at": "2026-12-21T07:57:21.744902+00:00",
+      "validated_at": "2026-12-21T07:57:21.744902+00:00",
+      "expires_at": "2027-03-21T07:57:21.744902+00:00",
       "is_stale": false,
       "schema_hash": "sha256:051b5bb6569c26f1",
       "certification_version": "2.1.0",
-      "certification_impact": "PROMOTED_TO_LIVE_API_VALIDATED",
-      "sanitized_response": {
-        "args": {
-          "cert_id": "FLOWSMITH_CERT_TEST_1790686984"
-        },
-        "headers": {
-          "Accept": "*/*",
-          "Accept-Encoding": "gzip, deflate",
-          "Host": "httpbin.org",
-          "User-Agent": "FlowSmith-Live-Certifier/2.1",
-          "X-Amzn-Trace-Id": "Root=1-6abbb70a-0538cf3c375fec1c03e48eed"
-        },
-        "origin": "103.173.92.66",
-        "url": "https://httpbin.org/get?cert_id=FLOWSMITH_CERT_TEST_1790686984"
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "Optional per-request auth header injection (live Bearer /bearer probe)"
       },
+      "operations": {
+        "create": "passed",
+        "delete": "passed",
+        "describe": "passed",
+        "execute": "passed",
+        "get": "passed",
+        "list": "passed",
+        "query": "passed",
+        "update": "passed"
+      },
+      "search": {
+        "status": "not_applicable",
+        "detail": "The connector definition exposes no search operation; query accepts query parameters."
+      },
+      "pagination": {
+        "detail": "GET jsonplaceholder /posts with _page/_limit page_size=2 max_pages=2 fetched 2 pages, 2 records per page.",
+        "mechanism": "PAGE_NUMBER_QUERY_PARAMS",
+        "page_size": 2,
+        "pages_fetched": 2,
+        "status": "passed"
+      },
+      "dynamic_schema": {
+        "detail": "infer_json_schema returned object schema with 1 top-level properties from live /json response.",
+        "property_count": 1,
+        "status": "passed"
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The connector declares no trigger or webhook operations."
+      },
+      "cleanup": {
+        "detail": "POST/PUT/DELETE used JSONPlaceholder's fake REST API, which returns simulated 201/200 responses without persisting changes; no durable resource remains.",
+        "disposable_record_deleted": true,
+        "status": "passed"
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "ssrf_protection": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "FSC-CERT-HTTP-",
       "details": {
-        "read_operation": "PASSED (GET /get)",
-        "write_disposable_operation": "PASSED (POST /post with FLOWSMITH_CERT_TEST_1790686984)",
-        "auth_operation": "PASSED (Bearer /bearer)",
-        "dynamic_schema_inference": "PASSED (infer_json_schema verified)",
-        "cleanup_completed": true
+        "operations_audited": [
+          "create",
+          "delete",
+          "describe",
+          "execute",
+          "get",
+          "list",
+          "query",
+          "update"
+        ],
+        "durations_ms": {
+          "create": 522.4,
+          "delete": 230.4,
+          "describe": 0.0,
+          "execute": 234.9,
+          "get": 272.2,
+          "list": 0.0,
+          "query": 1541.4,
+          "update": 414.0
+        },
+        "live_checks": {
+          "bearer_auth_live": true,
+          "post_echo_confirmed": true,
+          "query_args_echo": true,
+          "ssrf_negative": {
+            "blocked": true,
+            "code": "CONNECTOR_UNAVAILABLE"
+          }
+        },
+        "notes": "Live public GET/POST/PUT/DELETE/query/execute against httpbin and JSONPlaceholder; writes used JSONPlaceholder's non-persisting fake API. Page pagination fetched 2 pages; dynamic JSON schema inferred; loopback SSRF blocked."
       }
     },
     {
@@ -1733,32 +1793,32 @@
       "runner_version": "2.1.0",
       "vendor": "Emma's Diary",
       "wave": 4,
-      "sandbox": "Emma's Diary staging partner API (stagingeapi.emmasdiary.co.uk), workflow wf_4578faca33c8 preview",
+      "sandbox": "Emma's Diary staging partner API (stagingeapi.emmasdiary.co.uk), existing staging SKU 41484837290190 via workflow wf_4578faca33c8 key",
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
-      "message": "Live staging pushproducts upsert succeeded (HTTP 201).",
-      "latency_ms": 1063.0,
+      "message": "Live staging pushproducts upsert succeeded (HTTP 201) on 2026-12-21.",
+      "latency_ms": 10262.1,
       "http_status": 201,
       "environment": "vendor_sandbox",
-      "started_at": "2026-12-18T10:03:51.333721+00:00",
-      "completed_at": "2026-12-18T10:03:52.407120+00:00",
-      "validated_at": "2026-12-18T10:03:52.407120+00:00",
-      "expires_at": "2027-03-18T10:03:52.407120+00:00",
+      "started_at": "2026-12-21T07:55:52.088765+00:00",
+      "completed_at": "2026-12-21T07:56:02.350536+00:00",
+      "validated_at": "2026-12-21T07:56:02.350536+00:00",
+      "expires_at": "2027-03-21T07:56:02.350536+00:00",
       "is_stale": false,
       "schema_hash": "sha256:3b7ffa7f927ed720",
       "certification_version": "2.1.0",
-      "certification_impact": "PROMOTED_TO_LIVE_API_VALIDATED",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "sanitized_response": {
-        "status": 201,
         "data": [
           {
             "status": "201"
           }
         ],
         "environment": "staging",
-        "endpoint": "/v1/shop.asmx/pushproducts",
         "product_count": 1,
-        "product_merchant_id": "41484837290190"
+        "product_merchant_id": "41484837290190",
+        "status": 201,
+        "url": "https://stagingeapi.emmasdiary.co.uk/v1/shop.asmx/pushproducts"
       },
       "authentication": {
         "status": "passed",
@@ -1769,22 +1829,25 @@
         "upsert_product": "passed"
       },
       "search": {
-        "status": "not_applicable"
+        "status": "not_applicable",
+        "detail": "Partner API exposes only pushproducts; no search operation."
       },
       "pagination": {
-        "status": "not_applicable"
+        "status": "not_applicable",
+        "detail": "Partner API exposes only pushproducts; no pagination operation."
       },
       "dynamic_schema": {
-        "status": "not_tested",
-        "detail": "Static product fields schema; no dynamic discovery operation."
+        "status": "not_applicable",
+        "detail": "Static product field schema; connector exposes no dynamic schema discovery operation."
       },
       "webhook": {
-        "status": "not_applicable"
+        "status": "not_applicable",
+        "detail": "The connector declares no trigger or webhook operations."
       },
       "cleanup": {
         "status": "not_applicable",
         "disposable_record_deleted": false,
-        "detail": "Partner WSDL exposes only pushproducts; no delete operation. The preview upserted the existing staging catalog SKU idempotently."
+        "detail": "Partner API exposes only pushproducts; rerun performed an idempotent upsert of existing staging SKU 41484837290190 with identical fields and created no new disposable record."
       },
       "security": {
         "credential_redaction": "passed",
@@ -1794,7 +1857,6 @@
       "disposable_data_prefix": "",
       "details": {
         "workflow_id": "wf_4578faca33c8",
-        "execution_id": "exec_6f225afe7f88",
         "operations_audited": [
           "upsert_product"
         ],
@@ -1805,7 +1867,111 @@
           }
         ],
         "product_count": 1,
-        "notes": "Live staging execution through workflow wf_4578faca33c8 preview (one catalog item, all 19 product fields mapped). API key sent in AuthKey header and omitted from evidence."
+        "product_merchant_id": "41484837290190",
+        "field_count": 19,
+        "idempotent_existing_staging_sku": true,
+        "notes": "Live staging pushproducts upsert re-verified on 2026-12-21 using the existing 19-field product payload and staging AuthKey from the local workflow; key omitted from evidence."
+      }
+    },
+    {
+      "connector": "csv",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
+      "vendor": "FlowSmith (CSV engine + PostgreSQL)",
+      "wave": 1,
+      "sandbox": "Active local PostgreSQL staged_contacts table",
+      "test_type": "AUTHENTICATED_LIVE_CALL",
+      "result": "LIVE_SUCCESS",
+      "message": "Live CSV Parser verification passed parse, validate_and_map, stage_to_database, and reconcile with PostgreSQL cleanup.",
+      "environment": "local_service",
+      "started_at": "2026-12-21T07:55:53.700011+00:00",
+      "completed_at": "2026-12-21T07:55:54.000668+00:00",
+      "validated_at": "2026-12-21T07:55:54.000668+00:00",
+      "expires_at": "2027-03-21T07:55:54.000668+00:00",
+      "is_stale": false,
+      "schema_hash": "sha256:65a0df6e933a32c6",
+      "certification_version": "2.1.0",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "No external credential required (local CSV engine + PostgreSQL staging)"
+      },
+      "operations": {
+        "parse": "passed",
+        "reconcile": "passed",
+        "stage_to_database": "passed",
+        "validate_and_map": "passed"
+      },
+      "search": {
+        "status": "not_applicable",
+        "detail": "The CSV connector exposes no search operation."
+      },
+      "pagination": {
+        "status": "not_applicable",
+        "detail": "Streaming parse uses bounded batches; no pagination operation is exposed."
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "validate_and_map applied dynamic CSV header-to-field mapping and Salesforce Contact schema constraints: 2 valid, 1 duplicate, 1 invalid row."
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The connector declares no trigger or webhook operations."
+      },
+      "cleanup": {
+        "deleted_rows": 4,
+        "detail": "Deleted 4 disposable rows from PostgreSQL staged_contacts for execution_id fsc_csv_cert_a4be712a6f; remaining rows verified 0.",
+        "disposable_record_deleted": true,
+        "duration_ms": 300.0,
+        "errors": [],
+        "remaining_rows": 0,
+        "status": "passed"
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "fsc_csv_cert_",
+      "details": {
+        "execution_id": "fsc_csv_cert_a4be712a6f",
+        "operations_audited": [
+          "parse",
+          "reconcile",
+          "stage_to_database",
+          "validate_and_map"
+        ],
+        "durations_ms": {
+          "parse": 0.3,
+          "reconcile": 27.1,
+          "stage_to_database": 204.9,
+          "validate_and_map": 0.1
+        },
+        "parse_total": 4,
+        "validation": {
+          "duplicate_count": 1,
+          "invalid_count": 1,
+          "valid_count": 2
+        },
+        "staging": {
+          "duplicate_count": 1,
+          "execution_id": "fsc_csv_cert_a4be712a6f",
+          "inserted_count": 2,
+          "invalid_count": 1,
+          "skipped_count": 1,
+          "total_processed": 4
+        },
+        "reconcile": {
+          "reconciled_failed": 1,
+          "reconciled_success": 1
+        },
+        "staged_db_statuses": {
+          "duplicate": 1,
+          "failed": 1,
+          "invalid": 1,
+          "uploaded": 1
+        },
+        "notes": "Parsed 4 CSV rows, validated/mapped them, staged 4 rows into PostgreSQL staged_contacts, reconciled 1 success + 1 failure, then deleted all 4 rows and verified 0 remaining."
       }
     }
   ]

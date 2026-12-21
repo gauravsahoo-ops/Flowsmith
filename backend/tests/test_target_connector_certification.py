@@ -86,10 +86,13 @@ TARGETS = {
 
 LIVE_TARGETS = {
     "postgres", "redis", "sqlite", "s3", "rabbitmq", "mqtt",
-    "mysql", "mongodb", "mssql", "kafka", "oracle", "emmas_diary",
+    "mysql", "mongodb", "mssql", "kafka", "oracle",
 }
 
-PRODUCTION_TARGETS = {"dynamics_crm", "hubspot", "salesforce", "google_sheets"}
+PRODUCTION_TARGETS = {
+    "dynamics_crm", "hubspot", "salesforce", "google_sheets",
+    "csv", "emmas_diary",
+}
 
 EXPECTED_TIERS = {
     key: (
@@ -150,10 +153,11 @@ def test_status_csv_reflects_offline_certification():
     live_names = {
         "PostgreSQL", "Redis", "SQLite", "AWS S3 / Object Storage",
         "RabbitMQ", "MQTT", "MySQL", "MongoDB", "Microsoft SQL Server",
-        "Apache Kafka", "Oracle Database", "Emma's Diary",
+        "Apache Kafka", "Oracle Database",
     }
     production_names = {
         "Microsoft Dynamics 365", "HubSpot", "Salesforce", "Google Sheets",
+        "CSV Parser", "Emma's Diary",
     }
 
     for name in TARGETS.values():

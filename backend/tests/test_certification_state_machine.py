@@ -60,15 +60,15 @@ def test_reconciled_counts_exact_mathematical_equality():
         "certification ledger is out of step with the registered connectors"
     )
     assert total == 530
-    assert prod == 4, "Dynamics 365, HubSpot, Salesforce and Google Sheets have genuine live production evidence"
+    assert prod == 7, "Dynamics 365, HubSpot, Salesforce, Google Sheets, HTTP, CSV Parser and Emma's Diary have live production evidence"
     # Counts come from docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json.
-    assert live == 13, "13 connectors have current live evidence"
-    assert contract == 58, "58 connectors are contract validated after live promotion"
+    assert live == 11, "11 connectors have current live evidence"
+    assert contract == 57, "57 connectors are contract validated after live promotion"
     assert mock == 455, "455 connectors are verified via mock/unit schemas"
     assert static == 0
 
     # Availability state must be tracked orthogonally
-    assert summary["live_test_unavailable"] == 513, "513 connectors are awaiting live vault/sandbox credentials"
+    assert summary["live_test_unavailable"] == 512, "512 connectors are awaiting live vault/sandbox credentials"
     assert summary["blocked"] == 0
     assert summary["stale_certifications"] == 0
     assert summary["expired_certifications"] == 0

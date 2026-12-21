@@ -346,7 +346,7 @@ def test_emmas_diary_has_live_certification_evidence():
         if item["connector"] == "emmas_diary"
     )
 
-    assert row["certification"] == "LIVE_API_VALIDATED"
+    assert row["certification"] == "PRODUCTION_CERTIFIED"
     assert row["availability"] == "PASSED"
     assert row["schema_hash"] == compute_schema_hash(definition)
     assert row["operations"]["implemented"] == 1
@@ -411,7 +411,7 @@ def test_emmas_diary_appears_in_connector_and_node_catalogs(client):
     trust_response = client.get("/api/connectors/emmas_diary/trust", headers=headers)
     assert trust_response.status_code == 200, trust_response.text
     trust = trust_response.json()["data"]
-    assert trust["certification"]["state"] == "LIVE_API_VALIDATED"
+    assert trust["certification"]["state"] == "PRODUCTION_CERTIFIED"
     assert trust["certification"]["availability"] == "PASSED"
     assert trust["live_evidence"]["status"] == "LIVE_SUCCESS"
     assert trust["live_evidence"]["environment"] == "vendor_sandbox"
