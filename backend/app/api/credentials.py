@@ -344,6 +344,9 @@ def get_oauth_provider_config(
         else:
             candidates = []
 
+    priority = {t: idx for idx, t in enumerate(types_to_check)}
+    candidates.sort(key=lambda rec: priority.get(rec.type, len(types_to_check)))
+
     for cand in candidates:
         try:
             data = json.loads(decrypt_text(cand.data))
@@ -435,7 +438,11 @@ def save_oauth_provider_config(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "client_id and client_secret are required.")
 
     config_type = f"{provider}_oauth_config"
-    if provider.startswith("google_") or provider == "google":
+    if provider == "google_ads":
+        # Google Ads has its own callback path so it must not share the
+        # legacy Google Sheets redirect URI stored in google_oauth_config.
+        config_type = "google_ads_oauth_config"
+    elif provider.startswith("google_") or provider == "google":
         config_type = "google_oauth_config"
 
     from app.credentials import access as credential_access
@@ -458,11 +465,19 @@ def save_oauth_provider_config(
         )
     existing = db.scalars(existing_query.order_by(Credential.created_at.desc())).first()
 
+    redirect_uri = (body.redirect_uri or "").strip()
+    if not redirect_uri and provider == "google_ads":
+        from app.config import get_settings
+
+        base = (getattr(get_settings(), "public_url", "") or "").rstrip("/")
+        if base:
+            redirect_uri = f"{base}/api/auth/google_ads/callback"
+
     data_payload = {
         "client_id": cid,
         "client_secret": csec,
         "login_url": (body.login_url or "").strip(),
-        "redirect_uri": (body.redirect_uri or "").strip(),
+        "redirect_uri": redirect_uri,
     }
 
     if existing:
@@ -491,6 +506,7 @@ def save_oauth_provider_config(
             "gmail",
             "google_drive",
             "google_docs",
+            "google_ads",
         ]
     creds_to_update = db.scalars(
         select(Credential).where(

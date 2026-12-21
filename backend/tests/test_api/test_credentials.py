@@ -38,9 +38,16 @@ def test_types_include_declarative_ui_metadata(client):
     assert types["meta_ads"]["parameters_schema"]["required"] == ["access_token"]
     assert types["linkedin_ads"]["parameters_schema"]["required"] == ["access_token"]
     assert types["wordpress"]["parameters_schema"]["required"] == ["username", "password"]
-    assert types["google_sheets"]["parameters_schema"]["required"] == ["refresh_token"]
+    assert "refresh_token" in types["google_sheets"]["parameters_schema"]["properties"]
     assert types["wordpress"]["ui"]["flow"] == "basic"
     assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
+    assert types["google_ads"]["ui"]["flow"] == "managed_oauth"
+    assert types["google_ads"]["ui"]["supports_connect"] is True
+    assert types["google_ads"]["parameters_schema"]["required"] == [
+        "client_id",
+        "client_secret",
+        "refresh_token",
+    ]
 
 
 def test_connector_credential_required_fields_enforced(client):

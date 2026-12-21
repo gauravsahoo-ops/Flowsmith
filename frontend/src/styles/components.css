@@ -33,7 +33,10 @@
   min-height: 54px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   position: relative;
-  z-index: 5;
+  /* Keep topbar overlays (notification popover, menus) above page content such
+     as the credentials table's stacking context (z-index: 20) while staying
+     below drawers and modals. */
+  z-index: 50;
 }
 
 .app-topbar-left { display: flex; align-items: center; gap: 12px; }

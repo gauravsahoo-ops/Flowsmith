@@ -45,4 +45,16 @@ describe('GoogleOAuthModal Component', () => {
     expect(html).toContain('Connect Google Sheets')
     expect(html).toContain('Cancel')
   })
+
+  it('renders Google Ads service branding for managed OAuth connect', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(GoogleOAuthModal, {
+        isOpen: true,
+        serviceType: 'google_ads',
+        onClose: vi.fn(),
+      })
+    )
+    expect(html).toContain('Connect Google Ads')
+    expect(html).toContain('Google Ads')
+  })
 })

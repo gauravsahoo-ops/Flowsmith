@@ -669,12 +669,31 @@ async def _google_identity_label(http_client: Any, settings: Settings, token_pay
         return ""
 
 
-def _google_credential_data(settings: Settings, token_payload: dict[str, Any], login_url: str, label: str = "") -> dict[str, Any]:
-    return {
+def _google_credential_data(
+    settings: Settings,
+    token_payload: dict[str, Any],
+    login_url: str,
+    label: str = "",
+    *,
+    client_id: str = "",
+    client_secret: str = "",
+    has_custom_credentials: bool = False,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "user": label,
         "refresh_token": token_payload["refresh_token"],
         "oauth": True,
     }
+    # Bind the OAuth client credentials to the connection so native Google
+    # connectors (for example Google Ads) can refresh without depending on
+    # process-wide environment variables.
+    cid = (client_id or "").strip()
+    csec = (client_secret or "").strip()
+    if cid:
+        data["client_id"] = cid
+    if csec:
+        data["client_secret"] = csec
+    return data
 
 
 async def _google_revoke_token(http_client: Any, settings: Settings, credential_data: dict[str, Any]) -> bool:
@@ -816,6 +835,33 @@ GOOGLE_DOCS = OAuthProviderSpec(
     supports_pkce=False,
     uses_login_url=False,
     authorize_url=_google_authorize_url_factory("google_docs", "google", "google_docs_scopes", "Google Docs"),
+    token_request=_google_token_request_factory("google"),
+    token_headers=_google_token_headers,
+    identity_label=_google_identity_label,
+    credential_data=_google_credential_data,
+    revoke_token=_google_revoke_token,
+)
+
+
+# ----------------------------------------------------------------------
+# Google Ads: same Google OAuth app (config_prefix=google), adwords scope.
+# API access levels are governed by the Google Cloud project that owns
+# the OAuth client; developer tokens were sunset on 2026-09-09.
+# ----------------------------------------------------------------------
+
+GOOGLE_ADS = OAuthProviderSpec(
+    key="google_ads",
+    display_name="Google Ads",
+    credential_type="google_ads",
+    audit_connected="oauth.connected",
+    audit_failed="oauth.connect_failed",
+    marker_ok="oauth_connected",
+    marker_failed="oauth_connect_failed",
+    scopes_setting="google_ads_scopes",
+    config_prefix="google",
+    supports_pkce=False,
+    uses_login_url=False,
+    authorize_url=_google_authorize_url_factory("google_ads", "google", "google_ads_scopes", "Google Ads"),
     token_request=_google_token_request_factory("google"),
     token_headers=_google_token_headers,
     identity_label=_google_identity_label,
@@ -1069,6 +1115,7 @@ PROVIDERS: dict[str, OAuthProviderSpec] = {
     GMAIL.key: GMAIL,
     GOOGLE_DRIVE.key: GOOGLE_DRIVE,
     GOOGLE_DOCS.key: GOOGLE_DOCS,
+    GOOGLE_ADS.key: GOOGLE_ADS,
 }
 
 

@@ -11,6 +11,7 @@ const GOOGLE_SERVICES = [
   { key: 'gmail', name: 'Gmail' },
   { key: 'google_drive', name: 'Google Drive' },
   { key: 'google_docs', name: 'Google Docs' },
+  { key: 'google_ads', name: 'Google Ads' },
 ]
 
 export default function GoogleOAuthModal({
@@ -495,7 +496,7 @@ export default function GoogleOAuthModal({
                     ) : (
                       <>
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-                        <span>Show all 5</span>
+                        <span>Show all {GOOGLE_SERVICES.length}</span>
                       </>
                     )}
                   </span>
@@ -624,6 +625,8 @@ export default function GoogleOAuthModal({
                   • Google Drive API
                   <br />
                   • Google Docs API
+                  <br />
+                  • Google Ads API (requires Google Cloud project API access)
                 </p>
               </div>
 
@@ -649,7 +652,7 @@ export default function GoogleOAuthModal({
                   <span className="goog-step-title">Copy Client ID &amp; Secret into Flowsmith</span>
                 </div>
                 <p className="goog-step-body">
-                  Save your credentials in Flowsmith. Configuring this once enables authorization across all 5 Google Suite connectors.
+                  Save your credentials in Flowsmith. Configuring this once enables authorization across all {GOOGLE_SERVICES.length} Google connectors.
                 </p>
               </div>
             </div>

@@ -407,6 +407,7 @@ def test_permission_scopes_and_insufficient_access_errors():
         PROVIDERS,
         DYNAMICS_CRM,
         GMAIL,
+        GOOGLE_ADS,
         GOOGLE_DOCS,
         GOOGLE_DRIVE,
         GOOGLE_SHEETS,
@@ -422,6 +423,7 @@ def test_permission_scopes_and_insufficient_access_errors():
         gmail_scopes="https://www.googleapis.com/auth/gmail.send",
         google_drive_scopes="https://www.googleapis.com/auth/drive",
         google_docs_scopes="https://www.googleapis.com/auth/documents",
+        google_ads_scopes="https://www.googleapis.com/auth/adwords",
         dynamics_crm_scopes="user_impersonation",
     )
 
@@ -431,7 +433,9 @@ def test_permission_scopes_and_insufficient_access_errors():
     assert GMAIL.scopes(settings) == "https://www.googleapis.com/auth/gmail.send"
     assert GOOGLE_SHEETS.scopes(settings) == "https://www.googleapis.com/auth/spreadsheets"
     assert GOOGLE_DRIVE.scopes(settings) == "https://www.googleapis.com/auth/drive"
+    assert GOOGLE_ADS.scopes(settings) == "https://www.googleapis.com/auth/adwords"
     assert PROVIDERS["google_calendar"].scopes(settings) == "https://www.googleapis.com/auth/calendar"
+    assert PROVIDERS["google_ads"] is GOOGLE_ADS
 
     # Test ConnectorErrorCode.FORBIDDEN mapping for insufficient access
     err = make_connector_error(

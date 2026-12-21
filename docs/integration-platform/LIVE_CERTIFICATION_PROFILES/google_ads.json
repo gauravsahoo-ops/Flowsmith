@@ -7,8 +7,11 @@
     "GOOGLE_ADS_CLIENT_ID",
     "GOOGLE_ADS_CLIENT_SECRET",
     "GOOGLE_ADS_REFRESH_TOKEN",
-    "GOOGLE_ADS_DEVELOPER_TOKEN",
     "GOOGLE_ADS_CUSTOMER_ID"
+  ],
+  "optional_credentials": [
+    "GOOGLE_ADS_LOGIN_CUSTOMER_ID",
+    "GOOGLE_ADS_DEVELOPER_TOKEN (sunset; legacy only)"
   ],
   "required_scopes": [
     "https://www.googleapis.com/auth/adwords"
@@ -27,5 +30,5 @@
   ],
   "dynamic_schema_to_test": [],
   "expected_certification": "LIVE_API_VALIDATED",
-  "notes": "Read-only. Developer token approval is required. Mutations are not implemented."
+  "notes": "Read-only; API v26. Developer tokens were sunset on 2026-09-09 and are optional/ignored. Google Cloud project access level governs test vs production access; Explorer access required for production accounts."
 }

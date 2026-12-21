@@ -4,6 +4,7 @@ export const GOOGLE_MANAGED_OAUTH_TYPES = Object.freeze([
   'gmail',
   'google_drive',
   'google_docs',
+  'google_ads',
 ])
 
 export function isGoogleManagedOAuth(type) {

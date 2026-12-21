@@ -489,6 +489,10 @@ class Settings(BaseSettings):
     google_docs_scopes: str = (
         "openid email https://www.googleapis.com/auth/documents"
     )
+    # Google Ads connector: same shared Google app, adwords scope.
+    google_ads_scopes: str = (
+        "openid email https://www.googleapis.com/auth/adwords"
+    )
 
     # Microsoft Dynamics 365 CRM (Dataverse)
     dynamics_crm_client_id: str = ""

@@ -81,14 +81,22 @@ VENDOR_SPECS: dict[str, GoogleSpec] = {
     "google_ads": GoogleSpec(
         key="google_ads",
         display_name="Google Ads",
-        description="Google Ads accessible customers and GAQL queries.",
+        description=(
+            "Google Ads accessible customers and GAQL queries. API access "
+            "is governed by the Google Cloud project that owns the OAuth "
+            "client; the legacy developer-token header is optional."
+        ),
         category="marketing",
-        base_url="https://googleads.googleapis.com/v18",
+        base_url="https://googleads.googleapis.com/v26",
         credential_fields=_ADS_CREDENTIAL_FIELDS,
         secret_fields=_ADS_SECRET_FIELDS,
-        required_credential_fields=("developer_token",),
-        extra_headers=(("developer-token", "{developer_token}"),),
-        optional_headers=(("login-customer-id", "{login_customer_id}"),),
+        # Google Ads developer tokens were sunset on 2026-09-09. New
+        # integrations only need OAuth credentials; keep developer_token as
+        # an optional legacy field so existing workflows keep working.
+        optional_headers=(
+            ("developer-token", "{developer_token}"),
+            ("login-customer-id", "{login_customer_id}"),
+        ),
         operations={
             "list_accessible_customers": GoogleOperation(
                 "list_accessible_customers", "List Accessible Customers", "GET",

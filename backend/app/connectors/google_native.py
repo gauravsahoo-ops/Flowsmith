@@ -483,6 +483,59 @@ class GoogleNativeConnector(ConnectorSDK):
         self._metadata.clear()
         self.clear_token_cache()
 
+    async def test_connection(self, creds: dict[str, Any]) -> dict[str, Any]:
+        """Live credential probe using this connector's fixed-host API."""
+        creds = dict(creds or {})
+        probe_key = next(
+            (
+                key
+                for key in ("list_accessible_customers",)
+                if key in self.spec.operations
+            ),
+            None,
+        )
+        if probe_key is None:
+            connected = await self.connect(creds)
+            return {
+                "ok": bool(connected),
+                "message": (
+                    f"{self.display_name} credentials are present."
+                    if connected
+                    else f"{self.display_name} credentials are incomplete."
+                ),
+            }
+        try:
+            result = await self.op_execute(
+                probe_key,
+                {"params": {}},
+                {"credentials": {self.spec.key: creds}},
+            )
+        except ConnectorError as exc:
+            return {
+                "ok": False,
+                "message": f"{self.display_name} connection failed ({exc.code}).",
+            }
+        except Exception:
+            return {
+                "ok": False,
+                "message": f"{self.display_name} connection failed.",
+            }
+        data = result.get("data") if isinstance(result, dict) else None
+        names = (
+            (data.get("resourceNames") or data.get("resource_names") or [])
+            if isinstance(data, dict)
+            else []
+        )
+        suffix = (
+            f" ({len(names)} accessible customer{'s' if len(names) != 1 else ''})"
+            if isinstance(names, list) and names
+            else ""
+        )
+        return {
+            "ok": True,
+            "message": f"Connected to {self.display_name}{suffix}.",
+        }
+
     async def op_execute(
         self,
         operation: str,
@@ -680,7 +733,10 @@ def build_google_definition(spec: GoogleSpec) -> ConnectorDefinitionV1:
         elif field == "refresh_token":
             prop["description"] = "Long-lived token used to obtain access tokens."
         elif field == "developer_token":
-            prop["description"] = "Google Ads developer token."
+            prop["description"] = (
+                "Legacy Google Ads developer token (optional; sunset on "
+                "2026-09-09 and ignored when supplied)."
+            )
         elif field == "login_customer_id":
             prop["description"] = "Optional manager account customer ID."
         credential_properties[field] = prop
