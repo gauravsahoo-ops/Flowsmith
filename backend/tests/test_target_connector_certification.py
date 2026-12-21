@@ -85,11 +85,11 @@ TARGETS = {
 
 
 LIVE_TARGETS = {
-    "hubspot", "postgres", "redis", "sqlite", "s3", "rabbitmq", "mqtt",
+    "postgres", "redis", "sqlite", "s3", "rabbitmq", "mqtt",
     "mysql", "mongodb", "mssql", "kafka", "oracle", "emmas_diary",
 }
 
-PRODUCTION_TARGETS = {"dynamics_crm"}
+PRODUCTION_TARGETS = {"dynamics_crm", "hubspot", "salesforce", "google_sheets"}
 
 EXPECTED_TIERS = {
     key: (
@@ -148,11 +148,13 @@ def test_status_csv_reflects_offline_certification():
     # includes beta connectors that still have full contract-style suites.
     stable_required = {"Salesforce", "HubSpot", "CSV Parser"}
     live_names = {
-        "HubSpot", "PostgreSQL", "Redis", "SQLite", "AWS S3 / Object Storage",
+        "PostgreSQL", "Redis", "SQLite", "AWS S3 / Object Storage",
         "RabbitMQ", "MQTT", "MySQL", "MongoDB", "Microsoft SQL Server",
         "Apache Kafka", "Oracle Database", "Emma's Diary",
     }
-    production_names = {"Microsoft Dynamics 365"}
+    production_names = {
+        "Microsoft Dynamics 365", "HubSpot", "Salesforce", "Google Sheets",
+    }
 
     for name in TARGETS.values():
         expected_status = (

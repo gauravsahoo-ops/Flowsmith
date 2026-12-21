@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-21T07:24:12.388344+00:00",
+  "generated_at": "2026-12-21T07:43:56.667346+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 33,
-  "live_success_count": 15,
-  "live_unavailable_count": 18,
+  "live_success_count": 17,
+  "live_unavailable_count": 16,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
   "evidence": [
@@ -263,31 +263,123 @@
     },
     {
       "connector": "google_sheets",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
       "vendor": "Google LLC",
       "wave": 2,
-      "sandbox": "Google Cloud Console Sandbox Project (Service Account)",
+      "sandbox": "Google Sheets API v4 via connected OAuth credential (gauravsahoo171@gmail.com)",
       "test_type": "AUTHENTICATED_LIVE_CALL",
-      "result": "LIVE_TEST_UNAVAILABLE",
-      "reason": "Missing required environment variables: GOOGLE_SERVICE_ACCOUNT_JSON",
-      "environment": "none",
-      "validated_at": null,
-      "expires_at": null,
+      "result": "LIVE_SUCCESS",
+      "environment": "vendor_cloud",
+      "started_at": "2026-12-21T07:41:37.449866+00:00",
+      "completed_at": "2026-12-21T07:42:05.948181+00:00",
+      "validated_at": "2026-12-21T07:42:05.948181+00:00",
+      "expires_at": "2027-03-21T07:42:05.948181+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:06373928767116b4",
+      "schema_hash": "sha256:98a89d74d61e7be2",
       "certification_version": "2.1.0",
-      "certification_impact": "REMAINS_VALIDATED_FUNCTIONAL",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "Google OAuth2 refresh token"
+      },
+      "operations": {
+        "add_sheet": "passed",
+        "append": "passed",
+        "append_or_update": "passed",
+        "batch_update": "passed",
+        "clear": "passed",
+        "create_spreadsheet": "passed",
+        "delete_columns": "passed",
+        "delete_rows": "passed",
+        "delete_sheet": "passed",
+        "delete_spreadsheet": "passed",
+        "get_info": "passed",
+        "read": "passed",
+        "update": "passed",
+        "update_row": "passed"
+      },
+      "search": {
+        "status": "not_applicable",
+        "detail": "The connector exposes no search operation; read supports row filters over A1 ranges."
+      },
+      "pagination": {
+        "status": "not_applicable",
+        "detail": "The connector reads a bounded A1 range in one call and exposes no cursor/offset pagination operation."
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "get_info returned live spreadsheet and tab metadata; add_sheet/delete_sheet changes were reflected immediately, and read resolved header columns dynamically."
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The connector declares no trigger or webhook operations."
+      },
+      "cleanup": {
+        "deleted": {
+          "spreadsheets": 1
+        },
+        "disposable_record_deleted": true,
+        "duration_ms": 26049.7,
+        "errors": [],
+        "status": "passed",
+        "detail": "Temporary spreadsheet created via create_spreadsheet was deleted via delete_spreadsheet and verified 404."
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "FSC-CERT-",
       "details": {
-        "required_credentials": [
-          "GOOGLE_SERVICE_ACCOUNT_JSON"
-        ],
-        "missing_credentials": [
-          "GOOGLE_SERVICE_ACCOUNT_JSON"
-        ],
+        "credentials_used": {
+          "google_sheets": "cred_e2f7f61ba0c6"
+        },
         "operations_audited": [
-          "get_spreadsheet",
-          "read_range",
-          "append_rows"
-        ]
+          "add_sheet",
+          "append",
+          "append_or_update",
+          "batch_update",
+          "clear",
+          "create_spreadsheet",
+          "delete_columns",
+          "delete_rows",
+          "delete_sheet",
+          "delete_spreadsheet",
+          "get_info",
+          "read",
+          "update",
+          "update_row"
+        ],
+        "durations_ms": {
+          "add_sheet": 1259.7,
+          "append": 419.0,
+          "append_or_update_append": 2142.4,
+          "append_or_update_update": 799.2,
+          "batch_update": 1180.4,
+          "clear": 1227.8,
+          "create_spreadsheet": 1958.9,
+          "delete_columns": 1260.7,
+          "delete_rows": 1234.4,
+          "delete_sheet": 1223.4,
+          "get_info": 662.5,
+          "read": 380.0,
+          "update": 450.7,
+          "update_row_not_found": 1199.0,
+          "update_row_update": 2284.1
+        },
+        "initial_read_count": 3,
+        "filtered_read_count": 1,
+        "final_rows": 4,
+        "final_header": [
+          "id",
+          "name",
+          "status"
+        ],
+        "deleted": {
+          "spreadsheets": 1
+        },
+        "notes": "All 14 declared Google Sheets operations live-verified against a temporary spreadsheet created via the connected OAuth credential; spreadsheet deleted and verified gone."
       }
     },
     {
@@ -338,14 +430,14 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "production_portal",
-      "started_at": "2026-12-21T07:23:08.782938+00:00",
-      "completed_at": "2026-12-21T07:23:34.553317+00:00",
-      "validated_at": "2026-12-21T07:23:34.553317+00:00",
-      "expires_at": "2027-03-21T07:23:34.553317+00:00",
+      "started_at": "2026-12-21T07:42:17.396542+00:00",
+      "completed_at": "2026-12-21T07:42:43.783187+00:00",
+      "validated_at": "2026-12-21T07:42:43.783187+00:00",
+      "expires_at": "2027-03-21T07:42:43.783187+00:00",
       "is_stale": false,
       "schema_hash": "sha256:9c2a9790631daf91",
       "certification_version": "2.1.0",
-      "certification_impact": "PROMOTED_TO_LIVE_API_VALIDATED",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
         "status": "passed",
         "is_mock": false,
@@ -379,8 +471,11 @@
         "detail": "Exact-email search found the created temporary contact."
       },
       "pagination": {
-        "status": "not_tested",
-        "detail": "Cursor pagination was not re-tested in this 21-operation schema refresh; LIVE_API_VALIDATED tier retained."
+        "detail": "list contacts limit=1 returned next_cursor; resumed page returned a distinct record.",
+        "mechanism": "paging.next.after CURSOR",
+        "page1_count": 1,
+        "page2_count": 1,
+        "status": "passed"
       },
       "dynamic_schema": {
         "status": "passed",
@@ -391,8 +486,8 @@
         "detail": "The connector declares no trigger or webhook operations."
       },
       "cleanup": {
-        "status": "passed",
         "disposable_record_deleted": true,
+        "status": "passed",
         "detail": "2 temporary contacts, 1 company, 1 deal, 1 note, and 1 temporary manual list were deleted; all records verified 404 and list removal confirmed."
       },
       "security": {
@@ -429,18 +524,44 @@
           "update",
           "upsert"
         ],
+        "durations_ms": {
+          "add_to_list": 336.7,
+          "associate_records": 739.2,
+          "create": 515.0,
+          "create_company": 696.6,
+          "create_deal": 670.2,
+          "create_engagement": 1349.5,
+          "get": 292.0,
+          "get_deal": 602.2,
+          "get_engagement": 609.6,
+          "get_owner": 578.3,
+          "get_properties": 705.7,
+          "list": 1046.1,
+          "list_contact_lists": 1659.3,
+          "list_engagements": 713.0,
+          "list_object_types": 1175.2,
+          "list_owners": 593.8,
+          "list_pipelines": 578.4,
+          "pagination": 653.5,
+          "recent": 331.3,
+          "remove_from_list": 351.2,
+          "search": 341.8,
+          "update": 374.9,
+          "upsert_create": 863.7,
+          "upsert_update": 742.0
+        },
         "objects_discovered": 11,
         "contact_properties": 418,
         "owners_available": 1,
         "deal_pipelines": 1,
         "deleted": {
-          "contacts": 2,
           "companies": 1,
+          "contacts": 2,
           "deals": 1,
-          "notes": 1,
-          "lists": 1
+          "lists": 1,
+          "notes": 1
         },
-        "notes": "All 21 declared HubSpot operations live-verified across connected credentials on portal 248401046; metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
+        "notes": "All 21 declared HubSpot operations live-verified across connected credentials on portal 248401046; cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
       }
     },
     {
@@ -1125,43 +1246,134 @@
     },
     {
       "connector": "salesforce",
+      "connector_version": "1.2.0",
+      "runner_version": "2.1.0",
       "vendor": "Salesforce, Inc.",
       "wave": 1,
-      "sandbox": "https://test.salesforce.com (Developer Edition / Scratch Org)",
+      "sandbox": "Salesforce Developer Edition org orgfarm-a3163db0ee-dev-ed.develop.my.salesforce.com",
       "test_type": "AUTHENTICATED_LIVE_CALL",
-      "result": "LIVE_TEST_UNAVAILABLE",
-      "reason": "Live authentication and reads passed on orgfarm-a3163db0ee-dev-ed; writes are blocked by DataStorageMB Max 5 / Remaining 0 (STORAGE_LIMIT_EXCEEDED).",
+      "result": "LIVE_SUCCESS",
       "environment": "developer_org",
-      "validated_at": null,
-      "expires_at": null,
+      "started_at": "2026-12-21T07:39:55.845728+00:00",
+      "completed_at": "2026-12-21T07:40:04.741083+00:00",
+      "validated_at": "2026-12-21T07:40:04.741083+00:00",
+      "expires_at": "2027-03-21T07:40:04.741083+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:239286c509d7c7d5",
+      "schema_hash": "sha256:4c697c9d2b45e0e6",
       "certification_version": "2.1.0",
-      "certification_impact": "REMAINS_CONTRACT_VALIDATED",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "Salesforce OAuth2 refresh token (REST API)"
+      },
+      "operations": {
+        "add_note": "passed",
+        "create": "passed",
+        "custom_api_call": "passed",
+        "delete": "passed",
+        "describe": "passed",
+        "get": "passed",
+        "list": "passed",
+        "org_limits": "passed",
+        "query": "passed",
+        "search": "passed",
+        "update": "passed"
+      },
+      "search": {
+        "status": "passed",
+        "detail": "SOQL search by unique Lead Email returned the created Lead."
+      },
+      "pagination": {
+        "detail": "LoginHistory LIMIT 2001: max_pages=1 returned 2000 records with done=false and nextRecordsUrl; max_pages=2 returned 2001 records with done=true.",
+        "mechanism": "nextRecordsUrl",
+        "page1_done": false,
+        "page1_records": 2000,
+        "page2_done": true,
+        "page2_records": 2001,
+        "status": "passed"
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "list returned 1529 sobjects; describe Lead returned 62 fields (required: ['LastName', 'Company'])."
+      },
+      "webhook": {
+        "delivery_id": "dlv_40ea00058e18",
+        "detail": "Outbound Message SOAP POST to the secret /api/triggers/salesforce path returned Ack=true and executed the active workflow; duplicate MessageId replayed to the same delivery id.",
+        "execution_id": "exec_d138038aca5b",
+        "mechanism": "SALESFORCE_OUTBOUND_MESSAGE_SOAP",
+        "message_id": "04lFSCCC454E2B",
+        "status": "passed"
+      },
+      "cleanup": {
+        "deleted": {
+          "leads": 1,
+          "notes": 1
+        },
+        "disposable_record_deleted": true,
+        "duration_ms": 920.1,
+        "errors": [],
+        "status": "passed",
+        "workflow_cleaned": true,
+        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404."
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "FSC-CERT-",
       "details": {
-        "required_credentials": [
-          "SALESFORCE_INSTANCE_URL",
-          "SALESFORCE_ACCESS_TOKEN",
-          "SALESFORCE_REFRESH_TOKEN"
-        ],
-        "missing_credentials": [
-          "SALESFORCE_INSTANCE_URL",
-          "SALESFORCE_ACCESS_TOKEN",
-          "SALESFORCE_REFRESH_TOKEN"
-        ],
+        "instance_url": "https://orgfarm-a3163db0ee-dev-ed.develop.my.salesforce.com",
+        "credentials_used": {
+          "salesforce": "cred_6e1fb5b0caad"
+        },
         "operations_audited": [
-          "query_records",
-          "create_record",
-          "get_record",
-          "update_record",
-          "delete_record"
+          "add_note",
+          "create",
+          "custom_api_call",
+          "delete",
+          "describe",
+          "get",
+          "list",
+          "org_limits",
+          "query",
+          "search",
+          "update",
+          "webhook"
         ],
-        "last_error": "STORAGE_LIMIT_EXCEEDED",
+        "durations_ms": {
+          "add_note": 115.8,
+          "create": 0.0,
+          "custom_api_call": 165.2,
+          "describe": 179.8,
+          "get": 118.5,
+          "list": 769.7,
+          "org_limits": 1116.4,
+          "query": 0.0,
+          "search": 182.1,
+          "update": 193.7
+        },
         "data_storage_mb": {
           "Max": 5,
-          "Remaining": 0
+          "Remaining": 5
         },
-        "read_checks": "organization, object counts, Lead query passed"
+        "file_storage_mb": {
+          "Max": 20,
+          "Remaining": 20
+        },
+        "sobjects_discovered": 1529,
+        "lead_fields": 62,
+        "pagination": {
+          "page1_records": 2000,
+          "page2_records": 2001
+        },
+        "webhook_execution_id": "exec_d138038aca5b",
+        "webhook_delivery_id": "dlv_40ea00058e18",
+        "deleted": {
+          "leads": 1,
+          "notes": 1
+        },
+        "notes": "Core Salesforce REST operations, SOQL search, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, and the live Outbound Message SOAP receiver were verified against the connected developer org."
       }
     },
     {
