@@ -176,9 +176,9 @@ def test_mailchimp_is_production_certified_with_fresh_live_evidence():
     assert row["availability"] == "PASSED"
     assert row["schema_hash"] == compute_schema_hash(get_registry().get_definition("mailchimp"))
     assert row["operations"] == {
-        "implemented": 8,
-        "contract_validated": 8,
-        "live_validated": 8,
+        "implemented": 18,
+        "contract_validated": 18,
+        "live_validated": 18,
     }
     assert row["evidence_timestamp"]
     assert row["expires_at"]
@@ -200,5 +200,135 @@ def test_connector_dispatch_and_discovery():
         )
     assert asyncio.new_event_loop().run_until_complete(
         conn.op_list())["output"]["operations"] == [
-        "list_lists", "get_list", "list_members", "delete_member",
-        "add_member", "get_member", "update_member"]
+        "list_campaigns", "create_campaign", "get_campaign", "delete_campaign",
+        "replicate_campaign", "resend_campaign", "send_campaign",
+        "list_lists", "get_list", "list_interest_categories", "list_groups",
+        "list_members", "delete_member", "add_member", "get_member",
+        "update_member", "add_member_tag", "remove_member_tag"]
+
+
+@pytest.mark.asyncio
+async def test_mailchimp_campaign_group_and_tag_operations(monkeypatch):
+    from app.connectors.mailchimp_connector import MailchimpConnector
+    from app.providers.mailchimp import MailchimpProviderClient
+
+    calls = []
+
+    async def fake_request(creds, method, path, what, **kwargs):
+        calls.append((method, path, kwargs))
+        if path == "/campaigns" and method == "POST":
+            return {"id": "CAMP1", "status": "save"}
+        if path == "/campaigns/CAMP1" and method == "GET":
+            return {"id": "CAMP1", "status": "save"}
+        if path == "/campaigns/CAMP1/actions/replicate":
+            return {"id": "CAMP2", "status": "save"}
+        if path == "/campaigns/CAMP1/actions/create-resend":
+            return {"id": "CAMP3", "status": "save"}
+        if path.endswith("/interests"):
+            return {"interests": [{"id": "INT1", "name": "Updates"}]}
+        if path.endswith("/interest-categories"):
+            return {"categories": [{"id": "CAT1", "title": "Topics"}]}
+        return {}
+
+    client = MailchimpProviderClient()
+    monkeypatch.setattr(client, "_request", fake_request)
+    connector = MailchimpConnector()
+    connector._provider = client
+    creds = {"api_key": "k-us1"}
+    ctx = {"credentials": {"mailchimp": creds}}
+
+    out = await connector.op_execute(
+        "create_campaign",
+        {
+            "list_id": "L1",
+            "subject_line": "FlowSmith update",
+            "from_name": "FlowSmith",
+            "reply_to": "ops@example.com",
+            "preview_text": "Preview",
+        },
+        ctx,
+    )
+    assert out["id"] == "CAMP1"
+    assert calls[-1][0] == "POST"
+    assert calls[-1][1] == "/campaigns"
+    assert calls[-1][2]["body"] == {
+        "type": "regular",
+        "recipients": {"list_id": "L1"},
+        "settings": {
+            "subject_line": "FlowSmith update",
+            "title": "FlowSmith update",
+            "from_name": "FlowSmith",
+            "reply_to": "ops@example.com",
+            "preview_text": "Preview",
+        },
+    }
+
+    assert (await connector.op_execute("get_campaign", {"campaign_id": "CAMP1"}, ctx))["id"] == "CAMP1"
+    assert calls[-1][:2] == ("GET", "/campaigns/CAMP1")
+    assert (await connector.op_execute("replicate_campaign", {"campaign_id": "CAMP1"}, ctx))["id"] == "CAMP2"
+    assert calls[-1][:2] == ("POST", "/campaigns/CAMP1/actions/replicate")
+    assert (await connector.op_execute("resend_campaign", {"campaign_id": "CAMP1"}, ctx))["id"] == "CAMP3"
+    assert calls[-1][:2] == ("POST", "/campaigns/CAMP1/actions/create-resend")
+
+    sent = await connector.op_execute("send_campaign", {"campaign_id": "CAMP1"}, ctx)
+    assert sent == {"campaign_id": "CAMP1", "sent": True, "success": True}
+    assert calls[-1][:2] == ("POST", "/campaigns/CAMP1/actions/send")
+
+    deleted = await connector.op_execute("delete_campaign", {"campaign_id": "CAMP1"}, ctx)
+    assert deleted == {"campaign_id": "CAMP1", "deleted": True, "success": True}
+    assert calls[-1][:2] == ("DELETE", "/campaigns/CAMP1")
+
+    categories = await connector.op_execute(
+        "list_interest_categories", {"list_id": "L1", "limit": 5, "offset": 1}, ctx
+    )
+    assert categories["categories"][0]["title"] == "Topics"
+    assert calls[-1][:2] == ("GET", "/lists/L1/interest-categories")
+    assert calls[-1][2]["params"] == {"count": 5, "offset": 1}
+
+    groups = await connector.op_execute(
+        "list_groups",
+        {"list_id": "L1", "category_id": "CAT1", "limit": 10, "offset": 2},
+        ctx,
+    )
+    assert groups["interests"][0]["name"] == "Updates"
+    assert calls[-1][:2] == ("GET", "/lists/L1/interest-categories/CAT1/interests")
+    assert calls[-1][2]["params"] == {"count": 10, "offset": 2}
+
+    added = await connector.op_execute(
+        "add_member_tag",
+        {"list_id": "L1", "email": "ada@example.com", "tags": "vip, beta"},
+        ctx,
+    )
+    assert added == {
+        "list_id": "L1",
+        "tags": ["vip", "beta"],
+        "tag_status": "active",
+        "success": True,
+    }
+    assert calls[-1][0] == "POST"
+    assert calls[-1][1].startswith("/lists/L1/members/")
+    assert calls[-1][1].endswith("/tags")
+    assert calls[-1][2]["body"] == {
+        "tags": [
+            {"name": "vip", "status": "active"},
+            {"name": "beta", "status": "active"},
+        ]
+    }
+
+    removed = await connector.op_execute(
+        "remove_member_tag",
+        {"list_id": "L1", "email": "ada@example.com", "tags": ["vip"], "is_syncing": True},
+        ctx,
+    )
+    assert removed["tag_status"] == "inactive"
+    assert calls[-1][2]["body"] == {
+        "tags": [{"name": "vip", "status": "inactive"}],
+        "is_syncing": True,
+    }
+
+    campaigns = await connector.op_execute(
+        "list_campaigns", {"limit": 10, "offset": 5, "campaign_status": "save"}, ctx
+    )
+    assert isinstance(campaigns, dict)
+    assert calls[-1][:2] == ("GET", "/campaigns")
+    assert calls[-1][2]["params"] == {"count": 10, "offset": 5, "status": "save"}

@@ -90,11 +90,83 @@ class MailchimpProviderClient:
     async def _get(self, creds: dict, path: str, what: str, params: dict | None = None, timeout: float = 30.0) -> dict:
         return await self._request(creds, "GET", path, what, params=params, timeout=timeout)
 
-    async def list_campaigns(self, creds: dict, limit: int = 25, status: str = "", timeout: float = 30.0) -> dict:
-        params: dict[str, Any] = {"count": max(1, min(int(limit or 25), 1000))}
+    async def list_campaigns(
+        self, creds: dict, limit: int = 25, status: str = "", timeout: float = 30.0,
+        offset: int = 0,
+    ) -> dict:
+        params: dict[str, Any] = {
+            "count": max(1, min(int(limit or 25), 1000)),
+            "offset": max(0, int(offset or 0)),
+        }
         if status:
             params["status"] = status
         return await self._get(creds, "/campaigns", "list campaigns", params=params, timeout=timeout)
+
+    async def create_campaign(
+        self, creds: dict, list_id: str, subject_line: str, title: str,
+        from_name: str, reply_to: str, preview_text: str = "", timeout: float = 30.0,
+    ) -> dict:
+        if not str(list_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "create_campaign needs a list_id.", retryable=False)
+        if not str(subject_line or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "create_campaign needs a subject_line.", retryable=False)
+        if not str(from_name or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "create_campaign needs a from_name.", retryable=False)
+        if not str(reply_to or "").strip() or "@" not in str(reply_to):
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "create_campaign needs a valid reply_to email.", retryable=False)
+        settings: dict[str, Any] = {
+            "subject_line": str(subject_line).strip(),
+            "title": str(title or subject_line).strip(),
+            "from_name": str(from_name).strip(),
+            "reply_to": str(reply_to).strip(),
+        }
+        if str(preview_text or "").strip():
+            settings["preview_text"] = str(preview_text).strip()
+        return await self._request(
+            creds, "POST", "/campaigns", "create_campaign",
+            body={
+                "type": "regular",
+                "recipients": {"list_id": str(list_id).strip()},
+                "settings": settings,
+            },
+            timeout=timeout,
+        )
+
+    async def get_campaign(self, creds: dict, campaign_id: str, timeout: float = 30.0) -> dict:
+        if not str(campaign_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "get_campaign needs a campaign_id.", retryable=False)
+        return await self._get(creds, f"/campaigns/{campaign_id}", "get_campaign", timeout=timeout)
+
+    async def delete_campaign(self, creds: dict, campaign_id: str, timeout: float = 30.0) -> dict:
+        if not str(campaign_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "delete_campaign needs a campaign_id.", retryable=False)
+        await self._request(creds, "DELETE", f"/campaigns/{campaign_id}", "delete_campaign", timeout=timeout)
+        return {"campaign_id": campaign_id, "deleted": True, "success": True}
+
+    async def replicate_campaign(self, creds: dict, campaign_id: str, timeout: float = 30.0) -> dict:
+        if not str(campaign_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "replicate_campaign needs a campaign_id.", retryable=False)
+        return await self._request(
+            creds, "POST", f"/campaigns/{campaign_id}/actions/replicate",
+            "replicate_campaign", timeout=timeout,
+        )
+
+    async def resend_campaign(self, creds: dict, campaign_id: str, timeout: float = 30.0) -> dict:
+        if not str(campaign_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "resend_campaign needs a campaign_id.", retryable=False)
+        return await self._request(
+            creds, "POST", f"/campaigns/{campaign_id}/actions/create-resend",
+            "resend_campaign", timeout=timeout,
+        )
+
+    async def send_campaign(self, creds: dict, campaign_id: str, timeout: float = 30.0) -> dict:
+        if not str(campaign_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "send_campaign needs a campaign_id.", retryable=False)
+        await self._request(
+            creds, "POST", f"/campaigns/{campaign_id}/actions/send",
+            "send_campaign", timeout=timeout,
+        )
+        return {"campaign_id": campaign_id, "sent": True, "success": True}
 
     async def list_lists(self, creds: dict, limit: int = 25, timeout: float = 30.0) -> dict:
         return await self._get(creds, "/lists", "list_lists",
@@ -165,3 +237,87 @@ class MailchimpProviderClient:
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "update_member needs fields to update.", retryable=False)
         return await self._request(creds, "PATCH", f"/lists/{list_id}/members/{self._subscriber_hash(email)}",
                                    "update_member", body=fields, timeout=timeout)
+
+    async def list_interest_categories(
+        self, creds: dict, list_id: str, limit: int = 25, offset: int = 0,
+        timeout: float = 30.0,
+    ) -> dict:
+        if not str(list_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "list_interest_categories needs a list_id.", retryable=False)
+        return await self._get(
+            creds, f"/lists/{list_id}/interest-categories", "list_interest_categories",
+            params={
+                "count": max(1, min(int(limit or 25), 1000)),
+                "offset": max(0, int(offset or 0)),
+            },
+            timeout=timeout,
+        )
+
+    async def list_groups(
+        self, creds: dict, list_id: str, category_id: str, limit: int = 25,
+        offset: int = 0, timeout: float = 30.0,
+    ) -> dict:
+        if not str(list_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "list_groups needs a list_id.", retryable=False)
+        if not str(category_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "list_groups needs a category_id.", retryable=False)
+        return await self._get(
+            creds, f"/lists/{list_id}/interest-categories/{category_id}/interests",
+            "list_groups",
+            params={
+                "count": max(1, min(int(limit or 25), 1000)),
+                "offset": max(0, int(offset or 0)),
+            },
+            timeout=timeout,
+        )
+
+    async def _update_member_tags(
+        self, creds: dict, list_id: str, email: str, tags: list[str],
+        status: str, is_syncing: bool, timeout: float = 30.0,
+    ) -> dict:
+        if not str(list_id or "").strip():
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "member tag operation needs a list_id.", retryable=False)
+        email_text = str(email or "").strip()
+        if not email_text or "@" not in email_text:
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "member tag operation needs a valid email.", retryable=False)
+        if isinstance(tags, str):
+            raw_tags = tags.split(",")
+        elif isinstance(tags, (list, tuple, set)):
+            raw_tags = list(tags)
+        else:
+            raw_tags = []
+        clean_tags = [str(tag).strip() for tag in raw_tags if str(tag).strip()]
+        if not clean_tags:
+            raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "member tag operation needs at least one tag.", retryable=False)
+        body: dict[str, Any] = {
+            "tags": [{"name": tag, "status": status} for tag in clean_tags],
+        }
+        if is_syncing:
+            body["is_syncing"] = True
+        await self._request(
+            creds, "POST",
+            f"/lists/{list_id}/members/{self._subscriber_hash(email)}/tags",
+            "update_member_tags", body=body, timeout=timeout,
+        )
+        return {
+            "list_id": list_id,
+            "tags": clean_tags,
+            "tag_status": status,
+            "success": True,
+        }
+
+    async def add_member_tag(
+        self, creds: dict, list_id: str, email: str, tags: list[str],
+        is_syncing: bool = False, timeout: float = 30.0,
+    ) -> dict:
+        return await self._update_member_tags(
+            creds, list_id, email, tags, "active", is_syncing, timeout=timeout,
+        )
+
+    async def remove_member_tag(
+        self, creds: dict, list_id: str, email: str, tags: list[str],
+        is_syncing: bool = False, timeout: float = 30.0,
+    ) -> dict:
+        return await self._update_member_tags(
+            creds, list_id, email, tags, "inactive", is_syncing, timeout=timeout,
+        )

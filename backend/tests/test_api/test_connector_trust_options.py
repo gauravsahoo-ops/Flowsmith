@@ -33,6 +33,10 @@ def test_node_catalog_marks_provider_backed_fields(client):
     assert mailchimp is not None
     list_field = next(f for f in mailchimp["fields"] if f["name"] == "list_id")
     assert list_field["options_source"]["placeholder"] == "Search audiences"
+    campaign_field = next(f for f in mailchimp["fields"] if f["name"] == "campaign_id")
+    assert campaign_field["options_source"]["searchable"] is True
+    category_field = next(f for f in mailchimp["fields"] if f["name"] == "category_id")
+    assert category_field["options_source"]["depends_on"] == ["list_id"]
     meta = next((n for n in nodes if n.get("type") == "meta_ads"), None)
     assert meta is not None
     page_field = next(f for f in meta["fields"] if f["name"] == "page_id")
@@ -55,6 +59,56 @@ def test_node_catalog_marks_provider_backed_fields(client):
         field = next(f for f in analytics["fields"] if f["name"] == name)
         assert field["options_source"]["depends_on"] == ["property_id"]
         assert field["options_source"]["searchable"] is True
+
+
+@pytest.mark.asyncio
+async def test_mailchimp_option_sources_list_campaigns_and_categories():
+    from app.connectors.option_sources import load_options
+
+    class FakeConnector:
+        async def op_execute(self, operation, payload, context):
+            if operation == "list_campaigns":
+                return {
+                    "campaigns": [
+                        {
+                            "id": "CAMP1",
+                            "settings": {
+                                "title": "December newsletter",
+                                "subject_line": "News",
+                            },
+                        }
+                    ]
+                }
+            if operation == "list_interest_categories":
+                assert payload == {"list_id": "L1", "limit": 100}
+                return {"categories": [{"id": "CAT1", "title": "Topics"}]}
+            raise AssertionError(operation)
+
+    options = await load_options(
+        connector_key="mailchimp",
+        field="campaign_id",
+        connector=FakeConnector(),
+        credentials={"api_key": "k-us1"},
+        depends={},
+    )
+    assert options == [{"label": "December newsletter", "value": "CAMP1"}]
+
+    categories = await load_options(
+        connector_key="mailchimp",
+        field="category_id",
+        connector=FakeConnector(),
+        credentials={"api_key": "k-us1"},
+        depends={"list_id": "L1"},
+    )
+    assert categories == [{"label": "Topics", "value": "CAT1"}]
+
+    assert await load_options(
+        connector_key="mailchimp",
+        field="category_id",
+        connector=FakeConnector(),
+        credentials={"api_key": "k-us1"},
+        depends={},
+    ) == []
 
 
 @pytest.mark.asyncio

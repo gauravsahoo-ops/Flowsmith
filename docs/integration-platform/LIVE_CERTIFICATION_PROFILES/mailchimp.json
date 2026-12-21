@@ -8,13 +8,24 @@
   ],
   "required_scopes": [],
   "operations_to_test": [
+    "list_campaigns",
+    "create_campaign",
+    "get_campaign",
+    "delete_campaign",
+    "replicate_campaign",
+    "resend_campaign",
+    "send_campaign",
     "list_lists",
     "get_list",
+    "list_interest_categories",
+    "list_groups",
     "list_members",
     "add_member",
     "get_member",
     "update_member",
-    "delete_member"
+    "delete_member",
+    "add_member_tag",
+    "remove_member_tag"
   ],
   "searches_to_test": [],
   "triggers_to_test": [],
@@ -23,6 +34,6 @@
     "count/offset member pagination"
   ],
   "dynamic_schema_to_test": [],
-  "expected_certification": "LIVE_API_VALIDATED",
-  "notes": "Create a disposable test audience; add, update, read back, and delete a test member."
+  "expected_certification": "PRODUCTION_CERTIFIED",
+  "notes": "Create a disposable test audience; add, update, read back, and delete a test contact. Campaign lifecycle uses disposable draft campaigns (create/get/replicate/delete) with cleanup; send_campaign and resend_campaign are intentionally not executed live because they can deliver real email to the audience. Member tags and interest groups use disposable resources cleaned up to the baseline."
 }

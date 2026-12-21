@@ -57,6 +57,16 @@ OPTION_SOURCES: dict[str, dict[str, dict[str, Any]]] = {
             "placeholder": "Search audiences",
             "searchable": True,
         },
+        "campaign_id": {
+            "depends_on": [],
+            "placeholder": "Search campaigns",
+            "searchable": True,
+        },
+        "category_id": {
+            "depends_on": ["list_id"],
+            "placeholder": "Search interest categories",
+            "searchable": True,
+        },
     },
     "meta_ads": {
         "page_id": {
@@ -318,6 +328,35 @@ async def load_options(
         return out
 
     if connector_key == "mailchimp":
+        if field == "campaign_id":
+            result = await run("list_campaigns", {"limit": 100})
+            options = []
+            for item in _items(result, "campaigns"):
+                settings = item.get("settings") if isinstance(item.get("settings"), dict) else {}
+                label = (
+                    settings.get("title")
+                    or settings.get("subject_line")
+                    or item.get("id")
+                )
+                opt = _option(label, item.get("id"))
+                if opt:
+                    options.append(opt)
+            return options
+        if field == "category_id":
+            list_id = str(depends.get("list_id") or "").strip()
+            if not list_id:
+                return []
+            result = await run(
+                "list_interest_categories", {"list_id": list_id, "limit": 100}
+            )
+            return [
+                opt
+                for opt in (
+                    _option(item.get("title") or item.get("id"), item.get("id"))
+                    for item in _items(result, "categories")
+                )
+                if opt
+            ]
         result = await run("list_lists", {"limit": 100})
         return [
             opt

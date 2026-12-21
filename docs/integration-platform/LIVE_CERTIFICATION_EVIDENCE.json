@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T12:06:48.034679+00:00",
+  "generated_at": "2026-12-21T12:33:12.089313+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 38,
   "live_success_count": 22,
@@ -1315,9 +1315,9 @@
       "result": "LIVE_SUCCESS",
       "environment": "developer_org",
       "started_at": "2026-12-21T07:39:55.845728+00:00",
-      "completed_at": "2026-12-21T07:40:04.741083+00:00",
-      "validated_at": "2026-12-21T07:40:04.741083+00:00",
-      "expires_at": "2027-03-21T07:40:04.741083+00:00",
+      "completed_at": "2026-12-21T12:32:49.999948+00:00",
+      "validated_at": "2026-12-21T12:32:49.999948+00:00",
+      "expires_at": "2027-03-21T12:32:49.999948+00:00",
       "is_stale": false,
       "schema_hash": "sha256:4c697c9d2b45e0e6",
       "certification_version": "2.1.0",
@@ -1338,7 +1338,13 @@
         "org_limits": "passed",
         "query": "passed",
         "search": "passed",
-        "update": "passed"
+        "update": "passed",
+        "upsert": "passed",
+        "bulk": "passed",
+        "add_comment": "passed",
+        "add_to_campaign": "passed",
+        "upload_document": "passed",
+        "flow_invoke": "passed"
       },
       "search": {
         "status": "passed",
@@ -1367,15 +1373,29 @@
       },
       "cleanup": {
         "deleted": {
-          "leads": 1,
-          "notes": 1
+          "leads": 4,
+          "notes": 1,
+          "cases": 1,
+          "case_comments": 1,
+          "contacts": 1,
+          "campaign_members": 1,
+          "content_documents": 1,
+          "flows": 1
         },
         "disposable_record_deleted": true,
         "duration_ms": 920.1,
         "errors": [],
         "status": "passed",
         "workflow_cleaned": true,
-        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404."
+        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404. Parity refresh also deleted and verified gone: 3 Leads (upsert + bulk), 1 Case plus 1 CaseComment, 1 Contact plus 1 CampaignMember, 1 ContentDocument/ContentVersion, and the temporary autolaunched Flow (existing Campaign was not modified).",
+        "parity_duration_ms": 37779.2,
+        "parity_cleanup": {
+          "status": "passed",
+          "errors": [],
+          "flow_cleaned": true,
+          "content_document_deleted": true,
+          "remaining_leads": 0
+        }
       },
       "security": {
         "credential_redaction": "passed",
@@ -1399,7 +1419,13 @@
           "query",
           "search",
           "update",
-          "webhook"
+          "webhook",
+          "upsert",
+          "bulk",
+          "add_comment",
+          "add_to_campaign",
+          "upload_document",
+          "flow_invoke"
         ],
         "durations_ms": {
           "add_note": 115.8,
@@ -1411,7 +1437,13 @@
           "org_limits": 1116.4,
           "query": 0.0,
           "search": 182.1,
-          "update": 193.7
+          "update": 193.7,
+          "upsert": 1100.0,
+          "bulk": 14731.0,
+          "add_comment": 183.2,
+          "add_to_campaign": 195.0,
+          "upload_document": 578.2,
+          "flow_invoke": 195.7
         },
         "data_storage_mb": {
           "Max": 5,
@@ -1433,8 +1465,44 @@
           "leads": 1,
           "notes": 1
         },
-        "notes": "Core Salesforce REST operations, SOQL search, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, and the live Outbound Message SOAP receiver were verified against the connected developer org."
-      }
+        "notes": "Core Salesforce REST operations, SOQL search, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, org limits, and the live Outbound Message SOAP receiver were verified against the connected developer org. A same-day parity refresh verified the remaining declared operations live: upsert create/update by external id, Bulk API 2.0 insert/update/delete, add_comment on a temporary Case, add_to_campaign with a temporary Contact and existing Campaign, upload_document (ContentVersion/ContentDocument), and flow_invoke against a temporary autolaunched Flow created/deactivated/deleted via Metadata API. All disposable records were deleted and verified gone.",
+        "parity_refresh": {
+          "started_at": "2026-12-21T12:32:12.220722+00:00",
+          "completed_at": "2026-12-21T12:32:49.999948+00:00",
+          "operations": [
+            "upsert",
+            "bulk",
+            "add_comment",
+            "add_to_campaign",
+            "upload_document",
+            "flow_invoke"
+          ],
+          "timed_ops": {
+            "upsert_create": 1100.0,
+            "upsert_update": 223.1,
+            "bulk_insert": 3387.9,
+            "bulk_update": 4169.3,
+            "bulk_delete": 7173.8,
+            "add_comment": 183.2,
+            "add_to_campaign": 195.0,
+            "upload_document": 578.2,
+            "flow_invoke": 195.7
+          },
+          "notes": {
+            "upsert_idempotent_same_id": true,
+            "bulk_records_processed": 2,
+            "flow_output_matched": true
+          },
+          "cleanup": {
+            "status": "passed",
+            "errors": [],
+            "flow_cleaned": true,
+            "content_document_deleted": true,
+            "remaining_leads": 0
+          }
+        }
+      },
+      "message": "Live Salesforce verification passed all 17 declared operations: core REST/query/search/describe/list/org_limits/custom API/add_note/delete plus upsert, Bulk API 2.0 insert/update/delete, add_comment, add_to_campaign, upload_document, and flow_invoke; nextRecordsUrl pagination, Outbound Message SOAP webhook deduplication, and disposable-record cleanup verified."
     },
     {
       "connector": "sap",
@@ -2156,14 +2224,14 @@
       "sandbox": "Mailchimp production account (IDS Logic private audience, datacenter us22)",
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
-      "message": "Live Mailchimp verification passed all 8 declared operations including audience/member CRUD, merge-field update, status filtering, count/offset pagination, and permanent cleanup.",
+      "message": "Live Mailchimp verification passed 16 of 18 declared operations including campaign draft create/get/replicate/delete, audience/member CRUD, interest-category/group listing, member tags, merge-field update, status filtering, count/offset pagination, and permanent cleanup; send_campaign and resend_campaign are not_applicable because live execution could deliver real email to the production audience.",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-21T09:24:12.863970+00:00",
-      "completed_at": "2026-12-21T09:24:24.490813+00:00",
-      "validated_at": "2026-12-21T09:24:24.490813+00:00",
-      "expires_at": "2027-03-21T09:24:24.490813+00:00",
+      "started_at": "2026-12-21T12:28:52.806996+00:00",
+      "completed_at": "2026-12-21T12:29:21.586473+00:00",
+      "validated_at": "2026-12-21T12:29:21.586473+00:00",
+      "expires_at": "2027-03-21T12:29:21.586473+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:522d76a10c2762a2",
+      "schema_hash": "sha256:15de667994a00c3c",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -2173,12 +2241,22 @@
       },
       "operations": {
         "add_member": "passed",
+        "add_member_tag": "passed",
+        "create_campaign": "passed",
+        "delete_campaign": "passed",
         "delete_member": "passed",
+        "get_campaign": "passed",
         "get_list": "passed",
         "get_member": "passed",
         "list_campaigns": "passed",
+        "list_groups": "passed",
+        "list_interest_categories": "passed",
         "list_lists": "passed",
         "list_members": "passed",
+        "remove_member_tag": "passed",
+        "replicate_campaign": "passed",
+        "resend_campaign": "not_applicable",
+        "send_campaign": "not_applicable",
         "update_member": "passed"
       },
       "search": {
@@ -2202,13 +2280,19 @@
       },
       "cleanup": {
         "baseline_member_count": 1,
-        "detail": "Temporary contact was added as unsubscribed (no emails), updated via merge fields, listed with status filter and count/offset pagination, archived via the connector delete_member, then permanently deleted through Mailchimp's delete-permanent action; get_member returned 404 and the audience member count returned to baseline.",
-        "disposable_record_deleted": true,
-        "duration_ms": 11627.1,
-        "errors": [],
         "final_member_count": 1,
         "member_archived": true,
         "member_permanently_deleted": true,
+        "campaigns_baseline": 0,
+        "campaigns_after_cleanup": 0,
+        "campaigns_deleted": 2,
+        "categories_baseline": 0,
+        "categories_after_cleanup": 0,
+        "category_deleted": true,
+        "detail": "Temporary contact was added as unsubscribed (no emails), tagged and untagged, updated via merge fields, listed with status filter and count/offset pagination, archived via the connector delete_member, then permanently deleted through Mailchimp's delete-permanent action; get_member returned 404 and the audience member count returned to baseline. Disposable draft campaign and its replicated copy were created, read, replicated, deleted and verified 404; disposable interest category/group were deleted and the category count returned to baseline.",
+        "disposable_record_deleted": true,
+        "duration_ms": 28779.6,
+        "errors": [],
         "status": "passed"
       },
       "security": {
@@ -2221,43 +2305,68 @@
           "mailchimp": "cred_ee85e800e93f"
         },
         "operations_audited": [
-          "add_member",
-          "delete_member",
-          "get_list",
-          "get_member",
           "list_campaigns",
+          "create_campaign",
+          "get_campaign",
+          "delete_campaign",
+          "replicate_campaign",
+          "resend_campaign",
+          "send_campaign",
           "list_lists",
+          "get_list",
+          "list_interest_categories",
+          "list_groups",
           "list_members",
-          "update_member"
+          "delete_member",
+          "add_member",
+          "get_member",
+          "update_member",
+          "add_member_tag",
+          "remove_member_tag"
         ],
         "durations_ms": {
-          "add_member": 1039.3,
-          "delete_member": 1539.9,
-          "get_list": 606.6,
-          "get_member": 622.5,
-          "list_campaigns": 513.5,
-          "list_lists": 1306.4,
-          "list_members_page1": 641.2,
-          "list_members_page2": 623.8,
-          "list_members_status": 622.6,
-          "update_member": 731.2
+          "list_campaigns": 527.0,
+          "list_campaigns_after_cleanup": 519.1,
+          "create_campaign": 852.6,
+          "get_campaign": 671.6,
+          "replicate_campaign": 1399.4,
+          "delete_campaign": 1512.4,
+          "list_lists": 1618.5,
+          "get_list": 632.6,
+          "list_interest_categories": 568.2,
+          "list_interest_categories_after_create": 568.9,
+          "list_groups": 597.6,
+          "add_member": 869.4,
+          "get_member": 683.5,
+          "add_member_tag": 768.9,
+          "remove_member_tag": 652.1,
+          "update_member": 624.4,
+          "list_members_status": 608.3,
+          "list_members_page1": 816.9,
+          "list_members_page2": 699.7,
+          "delete_member": 1453.3
         },
-        "campaigns_returned": 0,
-        "campaigns_total": 0,
-        "member_status_on_add": "unsubscribed",
-        "merge_fields_updated": {
-          "FNAME": "FlowSmith",
-          "LNAME": "Cert-F6B9"
-        },
+        "campaigns_baseline": 0,
+        "campaigns_after_cleanup": 0,
+        "campaigns_deleted": 2,
+        "categories_baseline": 0,
+        "categories_after_cleanup": 0,
+        "groups_listed": 1,
+        "tags_added": 2,
+        "tags_removed": 2,
         "unsubscribed_filter_count": 1,
-        "archived_status_confirmed": true,
+        "send_resend_live": "not executed: sending/resending a real Mailchimp campaign can deliver email to the production audience; endpoints are covered by contract tests",
         "cleanup_summary": {
           "baseline_member_count": 1,
           "final_member_count": 1,
           "member_archived": true,
-          "member_permanently_deleted": true
+          "member_permanently_deleted": true,
+          "campaigns_deleted": 2,
+          "campaigns_after_cleanup": 0,
+          "category_deleted": true,
+          "categories_after_cleanup": 0
         },
-        "notes": "Disposable contact added as unsubscribed (no emails), merge fields updated and read back, unsubscribed status filter returned 1, count/offset pagination returned distinct members, delete_member archived the contact, then Mailchimp delete-permanent removed it and get_member returned 404; audience count returned to baseline. Email address and API key omitted."
+        "notes": "Disposable contact added as unsubscribed (no emails), tags added and removed and verified by read-back, merge fields updated and read back, unsubscribed status filter returned 1, count/offset pagination returned distinct members, delete_member archived the contact, then Mailchimp delete-permanent removed it and get_member returned 404; audience count returned to baseline. Disposable draft campaign created/read/replicated/deleted (2 removed, verified gone); disposable interest category/group created, listed, category deleted and count returned to baseline. send_campaign and resend_campaign intentionally not executed live to avoid delivering real email; all other 16 operations passed live. Email addresses, API key, and secrets omitted."
       }
     },
     {

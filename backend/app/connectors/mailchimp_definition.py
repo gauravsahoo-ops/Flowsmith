@@ -46,8 +46,54 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
         operations={
             "list_campaigns": _operation(
                 "list_campaigns", "List Campaigns", "List Mailchimp campaigns.",
-                {"limit": {"type": "integer", "title": "Limit"}, "campaign_status": {"type": "string", "title": "Campaign status (optional)"}},
+                {
+                    "limit": {"type": "integer", "title": "Limit"},
+                    "offset": {"type": "integer", "title": "Offset", "default": 0, "minimum": 0},
+                    "campaign_status": {"type": "string", "title": "Campaign status (optional)"},
+                },
                 [],
+            ),
+            "create_campaign": _operation(
+                "create_campaign", "Create Campaign",
+                "Create a draft regular Mailchimp campaign for an audience.",
+                {
+                    "list_id": {"type": "string", "title": "Audience id"},
+                    "subject_line": {"type": "string", "title": "Subject line"},
+                    "title": {"type": "string", "title": "Campaign title", "description": "Internal title; defaults to the subject line."},
+                    "from_name": {"type": "string", "title": "From name"},
+                    "reply_to": {"type": "string", "title": "Reply-to email"},
+                    "preview_text": {"type": "string", "title": "Preview text (optional)"},
+                },
+                ["list_id", "subject_line", "from_name", "reply_to"],
+                retryable=False, idempotency="non_idempotent",
+            ),
+            "get_campaign": _operation(
+                "get_campaign", "Get Campaign", "Fetch one Mailchimp campaign by id.",
+                {"campaign_id": {"type": "string", "title": "Campaign id"}},
+                ["campaign_id"],
+            ),
+            "delete_campaign": _operation(
+                "delete_campaign", "Delete Campaign", "Delete a Mailchimp campaign by id.",
+                {"campaign_id": {"type": "string", "title": "Campaign id"}},
+                ["campaign_id"], retryable=False, idempotency="non_idempotent",
+            ),
+            "replicate_campaign": _operation(
+                "replicate_campaign", "Replicate Campaign",
+                "Create a copy of an existing Mailchimp campaign.",
+                {"campaign_id": {"type": "string", "title": "Campaign id"}},
+                ["campaign_id"], retryable=False, idempotency="non_idempotent",
+            ),
+            "resend_campaign": _operation(
+                "resend_campaign", "Create Resend Campaign",
+                "Create a resend-to-non-openers campaign from a sent Mailchimp campaign.",
+                {"campaign_id": {"type": "string", "title": "Campaign id"}},
+                ["campaign_id"], retryable=False, idempotency="non_idempotent",
+            ),
+            "send_campaign": _operation(
+                "send_campaign", "Send Campaign",
+                "Send a Mailchimp campaign immediately to its audience.",
+                {"campaign_id": {"type": "string", "title": "Campaign id"}},
+                ["campaign_id"], retryable=False, idempotency="non_idempotent",
             ),
             "list_lists": _operation(
                 "list_lists", "List Audiences", "List Mailchimp audiences.",
@@ -56,6 +102,27 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
             "get_list": _operation(
                 "get_list", "Get Audience", "Fetch one audience by id.",
                 {"list_id": {"type": "string", "title": "Audience id"}}, ["list_id"],
+            ),
+            "list_interest_categories": _operation(
+                "list_interest_categories", "List Interest Categories",
+                "List Mailchimp interest categories (group categories) for an audience.",
+                {
+                    "list_id": {"type": "string", "title": "Audience id"},
+                    "limit": {"type": "integer", "title": "Limit"},
+                    "offset": {"type": "integer", "title": "Offset", "default": 0, "minimum": 0},
+                },
+                ["list_id"],
+            ),
+            "list_groups": _operation(
+                "list_groups", "List Groups",
+                "List interest groups in a Mailchimp audience interest category.",
+                {
+                    "list_id": {"type": "string", "title": "Audience id"},
+                    "category_id": {"type": "string", "title": "Interest category id"},
+                    "limit": {"type": "integer", "title": "Limit"},
+                    "offset": {"type": "integer", "title": "Offset", "default": 0, "minimum": 0},
+                },
+                ["list_id", "category_id"],
             ),
             "list_members": _operation(
                 "list_members", "List Contacts", "List contacts in an audience.",
@@ -107,6 +174,38 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 },
                 ["list_id", "email"],
             ),
+            "add_member_tag": _operation(
+                "add_member_tag", "Add Contact Tags",
+                "Add one or more tags to a Mailchimp audience contact.",
+                {
+                    "list_id": {"type": "string", "title": "Audience id"},
+                    "email": {"type": "string", "title": "Email address"},
+                    "tags": {
+                        "type": "array",
+                        "title": "Tags",
+                        "items": {"type": "string"},
+                        "description": "Tag names to add (also accepts a comma-separated string).",
+                    },
+                    "is_syncing": {"type": "boolean", "title": "Is syncing", "default": False},
+                },
+                ["list_id", "email", "tags"],
+            ),
+            "remove_member_tag": _operation(
+                "remove_member_tag", "Remove Contact Tags",
+                "Remove one or more tags from a Mailchimp audience contact.",
+                {
+                    "list_id": {"type": "string", "title": "Audience id"},
+                    "email": {"type": "string", "title": "Email address"},
+                    "tags": {
+                        "type": "array",
+                        "title": "Tags",
+                        "items": {"type": "string"},
+                        "description": "Tag names to remove (also accepts a comma-separated string).",
+                    },
+                    "is_syncing": {"type": "boolean", "title": "Is syncing", "default": False},
+                },
+                ["list_id", "email", "tags"],
+            ),
         },
         triggers={},
         credential_types={
@@ -128,8 +227,11 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
         },
         metadata={
             "initial_operations": [
-                "list_lists", "get_list", "list_members", "delete_member",
-                "add_member", "get_member", "update_member", "list_campaigns",
+                "list_campaigns", "create_campaign", "get_campaign", "delete_campaign",
+                "replicate_campaign", "resend_campaign", "send_campaign",
+                "list_lists", "get_list", "list_interest_categories", "list_groups",
+                "list_members", "delete_member", "add_member", "get_member",
+                "update_member", "add_member_tag", "remove_member_tag",
             ],
             "auth": "API key (Basic)",
         },

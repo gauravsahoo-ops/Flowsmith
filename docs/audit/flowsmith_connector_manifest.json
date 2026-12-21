@@ -1,13 +1,13 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T12:07:06.395859+00:00",
+  "generated_at": "2026-12-21T12:33:42.722824+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
     "total_registered_connectors": 530,
     "total_canonical_connectors": 487,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1899,
+    "total_connector_operations": 1909,
     "total_connector_triggers": 19,
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
@@ -24328,10 +24328,10 @@
       "node_types": [
         "mailchimp"
       ],
-      "schema_hash": "sha256:522d76a10c2762a2",
+      "schema_hash": "sha256:15de667994a00c3c",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
-      "operations_count": 8,
+      "operations_count": 18,
       "operations": {
         "list_campaigns": {
           "operation_key": "list_campaigns",
@@ -24342,7 +24342,85 @@
           "credential_require": "mailchimp",
           "input_schema_fields": [
             "campaign_status",
-            "limit"
+            "limit",
+            "offset"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "create_campaign": {
+          "operation_key": "create_campaign",
+          "display_name": "Create Campaign",
+          "description": "Create a draft regular Mailchimp campaign for an audience.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "from_name",
+            "list_id",
+            "preview_text",
+            "reply_to",
+            "subject_line",
+            "title"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "get_campaign": {
+          "operation_key": "get_campaign",
+          "display_name": "Get Campaign",
+          "description": "Fetch one Mailchimp campaign by id.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "delete_campaign": {
+          "operation_key": "delete_campaign",
+          "display_name": "Delete Campaign",
+          "description": "Delete a Mailchimp campaign by id.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "replicate_campaign": {
+          "operation_key": "replicate_campaign",
+          "display_name": "Replicate Campaign",
+          "description": "Create a copy of an existing Mailchimp campaign.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "resend_campaign": {
+          "operation_key": "resend_campaign",
+          "display_name": "Create Resend Campaign",
+          "description": "Create a resend-to-non-openers campaign from a sent Mailchimp campaign.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "send_campaign": {
+          "operation_key": "send_campaign",
+          "display_name": "Send Campaign",
+          "description": "Send a Mailchimp campaign immediately to its audience.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "campaign_id"
           ],
           "timeout_seconds": 30.0
         },
@@ -24367,6 +24445,35 @@
           "credential_require": "mailchimp",
           "input_schema_fields": [
             "list_id"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_interest_categories": {
+          "operation_key": "list_interest_categories",
+          "display_name": "List Interest Categories",
+          "description": "List Mailchimp interest categories (group categories) for an audience.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "limit",
+            "list_id",
+            "offset"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "list_groups": {
+          "operation_key": "list_groups",
+          "display_name": "List Groups",
+          "description": "List interest groups in a Mailchimp audience interest category.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "category_id",
+            "limit",
+            "list_id",
+            "offset"
           ],
           "timeout_seconds": 30.0
         },
@@ -24439,6 +24546,36 @@
             "status"
           ],
           "timeout_seconds": 30.0
+        },
+        "add_member_tag": {
+          "operation_key": "add_member_tag",
+          "display_name": "Add Contact Tags",
+          "description": "Add one or more tags to a Mailchimp audience contact.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "email",
+            "is_syncing",
+            "list_id",
+            "tags"
+          ],
+          "timeout_seconds": 30.0
+        },
+        "remove_member_tag": {
+          "operation_key": "remove_member_tag",
+          "display_name": "Remove Contact Tags",
+          "description": "Remove one or more tags from a Mailchimp audience contact.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "mailchimp",
+          "input_schema_fields": [
+            "email",
+            "is_syncing",
+            "list_id",
+            "tags"
+          ],
+          "timeout_seconds": 30.0
         }
       },
       "triggers_count": 0,
@@ -24459,8 +24596,8 @@
         "backend/tests/test_api/test_mailchimp_connector.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T09:24:24.490813+00:00",
-        "expires_at": "2027-03-21T09:24:24.490813+00:00",
+        "timestamp": "2026-12-21T12:29:21.586473+00:00",
+        "expires_at": "2027-03-21T12:29:21.586473+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -38484,8 +38621,8 @@
         "backend/tests/test_salesforce_certification_lifecycle.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T07:40:04.741083+00:00",
-        "expires_at": "2027-03-21T07:40:04.741083+00:00",
+        "timestamp": "2026-12-21T12:32:49.999948+00:00",
+        "expires_at": "2027-03-21T12:32:49.999948+00:00",
         "is_stale": false,
         "is_expired": false
       }
