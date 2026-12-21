@@ -3,12 +3,12 @@
   "phase": "43",
   "summary": {
     "total_connectors": 530,
-    "production_certified": 9,
+    "production_certified": 10,
     "live_api_validated": 11,
     "contract_validated": 56,
-    "mock_validated": 454,
+    "mock_validated": 453,
     "static_validated": 0,
-    "live_test_unavailable": 510,
+    "live_test_unavailable": 509,
     "blocked": 0,
     "stale_certifications": 0,
     "expired_certifications": 0
@@ -8228,24 +8228,24 @@
       "implementation_type": "NATIVE",
       "version": "1.0.0",
       "schema_hash": "sha256:d9719b3dfaa681df",
-      "certification": "MOCK_VALIDATED",
-      "availability": "LIVE_TEST_UNAVAILABLE",
-      "evidence_timestamp": null,
-      "expires_at": null,
+      "certification": "PRODUCTION_CERTIFIED",
+      "availability": "PASSED",
+      "evidence_timestamp": "2026-12-21T10:25:10.039416+00:00",
+      "expires_at": "2027-03-21T10:25:10.039416+00:00",
       "is_stale": false,
       "is_expired": false,
       "authentication": {
         "schema": "AUTH_SCHEMA_PRESENT",
-        "live": "AUTH_LIVE_UNAVAILABLE"
+        "live": "AUTH_LIVE_VALIDATED"
       },
       "operations": {
         "implemented": 3,
-        "contract_validated": 0,
-        "live_validated": 0
+        "contract_validated": 3,
+        "live_validated": 3
       },
       "search": {
         "implemented": true,
-        "live_tested": false
+        "live_tested": true
       },
       "triggers": {
         "registered": 0,
@@ -8258,7 +8258,7 @@
       "pagination": {
         "mechanism": "OFFSET",
         "implemented": true,
-        "live_tested": false
+        "live_tested": true
       },
       "dynamic_schema": {
         "type": "STATIC_SCHEMA",

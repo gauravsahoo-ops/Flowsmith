@@ -592,9 +592,69 @@ async def test_connect_requires_oauth_material(key):
     assert await connector.connect(_creds(spec)) is True
 
     if key == "google_ads":
+        # Developer tokens were sunset on 2026-09-09; OAuth alone is enough.
         missing_developer_token = _creds(spec)
         missing_developer_token["developer_token"] = ""
-        assert await connector.connect(missing_developer_token) is False
+        assert await connector.connect(missing_developer_token) is True
+
+
+@pytest.mark.asyncio
+async def test_google_ads_oauth_only_uses_v26_and_omits_legacy_developer_token(
+    monkeypatch,
+):
+    spec = VENDOR_SPECS["google_ads"]
+    connector = _connector_for("google_ads")
+    params = _params(spec)
+    credentials = _creds(spec)
+    credentials["developer_token"] = ""
+    credentials["login_customer_id"] = ""
+    client = FakeClient(
+        token_responses=[{"access_token": "access-1", "expires_in": 3600}],
+        api_responses=[{"resourceNames": ["customers/1234567890"]}],
+    )
+    _install(monkeypatch, client)
+
+    result = await connector.op_execute(
+        "list_accessible_customers",
+        {"params": params},
+        _context(spec, credentials),
+    )
+
+    assert result["success"] is True
+    assert spec.base_url == "https://googleads.googleapis.com/v26"
+    call = client.api_calls[0]
+    assert call["url"] == "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers"
+    headers = call["kwargs"]["headers"]
+    assert "developer-token" not in headers
+    assert "login-customer-id" not in headers
+
+
+@pytest.mark.asyncio
+async def test_google_ads_connection_probe_is_live_and_secret_safe(monkeypatch):
+    spec = VENDOR_SPECS["google_ads"]
+    connector = _connector_for("google_ads")
+    credentials = _creds(spec)
+    client = FakeClient(
+        token_responses=[{"access_token": "access-1", "expires_in": 3600}],
+        api_responses=[{"resourceNames": ["customers/1234567890"]}],
+    )
+    _install(monkeypatch, client)
+
+    result = await connector.test_connection(credentials)
+    assert result["ok"] is True
+    assert "1 accessible customer" in result["message"]
+    assert client.api_calls[0]["url"].startswith(
+        "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers"
+    )
+
+    failing_client = FakeClient(
+        token_responses=[{"access_token": "access-1", "expires_in": 3600}],
+        api_responses=[FakeResponse(403, {"error": {"message": "secret-detail"}})],
+    )
+    _install(monkeypatch, failing_client)
+    failed = await connector.test_connection(credentials)
+    assert failed["ok"] is False
+    assert "secret-detail" not in failed["message"]
 
 
 @pytest.mark.asyncio
@@ -622,6 +682,30 @@ async def test_google_ads_headers_include_optional_login_customer_id(monkeypatch
     headers = client.api_calls[0]["kwargs"]["headers"]
     assert headers["developer-token"] == "test-developer-token"
     assert "login-customer-id" not in headers
+
+
+def test_google_ads_is_production_certified_with_fresh_live_evidence():
+    from app.connectors import get_registry, register_builtin_connectors
+    from app.integrations.catalog.certification_state_machine import (
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    register_builtin_connectors()
+    summary = get_certification_summary()
+    row = next(c for c in summary["connectors"] if c["connector"] == "google_ads")
+    assert row["certification"] == "PRODUCTION_CERTIFIED"
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(get_registry().get_definition("google_ads"))
+    assert row["operations"] == {
+        "implemented": 3,
+        "contract_validated": 3,
+        "live_validated": 3,
+    }
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
 
 
 def test_unsupported_batch32_keys_have_concrete_reasons():
