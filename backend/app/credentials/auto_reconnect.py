@@ -121,6 +121,69 @@ async def reconnect_credential_data(
             updated["instance_url"] = instance_url
         return updated
 
+    # 1b. Microsoft Dynamics 365 / Dataverse (tenant-specific Entra token endpoint)
+    if canon == "dynamics_crm":
+        from app.security.safe_http_client import get_safe_http_client
+
+        tenant_id = str(updated.get("tenant_id") or "common").strip() or "common"
+        client_id = str(updated.get("client_id") or "").strip()
+        client_secret = str(updated.get("client_secret") or "").strip()
+        refresh_token = str(updated.get("refresh_token") or "").strip()
+        if not str(updated.get("instance_url") or "").strip():
+            raise ValueError("Dynamics 365 credential requires an instance_url.")
+        if not client_id:
+            raise ValueError("Dynamics 365 credential requires a client_id.")
+        if not refresh_token:
+            raise ValueError("Dynamics 365 credential has no refresh_token.")
+        token_url = f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token"
+        form = {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": client_id,
+        }
+        # Confidential apps use a secret; public-client tokens (e.g. sample
+        # desktop/Power Platform clients) legitimately have no secret.
+        if client_secret:
+            form["client_secret"] = client_secret
+        try:
+            async with get_safe_http_client() as http_client:
+                response = await http_client.request(
+                    "POST",
+                    token_url,
+                    data=form,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    timeout=30.0,
+                )
+        except Exception as exc:
+            raise ValueError(f"Dynamics 365 token endpoint unreachable: {exc}") from exc
+        if response.status_code >= 400:
+            detail = ""
+            try:
+                body = response.json()
+                if isinstance(body, dict):
+                    detail = str(body.get("error_description") or body.get("error") or "")
+            except ValueError:
+                pass
+            raise ValueError(
+                f"Dynamics 365 rejected the refresh token ({response.status_code})"
+                + (f": {detail[:200]}" if detail else ".")
+            )
+        try:
+            payload = response.json()
+            access_token = str(payload["access_token"])
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError("Dynamics 365 token response malformed.") from exc
+        updated["access_token"] = access_token
+        if payload.get("refresh_token"):
+            updated["refresh_token"] = str(payload["refresh_token"])
+        try:
+            expires_in = float(payload.get("expires_in", 3600))
+            updated["expires_at"] = time.time() + max(expires_in - 60.0, 30.0)
+        except (TypeError, ValueError):
+            updated["expires_at"] = time.time() + 3540.0
+        updated.pop("refresh_token_expired", None)
+        return updated
+
     # 2. General OAuth2 Providers (Google, HubSpot, Microsoft, GitHub, etc.)
     refresh_meta = PROVIDER_REFRESH.get(canon) or {}
     token_url = updated.get("token_url") or refresh_meta.get("token_url")
