@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T07:43:56.667346+00:00",
+  "generated_at": "2026-12-21T07:49:34.731001+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 33,
   "live_success_count": 17,
@@ -116,10 +116,10 @@
       "result": "LIVE_SUCCESS",
       "message": "Live Dataverse Web API v9.2 certification passed all 11 declared operations: CRUD, upsert, search, OData nextLink pagination, FetchXML, metadata discovery, execute_action, and cleanup.",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-18T13:22:08.455416+00:00",
-      "completed_at": "2026-12-18T13:22:21.122259+00:00",
-      "validated_at": "2026-12-18T13:22:21.122259+00:00",
-      "expires_at": "2027-03-18T13:22:21.122259+00:00",
+      "started_at": "2026-12-21T07:48:55.120537+00:00",
+      "completed_at": "2026-12-21T07:49:11.875759+00:00",
+      "validated_at": "2026-12-21T07:49:11.875759+00:00",
+      "expires_at": "2027-03-21T07:49:11.875759+00:00",
       "is_stale": false,
       "schema_hash": "sha256:1a3c626a89a6f969",
       "certification_version": "2.1.0",
@@ -144,7 +144,7 @@
       },
       "search": {
         "status": "passed",
-        "detail": "Search accounts by unique FSC-CERT name prefix returned 3 matches."
+        "detail": "Search accounts by unique FSC-CERT prefix returned 3 matches."
       },
       "pagination": {
         "status": "passed",
@@ -190,26 +190,26 @@
           "execute_action"
         ],
         "durations_ms": {
-          "whoami": 908.7,
-          "list_tables": 682.0,
-          "describe_account": 233.5,
-          "describe_contact": 207.5,
-          "create_1": 576.1,
-          "create_2": 137.0,
-          "create_3": 138.2,
-          "get": 77.3,
-          "update": 698.8,
-          "get_after_update": 79.4,
-          "search": 73.7,
-          "query": 238.3,
-          "query_cursor_page1": 69.5,
-          "query_cursor_page2": 72.5,
-          "query_fetchxml": 74.3,
-          "upsert_create": 126.8,
-          "get_upsert_created": 67.4,
-          "upsert_update": 146.5,
-          "get_upsert_updated": 67.5,
-          "execute_action": 200.4
+          "whoami": 779.9,
+          "list_tables": 3618.8,
+          "describe_account": 131.9,
+          "describe_contact": 149.5,
+          "create_1": 4258.2,
+          "create_2": 126.0,
+          "create_3": 107.3,
+          "get": 61.1,
+          "update": 1482.4,
+          "get_after_update": 65.0,
+          "search": 115.5,
+          "query": 212.8,
+          "query_cursor_page1": 65.2,
+          "query_cursor_page2": 68.4,
+          "query_fetchxml": 68.2,
+          "upsert_create": 624.2,
+          "get_upsert_created": 62.4,
+          "upsert_update": 137.8,
+          "get_upsert_updated": 57.5,
+          "execute_action": 1253.6
         },
         "cleanup": {
           "deleted_count": 4,
@@ -228,7 +228,7 @@
             "isdatamodelv2enabled"
           ]
         },
-        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone. All 11 declared operations exercised live."
+        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone. All 11 declared operations exercised live. Re-run on 2026-12-21 confirmed zero FSC-CERT-* leftovers."
       }
     },
     {
