@@ -328,6 +328,73 @@ def test_batch22_wordpress_advertises_forminator_operations():
     assert spec.operations["list_forms"].requires == ("form_plugin",)
     assert "submitted_after" in spec.operations["list_submissions"].optional_properties
     assert spec.operations["update_post"].path == "/wp/v2/posts/{post_id}"
+    assert spec.operations["delete_post"].query_params == ("force",)
+    assert spec.operations["delete_page"].query_params == ("force",)
+    assert spec.operations["delete_current_user"].query_params == ("force", "reassign")
+    assert "force" in spec.operations["delete_post"].optional_properties
+    assert "reassign" in spec.operations["delete_current_user"].optional_properties
+
+
+@pytest.mark.asyncio
+async def test_batch22_wordpress_delete_forwards_force_and_reassign_queries():
+    connector = _connector_for("wordpress")
+    client = AsyncMock()
+    client.request.return_value = FakeResponse()
+    credentials = {
+        "credentials": {
+            "wordpress": {"username": "editor", "password": "application-password"}
+        }
+    }
+    with patch("app.security.safe_http_client.get_safe_http_client", return_value=client):
+        await connector.op_execute(
+            "delete_post",
+            {"params": {"host": "blog.example.com", "post_id": "42", "force": True}},
+            credentials,
+        )
+        assert client.request.await_args.args[0] == "DELETE"
+        assert client.request.await_args.args[1] == "https://blog.example.com/wp-json/wp/v2/posts/42"
+        assert client.request.await_args.kwargs["params"] == {"force": True}
+
+        await connector.op_execute(
+            "delete_page",
+            {"params": {"host": "blog.example.com", "page_id": "77", "force": True}},
+            credentials,
+        )
+        assert client.request.await_args.args[1] == "https://blog.example.com/wp-json/wp/v2/pages/77"
+        assert client.request.await_args.kwargs["params"] == {"force": True}
+
+        await connector.op_execute(
+            "delete_current_user",
+            {"params": {"host": "blog.example.com", "force": True, "reassign": 5}},
+            credentials,
+        )
+        assert client.request.await_args.args[1] == "https://blog.example.com/wp-json/wp/v2/users/me"
+        assert client.request.await_args.kwargs["params"] == {"force": True, "reassign": 5}
+
+
+def test_batch22_wordpress_delete_force_is_mirrored_into_query_params():
+    from app.connectors import register_builtin_connectors
+    from app.engine.executor import (
+        _connector_missing_required_fields,
+        _normalize_connector_payload,
+    )
+
+    register_builtin_connectors()
+
+    class _Connector:
+        connector_id = "wordpress"
+
+    payload = {
+        "operation": "delete_post",
+        "host": "blog.example.com",
+        "post_id": "42",
+        "force": True,
+    }
+    mirrored = _connector_missing_required_fields(_Connector(), payload)
+    assert "force" in mirrored and "post_id" in mirrored
+    normalized = _normalize_connector_payload(payload, mirrored)
+    assert normalized["params"]["force"] is True
+    assert normalized["params"]["post_id"] == "42"
 
 
 def test_batch22_wordpress_submitted_after_is_mirrored_into_query_params():
@@ -384,6 +451,30 @@ async def test_batch22_unknown_operation_is_rejected():
             {"credentials": {"zulip": {"email": "user@example.com", "api_key": "x"}}},
         )
     assert exc_info.value.code == ConnectorErrorCode.BAD_REQUEST.value
+
+
+def test_wordpress_is_production_certified_with_fresh_live_evidence():
+    from app.connectors import get_registry, register_builtin_connectors
+    from app.integrations.catalog.certification_state_machine import (
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    register_builtin_connectors()
+    summary = get_certification_summary()
+    row = next(c for c in summary["connectors"] if c["connector"] == "wordpress")
+    assert row["certification"] == "PRODUCTION_CERTIFIED"
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(get_registry().get_definition("wordpress"))
+    assert row["operations"] == {
+        "implemented": 21,
+        "contract_validated": 21,
+        "live_validated": 21,
+    }
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
 
 
 def test_batch22_zulip_only_advertises_query_parameter_reads():

@@ -197,7 +197,16 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
             ),
             "delete_post": VendorOperation(
                 "delete_post", "Delete Post", "DELETE", "/wp/v2/posts/{post_id}", ("post_id",),
-                description="Delete a post; pass force=true to bypass the trash.",
+                description="Delete a post; set force=true to bypass the trash.",
+                query_params=("force",),
+                optional_properties={
+                    "force": {
+                        "type": "boolean",
+                        "title": "Force permanent delete",
+                        "description": "Bypass the trash and permanently delete the post.",
+                        "x-mirror-into-params": True,
+                    },
+                },
             ),
             "create_page": VendorOperation(
                 "create_page", "Create Page", "POST", "/wp/v2/pages", (),
@@ -218,7 +227,16 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
             ),
             "delete_page": VendorOperation(
                 "delete_page", "Delete Page", "DELETE", "/wp/v2/pages/{page_id}", ("page_id",),
-                description="Delete a page; pass force=true to bypass the trash.",
+                description="Delete a page; set force=true to bypass the trash.",
+                query_params=("force",),
+                optional_properties={
+                    "force": {
+                        "type": "boolean",
+                        "title": "Force permanent delete",
+                        "description": "Bypass the trash and permanently delete the page.",
+                        "x-mirror-into-params": True,
+                    },
+                },
             ),
             "create_user": VendorOperation(
                 "create_user", "Create User", "POST", "/wp/v2/users", (),
@@ -239,7 +257,26 @@ VENDOR_SPECS: dict[str, VendorSpec] = {
             ),
             "delete_current_user": VendorOperation(
                 "delete_current_user", "Delete Current User", "DELETE", "/wp/v2/users/me",
-                description="Delete the authenticated user; pass force=true to reassign content.",
+                description=(
+                    "Delete the authenticated user; set force=true and reassign to "
+                    "a user ID that receives the deleted user's content."
+                ),
+                query_params=("force", "reassign"),
+                optional_properties={
+                    "force": {
+                        "type": "boolean",
+                        "title": "Force permanent delete",
+                        "description": "Required by WordPress to delete a user.",
+                        "default": True,
+                        "x-mirror-into-params": True,
+                    },
+                    "reassign": {
+                        "type": "integer",
+                        "title": "Reassign content to user ID",
+                        "description": "User ID that receives posts/pages owned by the deleted user.",
+                        "x-mirror-into-params": True,
+                    },
+                },
             ),
             "list_categories": VendorOperation(
                 "list_categories", "List Categories", "GET", "/wp/v2/categories",

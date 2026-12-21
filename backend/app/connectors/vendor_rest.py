@@ -41,6 +41,9 @@ class VendorOperation:
     description: str = ""
     # Optional operation-specific top-level inputs (e.g. date filters).
     optional_properties: dict[str, Any] = field(default_factory=dict)
+    # For DELETE operations, params keys that are forwarded as query
+    # parameters (e.g. WordPress force/reassign). GET already forwards all.
+    query_params: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -857,8 +860,18 @@ class VendorRESTConnector(ConnectorSDK):
 
         # Preserve the established vendor contract: GET params are forwarded
         # as query parameters (some vendors, and existing connector users,
-        # rely on path identifiers also being available there).
-        query = dict(params.params) if op.method == "GET" and params.params else {}
+        # rely on path identifiers also being available there). DELETE only
+        # forwards explicitly declared query fields (e.g. force/reassign).
+        if op.method == "GET" and params.params:
+            query = dict(params.params)
+        elif op.method == "DELETE" and params.params and op.query_params:
+            query = {
+                key: params.params[key]
+                for key in op.query_params
+                if key in params.params and params.params[key] is not None
+            }
+        else:
+            query = {}
         if self.spec.auth_kind == "query":
             query[self.spec.query_param] = creds.get(self.spec.query_param) or creds.get("api_key")
         for name, template in self.spec.extra_query.items():

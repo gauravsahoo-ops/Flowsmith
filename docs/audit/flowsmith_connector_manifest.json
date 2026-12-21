@@ -1,6 +1,6 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T07:58:03.818429+00:00",
+  "generated_at": "2026-12-21T09:03:14.540794+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
@@ -12,15 +12,15 @@
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
     "certification_tiers": {
-      "PRODUCTION_CERTIFIED": 7,
+      "PRODUCTION_CERTIFIED": 8,
       "LIVE_API_VALIDATED": 11,
       "CONTRACT_VALIDATED": 57,
-      "MOCK_VALIDATED": 455,
+      "MOCK_VALIDATED": 454,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 512,
+      "LIVE_TEST_UNAVAILABLE": 511,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -48251,8 +48251,8 @@
         "wordpress"
       ],
       "schema_hash": "sha256:0b007d494a0781e5",
-      "certification_tier": "MOCK_VALIDATED",
-      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "certification_tier": "PRODUCTION_CERTIFIED",
+      "availability_status": "PASSED",
       "operations_count": 21,
       "operations": {
         "create_post": {
@@ -48310,12 +48310,13 @@
         "delete_post": {
           "operation_key": "delete_post",
           "display_name": "Delete Post",
-          "description": "Delete a post; pass force=true to bypass the trash.",
+          "description": "Delete a post; set force=true to bypass the trash.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "wordpress",
           "input_schema_fields": [
             "body",
+            "force",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -48375,12 +48376,13 @@
         "delete_page": {
           "operation_key": "delete_page",
           "display_name": "Delete Page",
-          "description": "Delete a page; pass force=true to bypass the trash.",
+          "description": "Delete a page; set force=true to bypass the trash.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "wordpress",
           "input_schema_fields": [
             "body",
+            "force",
             "params"
           ],
           "timeout_seconds": 30.0
@@ -48440,13 +48442,15 @@
         "delete_current_user": {
           "operation_key": "delete_current_user",
           "display_name": "Delete Current User",
-          "description": "Delete the authenticated user; pass force=true to reassign content.",
+          "description": "Delete the authenticated user; set force=true and reassign to a user ID that receives the deleted user's content.",
           "retryable": true,
           "idempotency": "idempotent",
           "credential_require": "wordpress",
           "input_schema_fields": [
             "body",
-            "params"
+            "force",
+            "params",
+            "reassign"
           ],
           "timeout_seconds": 30.0
         },
@@ -48550,8 +48554,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": null,
-        "expires_at": null,
+        "timestamp": "2026-12-21T09:02:22.013081+00:00",
+        "expires_at": "2027-03-21T09:02:22.013081+00:00",
         "is_stale": false,
         "is_expired": false
       }

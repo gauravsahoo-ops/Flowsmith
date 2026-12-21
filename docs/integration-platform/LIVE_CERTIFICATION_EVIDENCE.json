@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-21T07:57:57.521289+00:00",
+  "generated_at": "2026-12-21T09:03:07.729368+00:00",
   "validity_window_days": 90,
-  "total_profiles_audited": 34,
-  "live_success_count": 18,
+  "total_profiles_audited": 35,
+  "live_success_count": 19,
   "live_unavailable_count": 16,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
@@ -1972,6 +1972,179 @@
           "uploaded": 1
         },
         "notes": "Parsed 4 CSV rows, validated/mapped them, staged 4 rows into PostgreSQL staged_contacts, reconciled 1 success + 1 failure, then deleted all 4 rows and verified 0 remaining."
+      }
+    },
+    {
+      "connector": "wordpress",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
+      "vendor": "WordPress.org / self-hosted WordPress",
+      "wave": 3,
+      "sandbox": "Self-hosted WordPress staging site flowsmithwp.dev.idslogic.net (REST API, Application Password, Flowsmith Forminator Bridge v1.1.0)",
+      "test_type": "AUTHENTICATED_LIVE_CALL",
+      "result": "LIVE_SUCCESS",
+      "message": "Live WordPress staging verification passed 20 of 21 declared operations (delete_current_user intentionally not applicable), including posts/pages/users/categories/tags, Forminator forms/submissions with submitted_after filtering, pagination, and cleanup.",
+      "environment": "staging_site",
+      "started_at": "2026-12-21T09:01:59.878267+00:00",
+      "completed_at": "2026-12-21T09:02:22.013081+00:00",
+      "validated_at": "2026-12-21T09:02:22.013081+00:00",
+      "expires_at": "2027-03-21T09:02:22.013081+00:00",
+      "is_stale": false,
+      "schema_hash": "sha256:0b007d494a0781e5",
+      "certification_version": "2.1.0",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "WordPress Application Password (HTTP Basic Auth)"
+      },
+      "operations": {
+        "create_category": "passed",
+        "create_page": "passed",
+        "create_post": "passed",
+        "create_tag": "passed",
+        "create_user": "passed",
+        "delete_current_user": "not_applicable",
+        "delete_page": "passed",
+        "delete_post": "passed",
+        "get_page": "passed",
+        "get_post": "passed",
+        "get_user": "passed",
+        "list_categories": "passed",
+        "list_forms": "passed",
+        "list_pages": "passed",
+        "list_posts": "passed",
+        "list_submissions": "passed",
+        "list_tags": "passed",
+        "list_users": "passed",
+        "update_page": "passed",
+        "update_post": "passed",
+        "update_user": "passed"
+      },
+      "search": {
+        "detail": "list_posts search/status filters (search=FSC-CERT prefix, status=draft, context=edit) returned the 3 temporary draft posts.",
+        "matched_count": 3,
+        "status": "passed"
+      },
+      "pagination": {
+        "detail": "list_posts per_page=2 returned 2 posts on page 1 and 1 distinct post on page 2.",
+        "mechanism": "PAGE_PER_PAGE_QUERY_PARAMS",
+        "page1_count": 2,
+        "page2_count": 1,
+        "status": "passed"
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "Live WP REST responses returned post/page/user/category/tag schemas; list_users context=edit exposed editable user fields; the Forminator bridge exposed a live form schema (1 form, 4 fields) and submission records."
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The connector declares no trigger or webhook operations."
+      },
+      "cleanup": {
+        "deleted_counts": {
+          "categories": 1,
+          "pages": 0,
+          "posts": 2,
+          "tags": 1,
+          "users": 1
+        },
+        "detail": "Created 3 draft posts, 1 draft page, 1 subscriber user, 1 category, 1 tag; deleted post/page via connector with force=true and remaining disposable items via authenticated WordPress REST cleanup; all deleted resources verified 404. Forminator form/submissions were read-only; delete_current_user was not executed.",
+        "disposable_record_deleted": true,
+        "duration_ms": 4836.5,
+        "errors": [],
+        "status": "passed"
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true,
+        "ssrf_protection": "passed"
+      },
+      "disposable_data_prefix": "FSC-CERT-",
+      "details": {
+        "host": "flowsmithwp.dev.idslogic.net",
+        "credentials_used": {
+          "wordpress": "cred_6fe7987ff006"
+        },
+        "operations_audited": [
+          "create_category",
+          "create_page",
+          "create_post",
+          "create_tag",
+          "create_user",
+          "delete_current_user",
+          "delete_page",
+          "delete_post",
+          "get_page",
+          "get_post",
+          "get_user",
+          "list_categories",
+          "list_forms",
+          "list_pages",
+          "list_posts",
+          "list_submissions",
+          "list_tags",
+          "list_users",
+          "update_page",
+          "update_post",
+          "update_user"
+        ],
+        "durations_ms": {
+          "create_category": 327.0,
+          "create_page": 497.3,
+          "create_post_1": 1224.1,
+          "create_post_2": 1712.5,
+          "create_post_3": 880.4,
+          "create_tag": 310.7,
+          "create_user": 776.8,
+          "delete_page": 461.4,
+          "delete_post": 429.1,
+          "get_page": 634.8,
+          "get_post": 402.0,
+          "get_user": 279.9,
+          "list_categories": 1160.9,
+          "list_categories_filtered": 302.4,
+          "list_forms": 291.0,
+          "list_pages": 394.0,
+          "list_posts": 1759.7,
+          "list_posts_page1": 625.5,
+          "list_posts_page2": 595.3,
+          "list_posts_search": 404.7,
+          "list_submissions_future": 293.6,
+          "list_submissions_recent": 434.9,
+          "list_tags_filtered": 293.8,
+          "list_users": 1167.4,
+          "list_users_filtered": 294.4,
+          "update_page": 435.6,
+          "update_post": 535.7,
+          "update_user": 372.7
+        },
+        "forms": {
+          "field_count": 4,
+          "form_count": 1,
+          "form_id": 6
+        },
+        "submissions": {
+          "future_after_2099_01_01_count": 0,
+          "recent_after_2026_01_01_count": 1,
+          "sanitized": true
+        },
+        "cleanup_counts": {
+          "delete_current_user_not_executed": true,
+          "deleted_via_connector": {
+            "pages": 1,
+            "posts": 1
+          },
+          "deleted_via_direct_rest_for_cleanup": {
+            "categories": 1,
+            "pages": 0,
+            "posts": 2,
+            "tags": 1,
+            "users": 1
+          },
+          "forms_read_only": true
+        },
+        "notes": "Live create/get/update/delete for posts/pages/users, category/tag creation and listing, Forminator form/submission listing with submitted_after (2026 date count 1; 2099 date count 0), search filter and page/per_page pagination. Temporary resources verified 404. delete_current_user was not executed because it would delete the connected admin account. Submission data was sanitized to counts only; no credentials or PII stored."
       }
     }
   ]

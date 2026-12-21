@@ -136,6 +136,7 @@ CONTRACT_TESTED_CONNECTORS: Set[str] = {
     "shopify",
     "todoist",
     "whatsapp",
+    "wordpress",
     "zendesk",
     # Dedicated connector suites (56 tests, all passing):
     "gmail",
