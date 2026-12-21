@@ -871,6 +871,34 @@ GOOGLE_ADS = OAuthProviderSpec(
 
 
 # ----------------------------------------------------------------------
+# Google Analytics 4: same Google OAuth app (config_prefix=google),
+# analytics.readonly scope for the GA4 Data API.
+# ----------------------------------------------------------------------
+
+GOOGLE_ANALYTICS = OAuthProviderSpec(
+    key="google_analytics",
+    display_name="Google Analytics",
+    credential_type="google_analytics",
+    audit_connected="oauth.connected",
+    audit_failed="oauth.connect_failed",
+    marker_ok="oauth_connected",
+    marker_failed="oauth_connect_failed",
+    scopes_setting="google_analytics_scopes",
+    config_prefix="google",
+    supports_pkce=False,
+    uses_login_url=False,
+    authorize_url=_google_authorize_url_factory(
+        "google_analytics", "google", "google_analytics_scopes", "Google Analytics"
+    ),
+    token_request=_google_token_request_factory("google"),
+    token_headers=_google_token_headers,
+    identity_label=_google_identity_label,
+    credential_data=_google_credential_data,
+    revoke_token=_google_revoke_token,
+)
+
+
+# ----------------------------------------------------------------------
 # Microsoft Dynamics 365 CRM (Dataverse)
 # Authenticates via Microsoft Entra ID (Azure AD) OAuth 2.0 endpoints.
 # Supports multi-tenant (common) and single-tenant endpoints,
@@ -1116,6 +1144,7 @@ PROVIDERS: dict[str, OAuthProviderSpec] = {
     GOOGLE_DRIVE.key: GOOGLE_DRIVE,
     GOOGLE_DOCS.key: GOOGLE_DOCS,
     GOOGLE_ADS.key: GOOGLE_ADS,
+    GOOGLE_ANALYTICS.key: GOOGLE_ANALYTICS,
 }
 
 

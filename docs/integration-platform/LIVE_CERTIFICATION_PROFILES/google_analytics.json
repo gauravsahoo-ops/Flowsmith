@@ -27,5 +27,5 @@
     "get_metadata dimensions and metrics"
   ],
   "expected_certification": "LIVE_API_VALIDATED",
-  "notes": "Read-only GA4 Data API. Property ID is required; Admin API and streaming export are not implemented."
+  "notes": "Read-only GA4 Data API. Managed Google OAuth connect uses the analytics.readonly scope; the connection probe lists accessible properties via the Admin API. Property ID is passed to operations (property_id). Streaming export and mutations are not implemented."
 }

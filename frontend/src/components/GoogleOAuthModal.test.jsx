@@ -57,4 +57,16 @@ describe('GoogleOAuthModal Component', () => {
     expect(html).toContain('Connect Google Ads')
     expect(html).toContain('Google Ads')
   })
+
+  it('renders Google Analytics service branding for managed OAuth connect', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(GoogleOAuthModal, {
+        isOpen: true,
+        serviceType: 'google_analytics',
+        onClose: vi.fn(),
+      })
+    )
+    expect(html).toContain('Connect Google Analytics')
+    expect(html).toContain('Google Analytics')
+  })
 })

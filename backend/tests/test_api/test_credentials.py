@@ -48,6 +48,13 @@ def test_types_include_declarative_ui_metadata(client):
         "client_secret",
         "refresh_token",
     ]
+    assert types["google_analytics"]["ui"]["flow"] == "managed_oauth"
+    assert types["google_analytics"]["ui"]["supports_connect"] is True
+    assert types["google_analytics"]["parameters_schema"]["required"] == [
+        "client_id",
+        "client_secret",
+        "refresh_token",
+    ]
 
 
 def test_connector_credential_required_fields_enforced(client):

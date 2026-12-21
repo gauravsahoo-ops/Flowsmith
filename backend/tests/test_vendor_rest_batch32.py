@@ -658,6 +658,46 @@ async def test_google_ads_connection_probe_is_live_and_secret_safe(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_google_analytics_connection_probe_lists_ga4_properties(monkeypatch):
+    spec = VENDOR_SPECS["google_analytics"]
+    connector = _connector_for("google_analytics")
+    credentials = _creds(spec)
+    client = FakeClient(
+        token_responses=[{"access_token": "access-1", "expires_in": 3600}],
+        api_responses=[
+            {
+                "accountSummaries": [
+                    {
+                        "propertySummaries": [
+                            {"property": "properties/123456789"},
+                            {"property": "properties/987654321"},
+                        ]
+                    }
+                ]
+            }
+        ],
+    )
+    _install(monkeypatch, client)
+
+    result = await connector.test_connection(credentials)
+    assert result["ok"] is True
+    assert result["message"] == "Connected to Google Analytics (2 properties accessible)."
+    call = client.api_calls[0]
+    assert call["method"] == "GET"
+    assert call["url"] == "https://analyticsadmin.googleapis.com/v1beta/accountSummaries"
+    assert call["kwargs"]["headers"]["Authorization"] == "Bearer access-1"
+
+    failing = FakeClient(
+        token_responses=[{"access_token": "access-1", "expires_in": 3600}],
+        api_responses=[FakeResponse(403, {"error": {"message": "secret-detail"}})],
+    )
+    _install(monkeypatch, failing)
+    failed = await connector.test_connection(credentials)
+    assert failed["ok"] is False
+    assert failed["message"] == "Google Analytics connection failed (HTTP 403)."
+
+
+@pytest.mark.asyncio
 async def test_google_ads_headers_include_optional_login_customer_id(monkeypatch):
     # The per-operation test already covers the configured case; this pins the
     # optional header's absence so it is not sent as an empty value.
@@ -697,6 +737,32 @@ def test_google_ads_is_production_certified_with_fresh_live_evidence():
     assert row["certification"] == "PRODUCTION_CERTIFIED"
     assert row["availability"] == "PASSED"
     assert row["schema_hash"] == compute_schema_hash(get_registry().get_definition("google_ads"))
+    assert row["operations"] == {
+        "implemented": 3,
+        "contract_validated": 3,
+        "live_validated": 3,
+    }
+    assert row["evidence_timestamp"]
+    assert row["expires_at"]
+    assert row["is_stale"] is False
+    assert row["is_expired"] is False
+
+
+def test_google_analytics_is_production_certified_with_fresh_live_evidence():
+    from app.connectors import get_registry, register_builtin_connectors
+    from app.integrations.catalog.certification_state_machine import (
+        compute_schema_hash,
+        get_certification_summary,
+    )
+
+    register_builtin_connectors()
+    summary = get_certification_summary()
+    row = next(c for c in summary["connectors"] if c["connector"] == "google_analytics")
+    assert row["certification"] == "PRODUCTION_CERTIFIED"
+    assert row["availability"] == "PASSED"
+    assert row["schema_hash"] == compute_schema_hash(
+        get_registry().get_definition("google_analytics")
+    )
     assert row["operations"] == {
         "implemented": 3,
         "contract_validated": 3,

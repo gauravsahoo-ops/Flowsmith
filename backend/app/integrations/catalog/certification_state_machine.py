@@ -141,6 +141,7 @@ CONTRACT_TESTED_CONNECTORS: Set[str] = {
     # Dedicated connector suites (56 tests, all passing):
     "gmail",
     "google_ads",
+    "google_analytics",
     "google_sheets",
     "google_calendar",
     "google_docs",

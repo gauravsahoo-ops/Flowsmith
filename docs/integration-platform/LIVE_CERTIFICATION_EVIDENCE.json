@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-21T10:25:52.178620+00:00",
+  "generated_at": "2026-12-21T11:38:24.545313+00:00",
   "validity_window_days": 90,
-  "total_profiles_audited": 37,
-  "live_success_count": 21,
+  "total_profiles_audited": 38,
+  "live_success_count": 22,
   "live_unavailable_count": 16,
   "live_failed_count": 0,
   "stale_certifications_count": 0,
@@ -2345,6 +2345,90 @@
         "search_stream_chunks": 1,
         "search_stream_rows": 1,
         "notes": "Live Google Ads API v26 manager account: accessible customer list returned 2 entries; one enabled manager account was queried. GAQL search returned the customer row and campaign query succeeded (0 campaigns); geo_target_constant search paginated with pageToken across 10,000 + 10,000 distinct rows; search_stream returned a streamed result block. Read-only; no records created. No customer IDs, OAuth tokens, or secrets stored."
+      }
+    },
+    {
+      "connector": "google_analytics",
+      "connector_version": "1.0.0",
+      "runner_version": "2.1.0",
+      "vendor": "Google LLC",
+      "wave": 2,
+      "sandbox": "Google Analytics 4 property accessed via managed Google OAuth (analytics.readonly)",
+      "test_type": "AUTHENTICATED_LIVE_CALL",
+      "result": "LIVE_SUCCESS",
+      "message": "Live Google Analytics 4 read-only verification passed all 3 declared operations: get_metadata, run_report, and run_realtime_report; live metadata returned 375 dimensions and 89 metrics. The connected property currently returns zero report rows, so limit/offset requests were accepted (HTTP 200) but non-empty pagination traversal was recorded as not applicable.",
+      "environment": "vendor_cloud",
+      "started_at": "2026-12-21T11:35:44.042292+00:00",
+      "completed_at": "2026-12-21T11:35:48.055251+00:00",
+      "validated_at": "2026-12-21T11:35:48.055251+00:00",
+      "expires_at": "2027-03-21T11:35:48.055251+00:00",
+      "is_stale": false,
+      "schema_hash": "sha256:84bb05e1b072788b",
+      "certification_version": "2.1.0",
+      "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
+      "authentication": {
+        "status": "passed",
+        "is_mock": false,
+        "method": "Google OAuth2 refresh token (analytics.readonly scope, GA4 Data API v1beta)"
+      },
+      "operations": {
+        "get_metadata": "passed",
+        "run_report": "passed",
+        "run_realtime_report": "passed"
+      },
+      "search": {
+        "status": "not_applicable",
+        "detail": "The Google Analytics connector exposes metadata and report operations only; there is no search operation."
+      },
+      "pagination": {
+        "status": "not_applicable",
+        "detail": "run_report accepted limit=1/offset=0 and limit=1/offset=1 requests with HTTP 200, but the connected GA4 property currently returns zero rows, so non-empty page traversal could not be exercised.",
+        "page1_rows": 0,
+        "page2_rows": 0
+      },
+      "dynamic_schema": {
+        "status": "passed",
+        "detail": "get_metadata returned the live GA4 schema for the connected property: 375 dimensions and 89 metrics."
+      },
+      "webhook": {
+        "status": "not_applicable",
+        "detail": "The Google Analytics connector declares no trigger or webhook operations."
+      },
+      "cleanup": {
+        "status": "not_applicable",
+        "detail": "Read-only connector: metadata and report calls created no records.",
+        "disposable_record_deleted": false
+      },
+      "security": {
+        "credential_redaction": "passed",
+        "no_secret_in_evidence": true
+      },
+      "disposable_data_prefix": "",
+      "details": {
+        "credentials_used": {
+          "google_analytics": "cred_8230604fe7e3"
+        },
+        "operations_audited": [
+          "get_metadata",
+          "run_report",
+          "run_realtime_report"
+        ],
+        "durations_ms": {
+          "get_metadata": 352.0,
+          "run_report": 350.9,
+          "run_realtime_report": 547.2,
+          "run_report_limit_offset_0": 515.0,
+          "run_report_limit_offset_1": 414.3
+        },
+        "accessible_properties": 1,
+        "metadata_dimensions": 375,
+        "metadata_metrics": 89,
+        "report_rows": 0,
+        "report_dimension_headers": 1,
+        "report_metric_headers": 3,
+        "realtime_rows": 0,
+        "limit_offset_requests_accepted": true,
+        "notes": "Live GA4 Data API v1beta via managed Google OAuth (analytics.readonly): one accessible property discovered through Admin API accountSummaries; get_metadata returned 375 dimensions and 89 metrics; run_report executed with date/metric/dimension headers (0 rows for the current reporting window); limit/offset page requests both returned HTTP 200 (0 rows); run_realtime_report succeeded (0 rows). Read-only; no records created. No OAuth tokens, client secrets, emails, or property identifiers stored."
       }
     }
   ]

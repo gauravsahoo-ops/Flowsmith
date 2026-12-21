@@ -493,6 +493,10 @@ class Settings(BaseSettings):
     google_ads_scopes: str = (
         "openid email https://www.googleapis.com/auth/adwords"
     )
+    # Google Analytics 4 connector: same shared Google app, read-only GA4 scope.
+    google_analytics_scopes: str = (
+        "openid email https://www.googleapis.com/auth/analytics.readonly"
+    )
 
     # Microsoft Dynamics 365 CRM (Dataverse)
     dynamics_crm_client_id: str = ""

@@ -28,6 +28,7 @@ _GOOGLE_MANAGED = frozenset({
     "google_drive",
     "google_docs",
     "google_ads",
+    "google_analytics",
 })
 
 _UI: dict[str, dict[str, Any]] = {
@@ -146,10 +147,10 @@ _UI: dict[str, dict[str, Any]] = {
         },
     },
     "google_analytics": {
-        "flow": "oauth_token",
-        "flow_label": "OAuth Refresh Token",
-        "supports_connect": False,
-        "docs_url": "https://console.cloud.google.com/apis/credentials",
+        "flow": "managed_oauth",
+        "flow_label": "Managed Google OAuth",
+        "supports_connect": True,
+        "docs_url": "https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com",
         "scopes": ["https://www.googleapis.com/auth/analytics.readonly"],
         "field_widgets": {
             "client_secret": "password",

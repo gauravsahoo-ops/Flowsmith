@@ -442,6 +442,9 @@ def save_oauth_provider_config(
         # Google Ads has its own callback path so it must not share the
         # legacy Google Sheets redirect URI stored in google_oauth_config.
         config_type = "google_ads_oauth_config"
+    elif provider == "google_analytics":
+        # Same isolation for the GA4 callback path.
+        config_type = "google_analytics_oauth_config"
     elif provider.startswith("google_") or provider == "google":
         config_type = "google_oauth_config"
 
@@ -466,12 +469,12 @@ def save_oauth_provider_config(
     existing = db.scalars(existing_query.order_by(Credential.created_at.desc())).first()
 
     redirect_uri = (body.redirect_uri or "").strip()
-    if not redirect_uri and provider == "google_ads":
+    if not redirect_uri and provider in ("google_ads", "google_analytics"):
         from app.config import get_settings
 
         base = (getattr(get_settings(), "public_url", "") or "").rstrip("/")
         if base:
-            redirect_uri = f"{base}/api/auth/google_ads/callback"
+            redirect_uri = f"{base}/api/auth/{provider}/callback"
 
     data_payload = {
         "client_id": cid,
@@ -507,6 +510,7 @@ def save_oauth_provider_config(
             "google_drive",
             "google_docs",
             "google_ads",
+            "google_analytics",
         ]
     creds_to_update = db.scalars(
         select(Credential).where(

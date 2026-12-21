@@ -5,7 +5,7 @@ import {
 } from './googleCredentialTypes'
 
 describe('Google credential routing', () => {
-  it('treats the six Google connectors as managed OAuth', () => {
+  it('treats the seven Google connectors as managed OAuth', () => {
     expect(GOOGLE_MANAGED_OAUTH_TYPES).toEqual([
       'google_calendar',
       'google_sheets',
@@ -13,6 +13,7 @@ describe('Google credential routing', () => {
       'google_drive',
       'google_docs',
       'google_ads',
+      'google_analytics',
     ])
     for (const type of GOOGLE_MANAGED_OAUTH_TYPES) {
       expect(isGoogleManagedOAuth(type)).toBe(true)
@@ -27,7 +28,6 @@ describe('Google credential routing', () => {
       'google_cloud_natural_language',
       'google_firebase_cloud_firestore',
       'google_firebase_realtime_database',
-      'google_analytics',
       'google_business_profile',
       'google_chat',
       'google_contacts',

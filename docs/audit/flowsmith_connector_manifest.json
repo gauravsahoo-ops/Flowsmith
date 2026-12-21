@@ -1,6 +1,6 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T10:26:00.249521+00:00",
+  "generated_at": "2026-12-21T11:38:34.691046+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
@@ -12,15 +12,15 @@
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
     "certification_tiers": {
-      "PRODUCTION_CERTIFIED": 10,
+      "PRODUCTION_CERTIFIED": 11,
       "LIVE_API_VALIDATED": 11,
       "CONTRACT_VALIDATED": 56,
-      "MOCK_VALIDATED": 453,
+      "MOCK_VALIDATED": 452,
       "STATIC_VALIDATED": 0
     },
     "availability_status": {
       "PASSED": 1,
-      "LIVE_TEST_UNAVAILABLE": 509,
+      "LIVE_TEST_UNAVAILABLE": 508,
       "FAILED": 0,
       "BLOCKED": 0
     },
@@ -15175,8 +15175,8 @@
         "google_analytics"
       ],
       "schema_hash": "sha256:84bb05e1b072788b",
-      "certification_tier": "MOCK_VALIDATED",
-      "availability_status": "LIVE_TEST_UNAVAILABLE",
+      "certification_tier": "PRODUCTION_CERTIFIED",
+      "availability_status": "PASSED",
       "operations_count": 3,
       "operations": {
         "run_report": {
@@ -15240,8 +15240,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": null,
-        "expires_at": null,
+        "timestamp": "2026-12-21T11:35:48.055251+00:00",
+        "expires_at": "2027-03-21T11:35:48.055251+00:00",
         "is_stale": false,
         "is_expired": false
       }

@@ -40,6 +40,7 @@ PROVIDER_ALIASES: dict[str, str] = {
     "google_drive": "google",
     "google_docs": "google",
     "google_ads": "google",
+    "google_analytics": "google",
     "gmail": "google",
     "msteams": "microsoft",
     "outlook": "microsoft",

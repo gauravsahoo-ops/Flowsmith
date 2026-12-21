@@ -12,6 +12,7 @@ const GOOGLE_SERVICES = [
   { key: 'google_drive', name: 'Google Drive' },
   { key: 'google_docs', name: 'Google Docs' },
   { key: 'google_ads', name: 'Google Ads' },
+  { key: 'google_analytics', name: 'Google Analytics' },
 ]
 
 export default function GoogleOAuthModal({
@@ -627,6 +628,8 @@ export default function GoogleOAuthModal({
                   • Google Docs API
                   <br />
                   • Google Ads API (requires Google Cloud project API access)
+                  <br />
+                  • Google Analytics Data API
                 </p>
               </div>
 

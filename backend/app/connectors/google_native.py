@@ -486,6 +486,59 @@ class GoogleNativeConnector(ConnectorSDK):
     async def test_connection(self, creds: dict[str, Any]) -> dict[str, Any]:
         """Live credential probe using this connector's fixed-host API."""
         creds = dict(creds or {})
+        if self.spec.key == "google_analytics":
+            try:
+                token = await self._get_access_token(creds)
+                client = get_safe_http_client()
+                response = await client.request(
+                    "GET",
+                    "https://analyticsadmin.googleapis.com/v1beta/accountSummaries",
+                    headers={
+                        "Accept": "application/json",
+                        "Authorization": f"Bearer {token}",
+                    },
+                    timeout=15.0,
+                )
+            except ConnectorError as exc:
+                return {
+                    "ok": False,
+                    "message": f"{self.display_name} connection failed ({exc.code}).",
+                }
+            except Exception:
+                return {
+                    "ok": False,
+                    "message": f"{self.display_name} connection failed.",
+                }
+            status = int(getattr(response, "status_code", 0) or 0)
+            if status >= 400:
+                return {
+                    "ok": False,
+                    "message": f"{self.display_name} connection failed (HTTP {status}).",
+                }
+            try:
+                payload = response.json()
+            except Exception:
+                payload = {}
+            summaries = (
+                payload.get("accountSummaries")
+                if isinstance(payload, dict)
+                else None
+            )
+            property_count = 0
+            if isinstance(summaries, list):
+                for summary in summaries:
+                    if isinstance(summary, dict):
+                        props = summary.get("propertySummaries")
+                        if isinstance(props, list):
+                            property_count += len(props)
+            label = (
+                f"{property_count} "
+                f"propert{'y' if property_count == 1 else 'ies'} accessible"
+            )
+            return {
+                "ok": True,
+                "message": f"Connected to {self.display_name} ({label}).",
+            }
         probe_key = next(
             (
                 key
