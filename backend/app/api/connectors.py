@@ -109,6 +109,10 @@ def list_connectors(
     definitions = _visible_definitions(
         registry, _hidden_connector_keys(db, user), include_aliases
     )
+    from app.services.connector_releases import published_definition_map
+
+    published = published_definition_map(db)
+    effective = [published.get(d.connector_key, d) for d in definitions]
     certification_rows = {
         str(row.get("connector")): row
         for row in (_read_json_file("CONNECTOR_CERTIFICATION_V2.json").get("connectors") or [])
@@ -129,7 +133,7 @@ def list_connectors(
                 "metadata": d.metadata,
                 "certification": certification_rows.get(d.connector_key) or {},
             }
-            for d in definitions
+            for d in effective
         ]
     )
 
@@ -189,6 +193,9 @@ def get_connector(
             status.HTTP_404_NOT_FOUND,
             f"Connector '{connector_key}' not found.",
         )
+    from app.services.connector_releases import published_definition_map
+
+    definition = published_definition_map(db).get(connector_key, definition)
     return ok(
         {
             "connector_key": definition.connector_key,
@@ -252,6 +259,9 @@ def get_connector_operations(
             status.HTTP_404_NOT_FOUND,
             f"Connector '{connector_key}' not found.",
         )
+    from app.services.connector_releases import published_definition_map
+
+    definition = published_definition_map(db).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -289,6 +299,9 @@ def get_connector_triggers(
             status.HTTP_404_NOT_FOUND,
             f"Connector '{connector_key}' not found.",
         )
+    from app.services.connector_releases import published_definition_map
+
+    definition = published_definition_map(db).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -322,6 +335,9 @@ def get_connector_credential_types(
             status.HTTP_404_NOT_FOUND,
             f"Connector '{connector_key}' not found.",
         )
+    from app.services.connector_releases import published_definition_map
+
+    definition = published_definition_map(db).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -630,6 +646,9 @@ def get_connector_trust(
     definition = registry.get_definition(connector_key)
     if definition is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    from app.services.connector_releases import published_definition_map
+
+    definition = published_definition_map(db).get(connector_key, definition)
     instance = registry.get(connector_key)
     credential_types = []
     type_catalog = {entry["type"]: entry for entry in list_types()}
@@ -915,14 +934,17 @@ def get_connector_versions(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Persistent version artifacts and current executability."""
+    """Release catalog, persistent version artifacts, and current executability."""
     from app.connectors import get_registry
     from app.models import ConnectorVersionArtifact
+    from app.services.connector_releases import list_releases, release_to_dict
 
     registry = get_registry()
     active = registry.get_definition(connector_key)
     if active is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
+    release_rows = list_releases(db, connector_key)
+    effective_active = release_rows[0].version if release_rows else active.connector_version
     rows = db.scalars(
         select(ConnectorVersionArtifact)
         .where(ConnectorVersionArtifact.connector_key == connector_key)
@@ -930,7 +952,9 @@ def get_connector_versions(
     ).all()
     return ok({
         "connector": connector_key,
-        "active": active.connector_version,
+        "active": effective_active,
+        "code_version": active.connector_version,
+        "releases": [release_to_dict(row) for row in release_rows],
         "versions": [
             {
                 "version": row.version,

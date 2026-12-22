@@ -202,7 +202,8 @@ async def load_options(
         lister = getattr(connector, "list_properties", None)
         if not callable(lister):
             return []
-        properties = await lister(credentials)
+        lister_any: Any = lister
+        properties = await lister_any(credentials)
         options: list[dict[str, str]] = []
         for prop in properties or []:
             if not isinstance(prop, dict):
@@ -332,7 +333,8 @@ async def load_options(
             result = await run("list_campaigns", {"limit": 100})
             options = []
             for item in _items(result, "campaigns"):
-                settings = item.get("settings") if isinstance(item.get("settings"), dict) else {}
+                raw_settings = item.get("settings")
+                settings: dict[str, Any] = raw_settings if isinstance(raw_settings, dict) else {}
                 label = (
                     settings.get("title")
                     or settings.get("subject_line")

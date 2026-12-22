@@ -7,7 +7,7 @@ Source-available iPaaS (Integration Platform as a Service) — design, run, and 
 ## Features
 
 - **Visual workflow canvas** — drag-and-drop nodes, branching, sub-workflows, versioned history.
-- **Connectors** - 76 native, 17 OpenAPI-generated, and 435 catalog-only reference entries. Catalog-only entries require an explicit `endpoint_url`; see [Connector Status](docs/CONNECTOR_STATUS.md). Admins can install [connector packs](docs/CONNECTOR_PACKS.md) that bundle an OpenAPI connector with starter templates; remote manifests and registry indexes support Ed25519 signatures, pack dependencies are enforced, changes propagate across API/worker processes, and packs can be upgraded or uninstalled.
+- **Connectors** - 76 native, 17 OpenAPI-generated, and 435 catalog-only reference entries. Catalog-only entries require an explicit `endpoint_url`; see [Connector Status](docs/CONNECTOR_STATUS.md). Admins can install [connector packs](docs/CONNECTOR_PACKS.md) that bundle an OpenAPI connector with starter templates; remote manifests and registry indexes support Ed25519 signatures, pack dependencies are enforced, changes propagate across API/worker processes, and packs can be upgraded or uninstalled. Connector releases are immutable and opt-in per workspace ([Connector Versioning](docs/CONNECTOR_VERSIONING.md)): users review changelogs/impact and choose when to upgrade, workflows stay pinned until explicitly migrated, and upgrades run asynchronously with rollback/recovery.
 - **Triggers** - webhooks, GitHub/Stripe/Shopify/Slack/Typeform signed inbound presets, automatic provider registration for GitHub/GitLab/Stripe/Shopify/Typeform, generic HTTP polling, schedules (cron), forms, chat, Salesforce, SFTP, error workflows, manual runs, environment promotion (dev → staging → production).
 - **Templates** - 330 built-in, importable workflows across CRM, support, DevOps, data, storage, AI, and communication.
 - **AI agent runtime** — multi-provider LLM gateway (OpenAI, Anthropic, Gemini, Ollama, …), ReAct tool-loop, MCP support, multi-tier memory, RAG over pgvector.
@@ -107,7 +107,7 @@ Jenkinsfile         staging rsync deploy
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) · [API guide](docs/API_GUIDE.md) · [Execution engine](docs/EXECUTION_ENGINE.md)
-- [Tenants and roles](docs/TENANTS.md) · [Deployment](docs/DEPLOYMENT.md) · [Database](docs/DATABASE_GUIDE.md) · [Security model](docs/SECURITY_MODEL.md) · [SAML](docs/SAML.md) · [SCIM](docs/SCIM.md), [MFA](docs/MFA.md), [WebAuthn](docs/WEBAUTHN.md), [LDAP](docs/LDAP.md), [Triggers](docs/TRIGGERS.md) · [Templates](docs/TEMPLATES.md) · [Connector Packs](docs/CONNECTOR_PACKS.md) · [Benchmark](docs/BENCHMARK.md)
+- [Tenants and roles](docs/TENANTS.md) · [Deployment](docs/DEPLOYMENT.md) · [Database](docs/DATABASE_GUIDE.md) · [Security model](docs/SECURITY_MODEL.md) · [SAML](docs/SAML.md) · [SCIM](docs/SCIM.md), [MFA](docs/MFA.md), [WebAuthn](docs/WEBAUTHN.md), [LDAP](docs/LDAP.md), [Triggers](docs/TRIGGERS.md) · [Templates](docs/TEMPLATES.md) · [Connector Packs](docs/CONNECTOR_PACKS.md) · [Connector Versioning](docs/CONNECTOR_VERSIONING.md) · [Benchmark](docs/BENCHMARK.md)
 - [User manual](USER_MANUAL.md) · [Changelog](CHANGELOG.md) · [Audit findings](PRODUCT_AUDIT.md)
 
 ## License

@@ -242,7 +242,9 @@ def import_workflows(
                 data = payload.get("data") if isinstance(payload, dict) else None
                 if not isinstance(data, dict):
                     continue
-                workflow = validate_workflow_payload(data)
+                workflow = validate_workflow_payload(
+                    data, db=db, workspace_id=workspace_id, user_id=user.id
+                )
                 requested_id = str(workflow.id or "").strip()
                 existing = db.get(WorkflowRecord, requested_id) if requested_id else None
                 new_id = requested_id if requested_id and existing is None else f"wf_{uuid.uuid4().hex[:12]}"
@@ -261,6 +263,13 @@ def import_workflows(
                     active=False,
                 )
                 db.add(rec)
+                db.flush()
+                try:
+                    from app.services.connector_installations import sync_workflow_dependencies
+
+                    sync_workflow_dependencies(db, new_id, dumped, workspace_id)
+                except Exception:
+                    logger.exception("dependency indexing skipped for %s", new_id)
                 db.add(
                     WorkflowVersionRecord(
                         id=f"ver_{uuid.uuid4().hex[:12]}",

@@ -990,6 +990,12 @@ async def upgrade_connector_pack(
                 implementation="generated",
                 source_json=old_sources,
             )
+            db.commit()
+            from app.services.connector_version_artifacts import restore_version_artifact
+
+            # Keep workflows pinned to the previous generated version
+            # executable in this process after the active connector changes.
+            restore_version_artifact(db, connector_key, old_definition.connector_version)
     except Exception:
         logger.exception("could not snapshot old connector pack version %s", connector_key)
 

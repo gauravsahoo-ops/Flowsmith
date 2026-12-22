@@ -209,12 +209,14 @@ class ConnectorRegistry:
         return self._initialized
 
     def register_historical(
-        self, connector: ConnectorSDK, definition: ConnectorDefinitionV1
+        self, connector: ConnectorSDK, definition: ConnectorDefinitionV1, *, replace: bool = False
     ) -> None:
         """Retain a non-active connector version for pinned execution.
 
         The active definition/indexes are not changed. Duplicate historical
-        versions are ignored; validation still runs.
+        versions are ignored unless ``replace`` is requested (used when a
+        release artifact is re-materialized in this process). Validation
+        still runs.
         """
         normalize_definition_names(definition)
         validate_definition(definition)
@@ -223,7 +225,7 @@ class ConnectorRegistry:
         if active is not None and active.connector_version == definition.connector_version:
             return
         key = (cid, definition.connector_version)
-        if key in self._instance_history:
+        if key in self._instance_history and not replace:
             return
         self._definition_history[key] = definition
         self._instance_history[key] = connector
@@ -231,6 +233,63 @@ class ConnectorRegistry:
         if definition.connector_version not in versions:
             versions.append(definition.connector_version)
             versions.sort(key=_version_tuple)
+
+    def register_definition_snapshot(self, definition: ConnectorDefinitionV1) -> None:
+        """Retain a definition snapshot without binding it to an implementation.
+
+        A definition-only version is visible to compatibility validation but
+        is *not* executable — execution must never silently fall back to the
+        active implementation for a different version.
+        """
+        normalize_definition_names(definition)
+        validate_definition(definition)
+        cid = definition.connector_key
+        active = self._definitions.get(cid)
+        if active is not None and active.connector_version == definition.connector_version:
+            return
+        key = (cid, definition.connector_version)
+        if key not in self._definition_history:
+            self._definition_history[key] = definition
+        versions = self._versions.setdefault(cid, [])
+        if definition.connector_version not in versions:
+            versions.append(definition.connector_version)
+            versions.sort(key=_version_tuple)
+
+    def find_connector_key_for_node_type(
+        self, node_type: str, version: str | None = None
+    ) -> Optional[str]:
+        """Resolve a node type to a connector key using active + historical defs."""
+        candidates: list[ConnectorDefinitionV1] = []
+        active = self._definitions.get(node_type)
+        if active is not None:
+            candidates.append(active)
+        for definition in self._definitions.values():
+            if definition is active:
+                continue
+            if version and definition.connector_version != version:
+                continue
+            if any(
+                node_type in (getattr(op, "node_types", None) or [])
+                for op in definition.operations.values()
+            ) or any(
+                node_type in (getattr(trig, "node_types", None) or [])
+                for trig in definition.triggers.values()
+            ):
+                candidates.append(definition)
+        for (key, ver), definition in self._definition_history.items():
+            if version and ver != version:
+                continue
+            if any(
+                node_type in (getattr(op, "node_types", None) or [])
+                for op in definition.operations.values()
+            ) or any(
+                node_type in (getattr(trig, "node_types", None) or [])
+                for trig in definition.triggers.values()
+            ):
+                candidates.append(definition)
+        if candidates:
+            return candidates[0].connector_key
+        return None
 
     def get_diagnostics(self) -> Dict[str, int]:
         """Return registration diagnostics (attempts, unique, duplicates, conflicts, upgrades)."""
@@ -333,11 +392,9 @@ class ConnectorRegistry:
         pinned definition is available for compatibility checks).
         """
         definition = self._definitions.get(connector_key)
-        if definition is None:
-            return None
         if version is None:
             return definition
-        if definition.connector_version == version:
+        if definition is not None and definition.connector_version == version:
             return definition
         return self._definition_history.get((connector_key, version))
 

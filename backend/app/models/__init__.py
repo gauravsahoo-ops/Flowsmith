@@ -27,6 +27,15 @@ from app.models.share import WorkflowShare
 from app.models.source_control import SourceControlConfig
 from app.models.secret_vault import SecretVaultConfig
 from app.models.connector_version import ConnectorVersionArtifact
+from app.models.connector_lifecycle import (
+    ConnectorInstallation,
+    ConnectorMigrationHistory,
+    ConnectorRelease,
+    ConnectorRollbackHistory,
+    ConnectorUpgradeRequest,
+    ConnectorUserPreference,
+    ConnectorWorkflowDependency,
+)
 from app.models.trigger_subscription import TriggerSubscription
 from app.models.user import User
 from app.models.webhook import PollingTrigger, ScheduleTrigger, WebhookDelivery, WebhookTrigger
@@ -81,6 +90,13 @@ __all__ = [
     "SourceControlConfig",
     "SecretVaultConfig",
     "ConnectorVersionArtifact",
+    "ConnectorRelease",
+    "ConnectorInstallation",
+    "ConnectorWorkflowDependency",
+    "ConnectorUserPreference",
+    "ConnectorUpgradeRequest",
+    "ConnectorMigrationHistory",
+    "ConnectorRollbackHistory",
     "TriggerSubscription",
     "AuditEvent",
     "Job",

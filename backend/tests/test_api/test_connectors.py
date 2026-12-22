@@ -277,8 +277,9 @@ def test_connector_detail_has_version_fields(client):
     assert detail["connector_version"] == "1.2.0"
     assert detail["lifecycle_status"] == "stable"
     assert detail["operations"]["query"]["operation_version"] == "1.1.0"
-    # Phase 10: the Outbound Message event trigger is discoverable.
-    assert set(detail["triggers"].keys()) == {"outbound_message"}
+    # Phase 10 + later release: Outbound Message and Record Events triggers
+    # are discoverable.
+    assert set(detail["triggers"].keys()) == {"outbound_message", "record_events"}
     assert detail["triggers"]["outbound_message"]["trigger_type"] == "webhook"
     assert detail["credential_types"]["salesforce"]["type_key"] == "salesforce"
 

@@ -439,7 +439,7 @@ def _execute_mcp_tool(name: str, args: dict[str, Any], user: User, db) -> Any:
             doc = {**doc, "id": new_id, "name": tmpl.name}
             from app.api.common import validate_workflow_payload
 
-            workflow = validate_workflow_payload(doc)
+            workflow = validate_workflow_payload(doc, db=db, user_id=user.id)
             if db.get(WorkflowRecord, workflow.id) is not None:
                 raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow '{workflow.id}' already exists.")
             rec = WorkflowRecord(
@@ -452,6 +452,13 @@ def _execute_mcp_tool(name: str, args: dict[str, Any], user: User, db) -> Any:
                 workspace_id=None,
             )
             db.add(rec)
+            db.flush()
+            try:
+                from app.services.connector_installations import sync_workflow_dependencies
+
+                sync_workflow_dependencies(db, rec.id, rec.data, None)
+            except Exception:
+                pass
             tmpl.use_count += 1
             db.commit()
             db.refresh(rec)

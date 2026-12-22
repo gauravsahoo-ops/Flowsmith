@@ -648,6 +648,18 @@ class Settings(BaseSettings):
     # Comma-separated signing key IDs that must no longer be accepted.
     connector_pack_revoked_keys: str = ""
 
+    # Connector release lifecycle. Published releases carry a content digest;
+    # operators may additionally require Ed25519 signatures (same key format as
+    # connector packs) and authentication for upgrade job processing.
+    connector_release_require_signature: bool = False
+    connector_release_trusted_keys: str = ""
+    connector_release_revoked_keys: str = ""
+    connector_upgrade_max_attempts: int = 3
+    connector_upgrade_timeout_seconds: int = 300
+    connector_upgrade_retry_backoff_seconds: int = 5
+    connector_upgrade_reconcile_interval_seconds: float = 5.0
+    connector_upgrade_stale_seconds: int = 120
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -704,6 +716,8 @@ def validate_production_settings(settings: Settings | None = None) -> None:
         missing.append("REGISTRATION_INVITE_CODE (at least 16 characters when REGISTRATION_MODE=invite)")
     if settings.connector_pack_require_signature and not (settings.connector_pack_trusted_keys or "").strip():
         missing.append("CONNECTOR_PACK_TRUSTED_KEYS (required when CONNECTOR_PACK_REQUIRE_SIGNATURE=true)")
+    if settings.connector_release_require_signature and not (settings.connector_release_trusted_keys or "").strip():
+        missing.append("CONNECTOR_RELEASE_TRUSTED_KEYS (required when CONNECTOR_RELEASE_REQUIRE_SIGNATURE=true)")
 
     # Redis authentication & queue integrity
     redis_url = settings.redis_url or ""

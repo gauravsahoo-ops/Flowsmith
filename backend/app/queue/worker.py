@@ -289,6 +289,10 @@ class QueueWorker:
         return job
 
     async def _run_claimed_job(self, job: QueueJob) -> None:
+        job_type = job.payload.get("_job_type") if isinstance(job.payload, dict) else None
+        if job_type == "connector_upgrade":
+            await self._run_connector_upgrade_job(job)
+            return
         sink = self.event_sink
         if sink is None:
             sink = _event_sink_to_db(job.execution_id)
@@ -325,6 +329,37 @@ class QueueWorker:
                 job.execution_id,
             )
         self.queue.complete(job.id, DONE if status in done_statuses else FAILED)
+
+    async def _run_connector_upgrade_job(self, job: QueueJob) -> None:
+        """Dispatch a durable connector upgrade request job."""
+        upgrade_id = str((job.payload or {}).get("upgrade_id") or "")
+        heartbeat = asyncio.create_task(self._heartbeat(job.id))
+        try:
+            if not upgrade_id:
+                self.queue.complete(
+                    job.id, FAILED,
+                    {"code": "INVALID_UPGRADE_JOB", "message": "Missing upgrade_id payload."},
+                )
+                return
+            from app.services.connector_upgrades import run_upgrade_request
+
+            status = await run_upgrade_request(upgrade_id)
+            # A normal return means the request state machine handled the
+            # outcome (including recorded failures and scheduled retries).
+            self.queue.complete(job.id, DONE)
+            logger.info("connector upgrade job %s finished with status=%s", upgrade_id, status)
+        except asyncio.CancelledError:
+            self.queue.complete(
+                job.id, FAILED, {"code": "WORKER_STOPPED", "message": "Worker stopped."}
+            )
+            raise
+        except Exception as exc:
+            logger.exception("connector upgrade job %s crashed in the worker", upgrade_id)
+            self.queue.complete(
+                job.id, FAILED, {"code": "WORKER_ERROR", "message": str(exc)[:500]}
+            )
+        finally:
+            heartbeat.cancel()
 
     async def consume_once(self) -> bool:
         """Claim and run one job (or recover stale claims when idle).
@@ -598,6 +633,17 @@ def main() -> None:
         load_installed_packs()
     except Exception:
         logger.exception("worker: installed connector packs could not be loaded")
+    try:
+        from app.db import get_session
+        from app.services.connector_releases import restore_release_definitions
+
+        release_db = get_session()
+        try:
+            restore_release_definitions(release_db)
+        finally:
+            release_db.close()
+    except Exception:
+        logger.exception("worker: connector release catalog could not be restored")
 
     worker = QueueWorker(concurrency=settings.worker_concurrency)
 
@@ -619,15 +665,18 @@ def main() -> None:
 
     async def _run_worker() -> None:
         from app.services.connector_pack_reconciler import pack_reconciler
+        from app.services.connector_upgrade_reconciler import upgrade_reconciler
         from app.services.stream_triggers import stream_trigger_daemon
 
         await pack_reconciler.ensure_started()
+        await upgrade_reconciler.ensure_started()
         await stream_trigger_daemon.ensure_started()
         try:
             await worker.run_forever()
         finally:
             await stream_trigger_daemon.stop()
             await pack_reconciler.stop()
+            await upgrade_reconciler.stop()
 
     try:
         loop.run_until_complete(_run_worker())

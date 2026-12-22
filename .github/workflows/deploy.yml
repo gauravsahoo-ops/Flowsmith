@@ -285,6 +285,26 @@ jobs:
           done
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Publish approved connector releases (staging)
+        if: ${{ steps.config.outputs.enabled == 'true' }}
+        env:
+          NAMESPACE: ${{ vars.STAGING_NAMESPACE }}
+          RELEASE: ${{ vars.STAGING_RELEASE }}
+        run: |
+          set -euo pipefail
+          NAMESPACE="${NAMESPACE:-flowsmith-staging}"
+          RELEASE="${RELEASE:-flowsmith}"
+          pod="$(kubectl --namespace "$NAMESPACE" get pods \
+            --selector "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=app" \
+            --field-selector=status.phase=Running \
+            --output jsonpath='{.items[0].metadata.name}')"
+          if [ -z "$pod" ]; then
+            echo "::error::No running app pod found to publish connector releases."
+            exit 1
+          fi
+          kubectl --namespace "$NAMESPACE" exec "$pod" -- \
+            python -m app.scripts.publish_releases
+
       - name: Smoke check (staging)
         if: ${{ steps.config.outputs.enabled == 'true' }}
         env:
@@ -477,6 +497,25 @@ jobs:
             kubectl --namespace "$NAMESPACE" rollout status "deployment/$deployment" --timeout=240s
           done
           echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish approved connector releases (production)
+        env:
+          NAMESPACE: ${{ vars.PRODUCTION_NAMESPACE }}
+          RELEASE: ${{ vars.PRODUCTION_RELEASE }}
+        run: |
+          set -euo pipefail
+          NAMESPACE="${NAMESPACE:-flowsmith}"
+          RELEASE="${RELEASE:-flowsmith}"
+          pod="$(kubectl --namespace "$NAMESPACE" get pods \
+            --selector "app.kubernetes.io/instance=$RELEASE,app.kubernetes.io/component=app" \
+            --field-selector=status.phase=Running \
+            --output jsonpath='{.items[0].metadata.name}')"
+          if [ -z "$pod" ]; then
+            echo "::error::No running app pod found to publish connector releases."
+            exit 1
+          fi
+          kubectl --namespace "$NAMESPACE" exec "$pod" -- \
+            python -m app.scripts.publish_releases
 
       - name: Smoke check (production)
         env:

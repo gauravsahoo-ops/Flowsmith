@@ -17,21 +17,22 @@ from typing import Any
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request as FastAPIRequest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from sqlalchemy import func, select
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import Message
 
-from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connector_tools, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, secret_vaults, source_control, sso, tenants, trigger_subscriptions, triggers, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
+from app.api import admin, ai, approvals, audit, auth, branding, code, connector_packs, connector_tools, connector_versioning, connectors, credentials, data_tables, environments, executions, files, help, integrations, llm, mcp, mcp_servers, monitoring, nodes, notifications, oauth, organizations, provider_webhooks, rag, salesforce_events, saml, scim, scim_groups, secret_vaults, source_control, sso, tenants, trigger_subscriptions, triggers, users, webhooks, workflow_api, workflow_tests, workflows, workspaces, ws
 from app.api.auth import get_metrics_user
 from app.api.common import ok
 from app.config import get_settings
 from app.metrics import http_duration, http_requests
+from app.services.connector_errors import ConnectorLifecycleError
 from app.telemetry.middleware import OpenTelemetryMiddleware
 
 logger = logging.getLogger("app.request")
@@ -56,6 +57,7 @@ async def lifespan(_app: FastAPI):
     from app.scheduler import scheduler
     from app.services.connection_health_monitor import connection_health_monitor
     from app.services.connector_pack_reconciler import pack_reconciler
+    from app.services.connector_upgrade_reconciler import upgrade_reconciler
     from app.services.ldap_sync import ldap_sync
     from app.services.polling_triggers import polling_daemon
     from app.services.provider_webhook_reaper import provider_webhook_reaper
@@ -124,6 +126,22 @@ async def lifespan(_app: FastAPI):
             snapshot_active_versions()
         except Exception:
             logger.exception("connector version artifacts could not be restored")
+        try:
+            from app.services.connector_installations import backfill_connector_dependencies
+            from app.services.connector_releases import (
+                bootstrap_releases,
+                restore_release_definitions,
+            )
+
+            release_db = get_session()
+            try:
+                bootstrap_releases(release_db)
+                restore_release_definitions(release_db)
+                backfill_connector_dependencies(release_db)
+            finally:
+                release_db.close()
+        except Exception:
+            logger.exception("connector release catalog initialization failed")
         registry = get_registry()
         lifecycle.set_metadata("connectors_count", len(registry.list_definitions()))
         lifecycle.set_metadata("connector_diagnostics", registry.get_diagnostics())
@@ -159,6 +177,7 @@ async def lifespan(_app: FastAPI):
         runner.submit(polling_daemon.ensure_started)
         runner.submit(stream_trigger_daemon.ensure_started)
         runner.submit(pack_reconciler.ensure_started)
+        runner.submit(upgrade_reconciler.ensure_started)
         runner.submit(provider_webhook_reaper.ensure_started)
         ensure_embedded_consumer()
 
@@ -232,6 +251,10 @@ async def lifespan(_app: FastAPI):
     except Exception:
         logger.exception("connector pack reconciler stop failed")
     try:
+        await upgrade_reconciler.stop()
+    except Exception:
+        logger.exception("connector upgrade reconciler stop failed")
+    try:
         await provider_webhook_reaper.stop()
     except Exception:
         logger.exception("provider webhook reaper stop failed")
@@ -256,6 +279,14 @@ _redoc = "/redoc" if get_settings().api_docs_enabled else None
 _openapi = "/openapi.json" if get_settings().api_docs_enabled else None
 app = FastAPI(title="Flowsmith API", version="1.6.0", lifespan=lifespan,
               docs_url=_docs, redoc_url=_redoc, openapi_url=_openapi)
+
+
+@app.exception_handler(ConnectorLifecycleError)
+async def _connector_lifecycle_error_handler(_request: FastAPIRequest, exc: ConnectorLifecycleError) -> JSONResponse:
+    detail: dict[str, Any] = {"code": exc.code, "message": exc.message}
+    if exc.detail:
+        detail.update(exc.detail)
+    return JSONResponse(status_code=exc.status_code, content={"detail": detail})
 
 FRONTEND_DIST: Path | None = Path(settings.frontend_dist) if settings.serve_frontend else None
 
@@ -626,6 +657,9 @@ app.include_router(workflow_api.router)
 app.include_router(audit.router)
 app.include_router(ws.router)
 app.include_router(connectors.router)
+app.include_router(connector_versioning.connectors_router)
+app.include_router(connector_versioning.installations_router)
+app.include_router(connector_versioning.upgrades_router)
 app.include_router(connector_packs.router)
 app.include_router(connector_tools.router)
 app.include_router(source_control.router)

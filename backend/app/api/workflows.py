@@ -410,7 +410,9 @@ def import_workflow(
     native["status"] = "draft"
     native["active"] = False
 
-    workflow = validate_workflow_payload(native)
+    workflow = validate_workflow_payload(
+        native, db=db, workspace_id=target_workspace_id, user_id=user.id
+    )
     validate_connector_ownership(db, user.id, workflow.nodes)
     _validate_credential_refs(workflow, user, db, allow_unbound=True)
 
@@ -439,6 +441,10 @@ def import_workflow(
         data=dumped_data,
     )
     db.add(rec)
+    db.flush()
+    from app.services.connector_installations import sync_workflow_dependencies
+
+    sync_workflow_dependencies(db, rec.id, dumped_data, target_workspace_id)
     ver = WorkflowVersionRecord(
         id=f"ver_{uuid.uuid4().hex[:12]}",
         workflow_id=workflow.id,
@@ -496,7 +502,17 @@ def duplicate_workflow(
     data["status"] = "draft"
     data["active"] = False
 
-    workflow = validate_workflow_payload(data)
+    # Never carry a workspace the duplicating user cannot edit: doing so
+    # would let a view/edit sharee clone a workflow into their account while
+    # retaining the original workspace's environment variables and secrets.
+    target_workspace_id = (
+        rec.workspace_id
+        if rec.workspace_id and workspace_can_edit(db, rec.workspace_id, user.id)
+        else _tenant_default_workspace_id(db, user)
+    )
+    workflow = validate_workflow_payload(
+        data, db=db, workspace_id=target_workspace_id, user_id=user.id
+    )
     validate_connector_ownership(db, user.id, workflow.nodes)
 
     # Regenerate every public trigger path, including provider callbacks.
@@ -508,14 +524,6 @@ def duplicate_workflow(
     new_data["status"] = "draft"
     new_data["active"] = False
 
-    # Never carry a workspace the duplicating user cannot edit: doing so
-    # would let a view/edit sharee clone a workflow into their account while
-    # retaining the original workspace's environment variables and secrets.
-    target_workspace_id = (
-        rec.workspace_id
-        if rec.workspace_id and workspace_can_edit(db, rec.workspace_id, user.id)
-        else _tenant_default_workspace_id(db, user)
-    )
     new_rec = WorkflowRecord(
         id=new_id,
         user_id=user.id,
@@ -527,6 +535,10 @@ def duplicate_workflow(
         data=new_data,
     )
     db.add(new_rec)
+    db.flush()
+    from app.services.connector_installations import sync_workflow_dependencies
+
+    sync_workflow_dependencies(db, new_id, new_data, target_workspace_id)
 
     ver = WorkflowVersionRecord(
         id=f"ver_{uuid.uuid4().hex[:12]}",
@@ -581,15 +593,11 @@ def _resolve_workspace_id(db: Session, user: User, raw_workspace_id: Any) -> str
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_workflow(body: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    workflow = validate_workflow_payload(body)
-    validate_connector_ownership(db, user.id, workflow.nodes)
-    _validate_credential_refs(workflow, user, db, allow_unbound=True)
-    # Phase 23/38: trigger-path entropy + uniqueness on CREATE too (it
-    # previously ran only on update, so weak/duplicate paths slipped in).
-    _validate_webhook_paths(workflow, db)
     # Optional workspace assignment (Phase 31): env vars are scoped per
     # workspace, so a workflow must belong to one to use {{ $env.* }}.
-    # Tenant users default to their tenant's General workspace.
+    # Tenant users default to their tenant's General workspace. Resolve this
+    # before pinning connector versions so new nodes inherit the workspace's
+    # installed connector versions.
     workspace_id = _resolve_workspace_id(db, user, body.get("workspace_id"))
     if workspace_id is not None:
         from app.api.workspaces import _require_ws_member
@@ -602,26 +610,39 @@ def create_workflow(body: dict, user: User = Depends(get_current_user), db: Sess
                 status.HTTP_403_FORBIDDEN,
                 "Workspace edit access is required to create workflows in it.",
             )
+    workflow = validate_workflow_payload(
+        body, db=db, workspace_id=workspace_id, user_id=user.id
+    )
+    validate_connector_ownership(db, user.id, workflow.nodes)
+    _validate_credential_refs(workflow, user, db, allow_unbound=True)
+    # Phase 23/38: trigger-path entropy + uniqueness on CREATE too (it
+    # previously ran only on update, so weak/duplicate paths slipped in).
+    _validate_webhook_paths(workflow, db)
     # Check if a workflow with this id already exists (by record id)
     if db.get(WorkflowRecord, workflow.id) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow '{workflow.id}' already exists.")
     # Create the workflow record (version starts at 1)
+    workflow_data = workflow.model_dump(mode="json")
     rec = WorkflowRecord(
         id=workflow.id,
         user_id=user.id,
         name=workflow.name,
         description=workflow.settings.get("description", ""),
         version=workflow.version,
-        data=workflow.model_dump(mode="json"),
+        data=workflow_data,
         workspace_id=str(workspace_id) if workspace_id else None,
     )
     db.add(rec)
+    db.flush()
+    from app.services.connector_installations import sync_workflow_dependencies
+
+    sync_workflow_dependencies(db, workflow.id, workflow_data, rec.workspace_id)
     # Create immutable version snapshot
     ver = WorkflowVersionRecord(
         id=f"ver_{uuid.uuid4().hex[:12]}",
         workflow_id=workflow.id,
         version=workflow.version,
-        data=workflow.model_dump(mode="json"),
+        data=workflow_data,
         user_id=user.id,
         is_active=(workflow.version == 1),  # First version is active by default
     )
@@ -658,7 +679,9 @@ def update_workflow(
                 f"current version is {rec.version}. Reload and retry.",
             )
 
-    workflow = validate_workflow_payload(body)
+    workflow = validate_workflow_payload(
+        body, db=db, workspace_id=rec.workspace_id, user_id=user.id
+    )
     validate_connector_ownership(db, user.id, workflow.nodes)
     _validate_credential_refs(workflow, user, db)
     _validate_webhook_paths(workflow, db, exclude_id=workflow_id)
@@ -702,6 +725,9 @@ def update_workflow(
     if deactivated_for_missing_trigger:
         rec.active = False
     rec.data = latest_data
+    from app.services.connector_installations import sync_workflow_dependencies
+
+    sync_workflow_dependencies(db, rec.id, latest_data, rec.workspace_id)
     db.commit()
     db.refresh(rec)
     log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
@@ -962,7 +988,12 @@ def create_activation_trigger(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 str(exc),
             ) from exc
-        workflow = validate_workflow_payload(workflow.model_dump(mode="json"))
+        workflow = validate_workflow_payload(
+            workflow.model_dump(mode="json"),
+            db=db,
+            workspace_id=rec.workspace_id,
+            user_id=user.id,
+        )
         _validate_webhook_paths(workflow, db, exclude_id=rec.id)
         _validate_activation_triggers(workflow)
 
@@ -989,6 +1020,9 @@ def create_activation_trigger(
         rec.description = workflow.settings.get("description", "")
         rec.version = new_version
         rec.data = latest_data
+        from app.services.connector_installations import sync_workflow_dependencies
+
+        sync_workflow_dependencies(db, rec.id, latest_data, rec.workspace_id)
 
     _set_active_impl(db, rec, user, True)
     if trigger_info is not None:
@@ -1385,6 +1419,9 @@ def delete_workflow(workflow_id: str, user: User = Depends(get_current_user), db
         db.execute(
             delete(trigger_model).where(trigger_model.workflow_id == workflow_id)
         )
+    from app.services.connector_installations import remove_workflow_dependencies
+
+    remove_workflow_dependencies(db, workflow_id)
     db.commit()
     log_event(db, WORKFLOW_DELETE, target_type=SHARE_TARGET, target_id=workflow_id, user_id=user.id)
     try:
@@ -1700,6 +1737,9 @@ def rollback_workflow(
     if deactivated_for_missing_trigger:
         rec.active = False
     rec.data = rolled_back_data
+    from app.services.connector_installations import sync_workflow_dependencies
+
+    sync_workflow_dependencies(db, rec.id, rolled_back_data, rec.workspace_id)
     db.commit()
     db.refresh(rec)
     log_event(db, WORKFLOW_UPDATE, target_type=SHARE_TARGET, target_id=rec.id, user_id=user.id)
