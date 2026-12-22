@@ -22,6 +22,7 @@ from app.connectors import (
     ConnectorLifecycle,
     CredentialTypeV1,
 )
+from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 HUBSPOT_CONNECTOR_KEY = "hubspot"
 HUBSPOT_CONNECTOR_VERSION = "1.0.0"
@@ -261,6 +262,7 @@ def _hubspot_operations() -> dict[str, ConnectorOperationV1]:
             "Page through every record of an object using the v3 cursor contract.",
             {
                 "object_type": object_type,
+                "updated_since": UPDATED_SINCE_SCHEMA,
                 "property_names": {
                     "type": "array",
                     "title": "Properties to return",

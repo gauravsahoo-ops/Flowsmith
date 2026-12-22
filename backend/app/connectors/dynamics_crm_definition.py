@@ -21,6 +21,7 @@ from app.connectors import (
     ConnectorLifecycle,
     CredentialTypeV1,
 )
+from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 DYNAMICS_CRM_CONNECTOR_KEY = "dynamics_crm"
 DYNAMICS_CRM_CONNECTOR_VERSION = "1.0.0"
@@ -89,6 +90,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
             "Query Dataverse records using standard OData query parameters ($filter, $select, $expand, $orderby, $top) or native FetchXML.",
             {
                 "entity": entity_type_prop,
+                "updated_since": UPDATED_SINCE_SCHEMA,
                 "filter": {
                     "type": "string",
                     "title": "OData Filter ($filter)",
@@ -170,6 +172,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
             "Search records in a table matching field criteria.",
             {
                 "entity": entity_type_prop,
+                "updated_since": UPDATED_SINCE_SCHEMA,
                 "filter": {
                     "type": "string",
                     "title": "Search Filter",

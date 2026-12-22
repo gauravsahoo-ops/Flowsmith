@@ -7,6 +7,7 @@ delete, execute_action) onto the DynamicsCrmProviderClient.
 from __future__ import annotations
 
 import logging
+import xml.etree.ElementTree as ET
 from typing import Any
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
@@ -19,6 +20,7 @@ from app.connectors import (
     make_connector_error,
 )
 from app.connectors.operations import ConnectorOperations
+from app.connectors.time_filters import parse_updated_since, utc_iso
 from app.providers.dynamics_crm import DynamicsCrmProviderClient, normalize_entity_set
 
 logger = logging.getLogger(__name__)
@@ -71,6 +73,14 @@ class DynamicsCrmConnectorParams(BaseModel):
         default="",
         validation_alias=AliasChoices("fetch_xml", "fetchXml"),
         description="Raw FetchXML query (overrides OData parameters if specified).",
+    )
+    updated_since: Any = Field(
+        default="",
+        description=(
+            "Only return records with modifiedon at/after this time. Accepts "
+            "ISO-8601, Unix epoch, or a relative period like 10m/2h/1d. "
+            "Empty/null uses 1970-01-01T00:00:00Z (all records from day 1)."
+        ),
     )
     page_size: int = Field(
         default=0,
@@ -159,6 +169,48 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
     # Operation Execution
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _inject_fetchxml_modified_filter(fetch_xml: str, cutoff_iso: str) -> str:
+        """Add a ``modifiedon ge <cutoff>`` condition to a FetchXML query."""
+        text = str(fetch_xml or "").strip()
+        if not text:
+            return fetch_xml
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            return fetch_xml
+        entity = root.find("entity") if root.tag.lower() == "fetch" else None
+        if entity is None:
+            entity = root.find(".//entity")
+        if entity is None:
+            return fetch_xml
+        condition = ET.Element(
+            "condition",
+            {"attribute": "modifiedon", "operator": "ge", "value": cutoff_iso},
+        )
+        existing_filter = entity.find("filter")
+        if existing_filter is None:
+            new_filter = ET.Element("filter")
+            new_filter.append(condition)
+            insert_at = 0
+            for idx, child in enumerate(list(entity)):
+                if child.tag.lower() in ("attribute", "all-attributes"):
+                    insert_at = idx + 1
+            entity.insert(insert_at, new_filter)
+        elif (
+            str(existing_filter.get("type", "")).strip().lower() == "or"
+            or existing_filter.find("filter") is not None
+        ):
+            outer = ET.Element("filter")
+            outer.append(condition)
+            idx = list(entity).index(existing_filter)
+            entity.remove(existing_filter)
+            outer.append(existing_filter)
+            entity.insert(idx, outer)
+        else:
+            existing_filter.append(condition)
+        return ET.tostring(root, encoding="unicode")
+
     async def op_execute(
         self,
         operation: str,
@@ -191,6 +243,7 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
         entity = normalize_entity_set(parsed_params.entity)
 
         if op in ("query", "search"):
+            raw = payload or {}
             filter_expr = parsed_params.filter
             if op == "search" and not filter_expr:
                 term = str(payload.get("query") or payload.get("search_term") or payload.get("term") or "").strip()
@@ -204,6 +257,31 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                     else:
                         filter_expr = f"contains(name, '{term}')"
 
+            fetch_xml = parsed_params.fetch_xml
+            has_updated_filter = "updated_since" in raw or (
+                parsed_params.updated_since is not None
+                and str(parsed_params.updated_since).strip() != ""
+            )
+            updated_iso: str | None = None
+            if has_updated_filter:
+                raw_updated = raw.get("updated_since") if "updated_since" in raw else parsed_params.updated_since
+                try:
+                    cutoff = parse_updated_since(raw_updated)
+                except ValueError as exc:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        f"operation={op} {exc}",
+                        retryable=False,
+                    ) from exc
+                updated_iso = utc_iso(cutoff)
+                modified_clause = f"modifiedon ge {updated_iso}"
+                if fetch_xml and fetch_xml.strip():
+                    fetch_xml = self._inject_fetchxml_modified_filter(fetch_xml, updated_iso)
+                elif filter_expr.strip():
+                    filter_expr = f"({filter_expr.strip()}) and {modified_clause}"
+                else:
+                    filter_expr = modified_clause
+
             result = await self._provider.query_paged(
                 creds,
                 entity,
@@ -212,13 +290,16 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                 expand=parsed_params.expand,
                 orderby=parsed_params.orderby,
                 top=parsed_params.top,
-                fetch_xml=parsed_params.fetch_xml,
+                fetch_xml=fetch_xml,
                 page_size=parsed_params.page_size,
                 return_all=parsed_params.return_all,
                 max_pages=parsed_params.max_pages,
                 after=parsed_params.after,
             )
-            return {**result, "entity": entity}
+            output = {**result, "entity": entity}
+            if updated_iso:
+                output["updated_since"] = updated_iso
+            return output
 
         if op == "get":
             record = await self._provider.get_record(

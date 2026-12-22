@@ -44,6 +44,7 @@ from app.connectors import (
     make_connector_error,
 )
 from app.connectors.operations import ConnectorOperations
+from app.connectors.time_filters import parse_updated_since, utc_iso
 from app.providers.salesforce import SalesforceProviderClient
 
 logger = logging.getLogger(__name__)
@@ -128,6 +129,14 @@ class SalesforceConnectorParams(BaseModel):
     soql: str = Field(
         default="SELECT Id, Name, Type, LastModifiedDate FROM Account",
         description="SOQL query (operation=query). Unlimited by default — paginated via max_pages.",
+    )
+    updated_since: Any = Field(
+        default="",
+        description=(
+            "operation=query: only return records with LastModifiedDate at/after this time. "
+            "Accepts ISO-8601, Unix epoch, or relative period like 10m/2h/1d. "
+            "Empty/null uses 1970-01-01T00:00:00Z (all records from day 1)."
+        ),
     )
     object_name: str = Field(
         default="Account",
@@ -680,6 +689,74 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
             soql += f" LIMIT {int(limit)}"
         return soql
 
+    @staticmethod
+    def _find_top_level_soql(pattern: re.Pattern[str], text: str) -> re.Match[str] | None:
+        depth = 0
+        quote = False
+        escape = False
+        for idx, ch in enumerate(text):
+            if quote:
+                if escape:
+                    escape = False
+                elif ch == "\\":
+                    escape = True
+                elif ch == "'":
+                    quote = False
+                continue
+            if ch == "'":
+                quote = True
+                continue
+            if ch == "(":
+                depth += 1
+                continue
+            if ch == ")":
+                depth = max(0, depth - 1)
+                continue
+            if depth == 0:
+                match = pattern.match(text, idx)
+                if match:
+                    return match
+        return None
+
+    @classmethod
+    def _apply_soql_updated_filter(cls, soql: str, cutoff_iso: str) -> str:
+        """Constrain a SOQL query to records modified at/after cutoff_iso."""
+        text = soql.strip().rstrip(";").strip()
+        clause = f"LastModifiedDate >= {cutoff_iso}"
+        tail_re = re.compile(
+            r"\b(?:GROUP\s+BY|HAVING|ORDER\s+BY|LIMIT|OFFSET|"
+            r"FOR\s+(?:VIEW|REFERENCE|UPDATE)|"
+            r"WITH\s+(?:SECURITY_ENFORCED|USER_MODE|SYSTEM_MODE|DATA_CATEGORY|METADATA)|"
+            r"UPDATE\s+TRACKING)\b",
+            re.IGNORECASE,
+        )
+        where_re = re.compile(r"\bWHERE\b", re.IGNORECASE)
+        where_match = cls._find_top_level_soql(where_re, text)
+        if where_match:
+            prefix = text[: where_match.start()].rstrip()
+            remainder = text[where_match.end() :].strip()
+            tail_match = cls._find_top_level_soql(tail_re, remainder)
+            if tail_match:
+                condition = remainder[: tail_match.start()].rstrip()
+                tail = remainder[tail_match.start() :].strip()
+            else:
+                condition = remainder
+                tail = ""
+            if condition:
+                head = f"{prefix} WHERE ({condition}) AND {clause}"
+            else:
+                head = f"{prefix} WHERE {clause}"
+        else:
+            tail_match = cls._find_top_level_soql(tail_re, text)
+            if tail_match:
+                head = text[: tail_match.start()].rstrip()
+                tail = text[tail_match.start() :].strip()
+            else:
+                head = text
+                tail = ""
+            head = f"{head} WHERE {clause}"
+        return f"{head} {tail}".strip() if tail else head
+
     async def _op_query(
         self,
         creds: dict[str, Any],
@@ -714,17 +791,36 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
                 "operation=query requires soql (or query_mode=conditions with conditions).",
                 retryable=False,
             )
+        has_updated_filter = "updated_since" in raw or (
+            params.updated_since is not None and str(params.updated_since).strip() != ""
+        )
+        updated_iso: str | None = None
+        if has_updated_filter:
+            raw_updated = raw.get("updated_since") if "updated_since" in raw else params.updated_since
+            try:
+                cutoff = parse_updated_since(raw_updated)
+            except ValueError as exc:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"operation=query {exc}",
+                    retryable=False,
+                ) from exc
+            updated_iso = utc_iso(cutoff)
+            soql = self._apply_soql_updated_filter(soql, updated_iso)
         body = await self._provider.query(
             creds, soql, timeout=params.timeout_seconds,
             max_pages=params.max_pages,
         )
+        output = {
+            "records": body.get("records", []),
+            "totalSize": body.get("totalSize", 0),
+            "done": body.get("done", True),
+            "nextRecordsUrl": body.get("nextRecordsUrl"),
+        }
+        if updated_iso:
+            output["updated_since"] = updated_iso
         return {
-            "output": {
-                "records": body.get("records", []),
-                "totalSize": body.get("totalSize", 0),
-                "done": body.get("done", True),
-                "nextRecordsUrl": body.get("nextRecordsUrl"),
-            },
+            "output": output,
             "success": True,
             "operation": "query",
         }

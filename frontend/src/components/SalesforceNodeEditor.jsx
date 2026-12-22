@@ -394,6 +394,20 @@ export default function SalesforceNodeEditor({ node, onParamsChange, mapping = [
         {(operation === 'get_many' || operation === 'query') && (
           <>
             <label>
+              <span>Updated since (time period or timestamp)</span>
+              <input
+                type="text"
+                value={params.updated_since ?? ''}
+                onChange={e => handleChange('updated_since', e.target.value)}
+                placeholder="10m, 2h, 1d, or 2026-12-19T09:30:00Z"
+              />
+              <span className="hint">
+                Only return records with LastModifiedDate at or after this time. Use a relative
+                period like 10m/2h/1d, an ISO timestamp, or epoch. Leave empty to return all
+                records from day 1 (1970-01-01).
+              </span>
+            </label>
+            <label>
               <span>Query mode</span>
               <select
                 value={queryMode}

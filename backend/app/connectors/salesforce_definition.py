@@ -38,6 +38,7 @@ from app.connectors import (
     ConnectorTriggerV1,
     CredentialTypeV1,
 )
+from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 SALESFORCE_CONNECTOR_KEY = "salesforce"
 SALESFORCE_CONNECTOR_VERSION = "1.2.0"
@@ -328,6 +329,7 @@ def _salesforce_operations() -> dict[str, ConnectorOperationV1]:
             "Run a SOQL query or build one from visual field conditions, following nextRecordsUrl pages up to max_pages.",
             {
                 "soql": soql,
+                "updated_since": UPDATED_SINCE_SCHEMA,
                 "query_mode": {
                     "type": "string",
                     "title": "Query mode",

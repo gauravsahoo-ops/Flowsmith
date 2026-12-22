@@ -178,6 +178,24 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
 
       {/* 4. Primary Operation Inputs */}
       <div className="sf-primary">
+        {/* Updated since filter for query/search */}
+        {(operation === 'query' || operation === 'search') && (
+          <label>
+            <span>Updated since (time period or timestamp)</span>
+            <input
+              type="text"
+              value={params.updated_since ?? ''}
+              onChange={e => handleChange('updated_since', e.target.value)}
+              placeholder="10m, 2h, 1d, or 2026-12-19T09:30:00Z"
+            />
+            <span className="hint">
+              Only return records with modifiedon at or after this time. Use a relative period
+              like 10m/2h/1d, an ISO timestamp, or epoch. Leave empty to return all records from
+              day 1 (1970-01-01).
+            </span>
+          </label>
+        )}
+
         {/* Record ID for Get, Update, Delete */}
         {['get', 'update', 'delete'].includes(operation) && (
           <label>
