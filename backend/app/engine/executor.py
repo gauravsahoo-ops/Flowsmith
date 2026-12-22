@@ -757,6 +757,36 @@ async def _run_one(
             logger.exception("connector pack lazy load failed for %s", node.type)
     if node_cls is None and connector is None:
         pinned_version = str(getattr(node, "connector_version", "") or "").strip()
+        if pinned_version:
+            # A pinned release implementation is materialized lazily from the
+            # immutable release catalog. Never fall back to the active
+            # implementation for a different pinned version.
+            try:
+                from app.db import get_session
+                from app.services.connector_releases import load_release_instance
+
+                release_key = connector_registry.find_connector_key_for_node_type(
+                    node.type, pinned_version
+                ) or connector_registry.find_connector_key_for_node_type(node.type)
+                if release_key:
+                    release_db = get_session()
+                    try:
+                        load_release_instance(
+                            release_db, release_key, pinned_version,
+                            allow_unpublished_current=True,
+                        )
+                    finally:
+                        release_db.close()
+                    connector = connector_registry.connector_for_node_type(
+                        node.type, pinned_version
+                    )
+            except Exception:
+                logger.exception(
+                    "versioned connector lazy load failed for %s@%s",
+                    node.type, pinned_version,
+                )
+    if node_cls is None and connector is None:
+        pinned_version = str(getattr(node, "connector_version", "") or "").strip()
         definition = connector_registry.get_definition(node.type)
         if pinned_version:
             msg = f"Connector '{node.type}' version {pinned_version} is unavailable in this worker."

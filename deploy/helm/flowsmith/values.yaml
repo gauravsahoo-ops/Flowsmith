@@ -60,6 +60,14 @@ connectorPacks:
   # Comma-separated signing key IDs rejected after compromise/rotation.
   revokedKeys: ""
 
+connectorReleases:
+  # Connector release catalog integrity: optional Ed25519 signature policy
+  # for releases published by the protected deploy pipeline.
+  requireSignature: false
+  # JSON map: {"release-2026":"<PEM or base64 raw Ed25519 public key>"}
+  trustedKeys: ""
+  revokedKeys: ""
+
 scim:
   # SCIM 2.0 user and group provisioning at /scim/v2. Disabled by default.
   enabled: false

@@ -39,6 +39,15 @@ data:
   {{- if .Values.connectorPacks.revokedKeys }}
   CONNECTOR_PACK_REVOKED_KEYS: {{ .Values.connectorPacks.revokedKeys | quote }}
   {{- end }}
+  {{- if .Values.connectorReleases.requireSignature }}
+  CONNECTOR_RELEASE_REQUIRE_SIGNATURE: "true"
+  {{- end }}
+  {{- if .Values.connectorReleases.trustedKeys }}
+  CONNECTOR_RELEASE_TRUSTED_KEYS: {{ .Values.connectorReleases.trustedKeys | quote }}
+  {{- end }}
+  {{- if .Values.connectorReleases.revokedKeys }}
+  CONNECTOR_RELEASE_REVOKED_KEYS: {{ .Values.connectorReleases.revokedKeys | quote }}
+  {{- end }}
   {{- if .Values.scim.enabled }}
   SCIM_ENABLED: "true"
   {{- end }}

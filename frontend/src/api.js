@@ -786,6 +786,57 @@ export const api = {
   getConnector: (key) => request('GET', `/connectors/${encodeURIComponent(key)}`),
   connectorTrust: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/trust`),
   connectorVersions: (key) => request('GET', `/connectors/${encodeURIComponent(key)}/versions`),
+  listConnectorReleases: (key, includeAll = true) =>
+    request('GET', `/connectors/${encodeURIComponent(key)}/releases${includeAll ? '' : '?include_all=false'}`),
+  getConnectorRelease: (key, version) =>
+    request('GET', `/connectors/${encodeURIComponent(key)}/releases/${encodeURIComponent(version)}`),
+  publishConnectorRelease: (key, payload) =>
+    request('POST', `/connectors/${encodeURIComponent(key)}/releases`, payload),
+  updateConnectorReleaseLifecycle: (key, version, payload) =>
+    request('PATCH', `/connectors/${encodeURIComponent(key)}/releases/${encodeURIComponent(version)}/lifecycle`, payload),
+  listConnectorInstallations: (params = {}) => {
+    const q = new URLSearchParams()
+    if (params.workspaceId) q.set('workspace_id', params.workspaceId)
+    if (params.updatesOnly) q.set('updates_only', 'true')
+    if (params.allWorkspaces) q.set('all_workspaces', 'true')
+    const qs = q.toString() ? `?${q.toString()}` : ''
+    return request('GET', `/connector-installations${qs}`)
+  },
+  setConnectorPreference: (key, payload, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('PUT', `/connector-installations/${encodeURIComponent(key)}/preference${q}`, payload)
+  },
+  installConnector: (payload) => request('POST', '/connector-installations', payload),
+  getConnectorInstallation: (key, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('GET', `/connector-installations/${encodeURIComponent(key)}${q}`)
+  },
+  previewConnectorUpgrade: (key, payload, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('POST', `/connector-installations/${encodeURIComponent(key)}/upgrade/preview${q}`, payload)
+  },
+  startConnectorUpgrade: (key, payload, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('POST', `/connector-installations/${encodeURIComponent(key)}/upgrade${q}`, payload)
+  },
+  remainOnConnectorVersion: (key, payload, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('POST', `/connector-installations/${encodeURIComponent(key)}/remain${q}`, payload)
+  },
+  rollbackConnectorInstallation: (key, payload, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('POST', `/connector-installations/${encodeURIComponent(key)}/rollback${q}`, payload)
+  },
+  getConnectorUpgrade: (upgradeId) =>
+    request('GET', `/connector-upgrades/${encodeURIComponent(upgradeId)}`),
+  retryConnectorUpgrade: (upgradeId) =>
+    request('POST', `/connector-upgrades/${encodeURIComponent(upgradeId)}/retry`, {}),
+  cancelConnectorUpgrade: (upgradeId) =>
+    request('POST', `/connector-upgrades/${encodeURIComponent(upgradeId)}/cancel`, {}),
+  getConnectorInstallationHistory: (key, workspaceId = '') => {
+    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
+    return request('GET', `/connector-installations/${encodeURIComponent(key)}/history${q}`)
+  },
   listConnectorTools: () => request('GET', '/connector-tools'),
   executeConnectorTool: (payload) => request('POST', '/connector-tools/execute', payload),
   getSourceControlConfig: (workspaceId) => request('GET', `/source-control/config?workspace_id=${encodeURIComponent(workspaceId)}`),

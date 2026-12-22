@@ -7,6 +7,7 @@ import { useCredentialStore } from '../stores/credentialStore'
 import { useBrandingStore } from '../stores/brandingStore'
 import { syncUserProfile } from '../utils/userProfile'
 import NotificationBell from '../components/NotificationBell'
+import ConnectorUpdateNotifier from '../components/ConnectorUpdateNotifier'
 import { api } from '../api'
 
 export default function AppShell({ onLogout }) {
@@ -192,6 +193,7 @@ export default function AppShell({ onLogout }) {
         </main>
       </div>
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <ConnectorUpdateNotifier />
     </div>
   )
 }

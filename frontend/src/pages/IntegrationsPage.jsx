@@ -11,6 +11,7 @@ import EmptyState from '../components/shared/EmptyState'
 import { NodeIcon } from '../components/NodeIcons'
 import OpenApiImportModal from '../components/OpenApiImportModal'
 import ConnectorPacksModal from '../components/ConnectorPacksModal'
+import ConnectorVersionManager from '../components/ConnectorVersionManager'
 import CoverageDashboard from '../components/CoverageDashboard'
 import MCPServersPanel from '../features/mcp/MCPServersPanel'
 
@@ -37,7 +38,14 @@ export default function IntegrationsPage() {
   const [fullDetail, setFullDetail] = useState(null)
   const [trustDetail, setTrustDetail] = useState(null)
   const [versionDetail, setVersionDetail] = useState(null)
-  const [mainTab, setMainTab] = useState('marketplace')
+  const [mainTab, setMainTab] = useState(() => {
+    const initial = searchParams.get('tab')
+    return ['marketplace', 'coverage', 'mcp', 'versions'].includes(initial) ? initial : 'marketplace'
+  })
+  const [versionUpdateCount, setVersionUpdateCount] = useState(0)
+  const [versionFocusKey, setVersionFocusKey] = useState(() => searchParams.get('connector') || '')
+  const [versionFocusWorkspace, setVersionFocusWorkspace] = useState(() => searchParams.get('workspace') || '')
+  const [installationByKey, setInstallationByKey] = useState({})
   const [includeAliases, setIncludeAliases] = useState(false)
 
   const credentials = useCredentialStore((s) => s.credentials)
@@ -61,6 +69,37 @@ export default function IntegrationsPage() {
       })
       .finally(() => setLoading(false))
   }, [includeAliases])
+
+  useEffect(() => {
+    const tab = searchParams.get('tab')
+    if (tab && ['marketplace', 'coverage', 'mcp', 'versions'].includes(tab)) {
+      setMainTab(tab)
+    }
+    const conn = searchParams.get('connector')
+    if (conn) setVersionFocusKey(conn)
+    const ws = searchParams.get('workspace')
+    if (ws) setVersionFocusWorkspace(ws)
+  }, [searchParams])
+
+  useEffect(() => {
+    let active = true
+    api.listConnectorInstallations({ allWorkspaces: true })
+      .then((data) => {
+        if (!active) return
+        const items = Array.isArray(data?.items) ? data.items : []
+        const map = {}
+        for (const item of items) {
+          const existing = map[item.connector_key]
+          if (!existing || (item.user_update_available && !existing.user_update_available)) {
+            map[item.connector_key] = item
+          }
+        }
+        setInstallationByKey(map)
+        setVersionUpdateCount(Number(data?.update_count || 0))
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     api
@@ -292,6 +331,18 @@ export default function IntegrationsPage() {
             ),
           },
           {
+            id: 'versions',
+            label: `Version Management${versionUpdateCount > 0 ? ` (${versionUpdateCount} update${versionUpdateCount === 1 ? '' : 's'})` : ''}`,
+            icon: (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                <path d="M3 21v-5h5" />
+              </svg>
+            ),
+          },
+          {
             id: 'coverage',
             label: 'Enterprise Coverage Matrix',
             icon: (
@@ -317,7 +368,18 @@ export default function IntegrationsPage() {
         ]}
       />
 
-      {mainTab === 'coverage' ? (
+      {mainTab === 'versions' ? (
+        <div style={{ marginTop: '1.5rem' }}>
+          <ConnectorVersionManager
+            initialConnectorKey={versionFocusKey}
+            initialWorkspaceId={versionFocusWorkspace}
+            onUpdateCountChange={(count) => {
+              setVersionUpdateCount(count)
+              window.dispatchEvent(new Event('connector-versions-changed'))
+            }}
+          />
+        </div>
+      ) : mainTab === 'coverage' ? (
         <CoverageDashboard connectorStats={connectorSummary} />
       ) : mainTab === 'mcp' ? (
         <MCPServersPanel />
@@ -413,6 +475,7 @@ export default function IntegrationsPage() {
         <div className="connector-grid">
           {visibleConnectors.map((conn) => {
             const connected = isConnected(conn)
+            const installed = installationByKey[conn.connector_key]
             const isAlias = ['native_alias', 'native_trigger'].includes(conn.metadata?.implementation)
             const opCount = Array.isArray(conn.operations) ? conn.operations.length : 0
             const trigCount = Array.isArray(conn.triggers) ? conn.triggers.length : 0
@@ -452,47 +515,82 @@ export default function IntegrationsPage() {
                       </span>
                     </div>
                   </div>
-                  {connected ? (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        color: '#34d399',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      Connected
-                    </span>
-                  ) : isAlias ? (
-                    <span
-                      title="Compatibility alias: resolves to the same native connector."
-                      style={{
-                        fontSize: '11px',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        background: 'rgba(34, 211, 238, 0.12)',
-                        color: '#67e8f9',
-                        border: '1px solid rgba(34, 211, 238, 0.25)',
-                      }}
-                    >
-                      Alias
-                    </span>
-                  ) : (
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        background: 'rgba(148, 163, 184, 0.1)',
-                        color: '#94a3b8',
-                      }}
-                    >
-                      v{conn.connector_version || '1.0'}
-                    </span>
-                  )}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                    {connected ? (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(16, 185, 129, 0.15)',
+                          color: '#34d399',
+                          border: '1px solid rgba(16, 185, 129, 0.3)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Connected
+                      </span>
+                    ) : isAlias ? (
+                      <span
+                        title="Compatibility alias: resolves to the same native connector."
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(34, 211, 238, 0.12)',
+                          color: '#67e8f9',
+                          border: '1px solid rgba(34, 211, 238, 0.25)',
+                        }}
+                      >
+                        Alias
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(148, 163, 184, 0.1)',
+                          color: '#94a3b8',
+                        }}
+                        title={installed ? `Installed version in this workspace: v${installed.current_version}` : 'Latest published version'}
+                      >
+                        v{installed?.current_version || conn.connector_version || '1.0'}
+                      </span>
+                    )}
+                    {installed?.user_update_available && !installed?.update_deferred && (
+                      <span
+                        title={`Update available: v${installed.latest_active_version || installed.latest_version}`}
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(245, 158, 11, 0.16)',
+                          color: '#fbbf24',
+                          border: '1px solid rgba(245, 158, 11, 0.35)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Update v{installed.latest_active_version || installed.latest_version}
+                      </span>
+                    )}
+                    {installed?.deprecated && (
+                      <span
+                        title={installed.deprecation_message || 'Deprecated connector version'}
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(239, 68, 68, 0.14)',
+                          color: '#f87171',
+                          border: '1px solid rgba(239, 68, 68, 0.3)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {installed.end_of_life ? 'End of life' : 'Deprecated'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p
@@ -643,6 +741,24 @@ export default function IntegrationsPage() {
                   Configure Credentials
                 </button>
               )}
+              <button
+                className="ghost"
+                onClick={() => {
+                  const key = selectedConnector.connector_key || selectedConnector.id
+                  setSelectedConnector(null)
+                  const workspace = installed?.workspace_id || ''
+                  navigate(`/integrations?tab=versions&connector=${encodeURIComponent(key)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ''}`)
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                  <path d="M3 21v-5h5" />
+                </svg>
+                Manage Versions
+              </button>
               <button
                 className="ghost"
                 onClick={() => {

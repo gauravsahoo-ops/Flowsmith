@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.db import get_session
 from app.models import ConnectorPack, ConnectorVersionArtifact
 
-_SAFE_VERSION = re.compile(r"[^A-Za-z0-9_.-]+")
+_SAFE_VERSION = re.compile(r"[^A-Za-z0-9_]+")
 
 
 def _artifact_row(db, connector_key: str, version: str):
@@ -147,8 +147,33 @@ def _materialize_version(artifact: ConnectorVersionArtifact) -> tuple[Any, Any] 
     (directory / "__init__.py").write_text("", encoding="utf-8")
     for filename, source in sources.items():
         if isinstance(filename, str) and isinstance(source, str) and filename.endswith(".py") and "/" not in filename and "\\" not in filename:
+            if filename.endswith("_connector.py"):
+                safe_key = re.escape(artifact.connector_key)
+                source = re.sub(
+                    rf"from\s+gen_{safe_key}_(provider|definition|connector)\s+import",
+                    r"from .gen_" + artifact.connector_key + r"_\1 import",
+                    source,
+                )
             (directory / filename).write_text(source, encoding="utf-8")
     return discover_generated_version(directory, artifact.connector_key, artifact.version)
+
+
+def restore_version_artifact(db, connector_key: str, version: str) -> bool:
+    """Materialize and register one stored generated version for pinned execution."""
+    from app.connectors import get_registry
+
+    row = _artifact_row(db, connector_key, version)
+    if row is None or row.implementation != "generated":
+        return False
+    try:
+        loaded = _materialize_version(row)
+        if loaded is None:
+            return False
+        instance, definition = loaded
+        get_registry().register_historical(instance, definition, replace=True)
+        return True
+    except Exception:
+        return False
 
 
 def restore_generated_artifacts() -> int:
@@ -170,7 +195,7 @@ def restore_generated_artifacts() -> int:
                 if loaded is None:
                     continue
                 instance, definition = loaded
-                registry.register_historical(instance, definition)
+                registry.register_historical(instance, definition, replace=True)
                 restored += 1
             except Exception:
                 continue

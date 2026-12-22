@@ -1,3 +1,6 @@
+# Runtime-materialized connector version bundles/sources
+backend/app/connectors/generated/versions/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -75,6 +78,7 @@ USER_MANUAL.md
 !docs/dataload/*.md
 !docs/blueprints/*.md
 !docs/LOGS_MONITORING_*.md
+!backend/release/connectors/README.md
 
 # Test coverage output
 .coverage
