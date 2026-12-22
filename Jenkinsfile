@@ -215,12 +215,12 @@ docker compose -f "$COMPOSE_FILE" up -d --build --force-recreate app worker
 APP_PORT_VAL="${APP_PORT:-8000}"
 for i in $(seq 1 90); do
     if curl -sf -m 5 "http://127.0.0.1:${APP_PORT_VAL}/api/health" >/dev/null \
-       && curl -sf -m 5 "http://127.0.0.1:${APP_PORT_VAL}/api/ready" >/dev/null; then
+       && curl -sf -m 5 "http://127.0.0.1:${APP_PORT_VAL}/api/readyz" >/dev/null; then
         echo "Flowsmith health/readyz verification passed (attempt ${i}/90)."
         break
     fi
     if [ "$i" -eq 90 ]; then
-        echo "ERROR: Flowsmith failed health/ready verification after deploy"
+        echo "ERROR: Flowsmith failed health/readyz verification after deploy"
         echo "health: $(curl -sS -m 5 "http://127.0.0.1:${APP_PORT_VAL}/api/health" 2>&1 || true)"
         echo "readyz: $(curl -sS -m 5 "http://127.0.0.1:${APP_PORT_VAL}/api/readyz" 2>&1 || true)"
         docker compose -f "$COMPOSE_FILE" logs --tail=80 app worker
