@@ -49,9 +49,10 @@ def resolve_mcp_auth_token(
     """Resolve the bearer token for an MCP server.
 
     ``none`` servers need no secret. ``bearer`` and ``credential`` servers load
-    ``server.credential_id``, require that it belongs to ``user_id`` (the API
-    layer enforces workspace edit access), resolve it through the credential
-    resolver, and read the first usable token field.
+    ``server.credential_id``, require that the caller may use it (owner,
+    workspace member, or share recipient; the API layer enforces workspace
+    edit access), resolve it through the credential resolver, and read the
+    first usable token field.
 
     Raises ``MCPDiscoveryError`` with code ``MCP_CREDENTIAL_REQUIRED`` when the
     reference is missing, foreign, undecryptable, or has no token field.
@@ -70,8 +71,10 @@ def resolve_mcp_auth_token(
             "MCP server requires a credential, but none is configured."
         )
 
+    from app.credentials import access
+
     credential = db.get(Credential, credential_id)
-    if credential is None or credential.user_id != user_id:
+    if credential is None or not access.can_use(db, user_id, credential):
         raise _credential_required()
 
     try:

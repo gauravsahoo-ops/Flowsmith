@@ -20,6 +20,12 @@ import CredentialSetupGuide from '../components/CredentialSetupGuide'
 import ConnectionAuthSettingsModal from '../components/ConnectionAuthSettingsModal'
 import { isGoogleManagedOAuth } from '../utils/googleCredentialTypes'
 
+function canManageCredential(c) {
+  if (!c) return false
+  if (c.permission) return c.permission === 'manage'
+  return c.is_owner !== false
+}
+
 function renderConnectionStatusPill(c) {
   const state = (c.expired ? 'REAUTHORIZATION_REQUIRED' : (c.state || 'CONNECTED')).toUpperCase()
   switch (state) {
@@ -1288,7 +1294,7 @@ export default function CredentialsPage() {
                         </button>
                       ) : (
                       <>
-                      {c.expired && (['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
+                      {canManageCredential(c) && c.expired && (['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
                         <button
                           type="button"
                           className="primary small cred-action-btn cred-btn-expired"
@@ -1392,7 +1398,7 @@ export default function CredentialsPage() {
                               <span>Recovery &amp; Alerts</span>
                             </button>
 
-                            {(c.permission === 'manage' || c.is_owner) && (
+                            {canManageCredential(c) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1416,7 +1422,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {c.is_template && (c.permission === 'manage' || c.is_owner) && (
+                            {c.is_template && canManageCredential(c) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1438,7 +1444,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {(!['salesforce','hubspot','dynamics_crm', 'llm'].includes(c.type) || c.credential_mode === 'private_token') && !isGoogleManagedOAuth(c.type) && (
+                            {canManageCredential(c) && (!['salesforce','hubspot','dynamics_crm', 'llm'].includes(c.type) || c.credential_mode === 'private_token') && !isGoogleManagedOAuth(c.type) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1462,7 +1468,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {c.type === 'llm' && (
+                            {canManageCredential(c) && c.type === 'llm' && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1485,7 +1491,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {(['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
+                            {canManageCredential(c) && (['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type)) && (
                               <button
                                 type="button"
                                 className={`${c.expired ? 'primary small cred-menu-item-alert' : 'ghost small'} cred-menu-item`}
@@ -1515,7 +1521,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {c.type === 'salesforce' && (
+                            {canManageCredential(c) && c.type === 'salesforce' && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1537,7 +1543,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {c.type === 'hubspot' && (
+                            {canManageCredential(c) && c.type === 'hubspot' && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1580,7 +1586,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {c.type === 'dynamics_crm' && (
+                            {canManageCredential(c) && c.type === 'dynamics_crm' && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1602,7 +1608,7 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            {(c.type === 'gmail' || isGoogleManagedOAuth(c.type)) && (
+                            {canManageCredential(c) && (c.type === 'gmail' || isGoogleManagedOAuth(c.type)) && (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item"
@@ -1625,9 +1631,9 @@ export default function CredentialsPage() {
                               </button>
                             )}
 
-                            <div className="cred-menu-divider" />
+                            {canManageCredential(c) && <div className="cred-menu-divider" />}
 
-                            {['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type) ? (
+                            {canManageCredential(c) && (['salesforce','hubspot','dynamics_crm'].includes(c.type) || isGoogleManagedOAuth(c.type) ? (
                               <button
                                 type="button"
                                 className="ghost small cred-menu-item cred-menu-item-danger"
@@ -1664,7 +1670,7 @@ export default function CredentialsPage() {
                                 </span>
                                 <span>Delete</span>
                               </button>
-                            )}
+                            ))}
                           </div>
                         )}
                       </div>
@@ -2888,6 +2894,7 @@ export default function CredentialsPage() {
           isOpen={authSettingsModalOpen}
           onClose={() => setAuthSettingsModalOpen(false)}
           credential={authSettingsTarget}
+          canManage={canManageCredential(authSettingsTarget)}
           onReconnected={load}
           onTested={load}
         />

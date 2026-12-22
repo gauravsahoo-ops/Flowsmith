@@ -585,39 +585,30 @@ def add_share(
         )
     if permission not in access.SHARE_PERMISSIONS:
         raise CredentialError("Invalid share permission.", code="INVALID_SHARE_PERMISSION")
-    if target_user_id:
+    if target_user_id is not None:
         target = db.get(User, target_user_id)
         if target is None:
             raise CredentialError("User not found.", code="SHARE_TARGET_NOT_FOUND")
-        actor = db.get(User, actor_id)
-        if actor and actor.organization_id:
-            same_org = target.organization_id == actor.organization_id
-            if not same_org:
-                from app.models import OrganizationMember
-
-                same_org = (
-                    db.scalar(
-                        select(OrganizationMember).where(
-                            OrganizationMember.organization_id == actor.organization_id,
-                            OrganizationMember.user_id == target_user_id,
-                        )
-                    )
-                    is not None
-                )
-            if not same_org:
-                raise CredentialError(
-                    "You can only share with users in your organization.",
-                    code="SHARE_TARGET_NOT_FOUND",
-                )
+        if target_user_id == actor_id:
+            raise CredentialError(
+                "You already have access to this credential.",
+                code="INVALID_SHARE_TARGET",
+            )
         if target_user_id == rec.user_id:
             raise CredentialError("The owner already has full access.", code="INVALID_SHARE_TARGET")
-    if target_workspace_id and db.get(Workspace, target_workspace_id) is None:
-        raise CredentialError("Workspace not found.", code="SHARE_TARGET_NOT_FOUND")
-    if target_workspace_id and not access.workspace_can_use(db, target_workspace_id, actor_id):
-        raise CredentialError(
-            "You can only share with a workspace you belong to.",
-            code="SHARE_TARGET_NOT_FOUND",
-        )
+        if target_user_id not in access.shareable_user_ids(db, actor_id):
+            raise CredentialError(
+                "You can only share with users in your organization.",
+                code="SHARE_TARGET_NOT_FOUND",
+            )
+    if target_workspace_id is not None:
+        if db.get(Workspace, target_workspace_id) is None:
+            raise CredentialError("Workspace not found.", code="SHARE_TARGET_NOT_FOUND")
+        if not access.workspace_can_manage(db, target_workspace_id, actor_id):
+            raise CredentialError(
+                "You can only share with a workspace you can manage.",
+                code="SHARE_TARGET_NOT_FOUND",
+            )
 
     existing = db.scalars(
         select(CredentialShare).where(

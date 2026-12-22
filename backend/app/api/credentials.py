@@ -794,15 +794,16 @@ def get_credential_policy(
     db: Session = Depends(get_db),
 ) -> dict:
     """Get connection authentication policy, health status, and provider capabilities."""
+    from app.credentials import access as credential_access
     from app.credentials.provider_capabilities import get_provider_capability
     from app.models.credential import Credential
     from app.services.recovery_state_machine import RecoveryStateMachine
 
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id:
+    if rec is None or not credential_access.can_use(db, user.id, rec):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
 
-    policy = RecoveryStateMachine.get_or_create_policy(db, credential_id, user.id, rec.type)
+    policy = RecoveryStateMachine.get_or_create_policy(db, credential_id, rec.user_id, rec.type)
     cap = get_provider_capability(rec.type)
 
     return ok({
@@ -842,15 +843,16 @@ def update_credential_policy(
     db: Session = Depends(get_db),
 ) -> dict:
     """Update connection recovery mode and notification preferences."""
+    from app.credentials import access as credential_access
     from app.models.credential import Credential
     from app.models.recovery_state import RecoveryMode
     from app.services.recovery_state_machine import RecoveryStateMachine
 
     rec = db.get(Credential, credential_id)
-    if rec is None or rec.user_id != user.id:
+    if rec is None or not credential_access.can_manage(db, user.id, rec):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Credential not found.")
 
-    policy = RecoveryStateMachine.get_or_create_policy(db, credential_id, user.id, rec.type)
+    policy = RecoveryStateMachine.get_or_create_policy(db, credential_id, rec.user_id, rec.type)
 
     if body.mode is not None:
         valid_modes = {m.value for m in RecoveryMode}
@@ -1039,11 +1041,10 @@ def credential_share_targets(
 ) -> dict:
     """Users and workspaces this caller may share a credential with."""
     from sqlalchemy import select
-    from app.api.access import organization_user_ids
     from app.credentials import access as credential_access
     from app.models import User as UserModel, Workspace
 
-    user_ids = organization_user_ids(db, user) - {user.id}
+    user_ids = credential_access.shareable_user_ids(db, user.id) - {user.id}
     users = (
         db.scalars(select(UserModel).where(UserModel.id.in_(user_ids)).order_by(UserModel.email))
         .all()

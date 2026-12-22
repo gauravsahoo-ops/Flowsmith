@@ -157,6 +157,49 @@ describe('CredentialsPage & Reconnection Suite', () => {
     expect(html).toContain('Disconnect')
   })
 
+  it('hides management actions for use-only shared credentials but keeps read/test actions', () => {
+    useCredentialStore.setState({
+      credentials: [
+        {
+          id: 'cred_shared_use',
+          name: 'Shared SMTP',
+          type: 'smtp',
+          permission: 'use',
+          is_owner: false,
+        },
+      ],
+      types: [{ type: 'smtp', name: 'SMTP', implemented: true }],
+      loaded: true,
+    })
+    const html = renderToStaticMarkup(React.createElement(CredentialsPage))
+    expect(html).toContain('Test Connection')
+    expect(html).toContain('Recovery &amp; Alerts')
+    expect(html).not.toContain('Share Credential')
+    expect(html).not.toContain('Edit Credential')
+    expect(html).not.toContain('>Delete<')
+    expect(html).not.toContain('Disconnect &amp; Revoke')
+  })
+
+  it('shows management actions for a credential the user can manage', () => {
+    useCredentialStore.setState({
+      credentials: [
+        {
+          id: 'cred_owner',
+          name: 'Owner SMTP',
+          type: 'smtp',
+          permission: 'manage',
+          is_owner: true,
+        },
+      ],
+      types: [{ type: 'smtp', name: 'SMTP', implemented: true }],
+      loaded: true,
+    })
+    const html = renderToStaticMarkup(React.createElement(CredentialsPage))
+    expect(html).toContain('Share Credential')
+    expect(html).toContain('Edit Credential')
+    expect(html).toContain('Delete')
+  })
+
   it('renders Reconnect Required status pill and highlighted reconnect button when credential has expired session', () => {
     useCredentialStore.setState({
       credentials: [

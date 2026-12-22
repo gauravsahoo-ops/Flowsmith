@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 
-export default function ConnectionAuthSettingsModal({ isOpen, onClose, credential, onReconnected, onTested }) {
+export default function ConnectionAuthSettingsModal({ isOpen, onClose, credential, canManage = true, onReconnected, onTested }) {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [recovering, setRecovering] = useState(false)
@@ -146,6 +146,11 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
 
         {error && <div className="banner-inline err" style={{ marginBottom: 14 }}>{error}</div>}
         {notice && <div className="banner-inline ok" style={{ marginBottom: 14 }}>{notice}</div>}
+        {!canManage && (
+          <div className="banner-inline ok" style={{ marginBottom: 14 }}>
+            You have use-only access. Recovery settings can be changed by the credential owner or a manager.
+          </div>
+        )}
 
         {/* Tab selection */}
         <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid rgba(255,255,255,0.06)', marginBottom: 16 }}>
@@ -188,7 +193,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
         {loading ? (
           <div style={{ padding: '30px', textAlign: 'center', color: '#94a3b8' }}>Loading policy…</div>
         ) : activeTab === 'policy' ? (
-          <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <form onSubmit={canManage ? handleSave : (e) => e.preventDefault()} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* Health & State Summary Box */}
             <div
               style={{
@@ -246,6 +251,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     value="automatic"
                     checked={mode === 'automatic'}
                     onChange={() => setMode('automatic')}
+                    disabled={!canManage}
                     style={{ marginTop: 2, accentColor: '#10b981' }}
                   />
                   <div>
@@ -277,6 +283,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     value="automatic_with_notifications"
                     checked={mode === 'automatic_with_notifications'}
                     onChange={() => setMode('automatic_with_notifications')}
+                    disabled={!canManage}
                     style={{ marginTop: 2, accentColor: '#10b981' }}
                   />
                   <div>
@@ -308,6 +315,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     value="manual"
                     checked={mode === 'manual'}
                     onChange={() => setMode('manual')}
+                    disabled={!canManage}
                     style={{ marginTop: 2, accentColor: '#f97316' }}
                   />
                   <div>
@@ -333,6 +341,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     type="checkbox"
                     checked={notifyInApp}
                     onChange={e => setNotifyInApp(e.target.checked)}
+                    disabled={!canManage}
                     style={{ accentColor: '#10b981' }}
                   />
                   <span>In-app notifications</span>
@@ -342,6 +351,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     type="checkbox"
                     checked={notifyEmail}
                     onChange={e => setNotifyEmail(e.target.checked)}
+                    disabled={!canManage}
                     style={{ accentColor: '#10b981' }}
                   />
                   <span>Email notifications</span>
@@ -351,6 +361,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     type="checkbox"
                     checked={notifyOnFailure}
                     onChange={e => setNotifyOnFailure(e.target.checked)}
+                    disabled={!canManage}
                     style={{ accentColor: '#10b981' }}
                   />
                   <span>Alert on recovery failure</span>
@@ -360,6 +371,7 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                     type="checkbox"
                     checked={notifyOnExpiry}
                     onChange={e => setNotifyOnExpiry(e.target.checked)}
+                    disabled={!canManage}
                     style={{ accentColor: '#10b981' }}
                   />
                   <span>Alert on upcoming expiry</span>
@@ -396,24 +408,28 @@ export default function ConnectionAuthSettingsModal({ isOpen, onClose, credentia
                 >
                   {testing ? 'Testing…' : 'Test Connection'}
                 </button>
-                <button
-                  type="button"
-                  className="secondary small"
-                  onClick={handleRecoverNow}
-                  disabled={testing || recovering || saving}
-                  title="Force immediate token refresh and recovery test"
-                >
-                  {recovering ? 'Recovering…' : 'Force Recover Token'}
-                </button>
+                {canManage && (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={handleRecoverNow}
+                    disabled={testing || recovering || saving}
+                    title="Force immediate token refresh and recovery test"
+                  >
+                    {recovering ? 'Recovering…' : 'Force Recover Token'}
+                  </button>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="button" className="ghost small" onClick={onClose}>
-                  Cancel
+                  {canManage ? 'Cancel' : 'Close'}
                 </button>
-                <button type="submit" className="primary small" disabled={saving}>
-                  {saving ? 'Saving…' : 'Save Settings'}
-                </button>
+                {canManage && (
+                  <button type="submit" className="primary small" disabled={saving}>
+                    {saving ? 'Saving…' : 'Save Settings'}
+                  </button>
+                )}
               </div>
             </div>
           </form>

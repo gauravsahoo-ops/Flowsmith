@@ -48,8 +48,10 @@ class CredentialRecoveryService:
         trigger: str = "execution_failure",
     ) -> dict[str, Any]:
         """Attempt to recover/renew an integration credential according to policy."""
+        from app.credentials import access
+
         rec = db.get(Credential, credential_id)
-        if rec is None or rec.user_id != user_id:
+        if rec is None or not access.can_manage(db, user_id, rec):
             return {"ok": False, "code": "NOT_FOUND", "message": "Credential not found"}
 
         # Resolve or create policy
