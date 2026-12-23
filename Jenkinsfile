@@ -229,6 +229,12 @@ for i in $(seq 1 90); do
     sleep 2
 done
 
+# Publish approved connector releases from the deployed code version so
+# opt-in update notices appear without changing existing installations/pins.
+echo "Publishing approved connector releases..."
+docker compose -f "$COMPOSE_FILE" exec -T app \
+    python -m app.scripts.publish_releases
+
 docker image prune -f
 EOF
                     '''
