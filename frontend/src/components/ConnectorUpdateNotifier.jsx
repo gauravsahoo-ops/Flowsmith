@@ -17,7 +17,7 @@ export default function ConnectorUpdateNotifier() {
   const load = useCallback(async () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     try {
-      const data = await api.listConnectorInstallations({ updatesOnly: true, allWorkspaces: true })
+      const data = await api.listConnectorInstallations({ updatesOnly: true, allWorkspaces: true, compact: true })
       setItems(Array.isArray(data?.items) ? data.items : [])
     } catch {
       // Background notification polling must never disrupt the shell.

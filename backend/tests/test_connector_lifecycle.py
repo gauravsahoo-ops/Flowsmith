@@ -1638,6 +1638,14 @@ def test_aggregate_installation_listing_preloads_related_rows(client):
                 updates_only=True,
                 user_id=actor.id,
             )
+            before_compact = len(statements)
+            compact_updates = list_installations_for_workspaces(
+                db,
+                [ws.id for ws in workspaces],
+                updates_only=True,
+                user_id=actor.id,
+                compact=True,
+            )
             after_updates = len(statements)
         finally:
             event.remove(engine, "before_cursor_execute", _listener)
@@ -1646,14 +1654,20 @@ def test_aggregate_installation_listing_preloads_related_rows(client):
         assert all(editability[ws_id] for ws_id in workspace_ids)
         assert {item["workspace_id"] for item in items} == set(workspace_ids)
         assert {item["workspace_id"] for item in updates} == set(workspace_ids)
+        assert {item["workspace_id"] for item in compact_updates} == set(workspace_ids)
         assert all(
             item["user_update_available"] and not item["update_deferred"]
             for item in updates
         )
+        assert all("latest_release" not in item for item in compact_updates)
+        assert all("current_release" not in item for item in compact_updates)
+        assert all("affected_workflow_ids" not in item for item in compact_updates)
+        assert all(item["current_version"] == "1.0.1" for item in compact_updates)
         # Each batch listing uses a fixed query count independent of the
         # number of workspaces/installations (existing rows + 4 preloads).
         assert before_updates - before_items <= 6, before_updates - before_items
-        assert after_updates - before_updates <= 6, after_updates - before_updates
+        assert before_compact - before_updates <= 6, before_compact - before_updates
+        assert after_updates - before_compact <= 6, after_updates - before_compact
     finally:
         db.close()
 
@@ -1678,3 +1692,96 @@ def test_workflow_and_node_metadata_expose_version_affordance_context(client):
     assert entry["connector_key"] == "hubspot"
     detail = client.get("/api/nodes/hubspot/parameters", headers=headers).json()["data"]
     assert detail["connector_key"] == "hubspot"
+
+def test_compact_installation_views_brief_detail_and_catalog_override(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
+
+    compact_listing = client.get(
+        "/api/connector-installations?updates_only=true&compact=true",
+        headers=headers,
+    ).json()["data"]
+    assert compact_listing["update_count"] == 1
+    compact_item = compact_listing["items"][0]
+    assert compact_item["connector_key"] == "hubspot"
+    assert compact_item["current_version"] == "1.0.1"
+    assert compact_item["latest_active_version"] == "1.1.0"
+    assert compact_item["user_update_available"] is True
+    assert "latest_release" not in compact_item
+    assert "current_release" not in compact_item
+    assert "affected_workflow_ids" not in compact_item
+
+    full_listing = client.get(
+        "/api/connector-installations?updates_only=true", headers=headers
+    ).json()["data"]
+    full_item = full_listing["items"][0]
+    assert full_item["latest_release"]["version"] == "1.1.0"
+    assert full_item["current_release"]["version"] == "1.0.1"
+
+    brief = client.get(
+        "/api/connector-installations/hubspot?brief=true", headers=headers
+    ).json()["data"]
+    assert brief["current_version"] == "1.0.1"
+    assert brief["latest_active_version"] == "1.1.0"
+    assert brief["user_update_available"] is True
+    assert "latest_release" not in brief
+    assert "releases" not in brief
+    assert "upgrades" not in brief
+    assert "workflows" not in brief
+
+    detail = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert detail["latest_release"]["version"] == "1.1.0"
+    assert any(row["version"] == "1.1.0" for row in detail["releases"])
+
+    # Published release definitions override the shipped code definition in
+    # both aggregate and single-connector discovery responses.
+    connectors = client.get("/api/connectors", headers=headers).json()["data"]
+    hubspot = next(row for row in connectors if row["connector_key"] == "hubspot")
+    assert hubspot["connector_version"] == "1.1.0"
+    single = client.get("/api/connectors/hubspot", headers=headers).json()["data"]
+    assert single["connector_version"] == "1.1.0"
+
+
+def test_backfill_indexes_only_missing_connector_dependencies(client):
+    from sqlalchemy import delete
+
+    from app.services.connector_installations import backfill_connector_dependencies
+
+    user = register(client)
+    headers = auth_headers(user["token"])
+    workflow, _ = _create_hubspot_workflow(client, user["token"])
+    builtin_only = {
+        "id": f"wf_builtin_{uuid.uuid4().hex[:8]}",
+        "name": "Builtin only",
+        "nodes": [
+            {"id": "trigger", "type": "manual_trigger", "parameters": {}},
+            {"id": "transform", "type": "set_data", "parameters": {"fields": {"x": 1}}},
+        ],
+        "connections": [{"source": "trigger", "target": "transform"}],
+        "settings": {},
+    }
+    resp = client.post("/api/workflows", json=builtin_only, headers=headers)
+    assert resp.status_code == 201, resp.text
+
+    db = get_session()
+    try:
+        before = db.execute(
+            delete(ConnectorWorkflowDependency).where(
+                ConnectorWorkflowDependency.workflow_id == workflow["id"]
+            )
+        ).rowcount
+        db.commit()
+        assert before >= 1
+        assert backfill_connector_dependencies(db) == 1
+        restored = db.query(ConnectorWorkflowDependency).filter_by(
+            workflow_id=workflow["id"], connector_key="hubspot"
+        ).one()
+        assert restored.connector_version == "1.0.1"
+        # Once indexed, a second startup backfill is a no-op.
+        assert backfill_connector_dependencies(db) == 0
+    finally:
+        db.close()

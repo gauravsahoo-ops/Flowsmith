@@ -376,6 +376,7 @@ def list_connector_installations(
     workspace_id: str | None = Query(default=None),
     updates_only: bool = Query(default=False),
     all_workspaces: bool = Query(default=False),
+    compact: bool = Query(default=False),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -398,6 +399,7 @@ def list_connector_installations(
                 [workspace.id for workspace in workspaces],
                 updates_only=updates_only,
                 user_id=user.id,
+                compact=compact,
             )
             if item["workspace_id"] in workspace_by_id
         ]
@@ -427,7 +429,11 @@ def list_connector_installations(
     items = [
         _decorate_item(item, workspace, can_edit)
         for item in list_installations(
-            db, workspace.id, updates_only=updates_only, user_id=user.id
+            db,
+            workspace.id,
+            updates_only=updates_only,
+            user_id=user.id,
+            compact=compact,
         )
     ]
     return ok(
@@ -523,6 +529,7 @@ def install_connector(
 def get_connector_installation(
     connector_key: str,
     workspace_id: str | None = Query(default=None),
+    brief: bool = Query(default=False),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -555,11 +562,18 @@ def get_connector_installation(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector is not installed in this workspace.")
     can_edit = workspace_can_edit_connector(db, workspace, user)
     payload = serialize_installation(
-        db, installation, user_id=user.id, include_impacts=True
+        db,
+        installation,
+        user_id=user.id,
+        include_impacts=not brief,
+        compact=brief,
     )
     payload["workspace_name"] = workspace.name
     payload["can_edit"] = can_edit
     payload["workspace_can_edit"] = can_edit
+    if brief:
+        # Node editor/header affordance only needs version + notification flags.
+        return ok(payload)
     workflow_ids = sorted({dep["workflow_id"] for dep in payload.get("dependencies", [])})
     names = installation_workflow_names(db, workflow_ids)
     payload["workflows"] = [

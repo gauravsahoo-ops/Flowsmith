@@ -799,6 +799,7 @@ export const api = {
     if (params.workspaceId) q.set('workspace_id', params.workspaceId)
     if (params.updatesOnly) q.set('updates_only', 'true')
     if (params.allWorkspaces) q.set('all_workspaces', 'true')
+    if (params.compact) q.set('compact', 'true')
     const path = `/connector-installations${q.toString() ? `?${q.toString()}` : ''}`
     return dedupeRead(path, () => request('GET', path))
   },
@@ -807,9 +808,11 @@ export const api = {
     return request('PUT', `/connector-installations/${encodeURIComponent(key)}/preference${q}`, payload)
   },
   installConnector: (payload) => request('POST', '/connector-installations', payload),
-  getConnectorInstallation: (key, workspaceId = '') => {
-    const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
-    const path = `/connector-installations/${encodeURIComponent(key)}${q}`
+  getConnectorInstallation: (key, workspaceId = '', options = {}) => {
+    const q = new URLSearchParams()
+    if (workspaceId) q.set('workspace_id', workspaceId)
+    if (options.brief) q.set('brief', 'true')
+    const path = `/connector-installations/${encodeURIComponent(key)}${q.toString() ? `?${q.toString()}` : ''}`
     return dedupeRead(path, () => request('GET', path))
   },
   previewConnectorUpgrade: (key, payload, workspaceId = '') => {

@@ -68,11 +68,21 @@ def snapshot_active_versions() -> int:
     try:
         existing = {
             (row.connector_key, row.version)
-            for row in db.scalars(select(ConnectorVersionArtifact)).all()
+            for row in db.execute(
+                select(
+                    ConnectorVersionArtifact.connector_key,
+                    ConnectorVersionArtifact.version,
+                )
+            ).all()
         }
         packs = {
             row.connector_key: row
-            for row in db.scalars(select(ConnectorPack)).all()
+            for row in db.execute(
+                select(
+                    ConnectorPack.connector_key,
+                    ConnectorPack.generated_sources,
+                )
+            ).all()
         }
         for definition in registry.list_definitions():
             key = definition.connector_key
@@ -80,7 +90,11 @@ def snapshot_active_versions() -> int:
             if (key, version) in existing:
                 continue
             pack = packs.get(key)
-            source = dict(pack.generated_sources) if pack is not None else None
+            source = (
+                dict(pack.generated_sources)
+                if pack is not None and pack.generated_sources
+                else None
+            )
             snapshot_connector(
                 db,
                 key,

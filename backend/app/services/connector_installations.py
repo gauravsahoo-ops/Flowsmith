@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session, defer
 
 from app.connectors.versioning.semver import compare_versions, is_valid_semver, latest_version
@@ -551,6 +551,8 @@ def sync_workflow_dependencies(
     workflow_id: str,
     data: dict[str, Any] | None,
     workspace_id: str | None,
+    *,
+    node_type_mapping: dict[str, str] | None = None,
 ) -> int:
     """Replace the indexed connector pins for one workflow."""
     db.execute(
@@ -569,7 +571,7 @@ def sync_workflow_dependencies(
     nodes = (data or {}).get("nodes") if isinstance(data, dict) else None
     if not isinstance(nodes, list) or not nodes:
         return 0
-    mapping = _node_type_map()
+    mapping = node_type_mapping if node_type_mapping is not None else _node_type_map()
     default_versions: dict[str, str | None] = {}
     versions_by_connector: dict[str, list[str]] = {}
     count = 0
@@ -653,39 +655,79 @@ def remove_workflow_dependencies(db: Session, workflow_id: str) -> None:
 def backfill_connector_dependencies(
     db: Session, connector_key: str | None = None
 ) -> int:
-    """Index pins for existing workflow rows (startup/release safety net)."""
-    query = select(WorkflowRecord).where(WorkflowRecord.deleted_at.is_(None))
-    records = list(db.scalars(query).all())
+    """Index pins only for workflows that lack dependency rows (safety net)."""
+    mapping = _node_type_map()
+    candidate_types = sorted(
+        node_type
+        for node_type, key in mapping.items()
+        if not _builtin_node_type(node_type)
+        and (connector_key is None or key == connector_key)
+    )
+    if not candidate_types:
+        return 0
+
+    if db.get_bind().dialect.name == "postgresql":
+        dep_condition = "d.workflow_id = w.id"
+        params: dict[str, Any] = {"types": candidate_types}
+        if connector_key is not None:
+            dep_condition += " AND d.connector_key = :connector_key"
+            params["connector_key"] = connector_key
+        candidate_ids = list(
+            db.scalars(
+                text(
+                    f"""
+                    SELECT w.id
+                    FROM workflows w
+                    WHERE w.deleted_at IS NULL
+                      AND NOT EXISTS (
+                          SELECT 1 FROM connector_workflow_dependencies d
+                          WHERE {dep_condition}
+                      )
+                      AND EXISTS (
+                          SELECT 1
+                          FROM jsonb_array_elements(
+                              COALESCE((w.data::jsonb)->'nodes', '[]'::jsonb)
+                          ) AS node
+                          WHERE node->>'type' = ANY(:types)
+                      )
+                    """
+                ),
+                params,
+            ).all()
+        )
+        records = (
+            list(
+                db.scalars(
+                    select(WorkflowRecord).where(WorkflowRecord.id.in_(candidate_ids))
+                ).all()
+            )
+            if candidate_ids
+            else []
+        )
+    else:
+        dep_filter = [ConnectorWorkflowDependency.workflow_id == WorkflowRecord.id]
+        if connector_key is not None:
+            dep_filter.append(ConnectorWorkflowDependency.connector_key == connector_key)
+        has_dependency = select(ConnectorWorkflowDependency.id).where(*dep_filter).exists()
+        records = list(
+            db.scalars(
+                select(WorkflowRecord).where(
+                    WorkflowRecord.deleted_at.is_(None),
+                    ~has_dependency,
+                )
+            ).all()
+        )
+    if not records:
+        return 0
     updated = 0
     for record in records:
-        data = record.data or {}
-        if connector_key is not None:
-            nodes = data.get("nodes") if isinstance(data, dict) else None
-            if not isinstance(nodes, list):
-                continue
-            matched = False
-            for node in nodes:
-                if not isinstance(node, dict):
-                    continue
-                key = connector_key_for_node_type(
-                    str(node.get("type") or ""), str(node.get("connector_version") or "") or None
-                )
-                if key == connector_key:
-                    matched = True
-                    break
-            if not matched:
-                continue
-            exists = db.scalar(
-                select(ConnectorWorkflowDependency.id)
-                .where(
-                    ConnectorWorkflowDependency.workflow_id == record.id,
-                    ConnectorWorkflowDependency.connector_key == connector_key,
-                )
-                .limit(1)
-            )
-            if exists is not None:
-                continue
-        sync_workflow_dependencies(db, record.id, data, record.workspace_id)
+        sync_workflow_dependencies(
+            db,
+            record.id,
+            record.data or {},
+            record.workspace_id,
+            node_type_mapping=mapping,
+        )
         updated += 1
     if updated:
         db.commit()
@@ -877,7 +919,9 @@ class _InstallationBatchContext:
         installations: list[ConnectorInstallation],
         *,
         user_id: int | None,
+        compact: bool = False,
     ) -> None:
+        self.compact = compact
         connector_keys = {row.connector_key for row in installations}
         workspace_ids = {row.workspace_id for row in installations}
         installation_ids = {row.id for row in installations}
@@ -930,7 +974,7 @@ class _InstallationBatchContext:
                 self.upgrades_by_installation.setdefault(request.installation_id, []).append(request)
 
         self.dependencies: dict[tuple[str, str], list[ConnectorWorkflowDependency]] = {}
-        if workspace_ids and connector_keys:
+        if not compact and workspace_ids and connector_keys:
             for dependency in db.scalars(
                 select(ConnectorWorkflowDependency).where(
                     ConnectorWorkflowDependency.workspace_id.in_(workspace_ids),
@@ -1047,8 +1091,14 @@ class _InstallationBatchContext:
             "latest_version": latest_display.version if latest_display else installation.active_version,
             "latest_active_version": latest_active.version if latest_active else None,
             "update_available": update_available,
-            "latest_release": release_to_dict(update_release) if update_release else None,
-            "current_release": release_to_dict(current) if current else None,
+            "latest_release": (
+                None
+                if self.compact
+                else (release_to_dict(update_release) if update_release else None)
+            ),
+            "current_release": (
+                None if self.compact else (release_to_dict(current) if current else None)
+            ),
             "release_date": current.release_date.isoformat() if current and current.release_date else None,
             "changelog": current.changelog if current else "",
             "deprecated": deprecated,
@@ -1104,6 +1154,20 @@ class _InstallationBatchContext:
                 }
                 for dep in deps
             ]
+        if self.compact:
+            # Lightweight list/notification projection: omit release metadata
+            # blobs and workflow impact arrays while keeping every decision
+            # flag the summary UIs need.
+            for key in (
+                "latest_release",
+                "current_release",
+                "release_date",
+                "changelog",
+                "affected_workflow_ids",
+                "workflow_count",
+                "outdated_workflow_count",
+            ):
+                payload.pop(key, None)
         return payload
 
 
@@ -1113,8 +1177,11 @@ def serialize_installation(
     *,
     user_id: int | None = None,
     include_impacts: bool = False,
+    compact: bool = False,
 ) -> dict[str, Any]:
-    context = _InstallationBatchContext(db, [installation], user_id=user_id)
+    context = _InstallationBatchContext(
+        db, [installation], user_id=user_id, compact=compact
+    )
     return context.serialize(installation, include_impacts=include_impacts)
 
 
@@ -1125,10 +1192,13 @@ def serialize_installations(
     user_id: int | None = None,
     updates_only: bool = False,
     include_impacts: bool = False,
+    compact: bool = False,
 ) -> list[dict[str, Any]]:
     if not installations:
         return []
-    context = _InstallationBatchContext(db, installations, user_id=user_id)
+    context = _InstallationBatchContext(
+        db, installations, user_id=user_id, compact=compact
+    )
     rows = installations
     if updates_only:
         filtered: list[ConnectorInstallation] = []
@@ -1146,6 +1216,7 @@ def list_installations(
     *,
     updates_only: bool = False,
     user_id: int | None = None,
+    compact: bool = False,
 ) -> list[dict[str, Any]]:
     rows = list(
         db.scalars(
@@ -1155,7 +1226,7 @@ def list_installations(
         ).all()
     )
     return serialize_installations(
-        db, rows, user_id=user_id, updates_only=updates_only
+        db, rows, user_id=user_id, updates_only=updates_only, compact=compact
     )
 
 
@@ -1165,6 +1236,7 @@ def list_installations_for_workspaces(
     *,
     updates_only: bool = False,
     user_id: int | None = None,
+    compact: bool = False,
 ) -> list[dict[str, Any]]:
     unique_ids = list(dict.fromkeys(workspace_ids))
     if not unique_ids:
@@ -1180,7 +1252,7 @@ def list_installations_for_workspaces(
         ).all()
     )
     return serialize_installations(
-        db, rows, user_id=user_id, updates_only=updates_only
+        db, rows, user_id=user_id, updates_only=updates_only, compact=compact
     )
 
 

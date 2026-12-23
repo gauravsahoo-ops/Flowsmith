@@ -24,7 +24,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import String, func, select
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -195,7 +195,7 @@ def get_connector(
         )
     from app.services.connector_releases import published_definition_map
 
-    definition = published_definition_map(db).get(connector_key, definition)
+    definition = published_definition_map(db, connector_key=connector_key).get(connector_key, definition)
     return ok(
         {
             "connector_key": definition.connector_key,
@@ -261,7 +261,7 @@ def get_connector_operations(
         )
     from app.services.connector_releases import published_definition_map
 
-    definition = published_definition_map(db).get(connector_key, definition)
+    definition = published_definition_map(db, connector_key=connector_key).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -301,7 +301,7 @@ def get_connector_triggers(
         )
     from app.services.connector_releases import published_definition_map
 
-    definition = published_definition_map(db).get(connector_key, definition)
+    definition = published_definition_map(db, connector_key=connector_key).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -337,7 +337,7 @@ def get_connector_credential_types(
         )
     from app.services.connector_releases import published_definition_map
 
-    definition = published_definition_map(db).get(connector_key, definition)
+    definition = published_definition_map(db, connector_key=connector_key).get(connector_key, definition)
     return ok(
         {
             "connector_key": connector_key,
@@ -648,7 +648,7 @@ def get_connector_trust(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
     from app.services.connector_releases import published_definition_map
 
-    definition = published_definition_map(db).get(connector_key, definition)
+    definition = published_definition_map(db, connector_key=connector_key).get(connector_key, definition)
     instance = registry.get(connector_key)
     credential_types = []
     type_catalog = {entry["type"]: entry for entry in list_types()}
@@ -945,8 +945,17 @@ def get_connector_versions(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
     release_rows = list_releases(db, connector_key)
     effective_active = release_rows[0].version if release_rows else active.connector_version
-    rows = db.scalars(
-        select(ConnectorVersionArtifact)
+    # Avoid loading full definition/source blobs just to report artifact flags.
+    artifact_rows = db.execute(
+        select(
+            ConnectorVersionArtifact.version,
+            ConnectorVersionArtifact.implementation,
+            ConnectorVersionArtifact.created_at,
+            func.coalesce(
+                func.length(func.cast(ConnectorVersionArtifact.source_json, String)) > 4,
+                False,
+            ).label("has_source"),
+        )
         .where(ConnectorVersionArtifact.connector_key == connector_key)
         .order_by(ConnectorVersionArtifact.created_at.desc())
     ).all()
@@ -959,10 +968,10 @@ def get_connector_versions(
             {
                 "version": row.version,
                 "implementation": row.implementation,
-                "has_source": bool(row.source_json),
+                "has_source": bool(row.has_source),
                 "executable": registry.get_versioned(connector_key, row.version) is not None,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
             }
-            for row in rows
+            for row in artifact_rows
         ],
     })

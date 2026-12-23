@@ -824,3 +824,18 @@ describe('connector installation request dedupe', () => {
     expect(b).toEqual({ items: [] })
   })
 })
+
+describe('connector installation compact/brief requests', () => {
+  it('adds compact and brief query flags without breaking dedupe', async () => {
+    mockFetchSuccess({ items: [] })
+    await api.listConnectorInstallations({ allWorkspaces: true, compact: true })
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(
+      '/api/connector-installations?all_workspaces=true&compact=true',
+    )
+    mockFetchSuccess({ connector_key: 'hubspot' })
+    await api.getConnectorInstallation('hubspot', 'ws_1', { brief: true })
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(
+      '/api/connector-installations/hubspot?workspace_id=ws_1&brief=true',
+    )
+  })
+})

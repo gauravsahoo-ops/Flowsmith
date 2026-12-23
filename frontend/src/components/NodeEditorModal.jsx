@@ -284,7 +284,7 @@ export function NodeEditorModalDialog({ onClosed }) {
     const requestKey = connectorInstallationKey
     const load = () => {
       api
-        .getConnectorInstallation(connectorKey, workflowWorkspaceId)
+        .getConnectorInstallation(connectorKey, workflowWorkspaceId, { brief: true })
         .then((data) => {
           if (alive) setConnectorInstallationState({ key: requestKey, data: data || null })
         })

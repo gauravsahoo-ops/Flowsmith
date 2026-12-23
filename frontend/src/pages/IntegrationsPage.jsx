@@ -98,7 +98,7 @@ export default function IntegrationsPage() {
 
   const loadInstallations = useCallback(async (isActive = () => true) => {
     try {
-      const data = await api.listConnectorInstallations({ allWorkspaces: true })
+      const data = await api.listConnectorInstallations({ allWorkspaces: true, compact: true })
       if (isActive()) applyInstallations(data)
     } catch {
       // Marketplace stays usable when the installation summary is unavailable.
@@ -351,7 +351,7 @@ export default function IntegrationsPage() {
               onClick={() => setMainTab('versions')}
               title="Review available connector updates"
             >
-              {versionUpdateCount} connector update{versionUpdateCount === 1 ? '' : 's'} available
+              {versionUpdateCount} update{versionUpdateCount === 1 ? '' : 's'} available
               <span aria-hidden="true">→</span>
             </button>
           )}

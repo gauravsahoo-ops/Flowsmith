@@ -97,7 +97,9 @@ export default function ConnectorVersionManager({
 
   const loadSummary = useCallback(async () => {
     const data = await api.listConnectorInstallations(
-      workspaceFilter === 'all' ? { allWorkspaces: true } : { workspaceId: workspaceFilter },
+      workspaceFilter === 'all'
+        ? { allWorkspaces: true, compact: true }
+        : { workspaceId: workspaceFilter, compact: true },
     )
     const normalized = {
       items: Array.isArray(data?.items) ? data.items : [],

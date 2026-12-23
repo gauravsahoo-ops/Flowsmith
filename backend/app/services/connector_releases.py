@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.connectors.versioning.bundle import (
     BundleCaptureError,
@@ -410,9 +410,17 @@ def _normalized_metadata_for_compare(normalized: dict[str, Any]) -> dict[str, An
 def list_releases(
     db: Session, connector_key: str, *, include_all: bool = True
 ) -> list[ConnectorRelease]:
+    # Release history rendering never needs the definition/source bundles.
+    # Deferring them keeps list/detail API responses fast and small even for
+    # connectors with large generated source snapshots.
     rows = list(
         db.scalars(
-            select(ConnectorRelease).where(ConnectorRelease.connector_key == connector_key)
+            select(ConnectorRelease)
+            .options(
+                defer(ConnectorRelease.definition_json),
+                defer(ConnectorRelease.source_json),
+            )
+            .where(ConnectorRelease.connector_key == connector_key)
         ).all()
     )
     if not include_all:
@@ -445,7 +453,14 @@ def latest_release(
     *,
     statuses: tuple[str, ...] | None = (RELEASE_STATUS_ACTIVE,),
 ) -> ConnectorRelease | None:
-    query = select(ConnectorRelease).where(ConnectorRelease.connector_key == connector_key)
+    query = (
+        select(ConnectorRelease)
+        .options(
+            defer(ConnectorRelease.definition_json),
+            defer(ConnectorRelease.source_json),
+        )
+        .where(ConnectorRelease.connector_key == connector_key)
+    )
     if statuses is not None:
         query = query.where(ConnectorRelease.status.in_(list(statuses)))
     rows = list(db.scalars(query).all())
@@ -469,25 +484,73 @@ def preferred_release_definition(db: Session, connector_key: str) -> Any:
     return get_registry().get_definition(connector_key)
 
 
-def published_definition_map(db: Session) -> dict[str, Any]:
-    """Latest published definition per connector (code-only versions excluded)."""
-    rows = list(db.scalars(select(ConnectorRelease)).all())
-    if not rows:
+def published_definition_map(
+    db: Session, *, connector_key: str | None = None
+) -> dict[str, Any]:
+    """Latest published definition per connector (code-only versions excluded).
+
+    Uses a lightweight version/status pass first and only loads/parses release
+    definition snapshots that actually override the active code definition.
+    This keeps /api/connectors and single-connector discovery endpoints fast
+    even with hundreds of connectors and large generated source bundles.
+    """
+    from app.connectors import get_registry
+
+    query = select(
+        ConnectorRelease.connector_key,
+        ConnectorRelease.version,
+        ConnectorRelease.status,
+    )
+    if connector_key is not None:
+        query = query.where(ConnectorRelease.connector_key == connector_key)
+    meta_rows = db.execute(query).all()
+    if not meta_rows:
         return {}
-    grouped: dict[str, list[ConnectorRelease]] = {}
-    for row in rows:
-        grouped.setdefault(row.connector_key, []).append(row)
-    result: dict[str, Any] = {}
+
+    grouped: dict[str, list[tuple[str, str]]] = {}
+    for row in meta_rows:
+        grouped.setdefault(row.connector_key, []).append((row.version, row.status))
+
+    chosen: dict[str, str] = {}
     for key, items in grouped.items():
-        active = [row for row in items if row.status == RELEASE_STATUS_ACTIVE]
-        candidates = active or [row for row in items if row.status != RELEASE_STATUS_YANKED]
+        active = [version for version, status in items if status == RELEASE_STATUS_ACTIVE]
+        candidates = active or [
+            version for version, status in items if status != RELEASE_STATUS_YANKED
+        ]
         if not candidates:
             continue
-        chosen = max(candidates, key=lambda row: _version_key(row.version))
+        chosen[key] = max(candidates, key=_version_key)
+
+    registry = get_registry()
+    needed: dict[str, str] = {}
+    for key, version in chosen.items():
+        active_def = registry.get_definition(key)
+        if active_def is not None and active_def.connector_version == version:
+            # Same immutable version as the shipped code definition; the
+            # registry already carries the parsed definition.
+            continue
+        needed[key] = version
+    if not needed:
+        return {}
+
+    rows = db.scalars(
+        select(ConnectorRelease)
+        .options(defer(ConnectorRelease.source_json))
+        .where(
+            ConnectorRelease.connector_key.in_(list(needed.keys())),
+            ConnectorRelease.version.in_(list(set(needed.values()))),
+        )
+    ).all()
+    by_key_version = {(row.connector_key, row.version): row for row in rows}
+    result: dict[str, Any] = {}
+    for key, version in needed.items():
+        row = by_key_version.get((key, version))
+        if row is None:
+            continue
         try:
-            result[key] = parse_definition(chosen.definition_json)
+            result[key] = parse_definition(row.definition_json)
         except Exception:
-            logger.warning("invalid release definition snapshot for %s@%s", key, chosen.version)
+            logger.warning("invalid release definition snapshot for %s@%s", key, version)
     return result
 
 
@@ -662,13 +725,40 @@ def bootstrap_releases(db: Session, *, published_by: int | None = None) -> int:
 
 
 def restore_release_definitions(db: Session) -> int:
-    """Load definition snapshots from the release catalog into the registry."""
+    """Load historical release definitions into the registry at startup.
+
+    Current code-version release rows are already in the registry, so only
+    historical versions need integrity verification and parsing. This avoids
+    hashing/parsing hundreds of unchanged baseline releases on every startup.
+    """
     from app.connectors import ensure_builtin_connectors, get_registry
 
     ensure_builtin_connectors()
     registry = get_registry()
+    current_versions = {
+        definition.connector_key: definition.connector_version
+        for definition in registry.list_definitions()
+    }
+    light_rows = db.execute(
+        select(
+            ConnectorRelease.id,
+            ConnectorRelease.connector_key,
+            ConnectorRelease.version,
+        ).order_by(ConnectorRelease.created_at)
+    ).all()
+    historical_ids = [
+        row.id
+        for row in light_rows
+        if current_versions.get(row.connector_key) != row.version
+    ]
+    if not historical_ids:
+        return 0
+    rows = db.scalars(
+        select(ConnectorRelease)
+        .where(ConnectorRelease.id.in_(historical_ids))
+        .order_by(ConnectorRelease.created_at)
+    ).all()
     loaded = 0
-    rows = db.scalars(select(ConnectorRelease).order_by(ConnectorRelease.created_at)).all()
     for row in rows:
         if not release_integrity_ok(row):
             logger.error("skipping connector release %s@%s: integrity check failed", row.connector_key, row.version)
@@ -677,9 +767,6 @@ def restore_release_definitions(db: Session) -> int:
             definition = parse_definition(row.definition_json)
         except Exception:
             logger.exception("invalid definition snapshot in release %s@%s", row.connector_key, row.version)
-            continue
-        active = registry.get_definition(row.connector_key)
-        if active is not None and active.connector_version == row.version:
             continue
         try:
             registry.register_definition_snapshot(definition)
