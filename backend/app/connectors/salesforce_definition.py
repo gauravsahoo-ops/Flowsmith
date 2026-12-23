@@ -41,7 +41,7 @@ from app.connectors import (
 from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 SALESFORCE_CONNECTOR_KEY = "salesforce"
-SALESFORCE_CONNECTOR_VERSION = "1.2.0"
+SALESFORCE_CONNECTOR_VERSION = "1.2.1"
 SALESFORCE_OPERATION_VERSION = "1.1.0"
 
 # Curated operation aliases accepted by runtime dispatch and by pinned-version

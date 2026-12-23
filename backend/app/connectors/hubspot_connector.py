@@ -168,7 +168,7 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
     display_name = "HubSpot"
     description = "Search and manage standard and custom objects in HubSpot CRM."
     category = ConnectorCategory.API
-    version = "1.0.0"
+    version = "1.0.1"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)

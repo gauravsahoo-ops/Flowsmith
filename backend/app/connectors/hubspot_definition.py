@@ -25,7 +25,7 @@ from app.connectors import (
 from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 HUBSPOT_CONNECTOR_KEY = "hubspot"
-HUBSPOT_CONNECTOR_VERSION = "1.0.0"
+HUBSPOT_CONNECTOR_VERSION = "1.0.1"
 HUBSPOT_OPERATION_VERSION = "1.0.0"
 
 _TIMEOUT_PROP = {

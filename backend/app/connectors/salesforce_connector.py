@@ -279,7 +279,7 @@ class SalesforceConnector(ConnectorSDK, ConnectorOperations):
     display_name = "Salesforce"
     description = "Query and manage records in a Salesforce org."
     category = ConnectorCategory.API
-    version = "1.2.0"
+    version = "1.2.1"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)

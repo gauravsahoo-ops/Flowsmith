@@ -43,7 +43,7 @@ def test_salesforce_registered_through_framework():
     definition = registry.get_definition("salesforce")
     assert definition is not None
     assert definition.connector_key == "salesforce"
-    assert definition.connector_version == "1.2.0"
+    assert definition.connector_version == "1.2.1"
     assert definition.lifecycle_status == ConnectorLifecycle.STABLE.value
 
 
@@ -73,7 +73,7 @@ def test_operations_are_consistent_with_definition():
     for key, op in definition.operations.items():
         assert op.operation_key == key
         assert op.connector_key == "salesforce"
-        assert op.connector_version == "1.2.0"
+        assert op.connector_version == "1.2.1"
         assert op.operation_version == "1.1.0"
         assert op.credential_require == "salesforce"
         assert op.input_schema["type"] == "object"

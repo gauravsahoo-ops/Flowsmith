@@ -1,0 +1,20 @@
+{
+  "connector_key": "salesforce",
+  "version": "1.2.1",
+  "summary": "Add updated_since time-window filtering to Salesforce query operations.",
+  "changelog": "Adds an optional updated_since filter to Salesforce query operations, translating relative durations and ISO timestamps into LastModifiedDate bounds while preserving existing WHERE, GROUP BY, ORDER BY, and LIMIT clauses. Existing workflows pinned to 1.2.0 remain unchanged.",
+  "features": [
+    "Optional updated_since filter on Salesforce query operations (relative durations and ISO timestamps)"
+  ],
+  "bug_fixes": [],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.2.0 are unaffected."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-23T00:00:00+00:00"
+}

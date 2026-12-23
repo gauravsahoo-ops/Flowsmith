@@ -19544,7 +19544,7 @@
             "sort_direction",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "recent": {
           "operation_key": "recent",
@@ -19564,7 +19564,7 @@
             "since",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list": {
           "operation_key": "list",
@@ -19581,9 +19581,10 @@
             "object_type",
             "property_names",
             "return_all",
-            "timeout_seconds"
+            "timeout_seconds",
+            "updated_since"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get": {
           "operation_key": "get",
@@ -19597,7 +19598,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "create": {
           "operation_key": "create",
@@ -19611,7 +19612,7 @@
             "properties",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "update": {
           "operation_key": "update",
@@ -19626,7 +19627,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "upsert": {
           "operation_key": "upsert",
@@ -19642,7 +19643,7 @@
             "unique_field",
             "unique_value"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete": {
           "operation_key": "delete",
@@ -19656,7 +19657,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get_properties": {
           "operation_key": "get_properties",
@@ -19669,7 +19670,7 @@
             "object_type",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_object_types": {
           "operation_key": "list_object_types",
@@ -19681,7 +19682,7 @@
           "input_schema_fields": [
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "associate_records": {
           "operation_key": "associate_records",
@@ -19698,7 +19699,7 @@
             "to_object_type",
             "to_record_id"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get_owner": {
           "operation_key": "get_owner",
@@ -19711,7 +19712,7 @@
             "owner_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_owners": {
           "operation_key": "list_owners",
@@ -19724,7 +19725,7 @@
             "limit",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_pipelines": {
           "operation_key": "list_pipelines",
@@ -19737,7 +19738,7 @@
             "object_type",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_contact_lists": {
           "operation_key": "list_contact_lists",
@@ -19750,7 +19751,7 @@
             "limit",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "add_to_list": {
           "operation_key": "add_to_list",
@@ -19765,7 +19766,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "remove_from_list": {
           "operation_key": "remove_from_list",
@@ -19780,7 +19781,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "create_engagement": {
           "operation_key": "create_engagement",
@@ -19801,7 +19802,7 @@
             "to_object_type",
             "to_record_id"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get_engagement": {
           "operation_key": "get_engagement",
@@ -19815,7 +19816,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_engagements": {
           "operation_key": "list_engagements",
@@ -19833,7 +19834,7 @@
             "return_all",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete_engagement": {
           "operation_key": "delete_engagement",
@@ -19847,7 +19848,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         }
       },
       "triggers_count": 0,
@@ -19866,10 +19867,8 @@
         }
       },
       "test_suite_coverage": [
-        "backend/tests/test_api/test_hubspot_connector.py",
         "backend/tests/test_hubspot_pagination.py",
-        "backend/tests/test_api/test_hubspot_oauth.py",
-        "backend/tests/test_api/test_salesforce_hubspot_sync_workflow.py"
+        "backend/tests/test_api/test_connector_depth_round2.py"
       ],
       "evidence": {
         "timestamp": "2026-12-21T07:42:43.783187+00:00",
@@ -38340,7 +38339,7 @@
             "search_value",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get": {
           "operation_key": "get",
@@ -38354,7 +38353,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "create": {
           "operation_key": "create",
@@ -38368,7 +38367,7 @@
             "record",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "update": {
           "operation_key": "update",
@@ -38383,7 +38382,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "upsert": {
           "operation_key": "upsert",
@@ -38399,7 +38398,7 @@
             "record",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete": {
           "operation_key": "delete",
@@ -38413,7 +38412,7 @@
             "record_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "query": {
           "operation_key": "query",
@@ -38431,9 +38430,10 @@
             "order_by",
             "query_mode",
             "soql",
-            "timeout_seconds"
+            "timeout_seconds",
+            "updated_since"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "describe": {
           "operation_key": "describe",
@@ -38446,7 +38446,7 @@
             "object_name",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list": {
           "operation_key": "list",
@@ -38458,7 +38458,7 @@
           "input_schema_fields": [
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "org_limits": {
           "operation_key": "org_limits",
@@ -38470,7 +38470,7 @@
           "input_schema_fields": [
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "bulk": {
           "operation_key": "bulk",
@@ -38488,7 +38488,7 @@
             "records",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "custom_api_call": {
           "operation_key": "custom_api_call",
@@ -38503,7 +38503,7 @@
             "custom_api_url",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "flow_invoke": {
           "operation_key": "flow_invoke",
@@ -38517,7 +38517,7 @@
             "flow_inputs",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "add_note": {
           "operation_key": "add_note",
@@ -38532,7 +38532,7 @@
             "timeout_seconds",
             "title"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "add_comment": {
           "operation_key": "add_comment",
@@ -38547,7 +38547,7 @@
             "parent_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "add_to_campaign": {
           "operation_key": "add_to_campaign",
@@ -38563,7 +38563,7 @@
             "status",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "upload_document": {
           "operation_key": "upload_document",
@@ -38580,7 +38580,7 @@
             "timeout_seconds",
             "title"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         }
       },
       "triggers_count": 2,
@@ -38615,16 +38615,7 @@
         }
       },
       "test_suite_coverage": [
-        "backend/tests/test_salesforce_connector.py",
-        "backend/tests/test_salesforce_provider.py",
-        "backend/tests/test_salesforce_search.py",
-        "backend/tests/test_salesforce_create.py",
-        "backend/tests/test_salesforce_update.py",
-        "backend/tests/test_salesforce_events.py",
-        "backend/tests/test_salesforce_dag.py",
-        "backend/tests/test_salesforce_credentials.py",
-        "backend/tests/test_salesforce_retry_history.py",
-        "backend/tests/test_salesforce_certification_lifecycle.py"
+        "backend/tests/test_api/test_connector_depth_round2.py"
       ],
       "evidence": {
         "timestamp": "2026-12-21T12:32:49.999948+00:00",
