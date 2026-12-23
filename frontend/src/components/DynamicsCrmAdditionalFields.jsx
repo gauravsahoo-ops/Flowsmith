@@ -368,7 +368,7 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
                         onChange={(v) => handleFieldValueChange(fieldName, v)}
                         mapping={mapping}
                         onPreview={onPreview}
-                        schema={{ title: meta?.label || fieldName }}
+                        schema={{ title: '', description: meta?.label || fieldName }}
                         path={`data.${fieldName}`}
                       />
                     </label>

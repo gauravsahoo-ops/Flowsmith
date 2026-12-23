@@ -1,0 +1,63 @@
+/* Data Table editor form layout */
+
+.page.data-table-editor .table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.data-table-editor .data-table-meta-card {
+  gap: 14px;
+  align-items: flex-end;
+}
+
+.data-table-editor .data-table-meta-card > label,
+.data-table-editor .data-table-add-column-form > label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 150px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.data-table-editor .data-table-meta-card > label {
+  flex: 1 1 220px;
+}
+
+.data-table-editor .data-table-meta-card > label > input,
+.data-table-editor .data-table-add-column-form > label > input,
+.data-table-editor .data-table-add-column-form > label > select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.data-table-editor .data-table-meta-card > .hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.data-table-editor .data-table-add-column-form {
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.data-table-editor .data-table-add-column-form > label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 4px 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.data-table-editor .data-table-add-column-form > button {
+  min-height: 36px;
+  margin-bottom: 0;
+}

@@ -176,7 +176,7 @@ export default function IfConditionEditor({ node, onParamsChange, mapping, onPre
                 <div style={{ minWidth: 0, width: '100%' }}>
                   <label style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2, display: 'block' }}>Left Value</label>
                   <MappingField
-                    schema={{ title: `Left ${idx + 1}`, description: 'e.g., {{$json.status}} or fixed value' }}
+                    schema={{ title: '', description: 'e.g., {{$json.status}} or fixed value' }}
                     value={cond.left}
                     onChange={(v) => updateCondition(cond.id, { left: v })}
                     path={`left_${idx}`}
@@ -218,7 +218,7 @@ export default function IfConditionEditor({ node, onParamsChange, mapping, onPre
                     <div style={{ minWidth: 0 }}>
                       <label style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 2, display: 'block' }}>Right Value</label>
                       <MappingField
-                        schema={{ title: `Right ${idx + 1}`, description: 'e.g., active or {{$json.minimumAge}}' }}
+                        schema={{ title: '', description: 'e.g., active or {{$json.minimumAge}}' }}
                         value={cond.right}
                         onChange={(v) => updateCondition(cond.id, { right: v })}
                         path={`right_${idx}`}

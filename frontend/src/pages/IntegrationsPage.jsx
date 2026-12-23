@@ -805,9 +805,15 @@ export default function IntegrationsPage() {
                           ? `${trustDetail.live_evidence.status}${trustDetail.live_evidence.checked_at ? ` · ${new Date(trustDetail.live_evidence.checked_at).toLocaleString()}` : ''}`
                           : 'None recorded'}
                       </div>
-                      {trustDetail.live_evidence?.message && (
-                        <div style={{ color: '#f87171' }}>{trustDetail.live_evidence.message}</div>
-                      )}
+                      {trustDetail.live_evidence?.message && (() => {
+                        const evidenceStatus = String(trustDetail.live_evidence.status || '').toUpperCase()
+                        const evidenceOk = evidenceStatus.includes('SUCCESS') || evidenceStatus.includes('PASS')
+                        return (
+                          <div style={{ color: evidenceOk ? '#34d399' : '#f87171', lineHeight: 1.5 }}>
+                            {trustDetail.live_evidence.message}
+                          </div>
+                        )
+                      })()}
                       {trustDetail.credential_types?.length > 0 && (
                         <div>
                           <strong>Credentials:</strong>{' '}

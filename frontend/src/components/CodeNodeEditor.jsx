@@ -8,6 +8,7 @@ import htmlWorker from 'monaco-editor/language/html/html.worker?worker'
 import tsWorker from 'monaco-editor/language/typescript/ts.worker?worker'
 import ErrorState from './shared/ErrorState'
 import { getToken } from '../api'
+import './CodeNodeEditor.css'
 
 // Self-host Monaco: bundle the editor and its workers from our own origin
 // so the strict CSP (script-src 'self') never falls back to a CDN.

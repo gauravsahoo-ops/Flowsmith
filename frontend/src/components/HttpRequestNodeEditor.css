@@ -33,3 +33,13 @@
 .http-editor label > .hint {
   line-height: 1.45;
 }
+
+/* Toggle cards must span the editor column: the shared .cfg-section rule
+   centers flex items with auto inline margins, which shrinks these cards. */
+.nem-params .http-editor .cfg-section {
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  box-sizing: border-box;
+}

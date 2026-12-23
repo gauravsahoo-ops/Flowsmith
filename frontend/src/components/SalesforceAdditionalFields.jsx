@@ -281,7 +281,7 @@ export default function SalesforceAdditionalFields({ node, onParamsChange, mappi
                     onChange={(v) => handleFieldValueChange(fieldName, v)}
                     mapping={mapping}
                     onPreview={onPreview}
-                    schema={{ title: meta?.label || fieldName }}
+                    schema={{ title: '', description: meta?.label || fieldName }}
                     path={`record.${fieldName}`}
                   />
                 </label>

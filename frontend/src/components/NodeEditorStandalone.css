@@ -284,6 +284,32 @@
   margin: 0;
 }
 
+/* Generic settings tab fields: labels stack above their inputs. */
+.node-editor-modal .nem-params .cfg-section-body > label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.node-editor-modal .nem-params .cfg-section-body > label:not(.check) > input:not([type='checkbox']):not([type='radio']),
+.node-editor-modal .nem-params .cfg-section-body > label:not(.check) > select,
+.node-editor-modal .nem-params .cfg-section-body > label:not(.check) > textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.node-editor-modal .nem-params .cfg-section-body > label.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
 .node-editor-modal .nem-footer {
   border-top-color: var(--border-subtle);
   background: #0d0f13;

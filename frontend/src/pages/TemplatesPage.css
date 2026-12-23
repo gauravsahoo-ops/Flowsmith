@@ -1,0 +1,39 @@
+/* Templates page toolbar polish */
+
+.templates-page .toolbar-left {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .templates-page .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .templates-page .toolbar-left,
+  .templates-page .toolbar-right {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .templates-page .toolbar-left {
+    flex-wrap: wrap;
+  }
+
+  .templates-page .toolbar-left .search-input {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .templates-page .toolbar-left select {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .templates-page .toolbar-right button {
+    width: 100%;
+    justify-content: center;
+  }
+}

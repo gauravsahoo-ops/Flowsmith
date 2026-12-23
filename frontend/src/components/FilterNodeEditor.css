@@ -210,7 +210,8 @@
   min-width: 320px;
 }
 
-.filter-op-cat-list {
+.filter-op-cat-list,
+.filter-op-categories {
   width: 130px;
   background: #12151c;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
@@ -459,4 +460,141 @@
 .filter-on-error-desc {
   font-size: 10.5px;
   color: #94a3b8;
+}
+
+/* ---------- Filter form controls (settings tab + condition inputs) ---------- */
+.filter-text-input,
+.filter-notes-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: #0f1217;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  color: #f8fafc;
+  font-size: 12px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.filter-text-input:focus,
+.filter-notes-textarea:focus {
+  border-color: rgba(16, 185, 129, 0.65);
+}
+.filter-notes-textarea {
+  min-height: 78px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.filter-op-selector-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  position: relative;
+}
+.filter-op-selector-row .filter-op-btn {
+  flex: 1;
+  min-width: 0;
+}
+.filter-op-label {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filter-op-caret {
+  font-size: 10px;
+  color: #64748b;
+  margin-left: 6px;
+}
+.filter-valid-badge {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+
+.filter-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.filter-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.filter-toggle-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+.filter-toggle-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #64748b;
+}
+.filter-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #181c24;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.filter-field-label {
+  display: block;
+  margin-bottom: 2px;
+}
+.filter-on-error-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.filter-on-error-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #0f1217;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  color: #f8fafc;
+  font-size: 12px;
+  padding: 7px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.filter-on-error-trigger:hover,
+.filter-on-error-trigger.open {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+.filter-on-error-wrapper > .filter-on-error-menu {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+}
+.filter-on-error-option.selected {
+  background: rgba(16, 185, 129, 0.14);
+}
+.filter-version-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 10px;
+  text-align: center;
+  font-size: 10.5px;
+  color: #64748b;
 }

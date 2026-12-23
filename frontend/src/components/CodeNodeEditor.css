@@ -1,0 +1,27 @@
+/* Code node editor form layout. */
+
+.code-editor > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+}
+.code-editor > label > span:first-child {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.code-editor > label > select {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.code-editor > label > .hint {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}

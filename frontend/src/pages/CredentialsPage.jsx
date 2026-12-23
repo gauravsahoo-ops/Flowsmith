@@ -19,6 +19,7 @@ import LLMCredentialModal from '../components/LLMCredentialModal'
 import CredentialSetupGuide from '../components/CredentialSetupGuide'
 import ConnectionAuthSettingsModal from '../components/ConnectionAuthSettingsModal'
 import { isGoogleManagedOAuth } from '../utils/googleCredentialTypes'
+import './CredentialsPage.css'
 
 function canManageCredential(c) {
   if (!c) return false

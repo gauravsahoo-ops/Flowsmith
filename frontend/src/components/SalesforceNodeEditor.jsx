@@ -6,6 +6,7 @@ import SalesforceQueryBuilder, {
 } from './SalesforceQueryBuilder'
 import SearchableSelect from './SearchableSelect'
 import { getToken } from '../api'
+import './CrmNodeEditor.css'
 
 const RESOURCE_OPTIONS = [
   { value: 'Account', label: 'Account', desc: 'Represents an individual account, which is an organization or person involved with your business (such as customers, competitors, and partners)' },

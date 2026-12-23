@@ -684,7 +684,7 @@ export default function HttpRequestNodeEditor({ node, onParamsChange, mapping, o
       <label>
         <span>URL <span className="required-badge">*</span></span>
         {mapping ? (
-          <MappingField schema={{ title: 'URL', description: 'https://api.example.com/users or {{ $json.url }}' }} value={url} onChange={handleUrlChange} path="url" mapping={mapping} onPreview={onPreview} />
+          <MappingField schema={{ title: '', description: 'https://api.example.com/users or {{ $json.url }}' }} value={url} onChange={handleUrlChange} path="url" mapping={mapping} onPreview={onPreview} />
         ) : (
           <input value={url} onChange={(e) => handleUrlChange(e.target.value)} placeholder="https://api.example.com/users" style={urlError ? { borderColor: 'var(--red)' } : undefined} />
         )}

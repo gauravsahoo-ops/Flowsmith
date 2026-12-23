@@ -4,6 +4,7 @@ import { api } from '../api'
 import PageHeader from '../components/shared/PageHeader'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import EmptyState from '../components/shared/EmptyState'
+import './DataTableEditorPage.css'
 
 const TYPE_OPTIONS = ['string', 'number', 'boolean', 'date', 'datetime', 'json']
 
@@ -107,7 +108,7 @@ function ColumnManager({ table, onChanged }) {
           </tbody>
         </table>
       </div>
-      <form onSubmit={handleAdd} style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+      <form onSubmit={handleAdd} className="data-table-add-column-form" style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <label>Name<input value={newCol.name} onChange={e => setNewCol({ ...newCol, name: e.target.value })} required maxLength={255} placeholder="email" /></label>
         <label>Type
           <select value={newCol.type} onChange={e => setNewCol({ ...newCol, type: e.target.value })}>
@@ -401,7 +402,7 @@ export default function DataTableEditorPage() {
         actions={<button className="ghost" onClick={() => navigate('/data-tables')}>← Back</button>}
       />
 
-      <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+      <div className="card data-table-meta-card" style={{ marginBottom: 16, display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
         <label>Table name<input value={editName} onChange={e => setEditName(e.target.value)} maxLength={255} /></label>
         <label>Description<input value={editDesc} onChange={e => setEditDesc(e.target.value)} placeholder="Optional" /></label>
         <button className="primary" onClick={handleSaveMeta} disabled={saving || !editName.trim()}>{saving ? 'Saving…' : 'Save'}</button>

@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import SearchableSelect from './SearchableSelect'
 import DynamicsCrmAdditionalFields from './DynamicsCrmAdditionalFields'
+import './CrmNodeEditor.css'
 
 const RESOURCE_OPTIONS = [
   { value: 'Contact', entity: 'contacts', label: 'Contact', desc: 'Represents an individual person such as a customer, partner, or contact' },

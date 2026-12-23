@@ -5,6 +5,7 @@ import PageHeader from '../components/shared/PageHeader'
 import EmptyState from '../components/shared/EmptyState'
 import LoadingSkeleton from '../components/shared/LoadingSkeleton'
 import ConfirmDialog from '../components/shared/ConfirmDialog'
+import './TemplatesPage.css'
 
 const CATEGORY_COLORS = {
   notifications: '#38bdf8',

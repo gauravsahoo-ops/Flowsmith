@@ -1,0 +1,96 @@
+/* Shared form layout for the Salesforce and Dynamics 365 node editors. */
+
+.sf-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+.sf-editor > * {
+  min-width: 0;
+}
+.sf-field {
+  min-width: 0;
+}
+.sf-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.sf-field > label,
+.sf-primary > label,
+.sf-advanced-body > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+}
+.sf-field > label > span:first-child,
+.sf-primary > label > span:first-child,
+.sf-advanced-body > label > span:first-child {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sf-field label > input:not([type='checkbox']):not([type='radio']),
+.sf-field label > select,
+.sf-field label > textarea,
+.sf-primary label > input:not([type='checkbox']):not([type='radio']),
+.sf-primary label > select,
+.sf-primary label > textarea,
+.sf-advanced-body label > input:not([type='checkbox']):not([type='radio']),
+.sf-advanced-body label > select,
+.sf-advanced-body label > textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.sf-field label > textarea,
+.sf-primary label > textarea,
+.sf-advanced-body label > textarea {
+  min-height: 84px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.sf-field label > .hint,
+.sf-primary label > .hint,
+.sf-advanced-body label > .hint {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.sf-advanced {
+  border-top: 1px solid var(--border-subtle, var(--border));
+  padding-top: 10px;
+}
+.sf-advanced-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sf-advanced-toggle:hover {
+  color: var(--text);
+}
+.sf-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}

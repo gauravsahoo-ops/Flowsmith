@@ -1072,8 +1072,8 @@ export default function ExecutionDetailPage() {
                 >
                   {selectedRequestDetail ? (
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 320px' }}>
                           <span
                             style={{
                               fontFamily: 'monospace',
@@ -1083,11 +1083,12 @@ export default function ExecutionDetailPage() {
                               borderRadius: 4,
                               background: 'rgba(16, 185, 129, 0.2)',
                               color: '#34d399',
+                              flexShrink: 0,
                             }}
                           >
                             {selectedRequestDetail.http_method}
                           </span>
-                          <code style={{ fontSize: 12.5, color: '#f8fafc' }}>
+                          <code style={{ fontSize: 12.5, color: '#f8fafc', lineHeight: 1.45, wordBreak: 'break-all', overflowWrap: 'anywhere' }}>
                             {selectedRequestDetail.endpoint_url}
                           </code>
                         </div>

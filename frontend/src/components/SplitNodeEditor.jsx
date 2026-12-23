@@ -129,6 +129,7 @@ export default function SplitNodeEditor({ node, onParamsChange, mapping, onPrevi
             Fields To Split Out
           </span>
           <MappingInput
+            schema={{ title: '', description: 'data' }}
             value={fieldToSplitOut}
             onChange={(v) => {
               onParamsChange({

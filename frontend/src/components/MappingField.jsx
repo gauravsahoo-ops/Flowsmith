@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { insertMapping } from '../utils/mappingUtils'
+import './MappingField.css'
 
 export default function MappingInput({
   schema,

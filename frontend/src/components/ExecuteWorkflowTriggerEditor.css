@@ -72,7 +72,35 @@
   color: var(--text, #f8fafc);
 }
 
+.subwf-trig-select-value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.subwf-trig-select-desc {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+  line-height: 1.35;
+}
+
+.subwf-trig-card-idx {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text, #f8fafc);
+}
+
+.subwf-trig-field-hint {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted, #94a3b8);
+}
+
 .subwf-trig-select-arrow {
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--muted, #94a3b8);
 }
