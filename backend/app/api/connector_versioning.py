@@ -525,6 +525,70 @@ def install_connector(
         raise _http_error(exc)
 
 
+class BulkUpgradeBody(BaseModel):
+    workspace_id: str | None = None
+    migrate_workflows: bool = True
+    acknowledge_breaking_changes: bool = False
+
+
+@installations_router.get("/bulk-update/preview")
+def preview_bulk_connector_update(
+    workspace_id: str | None = Query(default=None),
+    migrate_workflows: bool = Query(default=True),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        from app.services.connector_bulk_updates import build_bulk_preview
+
+        return ok(
+            build_bulk_preview(
+                db,
+                user,
+                workspace_id=workspace_id,
+                migrate_workflows=migrate_workflows,
+            )
+        )
+    except ConnectorLifecycleError as exc:
+        raise _http_error(exc)
+
+
+@installations_router.post("/bulk-update", status_code=status.HTTP_202_ACCEPTED)
+def start_bulk_connector_update(
+    body: BulkUpgradeBody,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        from app.services.connector_bulk_updates import start_bulk_update
+
+        return ok(
+            start_bulk_update(
+                db,
+                user,
+                workspace_id=body.workspace_id,
+                migrate_workflows=body.migrate_workflows,
+                acknowledge_breaking_changes=body.acknowledge_breaking_changes,
+            )
+        )
+    except ConnectorLifecycleError as exc:
+        raise _http_error(exc)
+
+
+@installations_router.get("/bulk-update/{batch_id}")
+def get_bulk_connector_update(
+    batch_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        from app.services.connector_bulk_updates import get_bulk_update_status
+
+        return ok(get_bulk_update_status(db, user, batch_id))
+    except ConnectorLifecycleError as exc:
+        raise _http_error(exc)
+
+
 @installations_router.get("/{connector_key}")
 def get_connector_installation(
     connector_key: str,

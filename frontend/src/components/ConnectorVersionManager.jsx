@@ -24,6 +24,15 @@ function installationId(connectorKey, workspaceId) {
   return `${workspaceId}::${connectorKey}`
 }
 
+function formatFromVersions(versions) {
+  if (!Array.isArray(versions) || versions.length === 0) return 'Current'
+  return versions
+    .map((entry) =>
+      entry.count > 1 ? `v${entry.version} (${entry.count})` : `v${entry.version}`,
+    )
+    .join(', ')
+}
+
 function pickSelection(items, preferredConnectorKey, preferredWorkspaceId) {
   if (!Array.isArray(items) || items.length === 0) return null
   if (preferredConnectorKey) {
@@ -74,6 +83,15 @@ export default function ConnectorVersionManager({
   const [dialog, setDialog] = useState(null)
   const [upgrade, setUpgrade] = useState(null)
   const [rollbackOpen, setRollbackOpen] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkPreview, setBulkPreview] = useState(null)
+  const [bulkPreviewLoading, setBulkPreviewLoading] = useState(false)
+  const [bulkError, setBulkError] = useState(null)
+  const [bulkMigrateWorkflows, setBulkMigrateWorkflows] = useState(true)
+  const [bulkAcknowledge, setBulkAcknowledge] = useState(false)
+  const [bulkStarting, setBulkStarting] = useState(false)
+  const [bulkBatch, setBulkBatch] = useState(null)
+  const completedBulkRef = useRef('')
   const noticeTimerRef = useRef(null)
   const selectionRef = useRef(selection)
   selectionRef.current = selection
@@ -289,6 +307,27 @@ export default function ConnectorVersionManager({
       ) || detail,
     [summary.items, selectedKey, selectedWorkspaceId, detail],
   )
+
+  const editableUpdateCount = useMemo(
+    () =>
+      summary.items.filter((item) => {
+        if (!item.can_edit || !item.update_available) return false
+        const latest = item.latest_active_version || item.latest_version
+        return Boolean(latest && compareSemver(latest, item.current_version) > 0)
+      }).length,
+    [summary.items],
+  )
+  const bulkBatchActive = Boolean(
+    bulkBatch &&
+      !['completed', 'completed_with_errors'].includes(bulkBatch.status),
+  )
+  const bulkBreakingChanges = useMemo(() => {
+    const seen = new Set()
+    for (const group of bulkPreview?.groups || []) {
+      for (const change of group.breaking_changes || []) seen.add(change)
+    }
+    return Array.from(seen)
+  }, [bulkPreview])
 
   const sortedSummaryItems = useMemo(() => {
     return [...summary.items].sort((a, b) => {
@@ -517,16 +556,131 @@ export default function ConnectorVersionManager({
     }
   }
 
+  const openBulkUpdate = useCallback(async () => {
+    if (bulkBatch && !['completed', 'completed_with_errors'].includes(bulkBatch.status)) {
+      setBulkOpen(true)
+      return
+    }
+    if (bulkBatch) {
+      setBulkBatch(null)
+      completedBulkRef.current = ''
+    }
+    setBulkOpen(true)
+    setBulkError(null)
+    setBulkAcknowledge(false)
+    setBulkMigrateWorkflows(true)
+    setBulkPreview(null)
+    setBulkPreviewLoading(true)
+    try {
+      const data = await api.previewBulkConnectorUpdate(
+        workspaceFilter === 'all' ? '' : workspaceFilter,
+        true,
+      )
+      setBulkPreview(data)
+    } catch (err) {
+      setBulkError(err.message || 'Could not load the update preview.')
+    } finally {
+      setBulkPreviewLoading(false)
+    }
+  }, [bulkBatch, workspaceFilter])
+
+  const closeBulkDialog = useCallback(() => {
+    if (bulkStarting) return
+    setBulkOpen(false)
+    if (bulkBatch && ['completed', 'completed_with_errors'].includes(bulkBatch.status)) {
+      setBulkBatch(null)
+      setBulkPreview(null)
+      setBulkError(null)
+    }
+  }, [bulkBatch, bulkStarting])
+
+  const startBulkUpdate = useCallback(async () => {
+    if (!bulkPreview || bulkStarting) return
+    if (bulkPreview.requires_acknowledgement && !bulkAcknowledge) return
+    setBulkStarting(true)
+    setBulkError(null)
+    try {
+      const result = await api.startBulkConnectorUpdate({
+        workspace_id: workspaceFilter === 'all' ? undefined : workspaceFilter,
+        migrate_workflows: Boolean(bulkMigrateWorkflows),
+        acknowledge_breaking_changes: Boolean(bulkAcknowledge),
+      })
+      completedBulkRef.current = ''
+      setBulkBatch(result)
+      setBulkOpen(true)
+    } catch (err) {
+      setBulkError(err.message || 'Could not start the updates.')
+    } finally {
+      setBulkStarting(false)
+    }
+  }, [bulkAcknowledge, bulkMigrateWorkflows, bulkPreview, bulkStarting, workspaceFilter])
+
+  useEffect(() => {
+    const batchId = bulkBatch?.batch_id
+    if (!batchId || ['completed', 'completed_with_errors'].includes(bulkBatch.status)) {
+      return undefined
+    }
+    let cancelled = false
+    let timer = null
+    const poll = async () => {
+      try {
+        const next = await api.getBulkConnectorUpdate(batchId)
+        if (cancelled) return
+        setBulkBatch(next)
+        setBulkError(null)
+        if (['completed', 'completed_with_errors'].includes(next.status)) return
+      } catch (err) {
+        if (!cancelled) setBulkError(err.message || 'Could not refresh update progress.')
+      }
+      if (!cancelled) timer = setTimeout(poll, 1200)
+    }
+    timer = setTimeout(poll, 600)
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkBatch?.batch_id, bulkBatch?.status])
+
+  useEffect(() => {
+    const batch = bulkBatch
+    if (!batch?.batch_id || !['completed', 'completed_with_errors'].includes(batch.status)) {
+      return
+    }
+    if (completedBulkRef.current === batch.batch_id) return
+    completedBulkRef.current = batch.batch_id
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('connector-versions-changed'))
+    }
+    refreshAll({ connectorKey: selectedKey, workspaceId: selectedWorkspaceId })
+    const completed = Number(batch.completed || 0)
+    const failed = Number(batch.failed || 0)
+    const workflows = Number(batch.workflows_updated || 0)
+    if (failed > 0) {
+      showNotice(
+        'error',
+        `${completed} connector update${completed === 1 ? '' : 's'} completed, ${failed} failed.`,
+      )
+    } else {
+      showNotice(
+        'success',
+        `All ${completed} connector update${completed === 1 ? '' : 's'} completed${workflows ? ` · ${workflows} workflow${workflows === 1 ? '' : 's'} updated` : ''}.`,
+      )
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkBatch, refreshAll, selectedKey, selectedWorkspaceId, showNotice])
+
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return
-      if (dialog && !dialog.submitting) setDialog(null)
+      if (bulkOpen && !bulkStarting) closeBulkDialog()
+      else if (dialog && !dialog.submitting) setDialog(null)
       else if (releaseNotes) setReleaseNotes(null)
       else if (rollbackOpen) setRollbackOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dialog, releaseNotes, rollbackOpen])
+  }, [bulkOpen, bulkStarting, closeBulkDialog, dialog, releaseNotes, rollbackOpen])
 
   const currentRelease = detail?.current_release
   const latestRelease = detail?.latest_release
@@ -602,6 +756,9 @@ export default function ConnectorVersionManager({
                   setDetail(null)
                   setActionError(null)
                   setNotice(null)
+                  setBulkOpen(false)
+                  setBulkPreview(null)
+                  setBulkError(null)
                 }}
               >
                 <option value="all">All my workspaces ({summary.workspaces.length})</option>
@@ -612,6 +769,27 @@ export default function ConnectorVersionManager({
                 ))}
               </select>
             </label>
+          )}
+          {(editableUpdateCount > 0 || bulkBatchActive) && (
+            <button
+              type="button"
+              className={`cvm-update-all-btn ${bulkBatchActive ? 'is-active' : ''}`}
+              onClick={() => {
+                if (bulkBatchActive) setBulkOpen(true)
+                else openBulkUpdate()
+              }}
+              disabled={bulkStarting || bulkPreviewLoading}
+            >
+              {bulkBatchActive ? (
+                <>
+                  <span className="cvm-bulk-spinner" aria-hidden="true" />
+                  <span>Updating… {bulkBatch.processed}/{bulkBatch.total}</span>
+                  <span className="cvm-update-all-pct">{bulkBatch.progress}%</span>
+                </>
+              ) : (
+                <>Update all ({editableUpdateCount})</>
+              )}
+            </button>
           )}
           {summary.items.length === 0 ? (
             <div className="cvm-empty">
@@ -1262,6 +1440,359 @@ export default function ConnectorVersionManager({
         </div>
       )}
 
+      {bulkOpen && (
+        <div className="cvm-modal-overlay" onClick={() => { if (!bulkStarting) closeBulkDialog() }}>
+          <div
+            className="cvm-modal cvm-modal--wide cvm-bulk-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cvm-bulk-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="cvm-modal-head">
+              <div>
+                <h2 id="cvm-bulk-title">
+                  {bulkBatch
+                    ? bulkBatch.status === 'completed'
+                      ? 'All connector updates complete'
+                      : bulkBatch.status === 'completed_with_errors'
+                        ? 'Connector updates finished with errors'
+                        : 'Updating all connectors'
+                    : 'Update all connectors'}
+                </h2>
+                <p className="cvm-muted">
+                  {bulkBatch
+                    ? `${bulkBatch.processed}/${bulkBatch.total} processed${bulkBatch.workflows_planned ? ` · ${bulkBatch.workflows_updated}/${bulkBatch.workflows_planned} workflows updated` : ''}`
+                    : bulkPreview
+                      ? `${bulkPreview.total_installations} installation${bulkPreview.total_installations === 1 ? '' : 's'} across ${bulkPreview.groups.length} connector${bulkPreview.groups.length === 1 ? '' : 's'}${bulkPreview.scope === 'workspace' && bulkPreview.workspace_name ? ` in ${bulkPreview.workspace_name}` : ''}`
+                      : 'Loading pending updates…'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="cvm-icon-btn"
+                aria-label="Close bulk update dialog"
+                disabled={bulkStarting}
+                onClick={closeBulkDialog}
+              >
+                ×
+              </button>
+            </div>
+
+            {bulkError && (
+              <div className="cvm-alert cvm-alert--error" role="alert">{bulkError}</div>
+            )}
+
+            {bulkBatch ? (
+              <div className="cvm-dialog-body">
+                <div className="cvm-bulk-progress-card">
+                  <div className="cvm-bulk-progress-head">
+                    <div>
+                      <strong>
+                        {bulkBatch.status === 'completed'
+                          ? 'All updates done'
+                          : bulkBatch.status === 'completed_with_errors'
+                            ? `${bulkBatch.completed} completed · ${bulkBatch.failed} failed`
+                            : bulkBatch.active
+                              ? `Applying ${bulkBatch.active} upgrade${bulkBatch.active === 1 ? '' : 's'}…`
+                              : 'Waiting for workers…'}
+                      </strong>
+                      <span className="cvm-muted">
+                        {bulkBatch.completed}/{bulkBatch.total} completed
+                        {bulkBatch.active ? ` · ${bulkBatch.active} in progress` : ''}
+                        {bulkBatch.workflows_planned ? ` · ${bulkBatch.workflows_updated}/${bulkBatch.workflows_planned} workflows updated` : ''}
+                      </span>
+                    </div>
+                    <span className="cvm-bulk-progress-pct">{bulkBatch.progress}%</span>
+                  </div>
+                  <div
+                    className="cvm-progress-bar"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Number(bulkBatch.progress || 0)}
+                    aria-label="Bulk connector update progress"
+                  >
+                    <div className="cvm-progress-fill" style={{ width: `${Number(bulkBatch.progress || 0)}%` }} />
+                  </div>
+                </div>
+
+                <div className="cvm-impact-summary">
+                  <div><span className="cvm-kpi">{bulkBatch.completed}</span><span className="cvm-kpi-label">Completed</span></div>
+                  <div><span className="cvm-kpi">{bulkBatch.failed}</span><span className="cvm-kpi-label">Failed</span></div>
+                  <div><span className="cvm-kpi">{bulkBatch.workflows_updated}</span><span className="cvm-kpi-label">Workflows updated</span></div>
+                  <div><span className="cvm-kpi">{bulkBatch.total}</span><span className="cvm-kpi-label">Installations</span></div>
+                </div>
+
+                {(bulkBatch.groups || []).map((group) => {
+                  const groupItems = (bulkBatch.items || []).filter(
+                    (item) =>
+                      item.connector_key === group.connector_key &&
+                      item.to_version === group.to_version,
+                  )
+                  const groupDone = groupItems.filter((item) => TERMINAL.has(item.status)).length
+                  const groupFailed = groupItems.filter((item) =>
+                    ['failed', 'rolled_back', 'cancelled'].includes(item.status),
+                  ).length
+                  return (
+                    <section
+                      key={`${group.connector_key}@${group.to_version}`}
+                      className="cvm-bulk-group"
+                    >
+                      <div className="cvm-bulk-group-head">
+                        <div>
+                          <h3>{group.display_name || group.connector_key.replaceAll('_', ' ')}</h3>
+                          <div className="cvm-bulk-versions">
+                            {formatFromVersions(group.from_versions)} → <strong>v{group.to_version}</strong>
+                          </div>
+                        </div>
+                        <span className={`cvm-badge cvm-badge--${groupFailed ? 'danger' : groupDone === groupItems.length ? 'success' : 'info'}`}>
+                          {groupDone}/{groupItems.length} done
+                        </span>
+                      </div>
+                      <ul className="cvm-bulk-item-list">
+                        {groupItems.map((item) => {
+                          const failed = ['failed', 'rolled_back', 'cancelled'].includes(item.status)
+                          const done = item.status === 'completed'
+                          return (
+                            <li
+                              key={item.upgrade_id || `${item.workspace_id}:${item.connector_key}`}
+                              className={`cvm-bulk-item ${done ? 'is-done' : failed ? 'is-failed' : 'is-active'}`}
+                            >
+                              <span className="cvm-bulk-item-icon" aria-hidden="true">
+                                {done ? '✓' : failed ? '✕' : '…'}
+                              </span>
+                              <span className="cvm-bulk-item-main">
+                                <strong>{item.workspace_name || item.workspace_id}</strong>
+                                <span className="cvm-bulk-item-sub">
+                                  v{item.from_version} → v{item.to_version}
+                                  {item.migrate_workflows && item.workflows_planned
+                                    ? ` · ${item.workflows_planned} workflow${item.workflows_planned === 1 ? '' : 's'}`
+                                    : ''}
+                                </span>
+                                {item.error?.message && (
+                                  <span className="cvm-bulk-item-error">{item.error.message}</span>
+                                )}
+                              </span>
+                              <span className={`cvm-bulk-item-status ${done ? 'is-done' : failed ? 'is-failed' : 'is-active'}`}>
+                                {done
+                                  ? 'Done'
+                                  : failed
+                                    ? item.status === 'rolled_back'
+                                      ? 'Rolled back'
+                                      : item.status === 'cancelled'
+                                        ? 'Cancelled'
+                                        : 'Failed'
+                                    : item.status === 'running'
+                                      ? `${item.progress || 0}%${item.current_step ? ` · ${item.current_step}` : ''}`
+                                      : 'Queued'}
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                      {(group.releases || (group.release ? [group.release] : [])).map((release) => (
+                        <BulkUpdateGroupRelease key={`release-${release.version}`} release={release} />
+                      ))}
+                    </section>
+                  )
+                })}
+
+                <div className="cvm-modal-footer">
+                  {bulkBatch.status === 'completed' || bulkBatch.status === 'completed_with_errors' ? (
+                    <button type="button" className="primary" onClick={closeBulkDialog}>Done</button>
+                  ) : (
+                    <>
+                      <span className="cvm-bulk-background-note">
+                        Updates continue in the background if you close this window.
+                      </span>
+                      <button type="button" className="ghost" onClick={closeBulkDialog}>
+                        Run in background
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : bulkPreviewLoading ? (
+              <div className="cvm-dialog-body">
+                <div className="cvm-loading" role="status">Checking pending connector updates…</div>
+              </div>
+            ) : bulkPreview ? (
+              <div className="cvm-dialog-body">
+                {bulkPreview.groups.length === 0 ? (
+                  <div className="cvm-empty">
+                    <p>Everything is up to date.</p>
+                    {(bulkPreview.skipped_view_only > 0 || bulkPreview.skipped_active > 0) && (
+                      <p className="cvm-muted">
+                        {bulkPreview.skipped_view_only > 0
+                          ? `${bulkPreview.skipped_view_only} update${bulkPreview.skipped_view_only === 1 ? '' : 's'} in view-only workspaces can't be applied by you. `
+                          : ''}
+                        {bulkPreview.skipped_active > 0
+                          ? `${bulkPreview.skipped_active} installation${bulkPreview.skipped_active === 1 ? '' : 's'} already have an upgrade in progress.`
+                          : ''}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="cvm-impact-summary">
+                      <div><span className="cvm-kpi">{bulkPreview.total_installations}</span><span className="cvm-kpi-label">Installations to update</span></div>
+                      <div><span className="cvm-kpi">{bulkPreview.groups.length}</span><span className="cvm-kpi-label">Connector{bulkPreview.groups.length === 1 ? '' : 's'}</span></div>
+                      <div><span className="cvm-kpi">{bulkPreview.workflow_count}</span><span className="cvm-kpi-label">Workflows using them</span></div>
+                      <div><span className="cvm-kpi">{bulkMigrateWorkflows ? bulkPreview.workflows_to_update : 0}</span><span className="cvm-kpi-label">Workflows to update</span></div>
+                    </div>
+
+                    <p className="cvm-bulk-intro">
+                      Review what will be included in this update, then apply all changes at once.
+                      Existing versions stay active until each upgrade finishes.
+                    </p>
+
+                    <div className="cvm-bulk-groups">
+                      {bulkPreview.groups.map((group) => (
+                        <section
+                          key={`${group.connector_key}@${group.to_version}`}
+                          className="cvm-bulk-group"
+                        >
+                          <div className="cvm-bulk-group-head">
+                            <div>
+                              <h3>{group.display_name || group.connector_key.replaceAll('_', ' ')}</h3>
+                              <div className="cvm-bulk-versions">
+                                {formatFromVersions(group.from_versions)} → <strong>v{group.to_version}</strong>
+                              </div>
+                            </div>
+                            <span className="cvm-badge cvm-badge--update">
+                              {group.workspace_count} workspace{group.workspace_count === 1 ? '' : 's'}
+                            </span>
+                          </div>
+                          {Array.isArray(group.workspaces) && group.workspaces.length > 0 && (
+                            <div
+                              className="cvm-bulk-workspaces"
+                              title={group.workspaces.map((ws) => ws.name).join(', ')}
+                            >
+                              {group.workspaces.slice(0, 4).map((ws) => ws.name).join(', ')}
+                              {group.workspace_count > 4 ? ` +${group.workspace_count - 4} more` : ''}
+                            </div>
+                          )}
+                          <div className="cvm-bulk-workflow-note">
+                            {group.workflow_count > 0 ? (
+                              bulkMigrateWorkflows ? (
+                                group.workflows_to_update > 0 ? (
+                                  <>
+                                    {group.workflow_count} workflow{group.workflow_count === 1 ? '' : 's'} use this connector;{' '}
+                                    {group.workflows_to_update} will be pinned to v{group.to_version}.
+                                    {group.workflow_count > group.workflows_to_update
+                                      ? ` ${group.workflow_count - group.workflows_to_update} incompatible workflow${group.workflow_count - group.workflows_to_update === 1 ? '' : 's'} stay pinned for safety.`
+                                      : ''}
+                                  </>
+                                ) : (
+                                  `${group.workflow_count} workflow${group.workflow_count === 1 ? '' : 's'} use this connector; their configurations are not automatically migratable and will stay pinned.`
+                                )
+                              ) : (
+                                `${group.workflow_count} workflow${group.workflow_count === 1 ? '' : 's'} use this connector; they will stay on their current pins because workflow updates are unchecked.`
+                              )
+                            ) : (
+                              'No workflows are currently pinned to this connector.'
+                            )}
+                            {bulkMigrateWorkflows && group.credential_blocked_workspaces > 0 && (
+                              <>
+                                {' '}
+                                {group.credential_blocked_workspaces} workspace{group.credential_blocked_workspaces === 1 ? '' : 's'} have workflow credentials that need attention before automatic workflow migration.
+                              </>
+                            )}
+                          </div>
+                          {(group.releases || []).map((release) => (
+                            <BulkUpdateGroupRelease key={release.version} release={release} />
+                          ))}
+                        </section>
+                      ))}
+                    </div>
+
+                    {(bulkPreview.skipped_view_only > 0 || bulkPreview.skipped_active > 0) && (
+                      <p className="cvm-hint">
+                        {bulkPreview.skipped_view_only > 0
+                          ? `${bulkPreview.skipped_view_only} update${bulkPreview.skipped_view_only === 1 ? '' : 's'} in view-only workspaces will be skipped. `
+                          : ''}
+                        {bulkPreview.skipped_active > 0
+                          ? `${bulkPreview.skipped_active} installation${bulkPreview.skipped_active === 1 ? '' : 's'} already have an upgrade in progress and will be skipped.`
+                          : ''}
+                      </p>
+                    )}
+
+                    <label className="cvm-checkbox-row cvm-migrate-toggle">
+                      <input
+                        type="checkbox"
+                        checked={bulkMigrateWorkflows}
+                        disabled={bulkStarting}
+                        onChange={(event) => setBulkMigrateWorkflows(event.target.checked)}
+                      />
+                      <span>
+                        <strong>Also update compatible workflows</strong>
+                        <span className="cvm-muted">
+                          Pins compatible workflows to the new connector versions. Incompatible workflows stay pinned and keep working.
+                        </span>
+                      </span>
+                    </label>
+
+                    {bulkPreview.requires_acknowledgement && (
+                      <div className="cvm-bulk-ack">
+                        <div className="cvm-alert cvm-alert--warning">
+                          <strong>Some updates contain structural changes that require acknowledgement.</strong>
+                          {bulkBreakingChanges.length > 0 && (
+                            <ul className="cvm-bullet-list">
+                              {bulkBreakingChanges.map((change, index) => (
+                                <li key={index}>{change}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <label className="cvm-checkbox-row cvm-ack-row">
+                          <input
+                            type="checkbox"
+                            checked={bulkAcknowledge}
+                            disabled={bulkStarting}
+                            onChange={(event) => setBulkAcknowledge(event.target.checked)}
+                          />
+                          <span>I understand these changes and want to update all connectors.</span>
+                        </label>
+                      </div>
+                    )}
+
+                    <div className="cvm-modal-footer">
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={closeBulkDialog}
+                        disabled={bulkStarting}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="primary"
+                        onClick={startBulkUpdate}
+                        disabled={
+                          bulkStarting ||
+                          bulkPreview.total_installations === 0 ||
+                          (bulkPreview.requires_acknowledgement && !bulkAcknowledge)
+                        }
+                      >
+                        {bulkStarting
+                          ? 'Queueing all updates…'
+                          : `Update all (${bulkPreview.total_installations})`}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="cvm-dialog-body">
+                <div className="cvm-empty">No pending updates to review.</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {rollbackOpen && detail && (
         <div className="cvm-modal-overlay" onClick={() => { if (busyAction !== 'rollback') setRollbackOpen(false) }}>
           <div
@@ -1300,6 +1831,26 @@ export default function ConnectorVersionManager({
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function BulkUpdateGroupRelease({ release }) {
+  if (!release) return null
+  return (
+    <div className="cvm-bulk-release">
+      <div className="cvm-bulk-release-head">
+        <strong>Included: v{release.version}</strong>
+        {release.release_date && (
+          <span className="cvm-muted">Released {formatDate(release.release_date)}</span>
+        )}
+        <span className={`cvm-badge cvm-badge--${statusTone(release)}`}>
+          {releaseStatusLabel(release)}
+        </span>
+      </div>
+      {release.summary && <p className="cvm-summary">{release.summary}</p>}
+      {release.changelog && <p className="cvm-changelog">{release.changelog}</p>}
+      <ReleaseHighlights release={release} compact />
     </div>
   )
 }

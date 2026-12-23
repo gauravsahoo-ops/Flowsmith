@@ -839,3 +839,33 @@ describe('connector installation compact/brief requests', () => {
     )
   })
 })
+
+describe('bulk connector update endpoints', () => {
+  it('calls preview, start and batch status endpoints', async () => {
+    mockFetchSuccess({ total_installations: 1, groups: [] })
+    await api.previewBulkConnectorUpdate('ws_1', true)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(
+      '/api/connector-installations/bulk-update/preview?workspace_id=ws_1',
+    )
+
+    mockFetchSuccess({ total_installations: 1, groups: [] })
+    await api.previewBulkConnectorUpdate('', false)
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(
+      '/api/connector-installations/bulk-update/preview?migrate_workflows=false',
+    )
+
+    mockFetchSuccess({ batch_id: 'cbulk_abc', total: 1, items: [] })
+    await api.startBulkConnectorUpdate({
+      migrate_workflows: true,
+      acknowledge_breaking_changes: false,
+    })
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/connector-installations/bulk-update')
+    expect(fetchMock.mock.calls.at(-1)[1].method).toBe('POST')
+
+    mockFetchSuccess({ batch_id: 'cbulk_abc', status: 'completed' })
+    await api.getBulkConnectorUpdate('cbulk_abc')
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe(
+      '/api/connector-installations/bulk-update/cbulk_abc',
+    )
+  })
+})

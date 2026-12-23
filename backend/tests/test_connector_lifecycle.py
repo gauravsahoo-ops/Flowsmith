@@ -1785,3 +1785,107 @@ def test_backfill_indexes_only_missing_connector_dependencies(client):
         assert backfill_connector_dependencies(db) == 0
     finally:
         db.close()
+
+def test_bulk_update_preview_progress_and_completion(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
+
+    preview = client.get(
+        "/api/connector-installations/bulk-update/preview",
+        headers=headers,
+    )
+    assert preview.status_code == 200, preview.text
+    pdata = preview.json()["data"]
+    assert pdata["total_installations"] == 1
+    assert pdata["requires_acknowledgement"] is False
+    assert pdata["workflow_count"] == 1
+    assert pdata["workflows_to_update"] == 1
+    group = next(g for g in pdata["groups"] if g["connector_key"] == "hubspot")
+    assert group["to_version"] == "1.1.0"
+    assert group["count"] == 1
+    assert group["from_versions"] == [{"version": "1.0.1", "count": 1}]
+    included = next(r for r in group["releases"] if r["version"] == "1.1.0")
+    assert included["summary"] == "Release 1.1.0"
+    assert "New capability" in included["features"]
+
+    start = client.post(
+        "/api/connector-installations/bulk-update",
+        json={"migrate_workflows": True},
+        headers=headers,
+    )
+    assert start.status_code == 202, start.text
+    started = start.json()["data"]
+    batch_id = started["batch_id"]
+    assert batch_id.startswith("cbulk_")
+    assert started["total"] == 1
+    assert started["items"][0]["status"] == "queued"
+    upgrade_id = started["items"][0]["upgrade_id"]
+    assert _process_upgrade(upgrade_id) == "success"
+
+    status = client.get(
+        f"/api/connector-installations/bulk-update/{batch_id}",
+        headers=headers,
+    )
+    assert status.status_code == 200, status.text
+    sdata = status.json()["data"]
+    assert sdata["status"] == "completed"
+    assert sdata["progress"] == 100
+    assert sdata["completed"] == 1
+    assert sdata["failed"] == 0
+    assert sdata["workflows_updated"] == 1
+    assert sdata["items"][0]["status"] == "completed"
+    assert sdata["groups"][0]["releases"][0]["version"] == "1.1.0"
+
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert installation["current_version"] == "1.1.0"
+    workflow_id = installation["workflows"][0]["id"]
+    wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
+    node = next(n for n in wf["nodes"] if n["type"] == "hubspot")
+    assert node["connector_version"] == "1.1.0"
+
+    # Completed bulk update leaves nothing pending and another user cannot read
+    # another requester's batch status.
+    after = client.get(
+        "/api/connector-installations/bulk-update/preview", headers=headers
+    ).json()["data"]
+    assert after["total_installations"] == 0
+    other = register(client)
+    denied = client.get(
+        f"/api/connector-installations/bulk-update/{batch_id}",
+        headers=auth_headers(other["token"]),
+    )
+    assert denied.status_code == 404
+
+
+def test_bulk_update_requires_acknowledgement_for_breaking_changes(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    _publish(
+        client,
+        admin["token"],
+        "2.0.0",
+        definition=_definition_for_version("2.0.0", remove_operations=["list"]),
+        metadata=_release_metadata(
+            "2.0.0",
+            breaking_changes=[{"title": "Removed list", "description": "Use search."}],
+            compatibility={"backward_compatible": False},
+        ),
+    )
+    preview = client.get(
+        "/api/connector-installations/bulk-update/preview", headers=headers
+    ).json()["data"]
+    assert preview["requires_acknowledgement"] is True
+    group = next(g for g in preview["groups"] if g["connector_key"] == "hubspot")
+    assert group["breaking_changes"]
+    rejected = client.post(
+        "/api/connector-installations/bulk-update",
+        json={"migrate_workflows": False, "acknowledge_breaking_changes": False},
+        headers=headers,
+    )
+    assert rejected.status_code == 409
+    assert rejected.json()["detail"]["code"] == "CONNECTOR_BREAKING_CHANGE_REVIEW_REQUIRED"

@@ -803,6 +803,19 @@ export const api = {
     const path = `/connector-installations${q.toString() ? `?${q.toString()}` : ''}`
     return dedupeRead(path, () => request('GET', path))
   },
+  previewBulkConnectorUpdate: (workspaceId = '', migrateWorkflows = true) => {
+    const q = new URLSearchParams()
+    if (workspaceId) q.set('workspace_id', workspaceId)
+    if (!migrateWorkflows) q.set('migrate_workflows', 'false')
+    return request(
+      'GET',
+      `/connector-installations/bulk-update/preview${q.toString() ? `?${q.toString()}` : ''}`,
+    )
+  },
+  startBulkConnectorUpdate: (payload) =>
+    request('POST', '/connector-installations/bulk-update', payload),
+  getBulkConnectorUpdate: (batchId) =>
+    request('GET', `/connector-installations/bulk-update/${encodeURIComponent(batchId)}`),
   setConnectorPreference: (key, payload, workspaceId = '') => {
     const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
     return request('PUT', `/connector-installations/${encodeURIComponent(key)}/preference${q}`, payload)
