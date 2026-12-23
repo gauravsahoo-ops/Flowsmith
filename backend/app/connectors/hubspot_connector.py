@@ -33,6 +33,7 @@ from app.connectors import (
 )
 from app.connectors.operations import ConnectorOperations
 from app.providers.hubspot import STANDARD_OBJECTS, HubSpotProviderClient
+from app.connectors.time_filters import parse_updated_since, utc_iso, epoch_ms
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +148,14 @@ class HubSpotConnectorParams(BaseModel):
         description="Properties to return (operation=list). Empty = the object's defaults.",
     )
     include_archived: bool = Field(default=False, description="Include archived records (operation=list).")
+    updated_since: Any = Field(
+        default="",
+        description=(
+            "operation=list: only return records with lastmodifieddate at/after this time. "
+            "Accepts ISO-8601, Unix epoch, or relative period like 10m/2h/1d. "
+            "Empty/null uses 1970-01-01T00:00:00Z (all records from day 1)."
+        ),
+    )
 
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
 
@@ -605,13 +614,58 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
 
     async def _op_list(self, creds: dict[str, Any], params: HubSpotConnectorParams, payload: dict[str, Any]) -> dict[str, Any]:
         ot = str(self._raw(payload, "object_type") or params.object_type)
-        page = self._paging(payload, params)
+        raw = payload or {}
+        page = self._paging(raw, params)
         raw_props = self._raw(payload, "property_names")
         if raw_props is None:
             raw_props = params.property_names
         props = [str(p) for p in raw_props] if isinstance(raw_props, (list, tuple)) else []
         raw_archived = self._raw(payload, "include_archived")
         include_archived = params.include_archived if raw_archived is None else bool(raw_archived)
+        has_updated_filter = "updated_since" in raw or (
+            params.updated_since is not None and str(params.updated_since).strip() != ""
+        )
+        if has_updated_filter:
+            raw_updated = raw.get("updated_since") if "updated_since" in raw else params.updated_since
+            try:
+                cutoff = parse_updated_since(raw_updated)
+            except ValueError as exc:
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"operation=list {exc}",
+                    retryable=False,
+                ) from exc
+            updated_iso = utc_iso(cutoff)
+            cutoff_ms = epoch_ms(cutoff)
+            result = await self._provider.search_records(
+                creds,
+                ot,
+                timeout=params.timeout_seconds,
+                limit=min(page["limit"], 100),
+                after=page["after"],
+                return_all=page["return_all"],
+                max_pages=page["max_pages"],
+                filter_groups=[{
+                    "filters": [{
+                        "propertyName": "lastmodifieddate",
+                        "operator": "GTE",
+                        "value": str(cutoff_ms),
+                    }]
+                }],
+                sorts=[{"propertyName": "lastmodifieddate", "direction": "DESCENDING"}],
+                properties=props or None,
+            )
+            return {
+                "object_type": result.get("object_type", ot),
+                "records": result.get("records", []),
+                "count": len(result.get("records", [])),
+                "pages_fetched": result.get("pages_fetched", 0),
+                "has_more": bool(result.get("has_more")),
+                "next_cursor": result.get("next_offset"),
+                "updated_since": updated_iso,
+                "updated_since_ms": cutoff_ms,
+                "success": True,
+            }
         return await self._provider.list_records(
             creds, ot,
             timeout=params.timeout_seconds,
