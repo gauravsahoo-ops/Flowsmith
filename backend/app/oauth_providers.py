@@ -494,7 +494,7 @@ async def _hs_identity_label(http_client: Any, settings: Settings, token_payload
     return ""
 
 
-def _hs_credential_data(settings: Settings, token_payload: dict[str, Any], login_url: str, label: str = "") -> dict[str, Any]:
+def _hs_credential_data(settings: Settings, token_payload: dict[str, Any], login_url: str, label: str = "", **kwargs: Any) -> dict[str, Any]:
     return {
         "hub_id": str(token_payload.get("hub_id", "") or ""),
         "user": label,
@@ -678,6 +678,7 @@ def _google_credential_data(
     client_id: str = "",
     client_secret: str = "",
     has_custom_credentials: bool = False,
+    **kwargs: Any,
 ) -> dict[str, Any]:
     data: dict[str, Any] = {
         "user": label,
@@ -953,8 +954,9 @@ def _dynamics_authorize_url(
         r_uri = r_uri or resolved_r_uri
 
     tenant, instance_url = _dynamics_normalize_urls(login_url, settings)
-    if kwargs.get("tenant_id"):
-        tenant = str(kwargs["tenant_id"]).strip()
+    requested_tenant = str(kwargs.get("tenant_id") or "").strip()
+    if requested_tenant:
+        tenant = requested_tenant
 
     if instance_url:
         scope = f"{instance_url}/.default offline_access"
@@ -1005,7 +1007,10 @@ def _dynamics_token_request(
         except Exception:
             pass
 
-    tenant, _ = _dynamics_normalize_urls(login_url, settings)
+    tenant, instance_url = _dynamics_normalize_urls(login_url, settings)
+    requested_tenant = str(kwargs.get("tenant_id") or "").strip()
+    if requested_tenant:
+        tenant = requested_tenant
     token_url = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
 
     body_params = {
@@ -1015,6 +1020,8 @@ def _dynamics_token_request(
         "redirect_uri": redirect_uri,
         "code_verifier": verifier or "",
     }
+    if instance_url:
+        body_params["scope"] = f"{instance_url}/.default offline_access"
     if csec:
         body_params["client_secret"] = csec
 
@@ -1048,7 +1055,41 @@ async def _dynamics_identity_label(http_client: Any, settings: Settings, token_p
             )
             if resp.status_code == 200:
                 data = resp.json()
-                return str(data.get("UserId") or data.get("BusinessUnitId") or "").strip()
+                user_id = str(data.get("UserId") or "").strip()
+                if data.get("OrganizationId"):
+                    token_payload["organization_id"] = str(data.get("OrganizationId")).strip()
+                if data.get("BusinessUnitId"):
+                    token_payload["business_unit_id"] = str(data.get("BusinessUnitId")).strip()
+                if user_id:
+                    token_payload["user_id"] = user_id
+                    try:
+                        detail = await http_client.request(
+                            "GET",
+                            (
+                                f"{instance_url}/api/data/v9.2/systemusers({user_id})"
+                                "?$select=fullname,internalemailaddress,domainname"
+                            ),
+                            headers={
+                                "Authorization": f"Bearer {access_token}",
+                                "Accept": "application/json",
+                                "OData-Version": "4.0",
+                            },
+                            timeout=10.0,
+                        )
+                        if detail.status_code == 200:
+                            row = detail.json()
+                            label = str(
+                                row.get("internalemailaddress")
+                                or row.get("domainname")
+                                or row.get("fullname")
+                                or ""
+                            ).strip()
+                            if label:
+                                return label
+                    except Exception:
+                        pass
+                    return user_id
+                return str(data.get("BusinessUnitId") or "").strip()
         except Exception:
             pass
 
@@ -1080,6 +1121,9 @@ def _dynamics_credential_data(
     import time
 
     tenant, instance_url = _dynamics_normalize_urls(login_url, settings)
+    requested_tenant = str(kwargs.get("tenant_id") or "").strip()
+    if requested_tenant:
+        tenant = requested_tenant
     cid = (client_id or kwargs.get("client_id") or "").strip()
     csec = (client_secret or kwargs.get("client_secret") or "").strip()
     has_custom = kwargs.get("has_custom_credentials", False)
@@ -1093,7 +1137,7 @@ def _dynamics_credential_data(
     except Exception:
         exp_at = time.time() + 3600
 
-    return {
+    data = {
         "instance_url": instance_url or str(token_payload.get("instance_url", "")).rstrip("/"),
         "auth_type": "oauth2",
         "tenant_id": tenant,
@@ -1106,6 +1150,10 @@ def _dynamics_credential_data(
         "client_id": cid,
         "client_secret": csec,
     }
+    for field in ("user_id", "organization_id"):
+        if token_payload.get(field):
+            data[field] = str(token_payload[field]).strip()
+    return data
 
 
 async def _dynamics_revoke_token(http_client: Any, settings: Settings, credential_data: dict[str, Any]) -> bool:

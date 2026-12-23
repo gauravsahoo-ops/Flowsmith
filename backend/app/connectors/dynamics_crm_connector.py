@@ -6,11 +6,20 @@ delete, execute_action) onto the DynamicsCrmProviderClient.
 
 from __future__ import annotations
 
+import json
 import logging
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from app.connectors import (
     ConnectorSDK,
@@ -24,6 +33,48 @@ from app.connectors.time_filters import parse_updated_since, utc_iso
 from app.providers.dynamics_crm import DynamicsCrmProviderClient, normalize_entity_set
 
 logger = logging.getLogger(__name__)
+
+# Fields searched for each standard Dataverse table. Only real columns are
+# listed; using a column the table does not have makes Dataverse reject the
+# whole OData query with HTTP 400.
+_SEARCH_FIELDS_BY_ENTITY: dict[str, tuple[str, ...]] = {
+    "contacts": ("fullname", "emailaddress1", "telephone1"),
+    "accounts": ("name", "emailaddress1", "telephone1"),
+    "leads": ("fullname", "companyname", "emailaddress1"),
+    "opportunities": ("name", "description"),
+    "incidents": ("title", "ticketnumber", "description"),
+    "tasks": ("subject", "description"),
+    "phonecalls": ("subject", "description"),
+    "emails": ("subject", "description"),
+    "systemusers": ("fullname", "internalemailaddress", "domainname"),
+}
+
+_EXTRACT_RESERVED_KEYS = frozenset(
+    {
+        "operation",
+        "resource",
+        "credentials",
+        "params",
+        "body",
+        "timeout",
+        "record",
+        "properties",
+        "fields",
+        "attributes",
+        "fetchXml",
+        "fetch_xml",
+        "query",
+        "search_term",
+        "term",
+        "input_items",
+        "next_link",
+    }
+)
+
+
+def _odata_string(value: Any) -> str:
+    """Escape a value for an OData single-quoted string literal."""
+    return str(value).replace("'", "''")
 
 
 class DynamicsCrmConnectorParams(BaseModel):
@@ -49,6 +100,12 @@ class DynamicsCrmConnectorParams(BaseModel):
         default_factory=dict,
         description="Record attributes and field values (for create, update, upsert).",
     )
+    query: str = Field(
+        default="",
+        description="Search term (for search). Aliases: search_term, term.",
+    )
+    search_term: str = Field(default="", description="Alias of query for search.")
+    term: str = Field(default="", description="Alias of query for search.")
     filter: str = Field(
         default="",
         description="OData filter query string ($filter).",
@@ -67,6 +124,8 @@ class DynamicsCrmConnectorParams(BaseModel):
     )
     top: int = Field(
         default=50,
+        ge=0,
+        le=5000,
         description="Maximum records to return ($top).",
     )
     fetch_xml: str = Field(
@@ -84,6 +143,8 @@ class DynamicsCrmConnectorParams(BaseModel):
     )
     page_size: int = Field(
         default=0,
+        ge=0,
+        le=5000,
         description="Records requested per HTTP call ($top per page). 0 = let Dataverse decide.",
     )
     return_all: bool = Field(
@@ -92,6 +153,8 @@ class DynamicsCrmConnectorParams(BaseModel):
     )
     max_pages: int = Field(
         default=10,
+        ge=1,
+        le=100,
         description="Upper bound on pages a single run may fetch.",
     )
     after: str = Field(
@@ -115,6 +178,36 @@ class DynamicsCrmConnectorParams(BaseModel):
         description="JSON payload for the Dataverse action (for execute_action).",
     )
     timeout_seconds: float = Field(default=30.0, ge=1, le=300)
+    # Legacy schema spelling accepted for existing workflows/callers.
+    timeout: float | None = Field(default=None, ge=1, le=300)
+
+    @field_validator("data", "payload", mode="before")
+    @classmethod
+    def _coerce_object(cls, value: Any) -> dict[str, Any]:
+        if value is None:
+            return {}
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return {}
+            try:
+                parsed = json.loads(text)
+            except Exception as exc:
+                raise ValueError(
+                    "must be a JSON object (or an expression resolving to one)."
+                ) from exc
+            if parsed is None:
+                return {}
+            if not isinstance(parsed, dict):
+                raise ValueError("must be a JSON object.")
+            return parsed
+        return value
+
+    @model_validator(mode="after")
+    def _sync_timeout(self) -> "DynamicsCrmConnectorParams":
+        if self.timeout is not None and "timeout_seconds" not in self.model_fields_set:
+            self.timeout_seconds = self.timeout
+        return self
 
 
 class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
@@ -124,7 +217,7 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
     display_name = "Microsoft Dynamics 365"
     description = "Query, search, create, update, and manage records in Microsoft Dynamics 365 CRM."
     category = ConnectorCategory.API
-    version = "1.0.0"
+    version = "1.0.1"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
@@ -211,6 +304,43 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
             existing_filter.append(condition)
         return ET.tostring(root, encoding="unicode")
 
+    @staticmethod
+    def _validation_message(exc: ValidationError) -> str:
+        parts = []
+        for error in exc.errors(include_url=False, include_input=False):
+            loc = ".".join(str(part) for part in error.get("loc", ()))
+            msg = str(error.get("msg") or "Invalid value.")
+            parts.append(f"{loc}: {msg}" if loc else msg)
+        return "; ".join(parts) or "Invalid values."
+
+    @staticmethod
+    def _extract_data(
+        p: DynamicsCrmConnectorParams, raw: dict[str, Any]
+    ) -> dict[str, Any]:
+        if p.data and isinstance(p.data, dict):
+            return p.data
+        for key in ("properties", "fields", "attributes", "record"):
+            val = raw.get(key)
+            if isinstance(val, str) and val.strip():
+                try:
+                    parsed = json.loads(val)
+                except Exception:
+                    parsed = None
+                if isinstance(parsed, dict) and parsed:
+                    return parsed
+            if isinstance(val, dict) and val:
+                return val
+        # Backwards-compatible fallback for flat record columns supplied at
+        # the top level. Framework/node fields must never be mistaken for
+        # Dataverse columns (e.g. the node editor's `resource` selector).
+        exclude = set(DynamicsCrmConnectorParams.model_fields.keys()) | _EXTRACT_RESERVED_KEYS
+        extra = {
+            k: v
+            for k, v in raw.items()
+            if k not in exclude and not str(k).startswith("_")
+        }
+        return extra
+
     async def op_execute(
         self,
         operation: str,
@@ -219,45 +349,68 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
     ) -> Any:
         """Dispatch operation to DynamicsCrmProviderClient with resolved credentials."""
         context = context or {}
-        creds = (
-            context.get("credentials", {}).get("dynamics_crm")
-            or context.get("credentials", {})
-            or {}
-        )
-        if not creds:
+        credentials = context.get("credentials") or {}
+        creds = credentials.get("dynamics_crm") or credentials or {}
+        if not isinstance(creds, dict) or not creds:
             raise make_connector_error(
                 ConnectorErrorCode.NOT_CONFIGURED,
                 "Dynamics 365 node requires credentials. Connect via Credentials page.",
                 retryable=False,
             )
 
+        payload = payload if isinstance(payload, dict) else {}
         # Resolve real operation: Flowsmith engine calls connector.op_execute("execute", payload, context),
         # so prefer payload["operation"] whenever operation is "execute" or blank.
         raw_op = (operation or "").lower().strip()
         payload_op = str(payload.get("operation") or "").lower().strip()
         effective_op = payload_op if (raw_op in ("", "execute") and payload_op) else (raw_op or payload_op or "query")
 
-        # Merge top-level params
-        parsed_params = DynamicsCrmConnectorParams(**{**payload, "operation": effective_op})
+        try:
+            parsed_params = DynamicsCrmConnectorParams.model_validate(
+                {**payload, "operation": effective_op}
+            )
+        except ValidationError as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                f"Invalid Dynamics 365 payload: {self._validation_message(exc)}",
+                retryable=False,
+            ) from exc
+
         op = effective_op
         entity = normalize_entity_set(parsed_params.entity)
 
         if op in ("query", "search"):
-            raw = payload or {}
+            raw = payload
             filter_expr = parsed_params.filter
-            if op == "search" and not filter_expr:
-                term = str(payload.get("query") or payload.get("search_term") or payload.get("term") or "").strip()
-                if term:
-                    if entity in ("contacts", "systemusers"):
-                        filter_expr = f"contains(fullname, '{term}') or contains(emailaddress1, '{term}')"
-                    elif entity == "leads":
-                        filter_expr = f"contains(fullname, '{term}') or contains(companyname, '{term}')"
-                    elif entity == "incidents":
-                        filter_expr = f"contains(title, '{term}') or contains(ticketnumber, '{term}')"
-                    else:
-                        filter_expr = f"contains(name, '{term}')"
+            if op == "search" and not filter_expr.strip():
+                term = str(
+                    raw.get("query")
+                    or raw.get("search_term")
+                    or raw.get("term")
+                    or ""
+                ).strip()
+                if not term:
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        "Dynamics 365 search requires a non-empty 'query' (or a raw 'filter').",
+                        retryable=False,
+                    )
+                fields = _SEARCH_FIELDS_BY_ENTITY.get(entity, ("name",))
+                escaped = _odata_string(term)
+                filter_expr = " or ".join(
+                    f"contains({field}, '{escaped}')" for field in fields
+                )
 
-            fetch_xml = parsed_params.fetch_xml
+            fetch_xml = ""
+            if op == "query":
+                for key in ("fetch_xml", "fetchXml"):
+                    candidate = payload.get(key)
+                    if isinstance(candidate, str) and candidate.strip():
+                        fetch_xml = candidate.strip()
+                        break
+                if not fetch_xml:
+                    fetch_xml = str(parsed_params.fetch_xml or "").strip()
+
             has_updated_filter = "updated_since" in raw or (
                 parsed_params.updated_since is not None
                 and str(parsed_params.updated_since).strip() != ""
@@ -295,8 +448,9 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                 return_all=parsed_params.return_all,
                 max_pages=parsed_params.max_pages,
                 after=parsed_params.after,
+                timeout=parsed_params.timeout_seconds,
             )
-            output = {**result, "entity": entity}
+            output = {**result, "entity": result.get("entity") or entity}
             if updated_iso:
                 output["updated_since"] = updated_iso
             return output
@@ -308,36 +462,30 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                 parsed_params.record_id,
                 select=parsed_params.select,
                 expand=parsed_params.expand,
+                timeout=parsed_params.timeout_seconds,
             )
             return record
 
-        # Helper to extract data from various payload conventions
-        def _extract_data(p: DynamicsCrmConnectorParams, raw: dict[str, Any]) -> dict[str, Any]:
-            if p.data and isinstance(p.data, dict) and p.data:
-                return p.data
-            for key in ("properties", "fields", "attributes", "record"):
-                val = raw.get(key)
-                if isinstance(val, dict) and val:
-                    return val
-            # Fallback: any unknown fields outside DynamicsCrmConnectorParams schema
-            exclude = set(DynamicsCrmConnectorParams.model_fields.keys()) | {"operation", "credentials"}
-            extra = {k: v for k, v in raw.items() if k not in exclude}
-            return extra or {}
-
         if op == "create":
-            data = _extract_data(parsed_params, payload)
-            result = await self._provider.create_record(creds, entity, data)
+            data = self._extract_data(parsed_params, payload)
+            result = await self._provider.create_record(
+                creds, entity, data, timeout=parsed_params.timeout_seconds
+            )
             return result
 
         if op == "update":
-            data = _extract_data(parsed_params, payload)
+            data = self._extract_data(parsed_params, payload)
             result = await self._provider.update_record(
-                creds, entity, parsed_params.record_id, data
+                creds,
+                entity,
+                parsed_params.record_id,
+                data,
+                timeout=parsed_params.timeout_seconds,
             )
             return result
 
         if op == "upsert":
-            data = _extract_data(parsed_params, payload)
+            data = self._extract_data(parsed_params, payload)
             result = await self._provider.upsert_record(
                 creds,
                 entity,
@@ -345,15 +493,23 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
                 parsed_params.key_value,
                 data,
                 record_id=parsed_params.record_id,
+                timeout=parsed_params.timeout_seconds,
             )
             return result
 
         if op == "delete":
-            result = await self._provider.delete_record(creds, entity, parsed_params.record_id)
+            result = await self._provider.delete_record(
+                creds,
+                entity,
+                parsed_params.record_id,
+                timeout=parsed_params.timeout_seconds,
+            )
             return result
 
         if op == "whoami":
-            data = await self._provider.who_am_i(creds)
+            data = await self._provider.who_am_i(
+                creds, timeout=parsed_params.timeout_seconds
+            )
             return {
                 "user_id": data.get("UserId"),
                 "business_unit_id": data.get("BusinessUnitId"),
@@ -361,18 +517,23 @@ class DynamicsCrmConnector(ConnectorSDK, ConnectorOperations):
             }
 
         if op == "list_tables":
-            return await self._provider.list_tables(creds, timeout=parsed_params.timeout_seconds)
+            return await self._provider.list_tables(
+                creds, timeout=parsed_params.timeout_seconds
+            )
 
         if op == "describe_entity":
-            entity = str(parsed_params.entity or "").strip()
+            entity_name = str(parsed_params.entity or "").strip()
             return await self._provider.describe_entity(
-                creds, entity, timeout=parsed_params.timeout_seconds
+                creds, entity_name, timeout=parsed_params.timeout_seconds
             )
 
         if op == "execute_action":
             action_payload = parsed_params.payload or parsed_params.data or {}
             result = await self._provider.execute_action(
-                creds, parsed_params.action_name, action_payload
+                creds,
+                parsed_params.action_name,
+                action_payload,
+                timeout=parsed_params.timeout_seconds,
             )
             return result
 

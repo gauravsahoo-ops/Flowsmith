@@ -235,6 +235,34 @@ def _validate_login_url(spec, raw: str) -> str:
     return url
 
 
+_DYN_TENANT_GUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"
+)
+_DYN_TENANT_SLUGS = {"common", "organizations", "consumers"}
+_DYN_TENANT_DOMAIN_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
+
+
+def _validate_tenant_id(raw: str) -> str:
+    """Validate an Azure Entra tenant override used in Microsoft endpoints."""
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    if value.lower() in _DYN_TENANT_SLUGS:
+        return value.lower()
+    if _DYN_TENANT_GUID_RE.fullmatch(value):
+        return value
+    if len(value) <= 253 and _DYN_TENANT_DOMAIN_RE.fullmatch(value):
+        return value
+    raise HTTPException(
+        status.HTTP_400_BAD_REQUEST,
+        "tenant_id must be 'common', 'organizations', 'consumers', a tenant GUID, "
+        "or a tenant domain such as contoso.onmicrosoft.com.",
+    )
+
+
 @router.post("/{provider}/connect")
 def connect_provider(
     provider: str,
@@ -298,11 +326,19 @@ def connect_provider(
         from app.security.crypto import encrypt_text
         enc_sec = encrypt_text(body_sec).decode("utf-8")
 
+    tenant_override = ""
+    if body and body.tenant_id:
+        if spec.key == "dynamics_crm":
+            tenant_override = _validate_tenant_id(body.tenant_id)
+        else:
+            tenant_override = body.tenant_id.strip()
+
     state = token_urlsafe(32)
     oauth_row = OAuthState(
         state=state,
         user_id=user.id,
         login_url=login_url,
+        tenant_id=tenant_override or None,
         code_verifier=verifier,
         client_id=body_cid or None,
         client_secret=enc_sec,
@@ -336,7 +372,7 @@ def connect_provider(
             redirect_uri=redirect_uri,
             db=db,
             user_id=user.id,
-            tenant_id=body.tenant_id if body else None,
+            tenant_id=tenant_override or None,
         )
     except TypeError:
         try:
@@ -451,6 +487,7 @@ async def provider_callback(
             client_secret=client_secret,
             db=db,
             user_id=user.id,
+            tenant_id=getattr(row, "tenant_id", None) or "",
         )
     except TypeError:
         url, body = spec.token_request(
@@ -499,6 +536,12 @@ async def provider_callback(
     # token is used here and discarded immediately; never persisted.
     label = ""
     if spec.identity_label is not None:
+        if (
+            provider == "dynamics_crm"
+            and login_url.startswith(("http://", "https://"))
+            and not payload.get("instance_url")
+        ):
+            payload["instance_url"] = login_url.rstrip("/")
         async with get_safe_http_client() as client:
             label = await spec.identity_label(client, settings, payload)
 
@@ -521,6 +564,7 @@ async def provider_callback(
             client_id=client_id,
             client_secret=client_secret,
             has_custom_credentials=has_custom,
+            tenant_id=getattr(row, "tenant_id", None) or "",
         )
     except TypeError:
         data = spec.credential_data(settings, payload, login_url, label)

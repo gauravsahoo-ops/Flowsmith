@@ -23,6 +23,9 @@ const ALL_OPS = {
   search: { label: 'Search', hint: 'Search records matching keyword across entity fields' },
   delete: { label: 'Delete', hint: 'Delete a record by primary key GUID' },
   execute_action: { label: 'Execute Action', hint: 'Execute an unbound custom action or function' },
+  whoami: { label: 'Who Am I', hint: 'Return the current Dataverse user, business unit, and organization ids' },
+  list_tables: { label: 'List Tables', hint: 'List Dataverse tables with logical name, display name, and entity set' },
+  describe_entity: { label: 'Describe Entity', hint: 'Return field metadata for a Dataverse table' },
 }
 
 export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = [], onPreview }) {
@@ -31,7 +34,7 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
   const rawEntity = (params.entity || 'contacts').toLowerCase()
 
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const [queryMode, setQueryMode] = useState(params.fetch_xml ? 'fetchxml' : 'odata')
+  const [queryMode, setQueryMode] = useState((params.fetch_xml || params.fetchXml) ? 'fetchxml' : 'odata')
 
   // Identify resource matching current entity
   const resource = useMemo(() => {
@@ -39,7 +42,7 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
     if (params.resource === 'CustomTable') return 'CustomTable'
     const found = RESOURCE_OPTIONS.find(r => r.entity && r.entity === rawEntity)
     if (found) return found.value
-    return 'Contact'
+    return rawEntity ? 'CustomTable' : 'Contact'
   }, [rawEntity, rawOperation, params.resource])
 
   // Operation options based on resource
@@ -56,6 +59,9 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
       { value: 'search', label: ALL_OPS.search.label, hint: ALL_OPS.search.hint },
       { value: 'delete', label: ALL_OPS.delete.label, hint: ALL_OPS.delete.hint },
       { value: 'execute_action', label: ALL_OPS.execute_action.label, hint: ALL_OPS.execute_action.hint },
+      { value: 'whoami', label: ALL_OPS.whoami.label, hint: ALL_OPS.whoami.hint },
+      { value: 'list_tables', label: ALL_OPS.list_tables.label, hint: ALL_OPS.list_tables.hint },
+      { value: 'describe_entity', label: ALL_OPS.describe_entity.label, hint: ALL_OPS.describe_entity.hint },
     ]
   }, [resource])
 
@@ -70,26 +76,42 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
     onParamsChange(next)
   }
 
+  // Entity-specific fields must not leak across tables: a Contact select
+  // list or record payload sent to a custom table makes Dataverse reject the
+  // whole request with HTTP 400.
+  const withoutEntityFields = (base) => {
+    const next = { ...base }
+    for (const key of [
+      'select', 'expand', 'orderby', 'filter', 'after',
+      'data', 'record', 'record_id', 'key_field', 'key_value',
+    ]) {
+      delete next[key]
+    }
+    return next
+  }
+
   const handleResourceChange = (val) => {
+    if (val === resource) return
     const resOpt = RESOURCE_OPTIONS.find(r => r.value === val)
+    const base = withoutEntityFields(params)
     if (val === 'Action') {
       onParamsChange({
-        ...params,
+        ...base,
         resource: 'Action',
         operation: 'execute_action',
         action_name: params.action_name || 'WhoAmI',
       })
     } else if (val === 'CustomTable') {
       onParamsChange({
-        ...params,
+        ...base,
         resource: 'CustomTable',
-        entity: params.entity || '',
+        entity: '',
         operation: operation === 'execute_action' ? 'query' : operation,
       })
     } else {
       const defaultEntity = resOpt?.entity || 'contacts'
       onParamsChange({
-        ...params,
+        ...base,
         resource: val,
         entity: defaultEntity,
         operation: operation === 'execute_action' ? 'create' : operation,
@@ -102,7 +124,21 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
     if (val === 'execute_action' && !next.action_name) {
       next.action_name = 'WhoAmI'
     }
+    if (val !== 'query') {
+      delete next.fetch_xml
+      delete next.fetchXml
+    }
     onParamsChange(next)
+  }
+
+  const handleQueryModeChange = (mode) => {
+    setQueryMode(mode)
+    if (mode === 'odata' && (params.fetch_xml || params.fetchXml)) {
+      const next = { ...params }
+      delete next.fetch_xml
+      delete next.fetchXml
+      onParamsChange(next)
+    }
   }
 
   // Raw Record JSON sync
@@ -143,7 +179,7 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
       </div>
 
       {/* 2. Table / Entity Logical Name */}
-      {resource !== 'Action' && (
+      {resource !== 'Action' && !['whoami', 'list_tables'].includes(operation) && (
         <div className="sf-field">
           <label>
             <span>Table / Entity Set Name <span className="required-badge">*</span></span>
@@ -255,14 +291,14 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
                 <button
                   type="button"
                   className={`map-mode-btn ${queryMode === 'odata' ? 'active' : ''}`}
-                  onClick={() => setQueryMode('odata')}
+                  onClick={() => handleQueryModeChange('odata')}
                 >
                   OData Filters
                 </button>
                 <button
                   type="button"
                   className={`map-mode-btn ${queryMode === 'fetchxml' ? 'active' : ''}`}
-                  onClick={() => setQueryMode('fetchxml')}
+                  onClick={() => handleQueryModeChange('fetchxml')}
                 >
                   FetchXML
                 </button>
@@ -326,8 +362,12 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
               <label>
                 <span>FetchXML Query <span className="required-badge">*</span></span>
                 <textarea
-                  value={params.fetch_xml || ''}
-                  onChange={e => handleChange('fetch_xml', e.target.value)}
+                  value={params.fetch_xml ?? params.fetchXml ?? ''}
+                  onChange={e => {
+                    const next = { ...params, fetch_xml: e.target.value }
+                    delete next.fetchXml
+                    onParamsChange(next)
+                  }}
                   placeholder={`<fetch top="50">\n  <entity name="contact">\n    <attribute name="fullname" />\n    <filter>\n      <condition attribute="statecode" operator="eq" value="0" />\n    </filter>\n  </entity>\n</fetch>`}
                   rows={6}
                   style={{ fontFamily: 'monospace', fontSize: 11 }}
@@ -345,11 +385,21 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
               <span>Search Term <span className="required-badge">*</span></span>
               <input
                 type="text"
-                value={params.query || params.search_term || ''}
+                value={params.query || params.search_term || params.term || ''}
                 onChange={e => handleChange('query', e.target.value)}
                 placeholder="Contoso or john@example.com"
               />
               <span className="hint">Keywords or email matching records across standard text columns.</span>
+            </label>
+            <label>
+              <span>Custom OData Filter <span className="hint">(optional, overrides search term)</span></span>
+              <input
+                type="text"
+                value={params.filter || ''}
+                onChange={e => handleChange('filter', e.target.value)}
+                placeholder="statecode eq 0 and companyname ne null"
+              />
+              <span className="hint">Use for custom tables or exact Dataverse filter expressions.</span>
             </label>
             <label>
               <span>Select Fields ($select)</span>
@@ -404,6 +454,51 @@ export default function DynamicsCrmNodeEditor({ node, onParamsChange, mapping = 
               <span className="hint">JSON payload sent to the action.</span>
             </label>
           </>
+        )}
+
+        {/* Pagination controls for query / search */}
+        {(operation === 'query' || operation === 'search') && (
+          <div className="sf-pagination" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label>
+              <span>Records per Request (page_size)</span>
+              <input
+                type="number"
+                min={0}
+                max={5000}
+                value={params.page_size ?? 0}
+                onChange={e => handleChange('page_size', Number(e.target.value))}
+              />
+              <span className="hint">0 lets Dataverse choose (up to 5000 per page).</span>
+            </label>
+            <label>
+              <span>Max Pages</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={params.max_pages ?? 10}
+                onChange={e => handleChange('max_pages', Number(e.target.value))}
+              />
+            </label>
+            <label>
+              <span>Resume from nextLink (after)</span>
+              <input
+                type="text"
+                value={params.after || ''}
+                onChange={e => handleChange('after', e.target.value)}
+                placeholder="{{ $json.next_link }}"
+              />
+              <span className="hint">Pass a previous page's next_link to continue exactly there.</span>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={params.return_all !== false}
+                onChange={e => handleChange('return_all', e.target.checked)}
+              />
+              Follow @odata.nextLink automatically
+            </label>
+          </div>
         )}
       </div>
 

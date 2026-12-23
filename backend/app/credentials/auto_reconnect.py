@@ -141,6 +141,7 @@ async def reconnect_credential_data(
             "refresh_token": refresh_token,
             "client_id": client_id,
         }
+        form["scope"] = f"{str(updated.get('instance_url') or '').rstrip('/')}/.default offline_access"
         # Confidential apps use a secret; public-client tokens (e.g. sample
         # desktop/Power Platform clients) legitimately have no secret.
         if client_secret:

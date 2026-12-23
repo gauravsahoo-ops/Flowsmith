@@ -22,7 +22,7 @@ const ENTITY_FALLBACK_FIELDS = {
     { name: 'telephone1', label: 'Business Phone', type: 'phone' },
     { name: 'mobilephone', label: 'Mobile Phone', type: 'phone' },
     { name: 'jobtitle', label: 'Job Title', type: 'string' },
-    { name: 'parentcustomerid@odata.bind', label: 'Parent Account (OData Bind)', type: 'lookup' },
+    { name: 'parentcustomerid_account@odata.bind', label: 'Parent Account (OData Bind)', type: 'lookup' },
     { name: 'address1_line1', label: 'Street Address', type: 'string' },
     { name: 'address1_city', label: 'City', type: 'string' },
     { name: 'address1_stateorprovince', label: 'State / Province', type: 'string' },
@@ -143,11 +143,17 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
 
   const effectiveFields = useMemo(() => {
     if (Array.isArray(liveFields) && liveFields.length > 0) {
-      return liveFields.map((field) => ({
-        ...field,
-        label: field.label || field.name,
-        type: field.type || 'string',
-      }))
+      return liveFields
+        .filter((field) => {
+          if (operation === 'create') return field.createable !== false
+          if (operation === 'update') return field.updateable !== false
+          return true
+        })
+        .map((field) => ({
+          ...field,
+          label: field.label || field.name,
+          type: field.type || 'string',
+        }))
     }
     return ENTITY_FALLBACK_FIELDS[entity] || [
       { name: 'name', label: 'Name', type: 'string' },
@@ -155,7 +161,7 @@ export default function DynamicsCrmAdditionalFields({ node, onParamsChange, mapp
       { name: 'emailaddress1', label: 'Email', type: 'email' },
       { name: 'telephone1', label: 'Phone', type: 'phone' },
     ]
-  }, [entity, liveFields])
+  }, [entity, liveFields, operation])
 
   const addedFieldNames = Object.keys(data)
 

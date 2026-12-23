@@ -217,3 +217,85 @@ def test_callback_state_single_use(client):
     assert second.status_code in (302, 307)
     assert "provider=dynamics_crm" in second.headers["location"]
     assert "ok=0" in second.headers["location"]
+
+
+def test_connect_stores_tenant_override_and_callback_uses_it(client):
+    """Single-tenant Entra apps need the tenant on both authorize and token calls."""
+    headers = _setup(client)
+    tenant = "34c55657-792c-453d-b235-60d4a2e08e2b"
+    connect_resp = client.post(
+        "/api/auth/dynamics_crm/connect",
+        json={
+            "login_url": "https://myorg.crm.dynamics.com",
+            "tenant_id": tenant,
+        },
+        headers=headers,
+    )
+    assert connect_resp.status_code == 200, connect_resp.text
+    connect = connect_resp.json()["data"]
+    assert f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize?" in connect["authorize_url"]
+
+    with get_session() as db:
+        row = db.get(OAuthState, connect["state"])
+        assert row is not None
+        assert row.tenant_id == tenant
+
+    token_body = {
+        "access_token": "dyn_at_test",
+        "refresh_token": "dyn_rt_test",
+        "expires_in": 3600,
+        "token_type": "Bearer",
+    }
+    whoami_body = {
+        "UserId": "00000000-0000-0000-0000-000000000001",
+        "OrganizationId": "11111111-1111-1111-1111-111111111111",
+        "BusinessUnitId": "22222222-2222-2222-2222-222222222222",
+    }
+    user_detail = {
+        "fullname": "Dynamics User",
+        "internalemailaddress": "dynamics.user@example.com",
+        "domainname": "dynamics.user@example.com",
+    }
+    patcher, fake = _patch_client([
+        _json_response(200, token_body),
+        _json_response(200, whoami_body),
+        _json_response(200, user_detail),
+    ])
+    try:
+        resp = client.get(
+            f"/api/auth/dynamics_crm/callback?code=abc123code&state={connect['state']}",
+            headers=headers,
+            follow_redirects=False,
+        )
+        assert resp.status_code in (302, 307)
+        assert "provider=dynamics_crm" in resp.headers["location"]
+        assert "ok=1" in resp.headers["location"]
+    finally:
+        patcher.stop()
+
+    token_call = fake.calls[0]
+    assert f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token" == token_call[1]
+    assert "scope=" in token_call[2]["data"]
+
+    with get_session() as db:
+        rows = db.query(Credential).filter(Credential.type == "dynamics_crm").all()
+        assert len(rows) == 1
+        data = json.loads(decrypt_text(rows[0].data))
+        assert data["tenant_id"] == tenant
+        assert data["instance_url"] == "https://myorg.crm.dynamics.com"
+        assert data["username"] == "dynamics.user@example.com"
+        assert data["user_id"] == "00000000-0000-0000-0000-000000000001"
+        assert data["organization_id"] == "11111111-1111-1111-1111-111111111111"
+
+
+def test_connect_rejects_malicious_tenant_id(client):
+    headers = _setup(client)
+    resp = client.post(
+        "/api/auth/dynamics_crm/connect",
+        json={
+            "login_url": "https://myorg.crm.dynamics.com",
+            "tenant_id": "../../evil.example.com",
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 400

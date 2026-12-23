@@ -10515,7 +10515,7 @@
       "connector_key": "dynamics_crm",
       "display_name": "Microsoft Dynamics 365",
       "category": "crm",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -10524,7 +10524,7 @@
       "node_types": [
         "dynamics_crm"
       ],
-      "schema_hash": "sha256:1a3c626a89a6f969",
+      "schema_hash": "sha256:828e58663cad165e",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 11,
@@ -10547,10 +10547,11 @@
             "page_size",
             "return_all",
             "select",
-            "timeout",
-            "top"
+            "timeout_seconds",
+            "top",
+            "updated_since"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "search": {
           "operation_key": "search",
@@ -10564,12 +10565,15 @@
             "entity",
             "filter",
             "max_pages",
+            "page_size",
+            "query",
             "return_all",
             "select",
-            "timeout",
-            "top"
+            "timeout_seconds",
+            "top",
+            "updated_since"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get": {
           "operation_key": "get",
@@ -10583,9 +10587,9 @@
             "expand",
             "record_id",
             "select",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "create": {
           "operation_key": "create",
@@ -10597,9 +10601,9 @@
           "input_schema_fields": [
             "data",
             "entity",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "update": {
           "operation_key": "update",
@@ -10612,9 +10616,9 @@
             "data",
             "entity",
             "record_id",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "upsert": {
           "operation_key": "upsert",
@@ -10629,9 +10633,9 @@
             "key_field",
             "key_value",
             "record_id",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete": {
           "operation_key": "delete",
@@ -10643,9 +10647,9 @@
           "input_schema_fields": [
             "entity",
             "record_id",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "execute_action": {
           "operation_key": "execute_action",
@@ -10657,9 +10661,9 @@
           "input_schema_fields": [
             "action_name",
             "payload",
-            "timeout"
+            "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "whoami": {
           "operation_key": "whoami",
@@ -10671,7 +10675,7 @@
           "input_schema_fields": [
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "list_tables": {
           "operation_key": "list_tables",
@@ -10683,7 +10687,7 @@
           "input_schema_fields": [
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "describe_entity": {
           "operation_key": "describe_entity",
@@ -10696,7 +10700,7 @@
             "entity",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         }
       },
       "triggers_count": 0,
@@ -10718,11 +10722,13 @@
       "test_suite_coverage": [
         "backend/tests/test_dynamics_pagination.py",
         "backend/tests/test_api/test_dynamics_connector.py",
-        "backend/tests/test_api/test_dynamics_oauth.py"
+        "backend/tests/test_api/test_dynamics_oauth.py",
+        "backend/tests/test_api/test_connector_depth_round2.py",
+        "backend/tests/test_updated_since_filters.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T07:49:11.875759+00:00",
-        "expires_at": "2027-03-21T07:49:11.875759+00:00",
+        "timestamp": "2026-12-23T12:16:48.457131+00:00",
+        "expires_at": "2027-03-23T12:16:48.457131+00:00",
         "is_stale": false,
         "is_expired": false
       }

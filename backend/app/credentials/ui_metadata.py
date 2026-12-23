@@ -75,7 +75,7 @@ _UI: dict[str, dict[str, Any]] = {
         "flow_label": "Connected App OAuth",
         "supports_connect": True,
         "docs_url": "https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app",
-        "scopes": ["https://admin.services.crm.dynamics.com/.default"],
+        "scopes": ["offline_access", "https://<organization>.crm.dynamics.com/.default"],
         "field_widgets": {"client_secret": "password", "refresh_token": "password"},
     },
     "google_sheets": {

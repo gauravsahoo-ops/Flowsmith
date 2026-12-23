@@ -144,4 +144,93 @@ describe('DynamicsCrmNodeEditor Suite', () => {
     expect(html).toContain('Replace with fields')
     expect(html).not.toContain('No columns added yet.')
   })
+
+  it('infers CustomTable for a non-standard entity even when a stale resource was saved', () => {
+    const node = {
+      id: 'dynamics_7',
+      type: 'dynamics_crm',
+      parameters: {
+        resource: 'Contact',
+        entity: 'new_leadses',
+        operation: 'query',
+        select: 'contactid, firstname',
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicsCrmNodeEditor, {
+        node,
+        onParamsChange: () => {},
+      })
+    )
+    expect(html).toContain('Specify any custom Dataverse table logical name')
+    expect(html).not.toContain('Represents an individual person')
+    expect(html).toContain('new_leadses')
+  })
+
+  it('renders helper operations as selectable instead of falling back to create', () => {
+    for (const [operation, hint] of [
+      ['whoami', 'Return the current Dataverse user'],
+      ['list_tables', 'List Dataverse tables'],
+      ['describe_entity', 'Return field metadata'],
+    ]) {
+      const node = {
+        id: `dynamics_${operation}`,
+        type: 'dynamics_crm',
+        parameters: { resource: 'Contact', entity: 'contacts', operation },
+      }
+      const html = renderToStaticMarkup(
+        React.createElement(DynamicsCrmNodeEditor, {
+          node,
+          onParamsChange: () => {},
+        })
+      )
+      expect(html).toContain(hint)
+      expect(html).not.toContain('Create a new record in Dataverse')
+    }
+  })
+
+  it('recognizes the published fetchXml camelCase field as FetchXML mode', () => {
+    const node = {
+      id: 'dynamics_fetchxml',
+      type: 'dynamics_crm',
+      parameters: {
+        resource: 'Account',
+        entity: 'accounts',
+        operation: 'query',
+        fetchXml: '<fetch><entity name="account"/></fetch>',
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicsCrmNodeEditor, {
+        node,
+        onParamsChange: () => {},
+      })
+    )
+    expect(html).toContain('FetchXML Query')
+    expect(html).toContain('&lt;fetch&gt;')
+  })
+
+  it('renders pagination and resume controls for queries', () => {
+    const node = {
+      id: 'dynamics_paging',
+      type: 'dynamics_crm',
+      parameters: {
+        resource: 'Account',
+        entity: 'accounts',
+        operation: 'query',
+        page_size: 250,
+        max_pages: 4,
+        return_all: false,
+        after: '{{ $json.next_link }}',
+      },
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicsCrmNodeEditor, {
+        node,
+        onParamsChange: () => {},
+      })
+    )
+    expect(html).toContain('Records per Request (page_size)')
+    expect(html).toContain('Resume from nextLink (after)')
+  })
 })

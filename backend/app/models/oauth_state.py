@@ -27,6 +27,7 @@ class OAuthState(Base):
     state: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
     login_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    tenant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     code_verifier: Mapped[str | None] = mapped_column(String(128), nullable=True)
     client_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     client_secret: Mapped[str | None] = mapped_column(String(512), nullable=True)

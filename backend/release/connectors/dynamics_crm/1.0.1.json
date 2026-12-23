@@ -1,0 +1,33 @@
+{
+  "connector_key": "dynamics_crm",
+  "version": "1.0.1",
+  "summary": "Harden Dynamics 365 Dataverse connector custom-table, search, pagination, timeout, and OAuth tenant handling.",
+  "changelog": "Resolves custom Dataverse logical/entity-set names through metadata (for example new_leads -> new_leadses), exposes custom-table fields, fixes search on tasks/systemusers with OData escaping, ignores stale FetchXML in search, supports FetchXML cursor resume, applies timeout and retryable error mapping, and preserves the Azure tenant override through OAuth token exchange and refresh.",
+  "features": [
+    "Custom table logical-name and entity-set resolution via EntityDefinitions metadata",
+    "Entity-specific search field mapping and OData literal escaping",
+    "FetchXML @odata.nextLink resume via after cursor",
+    "Configurable request timeout and retryable 5xx classification",
+    "OAuth tenant override persisted through callback and token refresh"
+  ],
+  "bug_fixes": [
+    "Custom entity fields metadata failed when given an entity set name",
+    "Search on tasks/systemusers referenced non-existent columns",
+    "Changing Dynamics resource left stale entity select/data fields in the editor",
+    "FetchXML was ignored when resuming with after and was mistakenly used by search",
+    "Timeout schema mismatch left query/CRUD timeout settings ineffective",
+    "Tenant ID entered in the OAuth modal was lost during token exchange and storage"
+  ],
+  "security_fixes": [
+    "Validate entity names, record identifiers, action names, tenant IDs, and Dynamics instance URLs",
+    "Require HTTPS instance URLs and propagate SSRF-protection errors"
+  ],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "notes": "Existing workflows pinned to 1.0.0 remain executable; upgrade to 1.0.1 to receive the fixes."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-23T00:00:00+00:00"
+}

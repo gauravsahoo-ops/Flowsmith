@@ -270,7 +270,7 @@ class CredentialRecoveryService:
             else:
                 # Interactive OAuth refresh
                 token, exp = await client._refresh_oauth_token(
-                    tenant_id, refresh_token, client_id, client_secret
+                    tenant_id, refresh_token, client_id, client_secret, instance_url
                 )
                 updated["access_token"] = token
                 updated["expires_at"] = time.time() + 3500.0

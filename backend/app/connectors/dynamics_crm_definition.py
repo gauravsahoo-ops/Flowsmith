@@ -24,7 +24,7 @@ from app.connectors import (
 from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 DYNAMICS_CRM_CONNECTOR_KEY = "dynamics_crm"
-DYNAMICS_CRM_CONNECTOR_VERSION = "1.0.0"
+DYNAMICS_CRM_CONNECTOR_VERSION = "1.0.1"
 DYNAMICS_CRM_OPERATION_VERSION = "1.0.0"
 
 _TIMEOUT_PROP = {
@@ -32,6 +32,7 @@ _TIMEOUT_PROP = {
     "title": "Timeout (seconds)",
     "default": 30,
     "minimum": 1,
+    "maximum": 300,
     "description": "Request timeout in seconds.",
 }
 
@@ -150,7 +151,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "placeholder": "{{ $json.next_link }}",
                     "description": "@odata.nextLink returned by a previous run. Leave empty to start from the top.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity"],
             {
@@ -161,6 +162,8 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "pages_fetched": {"type": "integer"},
                     "next_link": {"type": ["string", "null"], "description": "Pass back as 'after' to resume."},
                     "has_more": {"type": "boolean"},
+                    "entity": {"type": "string"},
+                    "updated_since": {"type": "string"},
                 },
             },
             retryable=True,
@@ -172,14 +175,27 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
             "Search records in a table matching field criteria.",
             {
                 "entity": entity_type_prop,
+                "query": {
+                    "type": "string",
+                    "title": "Search Term",
+                    "description": "Keyword or email to match across standard text columns (e.g. fullname, emailaddress1).",
+                },
                 "updated_since": UPDATED_SINCE_SCHEMA,
                 "filter": {
                     "type": "string",
                     "title": "Search Filter",
-                    "description": "OData query expression or substring match.",
+                    "description": "Raw OData filter expression; overrides the search term when provided.",
                 },
                 "select": {"type": "string", "title": "Fields to Return"},
-                "top": {"type": "integer", "title": "Limit", "default": 10},
+                "top": {"type": "integer", "title": "Limit", "default": 50},
+                "page_size": {
+                    "type": "integer",
+                    "title": "Records per request",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 5000,
+                    "description": "$top sent on each HTTP call. 0 lets Dataverse pick (it caps at 5000).",
+                },
                 "return_all": {
                     "type": "boolean",
                     "title": "Follow nextLink",
@@ -200,7 +216,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "placeholder": "{{ $json.next_link }}",
                     "description": "@odata.nextLink returned by a previous run.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity"],
             {
@@ -211,6 +227,8 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "pages_fetched": {"type": "integer"},
                     "next_link": {"type": ["string", "null"]},
                     "has_more": {"type": "boolean"},
+                    "entity": {"type": "string"},
+                    "updated_since": {"type": "string"},
                 },
             },
             retryable=True,
@@ -229,7 +247,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                 },
                 "select": {"type": "string", "title": "Fields to Return ($select)"},
                 "expand": {"type": "string", "title": "Expand ($expand)"},
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity", "record_id"],
             {"type": "object"},
@@ -247,7 +265,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "title": "Record Data",
                     "description": "Key-value dictionary of column names and values to set.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity", "data"],
             {
@@ -276,7 +294,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "title": "Updated Data",
                     "description": "Key-value dictionary of column names and values to update.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity", "record_id", "data"],
             {
@@ -315,7 +333,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "title": "Record Data",
                     "description": "Data to apply to the record.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity", "data"],
             {
@@ -339,7 +357,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "title": "Record ID (GUID)",
                     "description": "Primary key GUID of the record to delete.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["entity", "record_id"],
             {
@@ -367,7 +385,7 @@ def _dynamics_operations() -> dict[str, ConnectorOperationV1]:
                     "title": "Action Parameters",
                     "description": "JSON payload required by the action.",
                 },
-                "timeout": _TIMEOUT_PROP,
+                "timeout_seconds": _TIMEOUT_PROP,
             },
             ["action_name"],
             {"type": "object"},

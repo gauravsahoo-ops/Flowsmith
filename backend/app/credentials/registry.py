@@ -238,9 +238,12 @@ class DynamicsCrmCredential(BaseModel):
                 raise ValueError("OAuth authentication requires a refresh_token or access_token.")
         else:
             has_refresh = bool(self.refresh_token.strip())
+            has_access = bool(self.access_token.strip())
             has_s2s = bool(self.client_id.strip() and self.client_secret.strip())
-            if not has_refresh and not has_s2s:
-                raise ValueError("Dynamics 365 credential needs either OAuth tokens or client_id/client_secret.")
+            if not has_refresh and not has_access and not has_s2s:
+                raise ValueError(
+                    "Dynamics 365 credential needs either OAuth tokens or client_id/client_secret."
+                )
         return self
 
 

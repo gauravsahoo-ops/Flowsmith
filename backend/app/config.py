@@ -504,7 +504,7 @@ class Settings(BaseSettings):
     dynamics_crm_redirect_uri: str = ""
     dynamics_crm_tenant_id: str = "common"
     dynamics_crm_instance_url: str = ""
-    dynamics_crm_scopes: str = "offline_access https://admin.services.crm.dynamics.com/user_impersonation"
+    dynamics_crm_scopes: str = "offline_access"
 
     # Password self-service reset (Phase 42). SMTP is optional: when
     # unset (or APP_ENV != production) the reset link is surfaced in the

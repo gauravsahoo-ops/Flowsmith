@@ -107,21 +107,21 @@
     },
     {
       "connector": "dynamics_crm",
-      "connector_version": "1.0.0",
+      "connector_version": "1.0.1",
       "runner_version": "2.1.0",
       "vendor": "Microsoft Corporation",
       "wave": 1,
       "sandbox": "Microsoft Dataverse cloud tenant orgf17eb2b7.crm8.dynamics.com (user-connected OAuth2 credential)",
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
-      "message": "Live Dataverse Web API v9.2 certification passed all 11 declared operations: CRUD, upsert, search, OData nextLink pagination, FetchXML, metadata discovery, execute_action, and cleanup.",
+      "message": "Live Dataverse Web API v9.2 certification passed all 11 declared operations: CRUD, upsert, search (entity-specific fields and quote escaping), OData nextLink pagination, FetchXML, custom-table logical-name/entity-set resolution, metadata discovery, execute_action, and cleanup.",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-21T07:48:55.120537+00:00",
-      "completed_at": "2026-12-21T07:49:11.875759+00:00",
-      "validated_at": "2026-12-21T07:49:11.875759+00:00",
-      "expires_at": "2027-03-21T07:49:11.875759+00:00",
+      "started_at": "2026-12-23T12:16:35.458548+00:00",
+      "completed_at": "2026-12-23T12:16:48.457131+00:00",
+      "validated_at": "2026-12-23T12:16:48.457131+00:00",
+      "expires_at": "2027-03-23T12:16:48.457131+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:1a3c626a89a6f969",
+      "schema_hash": "sha256:828e58663cad165e",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -144,7 +144,7 @@
       },
       "search": {
         "status": "passed",
-        "detail": "Search accounts by unique FSC-CERT prefix returned 3 matches."
+        "detail": "Search accounts by unique FSC-CERT prefix returned 3 matches; tasks/systemusers searches compiled entity-specific fields; quoted term O'Brien compiled without error."
       },
       "pagination": {
         "status": "passed",
@@ -153,7 +153,7 @@
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "list_tables returned 881 Dataverse tables; describe_entity returned 215 account and 311 contact attributes."
+        "detail": "list_tables returned 882 Dataverse tables; describe_entity returned 215 account and 311 contact attributes; custom logical name new_leads resolved to entity set new_leadses and describe_entity(new_leadses) returned 46 new_leads fields."
       },
       "webhook": {
         "status": "not_applicable",
@@ -185,31 +185,38 @@
           "query",
           "pagination",
           "query_fetchxml",
+          "custom_table_resolution",
+          "search_entity_specific",
           "upsert",
           "auth_negative",
           "execute_action"
         ],
         "durations_ms": {
-          "whoami": 779.9,
-          "list_tables": 3618.8,
-          "describe_account": 131.9,
-          "describe_contact": 149.5,
-          "create_1": 4258.2,
-          "create_2": 126.0,
-          "create_3": 107.3,
-          "get": 61.1,
-          "update": 1482.4,
-          "get_after_update": 65.0,
-          "search": 115.5,
-          "query": 212.8,
-          "query_cursor_page1": 65.2,
-          "query_cursor_page2": 68.4,
-          "query_fetchxml": 68.2,
-          "upsert_create": 624.2,
-          "get_upsert_created": 62.4,
-          "upsert_update": 137.8,
-          "get_upsert_updated": 57.5,
-          "execute_action": 1253.6
+          "whoami": 1226.4,
+          "list_tables": 424.1,
+          "describe_account": 113.1,
+          "describe_contact": 179.3,
+          "create_1": 1339.4,
+          "create_2": 115.6,
+          "create_3": 121.1,
+          "get": 61.7,
+          "update": 753.0,
+          "get_after_update": 66.2,
+          "search": 70.3,
+          "query": 355.5,
+          "query_cursor_page1": 95.7,
+          "query_cursor_page2": 65.2,
+          "query_fetchxml": 67.8,
+          "custom_query_resolve": 233.5,
+          "custom_describe_resolve": 240.8,
+          "search_tasks": 107.9,
+          "search_systemusers": 237.5,
+          "search_quoted_term": 327.2,
+          "upsert_create": 174.1,
+          "get_upsert_created": 63.6,
+          "upsert_update": 174.9,
+          "get_upsert_updated": 64.4,
+          "execute_action": 265.7
         },
         "cleanup": {
           "deleted_count": 4,
@@ -219,16 +226,25 @@
         "execute_action": {
           "action": "IsPaiEnabled",
           "status": "passed",
-          "response_keys": [
-            "@odata.context",
-            "ispaienabled",
-            "templates",
-            "arePreviewScenarioEnabled",
-            "paigastatus",
-            "isdatamodelv2enabled"
-          ]
+          "note": "Live Dataverse unbound action executed successfully; no secrets returned."
         },
-        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone. All 11 declared operations exercised live. Re-run on 2026-12-21 confirmed zero FSC-CERT-* leftovers."
+        "custom_table_resolution": {
+          "ok": true,
+          "logical_name": "new_leads",
+          "entity_set": "new_leadses",
+          "field_count": 46
+        },
+        "search_entity_specific": {
+          "ok": true,
+          "tasks_count": 0,
+          "systemusers_count": 1,
+          "quoted_term_count": 0
+        },
+        "notes": "Temporary accounts created with FSC-CERT-* prefix, updated, queried, paginated, upserted by GUID, deleted, and verified gone. All 11 declared operations plus custom-table resolution and entity-specific search were exercised live and cleaned up."
+      },
+      "search_entity_specific": {
+        "status": "passed",
+        "detail": "tasks/systemusers searches compiled valid OData filters; quoted term escaped safely."
       }
     },
     {
