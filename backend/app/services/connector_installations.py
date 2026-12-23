@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.connectors.versioning.semver import compare_versions, is_valid_semver, latest_version
 from app.models import (
@@ -95,6 +95,74 @@ def workspace_can_edit_connector(db: Session, ws: Workspace, user: User) -> bool
             or (org_member.permission or "") in ("edit", "admin")
         )
     )
+
+
+def workspace_editability_map(
+    db: Session, workspaces: list[Workspace], user: User
+) -> dict[str, bool]:
+    """Batch equivalent of ``workspace_can_edit_connector`` for list views."""
+    if not workspaces:
+        return {}
+    if is_superadmin(user):
+        return {ws.id: True for ws in workspaces}
+    admin_org_id = tenant_admin_org_id(db, user)
+    result: dict[str, bool] = {}
+    pending: list[Workspace] = []
+    for ws in workspaces:
+        if admin_org_id == ws.organization_id or ws.creator_id == user.id:
+            result[ws.id] = True
+        else:
+            pending.append(ws)
+    if not pending:
+        return result
+
+    member_rows = db.execute(
+        select(
+            WorkspaceMember.workspace_id,
+            WorkspaceMember.role,
+            WorkspaceMember.permission,
+        ).where(
+            WorkspaceMember.workspace_id.in_([ws.id for ws in pending]),
+            WorkspaceMember.user_id == user.id,
+        )
+    ).all()
+    editable_member_ws = {
+        row[0]
+        for row in member_rows
+        if (row[1] or "") in ("owner", "admin", "editor")
+        or (row[2] or "") in ("edit", "admin")
+    }
+    remaining: list[Workspace] = []
+    for ws in pending:
+        if ws.id in editable_member_ws:
+            result[ws.id] = True
+        else:
+            remaining.append(ws)
+    if not remaining:
+        return result
+
+    public_org_ids = {ws.organization_id for ws in remaining if not ws.is_private}
+    editable_org_ids: set[str] = set()
+    if public_org_ids:
+        org_rows = db.execute(
+            select(
+                OrganizationMember.organization_id,
+                OrganizationMember.role,
+                OrganizationMember.permission,
+            ).where(
+                OrganizationMember.organization_id.in_(public_org_ids),
+                OrganizationMember.user_id == user.id,
+            )
+        ).all()
+        editable_org_ids = {
+            row[0]
+            for row in org_rows
+            if (row[1] or "") in ("owner", "admin", "founder")
+            or (row[2] or "") in ("edit", "admin")
+        }
+    for ws in remaining:
+        result[ws.id] = bool(not ws.is_private and ws.organization_id in editable_org_ids)
+    return result
 
 
 def ensure_personal_workspace(db: Session, user: User) -> Workspace:
@@ -788,6 +856,257 @@ def record_user_deferral(
     return row
 
 
+def _latest_release_row(
+    rows: list[ConnectorRelease], *, statuses: tuple[str, ...] | None = None
+) -> ConnectorRelease | None:
+    best: ConnectorRelease | None = None
+    for row in rows:
+        if statuses is not None and row.status not in statuses:
+            continue
+        if best is None or compare_versions(row.version, best.version) > 0:
+            best = row
+    return best
+
+
+class _InstallationBatchContext:
+    """Preloaded lookup tables so listing installations avoids per-row N+1 queries."""
+
+    def __init__(
+        self,
+        db: Session,
+        installations: list[ConnectorInstallation],
+        *,
+        user_id: int | None,
+    ) -> None:
+        connector_keys = {row.connector_key for row in installations}
+        workspace_ids = {row.workspace_id for row in installations}
+        installation_ids = {row.id for row in installations}
+
+        self.releases_by_key: dict[str, list[ConnectorRelease]] = {
+            key: [] for key in connector_keys
+        }
+        if connector_keys:
+            for release in db.scalars(
+                select(ConnectorRelease)
+                .options(
+                    defer(ConnectorRelease.definition_json),
+                    defer(ConnectorRelease.source_json),
+                )
+                .where(ConnectorRelease.connector_key.in_(connector_keys))
+            ).all():
+                self.releases_by_key.setdefault(release.connector_key, []).append(release)
+        self._release_lookup = {
+            (release.connector_key, release.version): release
+            for rows in self.releases_by_key.values()
+            for release in rows
+        }
+        self._latest_active = {
+            key: _latest_release_row(rows, statuses=(RELEASE_STATUS_ACTIVE,))
+            for key, rows in self.releases_by_key.items()
+        }
+        self._latest_any = {
+            key: _latest_release_row(rows, statuses=None)
+            for key, rows in self.releases_by_key.items()
+        }
+
+        self.preferences: dict[tuple[str, str], ConnectorUserPreference] = {}
+        if user_id is not None and workspace_ids and connector_keys:
+            for preference in db.scalars(
+                select(ConnectorUserPreference).where(
+                    ConnectorUserPreference.user_id == user_id,
+                    ConnectorUserPreference.workspace_id.in_(workspace_ids),
+                    ConnectorUserPreference.connector_key.in_(connector_keys),
+                )
+            ).all():
+                self.preferences[(preference.workspace_id, preference.connector_key)] = preference
+
+        self.upgrades_by_installation: dict[str, list[ConnectorUpgradeRequest]] = {}
+        if installation_ids:
+            for request in db.scalars(
+                select(ConnectorUpgradeRequest)
+                .where(ConnectorUpgradeRequest.installation_id.in_(installation_ids))
+                .order_by(ConnectorUpgradeRequest.created_at.desc())
+            ).all():
+                self.upgrades_by_installation.setdefault(request.installation_id, []).append(request)
+
+        self.dependencies: dict[tuple[str, str], list[ConnectorWorkflowDependency]] = {}
+        if workspace_ids and connector_keys:
+            for dependency in db.scalars(
+                select(ConnectorWorkflowDependency).where(
+                    ConnectorWorkflowDependency.workspace_id.in_(workspace_ids),
+                    ConnectorWorkflowDependency.connector_key.in_(connector_keys),
+                )
+            ).all():
+                self.dependencies.setdefault(
+                    (dependency.workspace_id or "", dependency.connector_key), []
+                ).append(dependency)
+
+    def _effective_preferred_version(
+        self, installation: ConnectorInstallation, preference: ConnectorUserPreference | None
+    ) -> str:
+        preferred = preference.preferred_version if preference is not None else None
+        if preferred and is_valid_semver(preferred):
+            release = self._release_lookup.get((installation.connector_key, preferred))
+            if release is not None and release.status != RELEASE_STATUS_YANKED:
+                return release.version
+        return installation.active_version
+
+    def update_flags(self, installation: ConnectorInstallation) -> tuple[bool, bool]:
+        latest_active = self._latest_active.get(installation.connector_key)
+        preference = self.preferences.get((installation.workspace_id, installation.connector_key))
+        effective_user_version = self._effective_preferred_version(installation, preference)
+        user_update_available = bool(
+            latest_active is not None
+            and compare_versions(latest_active.version, effective_user_version) > 0
+        )
+        notification_target = (
+            latest_active.version if user_update_available and latest_active else None
+        )
+        update_deferred = bool(
+            preference is not None
+            and notification_target is not None
+            and preference.deferred_target_version == notification_target
+        )
+        return user_update_available, update_deferred
+
+    def serialize(
+        self,
+        installation: ConnectorInstallation,
+        *,
+        include_impacts: bool = False,
+    ) -> dict[str, Any]:
+        current = self._release_lookup.get(
+            (installation.connector_key, installation.active_version)
+        )
+        latest_active = self._latest_active.get(installation.connector_key)
+        latest_any = self._latest_any.get(installation.connector_key)
+        latest_display = latest_active or latest_any
+        latest_for_update = latest_active or (
+            latest_any if latest_any and latest_any.version != installation.active_version else None
+        )
+        update_available = bool(
+            latest_for_update is not None
+            and compare_versions(latest_for_update.version, installation.active_version) > 0
+            and latest_for_update.status == RELEASE_STATUS_ACTIVE
+        )
+        update_release = latest_for_update if update_available else None
+        preference = self.preferences.get((installation.workspace_id, installation.connector_key))
+        user_preferred_version = preference.preferred_version if preference is not None else None
+        effective_user_version = self._effective_preferred_version(installation, preference)
+        user_update_available = bool(
+            latest_active is not None
+            and compare_versions(latest_active.version, effective_user_version) > 0
+        )
+        notification_target = latest_active.version if user_update_available and latest_active else None
+        update_deferred = bool(
+            preference is not None
+            and notification_target is not None
+            and preference.deferred_target_version == notification_target
+        )
+        requests = self.upgrades_by_installation.get(installation.id, [])
+        active_request = next(
+            (request for request in requests if request.status in UPGRADE_ACTIVE_STATUSES),
+            None,
+        )
+        last_request = active_request or (requests[0] if requests else None)
+        deprecated = bool(
+            current is not None
+            and (
+                current.status in (RELEASE_STATUS_DEPRECATED, RELEASE_STATUS_EOL)
+                or (current.deprecated_at is not None and current.deprecated_at <= utcnow())
+                or (current.eol_at is not None and current.eol_at <= utcnow())
+            )
+        )
+        eol = bool(
+            current is not None
+            and (
+                current.status == RELEASE_STATUS_EOL
+                or (current.eol_at is not None and current.eol_at <= utcnow())
+            )
+        )
+        deps = self.dependencies.get(
+            (installation.workspace_id, installation.connector_key), []
+        )
+        workflow_ids = sorted({dep.workflow_id for dep in deps})
+        outdated_workflow_ids = sorted(
+            {
+                dep.workflow_id
+                for dep in deps
+                if latest_active is not None and dep.connector_version != latest_active.version
+            }
+        )
+        payload: dict[str, Any] = {
+            "id": installation.id,
+            "organization_id": installation.organization_id,
+            "workspace_id": installation.workspace_id,
+            "connector_key": installation.connector_key,
+            "current_version": installation.active_version,
+            "installed_version": installation.active_version,
+            "previous_version": installation.previous_version,
+            "status": installation.status,
+            "latest_version": latest_display.version if latest_display else installation.active_version,
+            "latest_active_version": latest_active.version if latest_active else None,
+            "update_available": update_available,
+            "latest_release": release_to_dict(update_release) if update_release else None,
+            "current_release": release_to_dict(current) if current else None,
+            "release_date": current.release_date.isoformat() if current and current.release_date else None,
+            "changelog": current.changelog if current else "",
+            "deprecated": deprecated,
+            "end_of_life": eol,
+            "deprecation_message": (
+                (current.deprecation_json or {}).get("message") if current else None
+            )
+            or "",
+            "security_advisory": bool(current and (current.security_fixes_json or []))
+            or bool(update_release and (update_release.security_fixes_json or [])),
+            # Per-user view: effective default + personal notification state.
+            "user_preferred_version": user_preferred_version,
+            "effective_user_version": effective_user_version,
+            "following_workspace_default": not bool(user_preferred_version),
+            "user_update_available": user_update_available,
+            "decision": "remain" if update_deferred else None,
+            "update_deferred": update_deferred,
+            "deferred_note": preference.deferred_note if preference is not None else None,
+            "affected_workflow_ids": outdated_workflow_ids if latest_active is not None else [],
+            "workflow_count": len(workflow_ids),
+            "outdated_workflow_count": len(outdated_workflow_ids),
+            "active_upgrade": {
+                "id": active_request.id,
+                "status": active_request.status,
+                "current_step": active_request.current_step,
+                "progress": active_request.progress,
+                "to_version": active_request.to_version,
+            }
+            if active_request
+            else None,
+            "last_upgrade": {
+                "id": last_request.id,
+                "status": last_request.status,
+                "from_version": last_request.from_version,
+                "to_version": last_request.to_version,
+                "completed_at": last_request.completed_at.isoformat() if last_request.completed_at else None,
+            }
+            if last_request
+            else None,
+            "installed_by": installation.installed_by,
+            "created_at": installation.created_at.isoformat() if installation.created_at else None,
+            "updated_at": installation.updated_at.isoformat() if installation.updated_at else None,
+            "last_upgraded_at": installation.last_upgraded_at.isoformat() if installation.last_upgraded_at else None,
+        }
+        if include_impacts:
+            payload["dependencies"] = [
+                {
+                    "workflow_id": dep.workflow_id,
+                    "node_id": dep.node_id,
+                    "node_type": dep.node_type,
+                    "version": dep.connector_version,
+                    "operation": dep.operation,
+                }
+                for dep in deps
+            ]
+        return payload
+
+
 def serialize_installation(
     db: Session,
     installation: ConnectorInstallation,
@@ -795,132 +1114,30 @@ def serialize_installation(
     user_id: int | None = None,
     include_impacts: bool = False,
 ) -> dict[str, Any]:
-    current = get_release(db, installation.connector_key, installation.active_version)
-    latest_active = latest_release(db, installation.connector_key, statuses=(RELEASE_STATUS_ACTIVE,))
-    latest_any = latest_release(db, installation.connector_key, statuses=None)
-    latest_display = latest_active or latest_any
-    latest_for_update = latest_active or (
-        latest_any if latest_any and latest_any.version != installation.active_version else None
-    )
-    update_available = bool(
-        latest_for_update is not None
-        and compare_versions(latest_for_update.version, installation.active_version) > 0
-        and latest_for_update.status == RELEASE_STATUS_ACTIVE
-    )
-    update_release = latest_for_update if update_available else None
-    preference = (
-        get_user_preference(db, installation.workspace_id, user_id, installation.connector_key)
-        if user_id is not None
-        else None
-    )
-    user_preferred_version = preference.preferred_version if preference is not None else None
-    effective_user_version = _effective_preferred_version(db, installation, preference)
-    user_update_available = bool(
-        latest_active is not None
-        and compare_versions(latest_active.version, effective_user_version) > 0
-    )
-    notification_target = latest_active.version if user_update_available and latest_active else None
-    update_deferred = bool(
-        preference is not None
-        and notification_target is not None
-        and preference.deferred_target_version == notification_target
-    )
-    active_request = active_upgrade_request(db, installation.id)
-    last_request = active_request or latest_upgrade_request(db, installation.id)
-    deprecated = bool(
-        current is not None
-        and (
-            current.status in (RELEASE_STATUS_DEPRECATED, RELEASE_STATUS_EOL)
-            or (current.deprecated_at is not None and current.deprecated_at <= utcnow())
-            or (current.eol_at is not None and current.eol_at <= utcnow())
-        )
-    )
-    eol = bool(
-        current is not None
-        and (
-            current.status == RELEASE_STATUS_EOL
-            or (current.eol_at is not None and current.eol_at <= utcnow())
-        )
-    )
-    deps = dependencies_for_workspace(db, installation.workspace_id, installation.connector_key)
-    workflow_ids = sorted({dep.workflow_id for dep in deps})
-    outdated_workflow_ids = sorted(
-        {
-            dep.workflow_id
-            for dep in deps
-            if latest_active is not None and dep.connector_version != latest_active.version
-        }
-    )
-    payload: dict[str, Any] = {
-        "id": installation.id,
-        "organization_id": installation.organization_id,
-        "workspace_id": installation.workspace_id,
-        "connector_key": installation.connector_key,
-        "current_version": installation.active_version,
-        "installed_version": installation.active_version,
-        "previous_version": installation.previous_version,
-        "status": installation.status,
-        "latest_version": latest_display.version if latest_display else installation.active_version,
-        "latest_active_version": latest_active.version if latest_active else None,
-        "update_available": update_available,
-        "latest_release": release_to_dict(update_release) if update_release else None,
-        "current_release": release_to_dict(current) if current else None,
-        "release_date": current.release_date.isoformat() if current and current.release_date else None,
-        "changelog": current.changelog if current else "",
-        "deprecated": deprecated,
-        "end_of_life": eol,
-        "deprecation_message": (
-            (current.deprecation_json or {}).get("message") if current else None
-        )
-        or "",
-        "security_advisory": bool(current and (current.security_fixes_json or []))
-        or bool(update_release and (update_release.security_fixes_json or [])),
-        # Per-user view: effective default + personal notification state.
-        "user_preferred_version": user_preferred_version,
-        "effective_user_version": effective_user_version,
-        "following_workspace_default": not bool(user_preferred_version),
-        "user_update_available": user_update_available,
-        "decision": "remain" if update_deferred else None,
-        "update_deferred": update_deferred,
-        "deferred_note": preference.deferred_note if preference is not None else None,
-        "affected_workflow_ids": outdated_workflow_ids if latest_active is not None else [],
-        "workflow_count": len(workflow_ids),
-        "outdated_workflow_count": len(outdated_workflow_ids),
-        "active_upgrade": {
-            "id": active_request.id,
-            "status": active_request.status,
-            "current_step": active_request.current_step,
-            "progress": active_request.progress,
-            "to_version": active_request.to_version,
-        }
-        if active_request
-        else None,
-        "last_upgrade": {
-            "id": last_request.id,
-            "status": last_request.status,
-            "from_version": last_request.from_version,
-            "to_version": last_request.to_version,
-            "completed_at": last_request.completed_at.isoformat() if last_request.completed_at else None,
-        }
-        if last_request
-        else None,
-        "installed_by": installation.installed_by,
-        "created_at": installation.created_at.isoformat() if installation.created_at else None,
-        "updated_at": installation.updated_at.isoformat() if installation.updated_at else None,
-        "last_upgraded_at": installation.last_upgraded_at.isoformat() if installation.last_upgraded_at else None,
-    }
-    if include_impacts:
-        payload["dependencies"] = [
-            {
-                "workflow_id": dep.workflow_id,
-                "node_id": dep.node_id,
-                "node_type": dep.node_type,
-                "version": dep.connector_version,
-                "operation": dep.operation,
-            }
-            for dep in deps
-        ]
-    return payload
+    context = _InstallationBatchContext(db, [installation], user_id=user_id)
+    return context.serialize(installation, include_impacts=include_impacts)
+
+
+def serialize_installations(
+    db: Session,
+    installations: list[ConnectorInstallation],
+    *,
+    user_id: int | None = None,
+    updates_only: bool = False,
+    include_impacts: bool = False,
+) -> list[dict[str, Any]]:
+    if not installations:
+        return []
+    context = _InstallationBatchContext(db, installations, user_id=user_id)
+    rows = installations
+    if updates_only:
+        filtered: list[ConnectorInstallation] = []
+        for row in rows:
+            user_update_available, update_deferred = context.update_flags(row)
+            if user_update_available and not update_deferred:
+                filtered.append(row)
+        rows = filtered
+    return [context.serialize(row, include_impacts=include_impacts) for row in rows]
 
 
 def list_installations(
@@ -937,14 +1154,34 @@ def list_installations(
             .order_by(ConnectorInstallation.connector_key)
         ).all()
     )
-    items = [serialize_installation(db, row, user_id=user_id) for row in rows]
-    if updates_only:
-        items = [
-            item
-            for item in items
-            if item["user_update_available"] and not item["update_deferred"]
-        ]
-    return items
+    return serialize_installations(
+        db, rows, user_id=user_id, updates_only=updates_only
+    )
+
+
+def list_installations_for_workspaces(
+    db: Session,
+    workspace_ids: list[str],
+    *,
+    updates_only: bool = False,
+    user_id: int | None = None,
+) -> list[dict[str, Any]]:
+    unique_ids = list(dict.fromkeys(workspace_ids))
+    if not unique_ids:
+        return []
+    rows = list(
+        db.scalars(
+            select(ConnectorInstallation)
+            .where(ConnectorInstallation.workspace_id.in_(unique_ids))
+            .order_by(
+                ConnectorInstallation.connector_key,
+                ConnectorInstallation.workspace_id,
+            )
+        ).all()
+    )
+    return serialize_installations(
+        db, rows, user_id=user_id, updates_only=updates_only
+    )
 
 
 def installation_workflow_names(db: Session, workflow_ids: list[str]) -> dict[str, str]:

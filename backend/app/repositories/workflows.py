@@ -126,6 +126,7 @@ class WorkflowRepository:
                 WorkflowRecord.name,
                 WorkflowRecord.version,
                 WorkflowRecord.active,
+                WorkflowRecord.workspace_id,
                 WorkflowRecord.created_at,
                 WorkflowRecord.updated_at,
                 func.coalesce(node_count, 0).label("node_count"),

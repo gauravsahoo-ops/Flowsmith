@@ -799,8 +799,8 @@ export const api = {
     if (params.workspaceId) q.set('workspace_id', params.workspaceId)
     if (params.updatesOnly) q.set('updates_only', 'true')
     if (params.allWorkspaces) q.set('all_workspaces', 'true')
-    const qs = q.toString() ? `?${q.toString()}` : ''
-    return request('GET', `/connector-installations${qs}`)
+    const path = `/connector-installations${q.toString() ? `?${q.toString()}` : ''}`
+    return dedupeRead(path, () => request('GET', path))
   },
   setConnectorPreference: (key, payload, workspaceId = '') => {
     const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
@@ -809,7 +809,8 @@ export const api = {
   installConnector: (payload) => request('POST', '/connector-installations', payload),
   getConnectorInstallation: (key, workspaceId = '') => {
     const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''
-    return request('GET', `/connector-installations/${encodeURIComponent(key)}${q}`)
+    const path = `/connector-installations/${encodeURIComponent(key)}${q}`
+    return dedupeRead(path, () => request('GET', path))
   },
   previewConnectorUpgrade: (key, payload, workspaceId = '') => {
     const q = workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : ''

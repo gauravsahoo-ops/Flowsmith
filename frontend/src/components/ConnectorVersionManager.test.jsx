@@ -3,12 +3,15 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ConnectorVersionManager from './ConnectorVersionManager'
 import ConnectorUpdateNotifier from './ConnectorUpdateNotifier'
+import { NodeConnectorVersionMeta } from './NodeEditorModal'
 import { MemoryRouter } from 'react-router-dom'
 import {
   TERMINAL_UPGRADE_STATUSES,
   compareSemver,
   formatDate,
   formatDateTime,
+  formatUpdateRange,
+  groupConnectorUpdates,
   releaseStatusLabel,
   statusTone,
   stepIcon,
@@ -71,5 +74,92 @@ describe('connector versioning components', () => {
       React.createElement(MemoryRouter, null, React.createElement(ConnectorUpdateNotifier)),
     )
     expect(html).toBe('')
+  })
+})
+
+describe('connector update grouping and node editor affordance', () => {
+  const install = (workspaceId, workspaceName, overrides = {}) => ({
+    connector_key: 'dynamics_crm',
+    workspace_id: workspaceId,
+    workspace_name: workspaceName,
+    current_version: '1.0.0',
+    effective_user_version: '1.0.0',
+    latest_active_version: '1.0.1',
+    user_update_available: true,
+    update_deferred: false,
+    ...overrides,
+  })
+
+  it('groups duplicate workspace notifications for the same connector release', () => {
+    const groups = groupConnectorUpdates([
+      install('ws_personal_2', 'Personal'),
+      install('ws_personal_2904', 'Personal'),
+    ])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].connector_key).toBe('dynamics_crm')
+    expect(groups[0].workspace_count).toBe(2)
+    expect(groups[0].workspace_label).toBe('2 workspaces')
+    expect(groups[0].current_versions).toEqual(['1.0.0'])
+    expect(formatUpdateRange(groups[0])).toBe('v1.0.0 → v1.0.1')
+  })
+
+  it('separates targets, drops deferred rows and summarizes multiple source versions', () => {
+    const groups = groupConnectorUpdates([
+      install('ws_a', 'Alpha', { effective_user_version: '1.0.0', current_version: '1.0.0' }),
+      install('ws_b', 'Beta', { effective_user_version: '0.9.0', current_version: '0.9.0' }),
+      install('ws_c', 'Gamma', { effective_user_version: '1.0.0', current_version: '1.0.0' }),
+      install('ws_d', 'Delta', { update_deferred: true }),
+      install('ws_e', 'Epsilon', { user_update_available: false }),
+      install('ws_f', 'Zeta', {
+        connector_key: 'hubspot',
+        current_version: '2.0.0',
+        effective_user_version: '2.0.0',
+        latest_active_version: '2.1.0',
+      }),
+    ])
+    expect(groups.map((group) => group.connector_key)).toEqual(['dynamics_crm', 'hubspot'])
+    const dynamics = groups.find((group) => group.connector_key === 'dynamics_crm')
+    expect(dynamics.workspace_count).toBe(3)
+    expect(dynamics.current_versions).toEqual(['0.9.0', '1.0.0'])
+    expect(formatUpdateRange(dynamics)).toBe('v0.9.0, v1.0.0 → v1.0.1')
+  })
+
+  it('renders version and update chips in the node editor header context', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(NodeConnectorVersionMeta, {
+        connectorKey: 'dynamics_crm',
+        connectorVersion: '1.0.0',
+        latestVersion: '1.0.1',
+        updateAvailable: true,
+      }),
+    )
+    expect(html).toContain('v1.0.0')
+    expect(html).toContain('Update v1.0.1')
+    expect(html).toContain('nem-update-chip')
+  })
+
+  it('hides the node update chip when deferred or already current', () => {
+    const deferredHtml = renderToStaticMarkup(
+      React.createElement(NodeConnectorVersionMeta, {
+        connectorKey: 'dynamics_crm',
+        connectorVersion: '1.0.0',
+        latestVersion: '1.0.1',
+        updateAvailable: true,
+        deferred: true,
+      }),
+    )
+    expect(deferredHtml).toContain('v1.0.0')
+    expect(deferredHtml).not.toContain('Update v1.0.1')
+
+    const currentHtml = renderToStaticMarkup(
+      React.createElement(NodeConnectorVersionMeta, {
+        connectorKey: 'dynamics_crm',
+        connectorVersion: '1.0.1',
+        latestVersion: '1.0.1',
+        updateAvailable: false,
+      }),
+    )
+    expect(currentHtml).toContain('v1.0.1')
+    expect(currentHtml).not.toContain('nem-update-chip')
   })
 })

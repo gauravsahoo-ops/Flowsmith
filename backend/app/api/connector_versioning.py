@@ -29,11 +29,13 @@ from app.services.connector_installations import (
     get_installation,
     installation_workflow_names,
     list_installations,
+    list_installations_for_workspaces,
     record_user_deferral,
     resolve_workspace,
     serialize_installation,
     set_user_preferred_version,
     workspace_can_edit_connector,
+    workspace_editability_map,
 )
 from app.services.connector_releases import (
     ReleaseConflictError,
@@ -347,12 +349,18 @@ def _installation_or_404(
     return installation
 
 
-def _workspace_brief(db: Session, user: User, workspace: Any) -> dict[str, Any]:
+def _workspace_brief(
+    db: Session, user: User, workspace: Any, can_edit: bool | None = None
+) -> dict[str, Any]:
     return {
         "id": workspace.id,
         "name": workspace.name,
         "organization_id": workspace.organization_id,
-        "can_edit": workspace_can_edit_connector(db, workspace, user),
+        "can_edit": (
+            workspace_can_edit_connector(db, workspace, user)
+            if can_edit is None
+            else can_edit
+        ),
     }
 
 
@@ -373,15 +381,26 @@ def list_connector_installations(
 ) -> dict:
     if all_workspaces:
         workspaces = accessible_workspaces_for_user(db, user)
-        items: list[dict[str, Any]] = []
-        workspace_payload: list[dict[str, Any]] = []
-        for workspace in workspaces:
-            can_edit = workspace_can_edit_connector(db, workspace, user)
-            workspace_payload.append(_workspace_brief(db, user, workspace))
-            for item in list_installations(
-                db, workspace.id, updates_only=updates_only, user_id=user.id
-            ):
-                items.append(_decorate_item(item, workspace, can_edit))
+        editability = workspace_editability_map(db, workspaces, user)
+        workspace_by_id = {workspace.id: workspace for workspace in workspaces}
+        workspace_payload = [
+            _workspace_brief(db, user, workspace, editability.get(workspace.id, False))
+            for workspace in workspaces
+        ]
+        items = [
+            _decorate_item(
+                item,
+                workspace_by_id[item["workspace_id"]],
+                editability.get(item["workspace_id"], False),
+            )
+            for item in list_installations_for_workspaces(
+                db,
+                [workspace.id for workspace in workspaces],
+                updates_only=updates_only,
+                user_id=user.id,
+            )
+            if item["workspace_id"] in workspace_by_id
+        ]
         items.sort(key=lambda item: (item.get("workspace_name") or "", item["connector_key"]))
         default_workspace = resolve_workspace(db, user, workspace_id) if workspace_id else resolve_workspace(db, user, None)
         return ok(
@@ -400,21 +419,27 @@ def list_connector_installations(
             }
         )
     workspace = resolve_workspace(db, user, workspace_id)
-    can_edit = workspace_can_edit_connector(db, workspace, user)
+    workspaces = accessible_workspaces_for_user(db, user)
+    editability = workspace_editability_map(db, workspaces, user)
+    can_edit = editability.get(workspace.id)
+    if can_edit is None:
+        can_edit = workspace_can_edit_connector(db, workspace, user)
     items = [
         _decorate_item(item, workspace, can_edit)
         for item in list_installations(
             db, workspace.id, updates_only=updates_only, user_id=user.id
         )
     ]
-    workspaces = accessible_workspaces_for_user(db, user)
     return ok(
         {
             "scope": "workspace",
             "workspace_id": workspace.id,
             "workspace_name": workspace.name,
             "can_edit": can_edit,
-            "workspaces": [_workspace_brief(db, user, ws) for ws in workspaces],
+            "workspaces": [
+                _workspace_brief(db, user, ws, editability.get(ws.id, False))
+                for ws in workspaces
+            ],
             "installation_count": len(items),
             "update_count": sum(
                 1
@@ -505,12 +530,18 @@ def get_connector_installation(
     installation = get_installation(db, workspace.id, connector_key)
     if installation is None and workspace_id is None:
         # Deep links from aggregate views may omit workspace_id; find an
-        # accessible workspace installation for this connector.
+        # accessible workspace installation for this connector in one query.
+        workspace_ids = [ws.id for ws in accessible_workspaces_for_user(db, user)]
         candidates: list[ConnectorInstallation] = []
-        for ws in accessible_workspaces_for_user(db, user):
-            candidate = get_installation(db, ws.id, connector_key)
-            if candidate is not None:
-                candidates.append(candidate)
+        if workspace_ids:
+            candidates = list(
+                db.scalars(
+                    select(ConnectorInstallation).where(
+                        ConnectorInstallation.connector_key == connector_key,
+                        ConnectorInstallation.workspace_id.in_(workspace_ids),
+                    )
+                ).all()
+            )
         if candidates:
             preferred = None
             for candidate in candidates:

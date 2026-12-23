@@ -333,3 +333,60 @@
     padding: 8px;
   }
 }
+
+/* Connector version + update affordance in the node editor header. */
+.node-editor-modal .nem-version-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.node-editor-modal .nem-version-chip.has-update {
+  border-color: rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fcd34d;
+}
+
+.node-editor-modal .nem-update-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.node-editor-modal .nem-update-chip:hover {
+  background: rgba(245, 158, 11, 0.26);
+  border-color: rgba(251, 191, 36, 0.68);
+  color: #fde68a;
+  transform: translateY(-1px);
+}
+
+.node-editor-modal .nem-update-chip:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.65);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1150px) {
+  .node-editor-modal .nem-connector-meta .nem-category {
+    display: none;
+  }
+}

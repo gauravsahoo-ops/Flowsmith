@@ -1561,3 +1561,120 @@ def test_release_metadata_validation_and_publish_script_immutability(tmp_path):
         assert conflict["published"] == 0
     finally:
         db.close()
+
+def test_aggregate_installation_listing_preloads_related_rows(client):
+    from sqlalchemy import event
+
+    from app.services.connector_installations import (
+        accessible_workspaces_for_user,
+        list_installations_for_workspaces,
+        workspace_editability_map,
+    )
+
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user = register(client)
+    headers = auth_headers(user["token"])
+    db = get_session()
+    try:
+        actor = db.get(User, user["user"]["id"])
+        org = db.get(Organization, f"org_personal_{actor.id}")
+        assert org is not None
+        workspace_ids: list[str] = []
+        for index in range(8):
+            ws_id = f"ws_batch_{uuid.uuid4().hex[:8]}"
+            workspace_ids.append(ws_id)
+            db.add(
+                Workspace(
+                    id=ws_id,
+                    name=f"Batch Workspace {index}",
+                    organization_id=org.id,
+                    creator_id=actor.id,
+                    is_private=True,
+                )
+            )
+            db.flush()
+            db.add(
+                WorkspaceMember(
+                    workspace_id=ws_id,
+                    user_id=actor.id,
+                    role="owner",
+                    permission="admin",
+                )
+            )
+        db.commit()
+    finally:
+        db.close()
+
+    for ws_id in workspace_ids:
+        payload = _workflow_payload(f"wf_batch_{uuid.uuid4().hex[:8]}")
+        payload["workspace_id"] = ws_id
+        resp = client.post("/api/workflows", json=payload, headers=headers)
+        assert resp.status_code == 201, resp.text
+
+    _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
+
+    db = get_session()
+    try:
+        actor = db.get(User, user["user"]["id"])
+        statements: list[str] = []
+
+        def _listener(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+
+        engine = db.get_bind()
+        event.listen(engine, "before_cursor_execute", _listener)
+        try:
+            workspaces = accessible_workspaces_for_user(db, actor)
+            editability = workspace_editability_map(db, workspaces, actor)
+            before_items = len(statements)
+            items = list_installations_for_workspaces(
+                db, [ws.id for ws in workspaces], user_id=actor.id
+            )
+            before_updates = len(statements)
+            updates = list_installations_for_workspaces(
+                db,
+                [ws.id for ws in workspaces],
+                updates_only=True,
+                user_id=actor.id,
+            )
+            after_updates = len(statements)
+        finally:
+            event.remove(engine, "before_cursor_execute", _listener)
+
+        assert set(workspace_ids) <= {ws.id for ws in workspaces}
+        assert all(editability[ws_id] for ws_id in workspace_ids)
+        assert {item["workspace_id"] for item in items} == set(workspace_ids)
+        assert {item["workspace_id"] for item in updates} == set(workspace_ids)
+        assert all(
+            item["user_update_available"] and not item["update_deferred"]
+            for item in updates
+        )
+        # Each batch listing uses a fixed query count independent of the
+        # number of workspaces/installations (existing rows + 4 preloads).
+        assert before_updates - before_items <= 6, before_updates - before_items
+        assert after_updates - before_updates <= 6, after_updates - before_updates
+    finally:
+        db.close()
+
+
+def test_workflow_and_node_metadata_expose_version_affordance_context(client):
+    user, headers = _setup_user_and_workflow(client)
+    workspace_id = _user_workspace_id(user["user"]["id"])
+    workflow_id = f"wf_meta_{uuid.uuid4().hex[:8]}"
+    payload = _workflow_payload(workflow_id)
+    payload["workspace_id"] = workspace_id
+    resp = client.post("/api/workflows", json=payload, headers=headers)
+    assert resp.status_code == 201, resp.text
+    created = resp.json()["data"]
+    assert created["workspace_id"] == workspace_id
+
+    listing = client.get("/api/workflows?summary=true", headers=headers).json()["data"]
+    row = next(record for record in listing if record["id"] == workflow_id)
+    assert row["workspace_id"] == created["workspace_id"]
+
+    catalog = client.get("/api/nodes?compact=true", headers=headers).json()["data"]
+    entry = next(node for node in catalog if node["type"] == "hubspot")
+    assert entry["connector_key"] == "hubspot"
+    detail = client.get("/api/nodes/hubspot/parameters", headers=headers).json()["data"]
+    assert detail["connector_key"] == "hubspot"

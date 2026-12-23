@@ -803,3 +803,24 @@ describe('integration catalog & coverage endpoints (Phase 4, 6, 29)', () => {
 })
 
 
+
+describe('connector installation request dedupe', () => {
+  it('shares identical concurrent installation summary reads', async () => {
+    let resolveFetch
+    fetchMock.mockImplementation(() => new Promise((resolve) => { resolveFetch = resolve }))
+    const first = api.listConnectorInstallations({ allWorkspaces: true, updatesOnly: true })
+    const second = api.listConnectorInstallations({ allWorkspaces: true, updatesOnly: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/connector-installations?updates_only=true&all_workspaces=true',
+    )
+    resolveFetch({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { items: [] } })),
+    })
+    const [a, b] = await Promise.all([first, second])
+    expect(a).toEqual({ items: [] })
+    expect(b).toEqual({ items: [] })
+  })
+})

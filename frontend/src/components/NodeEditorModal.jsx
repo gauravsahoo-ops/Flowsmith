@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useState, useCallback, useRef, Suspense, lazy, isValidElement } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { useWorkflowStore } from '../stores/workflowStore'
 import { useExecutionStore } from '../stores/executionStore'
 import { useUiStore } from '../stores/uiStore'
@@ -31,6 +32,48 @@ import {
 } from '../utils/nodeConstants'
 import { CollapsibleSection, OpSafetyHint } from './shared/CollapsibleSection'
 import { PARAM_INSERT_EVENT, insertExpressionIntoField, isEditableParameterField } from '../utils/parameterInsert'
+import { compareSemver } from '../utils/connectorVersioning'
+
+export function NodeConnectorVersionMeta({
+  connectorKey = '',
+  connectorVersion = '',
+  latestVersion = '',
+  updateAvailable = false,
+  deferred = false,
+  onReview = null,
+}) {
+  if (!connectorKey) return null
+  const showVersion = Boolean(connectorVersion)
+  const showUpdate = Boolean(updateAvailable && latestVersion && !deferred)
+  if (!showVersion && !showUpdate) return null
+  return (
+    <>
+      {showVersion && (
+        <span
+          className={`nem-version-chip ${showUpdate ? 'has-update' : ''}`}
+          title={`Connector version pinned to this node: v${connectorVersion}`}
+        >
+          v{connectorVersion}
+        </span>
+      )}
+      {showUpdate && (
+        <button
+          type="button"
+          className="nem-update-chip"
+          onClick={onReview}
+          title={`Update ${connectorKey.replaceAll('_', ' ')} to v${latestVersion}. Opens connector version management.`}
+        >
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+          Update v{latestVersion}
+        </button>
+      )}
+    </>
+  )
+}
 
 function NodeCredentialBlock({ node, credTypes, credentials, onChange }) {
   const connected = credTypes.filter((type) => Boolean(node?.credentials?.[type])).length
@@ -150,6 +193,7 @@ export function NodeExecutionSettings({ node, meta, setSetting }) {
 }
 
 export function NodeEditorModalDialog({ onClosed }) {
+  const navigate = useNavigate()
   const nodeEditorOpen = useUiStore((s) => s.nodeEditorOpen)
   const activeTab = useUiStore((s) => s.nodeEditorTab)
   const setNodeEditorTab = useUiStore((s) => s.setNodeEditorTab)
@@ -189,6 +233,7 @@ export function NodeEditorModalDialog({ onClosed }) {
   const [closing, setClosing] = useState(false)
   const [visible, setVisible] = useState(false)
   const [fullMetaState, setFullMetaState] = useState({ type: null, data: null })
+  const [connectorInstallationState, setConnectorInstallationState] = useState({ key: '', data: null })
   const modalRef = useRef(null)
   const previousFocusRef = useRef(null)
   const prevParamsRef = useRef(null)
@@ -229,6 +274,52 @@ export function NodeEditorModalDialog({ onClosed }) {
   )
   const schema = meta?.parameters_schema
   const credTypes = meta?.credential_types || []
+  const connectorKey = meta?.connector_key || (catalogMeta?.is_connector ? node?.type : '') || ''
+  const workflowWorkspaceId = workflow?.workspace_id || ''
+  const connectorInstallationKey = `${connectorKey}::${workflowWorkspaceId}`
+
+  useEffect(() => {
+    if (!nodeEditorOpen || !connectorKey) return undefined
+    let alive = true
+    const requestKey = connectorInstallationKey
+    const load = () => {
+      api
+        .getConnectorInstallation(connectorKey, workflowWorkspaceId)
+        .then((data) => {
+          if (alive) setConnectorInstallationState({ key: requestKey, data: data || null })
+        })
+        .catch(() => {
+          if (alive) setConnectorInstallationState({ key: requestKey, data: null })
+        })
+    }
+    load()
+    const onVersionsChanged = () => load()
+    window.addEventListener('connector-versions-changed', onVersionsChanged)
+    return () => {
+      alive = false
+      window.removeEventListener('connector-versions-changed', onVersionsChanged)
+    }
+  }, [nodeEditorOpen, connectorKey, workflowWorkspaceId, connectorInstallationKey])
+
+  const connectorInstallation = connectorKey && connectorInstallationState.key === connectorInstallationKey
+    ? connectorInstallationState.data
+    : null
+  const nodeConnectorVersion = connectorKey
+    ? (node?.connector_version || connectorInstallation?.current_version || '')
+    : ''
+  const latestConnectorVersion = connectorInstallation?.latest_active_version
+    || connectorInstallation?.latest_version
+    || ''
+  const connectorUpdateAvailable = Boolean(
+    connectorInstallation && (
+      (connectorInstallation.user_update_available && !connectorInstallation.update_deferred)
+      || (
+        nodeConnectorVersion
+        && latestConnectorVersion
+        && compareSemver(latestConnectorVersion, nodeConnectorVersion) > 0
+      )
+    ),
+  )
 
   const incomingEdges = useMemo(() => edges?.filter((e) => e.target === selectedId) || [], [edges, selectedId])
   const upstreamNode = useMemo(() => {
@@ -738,6 +829,22 @@ export function NodeEditorModalDialog({ onClosed }) {
                 )}
                 {meta?.category && <span className="nem-category">{meta.category}</span>}
                 {operation && <span className="nem-operation">{operation}</span>}
+                {connectorKey && (
+                  <NodeConnectorVersionMeta
+                    connectorKey={connectorKey}
+                    connectorVersion={nodeConnectorVersion}
+                    latestVersion={latestConnectorVersion}
+                    updateAvailable={connectorUpdateAvailable}
+                    deferred={Boolean(connectorInstallation?.update_deferred)}
+                    onReview={() => {
+                      const params = new URLSearchParams({ tab: 'versions', connector: connectorKey })
+                      const ws = connectorInstallation?.workspace_id || workflow?.workspace_id
+                      if (ws) params.set('workspace', ws)
+                      handleClose()
+                      navigate(`/integrations?${params.toString()}`)
+                    }}
+                  />
+                )}
               </span>
             </div>
             {status && (

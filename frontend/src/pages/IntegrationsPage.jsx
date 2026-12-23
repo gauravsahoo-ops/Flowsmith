@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useState, useMemo, useRef } from 'react'
+import { useCallback, useDeferredValue, useEffect, useState, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -81,25 +81,48 @@ export default function IntegrationsPage() {
     if (ws) setVersionFocusWorkspace(ws)
   }, [searchParams])
 
+  const applyInstallations = useCallback((data) => {
+    const items = Array.isArray(data?.items) ? data.items : []
+    const map = {}
+    for (const item of items) {
+      const existing = map[item.connector_key]
+      const itemUpdate = Boolean(item.user_update_available && !item.update_deferred)
+      const existingUpdate = Boolean(existing?.user_update_available && !existing?.update_deferred)
+      if (!existing || (itemUpdate && !existingUpdate)) {
+        map[item.connector_key] = item
+      }
+    }
+    setInstallationByKey(map)
+    setVersionUpdateCount(Number(data?.update_count || 0))
+  }, [])
+
+  const loadInstallations = useCallback(async (isActive = () => true) => {
+    try {
+      const data = await api.listConnectorInstallations({ allWorkspaces: true })
+      if (isActive()) applyInstallations(data)
+    } catch {
+      // Marketplace stays usable when the installation summary is unavailable.
+    }
+  }, [applyInstallations])
+
   useEffect(() => {
     let active = true
-    api.listConnectorInstallations({ allWorkspaces: true })
-      .then((data) => {
-        if (!active) return
-        const items = Array.isArray(data?.items) ? data.items : []
-        const map = {}
-        for (const item of items) {
-          const existing = map[item.connector_key]
-          if (!existing || (item.user_update_available && !existing.user_update_available)) {
-            map[item.connector_key] = item
-          }
-        }
-        setInstallationByKey(map)
-        setVersionUpdateCount(Number(data?.update_count || 0))
-      })
-      .catch(() => {})
-    return () => { active = false }
-  }, [])
+    loadInstallations(() => active)
+    const onVersionsChanged = (event) => {
+      if (!active) return
+      const detail = event?.detail
+      if (detail?.workspaceFilter === 'all' && Array.isArray(detail?.summary?.items)) {
+        applyInstallations(detail.summary)
+        return
+      }
+      loadInstallations(() => active)
+    }
+    window.addEventListener('connector-versions-changed', onVersionsChanged)
+    return () => {
+      active = false
+      window.removeEventListener('connector-versions-changed', onVersionsChanged)
+    }
+  }, [applyInstallations, loadInstallations])
 
   useEffect(() => {
     api
@@ -208,6 +231,19 @@ export default function IntegrationsPage() {
       .finally(() => setDetailLoading(false))
   }
 
+  const openConnectorVersions = (connector, installationOverride = null) => {
+    const key = connector?.connector_key || connector?.id || ''
+    if (!key) return
+    const installed = installationOverride || installationByKey[key]
+    const params = new URLSearchParams({ tab: 'versions', connector: key })
+    if (installed?.workspace_id) params.set('workspace', installed.workspace_id)
+    navigate(`/integrations?${params.toString()}`)
+  }
+
+  const selectedInstalled = selectedConnector
+    ? installationByKey[selectedConnector.connector_key] || null
+    : null
+
   const isConnected = (conn) => {
     const key = (conn.connector_key || '').toLowerCase()
     if (connectedTypes.has(key)) return true
@@ -308,6 +344,17 @@ export default function IntegrationsPage() {
               {connectorSummary.catalogOnly} visible catalog-only
             </span>
           )}
+          {versionUpdateCount > 0 && (
+            <button
+              type="button"
+              className="connector-update-summary"
+              onClick={() => setMainTab('versions')}
+              title="Review available connector updates"
+            >
+              {versionUpdateCount} connector update{versionUpdateCount === 1 ? '' : 's'} available
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -375,7 +422,6 @@ export default function IntegrationsPage() {
             initialWorkspaceId={versionFocusWorkspace}
             onUpdateCountChange={(count) => {
               setVersionUpdateCount(count)
-              window.dispatchEvent(new Event('connector-versions-changed'))
             }}
           />
         </div>
@@ -516,7 +562,7 @@ export default function IntegrationsPage() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                    {connected ? (
+                    {connected && (
                       <span
                         style={{
                           fontSize: '11px',
@@ -530,7 +576,8 @@ export default function IntegrationsPage() {
                       >
                         Connected
                       </span>
-                    ) : isAlias ? (
+                    )}
+                    {!connected && isAlias && (
                       <span
                         title="Compatibility alias: resolves to the same native connector."
                         style={{
@@ -544,7 +591,28 @@ export default function IntegrationsPage() {
                       >
                         Alias
                       </span>
-                    ) : (
+                    )}
+                    {installed ? (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          background: installed.user_update_available && !installed.update_deferred
+                            ? 'rgba(245, 158, 11, 0.1)'
+                            : 'rgba(56, 189, 248, 0.1)',
+                          color: installed.user_update_available && !installed.update_deferred
+                            ? '#fcd34d'
+                            : '#7dd3fc',
+                          border: installed.user_update_available && !installed.update_deferred
+                            ? '1px solid rgba(245, 158, 11, 0.28)'
+                            : '1px solid rgba(56, 189, 248, 0.22)',
+                        }}
+                        title={`Installed version in ${installed.workspace_name || 'this workspace'}: v${installed.current_version}`}
+                      >
+                        v{installed.current_version}
+                      </span>
+                    ) : !connected && !isAlias ? (
                       <span
                         style={{
                           fontSize: '11px',
@@ -553,26 +621,24 @@ export default function IntegrationsPage() {
                           background: 'rgba(148, 163, 184, 0.1)',
                           color: '#94a3b8',
                         }}
-                        title={installed ? `Installed version in this workspace: v${installed.current_version}` : 'Latest published version'}
+                        title="Latest published version"
                       >
-                        v{installed?.current_version || conn.connector_version || '1.0'}
+                        v{conn.connector_version || '1.0'}
                       </span>
-                    )}
+                    ) : null}
                     {installed?.user_update_available && !installed?.update_deferred && (
-                      <span
-                        title={`Update available: v${installed.latest_active_version || installed.latest_version}`}
-                        style={{
-                          fontSize: '11px',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          background: 'rgba(245, 158, 11, 0.16)',
-                          color: '#fbbf24',
-                          border: '1px solid rgba(245, 158, 11, 0.35)',
-                          fontWeight: 600,
+                      <button
+                        type="button"
+                        className="connector-card-update"
+                        title={`Update available: v${installed.current_version} → v${installed.latest_active_version || installed.latest_version}. Open version management.`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          openConnectorVersions(conn, installed)
                         }}
+                        onKeyDown={(event) => event.stopPropagation()}
                       >
                         Update v{installed.latest_active_version || installed.latest_version}
-                      </span>
+                      </button>
                     )}
                     {installed?.deprecated && (
                       <span
@@ -704,7 +770,9 @@ export default function IntegrationsPage() {
                       {selectedConnector.category}
                     </span>
                     <span style={{ color: '#475569' }}>•</span>
-                    <span style={{ fontSize: '12px', color: '#38bdf8' }}>v{selectedConnector.connector_version || '1.0'}</span>
+                    <span style={{ fontSize: '12px', color: '#38bdf8' }} title={selectedInstalled ? 'Current installation version' : 'Latest published version'}>
+                      v{selectedInstalled?.current_version || selectedConnector.connector_version || '1.0'}
+                    </span>
                     <span style={{ color: '#475569' }}>•</span>
                     <span style={{ fontSize: '12px', color: '#10b981' }}>{selectedConnector.lifecycle_status || 'Production'}</span>
                   </div>
@@ -722,6 +790,32 @@ export default function IntegrationsPage() {
               {selectedConnector.description ||
                 `Connect Flowsmith to ${selectedConnector.display_name} to execute authenticated actions, automate tasks, and listen for events in real time.`}
             </p>
+
+            {selectedInstalled?.user_update_available && !selectedInstalled?.update_deferred && (
+              <div className="connector-update-banner" role="status">
+                <div className="connector-update-banner-copy">
+                  <strong>
+                    Update available: v{selectedInstalled.current_version} → v{selectedInstalled.latest_active_version || selectedInstalled.latest_version}
+                  </strong>
+                  <span>
+                    {selectedInstalled.workspace_name ? `${selectedInstalled.workspace_name} · ` : ''}
+                    Existing workflow pins keep working until you choose to upgrade.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    const connector = selectedConnector
+                    const installation = selectedInstalled
+                    setSelectedConnector(null)
+                    openConnectorVersions(connector, installation)
+                  }}
+                >
+                  Review update
+                </button>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.75rem' }}>
               {(selectedConnector.credential_types || []).length > 0 && (
@@ -744,12 +838,19 @@ export default function IntegrationsPage() {
               <button
                 className="ghost"
                 onClick={() => {
-                  const key = selectedConnector.connector_key || selectedConnector.id
+                  const connector = selectedConnector
+                  const installation = selectedInstalled
                   setSelectedConnector(null)
-                  const workspace = installed?.workspace_id || ''
-                  navigate(`/integrations?tab=versions&connector=${encodeURIComponent(key)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ''}`)
+                  openConnectorVersions(connector, installation)
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  ...(selectedInstalled?.user_update_available && !selectedInstalled?.update_deferred
+                    ? { borderColor: 'rgba(245, 158, 11, 0.45)', color: '#fbbf24' }
+                    : {}),
+                }}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
@@ -757,7 +858,9 @@ export default function IntegrationsPage() {
                   <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
                   <path d="M3 21v-5h5" />
                 </svg>
-                Manage Versions
+                {selectedInstalled?.user_update_available && !selectedInstalled?.update_deferred
+                  ? 'Review Update'
+                  : 'Manage Versions'}
               </button>
               <button
                 className="ghost"

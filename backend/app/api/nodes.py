@@ -450,6 +450,7 @@ def _connector_catalog_entries(*, compact: bool = False) -> list[dict]:
 
             entry = {
                 "type": node_type,
+                "connector_key": connector.connector_id,
                 "version": connector.version,
                 "display_name": connector.name,
                 "description": connector.description,
@@ -570,6 +571,7 @@ def _build_and_cache_full_catalog() -> list[dict]:
             _CACHED_NODE_SCHEMAS[ntype] = entry["parameters_schema"]
             _CACHED_NODE_PARAMS[ntype] = {
                 "node_type": ntype,
+                "connector_key": entry.get("connector_key", ntype),
                 "display_name": entry["display_name"],
                 "description": entry["description"],
                 "category": entry["category"],
@@ -714,6 +716,7 @@ def get_node_parameters(
         if entry["type"] == node_type:
             return ok({
                 "node_type": node_type,
+                "connector_key": entry.get("connector_key", node_type),
                 "display_name": entry["display_name"],
                 "description": entry["description"],
                 "category": entry["category"],

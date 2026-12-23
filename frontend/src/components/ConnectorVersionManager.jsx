@@ -111,7 +111,9 @@ export default function ConnectorVersionManager({
       onUpdateCountChange(normalized.update_count)
     }
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('connector-versions-changed'))
+      window.dispatchEvent(new CustomEvent('connector-versions-changed', {
+        detail: { workspaceFilter, summary: normalized },
+      }))
     }
     return normalized
   }, [workspaceFilter, onUpdateCountChange])
@@ -285,6 +287,17 @@ export default function ConnectorVersionManager({
       ) || detail,
     [summary.items, selectedKey, selectedWorkspaceId, detail],
   )
+
+  const sortedSummaryItems = useMemo(() => {
+    return [...summary.items].sort((a, b) => {
+      const aUpdate = a.user_update_available && !a.update_deferred ? 0 : 1
+      const bUpdate = b.user_update_available && !b.update_deferred ? 0 : 1
+      if (aUpdate !== bUpdate) return aUpdate - bUpdate
+      const aLabel = `${a.workspace_name || ''}:${a.connector_key}`
+      const bLabel = `${b.workspace_name || ''}:${b.connector_key}`
+      return aLabel.localeCompare(bLabel)
+    })
+  }, [summary.items])
 
   const refreshPreview = useCallback(async (opts) => {
     const { targetVersion, migrateWorkflows, selectedIds } = opts
@@ -605,7 +618,7 @@ export default function ConnectorVersionManager({
             </div>
           ) : (
             <ul className="cvm-list">
-              {summary.items.map((item) => {
+              {sortedSummaryItems.map((item) => {
                 const active =
                   item.connector_key === selectedKey &&
                   (!selectedWorkspaceId || item.workspace_id === selectedWorkspaceId)

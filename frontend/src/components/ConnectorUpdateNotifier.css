@@ -56,15 +56,47 @@
 .cun-list li {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 0.5rem;
   font-size: 12px;
-  padding: 0.3rem 0.45rem;
+  padding: 0.4rem 0.5rem;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
 }
 
-.cun-name { color: #f1f5f9; text-transform: capitalize; }
-.cun-versions { color: #7dd3fc; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.cun-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cun-name {
+  color: #f1f5f9;
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cun-scope {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.cun-versions {
+  flex-shrink: 0;
+  color: #7dd3fc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .cun-more { margin: 0.35rem 0 0; color: #94a3b8; font-size: 11px; }
 
 .cun-actions {
