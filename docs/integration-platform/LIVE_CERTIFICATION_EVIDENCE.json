@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T12:33:12.089313+00:00",
+  "generated_at": "2026-12-23T17:08:02.912513+00:00",
   "validity_window_days": 90,
   "total_profiles_audited": 38,
   "live_success_count": 22,
@@ -498,7 +498,7 @@
     },
     {
       "connector": "hubspot",
-      "connector_version": "1.0.0",
+      "connector_version": "1.0.1",
       "runner_version": "2.1.0",
       "vendor": "HubSpot, Inc.",
       "wave": 1,
@@ -506,12 +506,12 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "production_portal",
-      "started_at": "2026-12-21T07:42:17.396542+00:00",
-      "completed_at": "2026-12-21T07:42:43.783187+00:00",
-      "validated_at": "2026-12-21T07:42:43.783187+00:00",
-      "expires_at": "2027-03-21T07:42:43.783187+00:00",
+      "started_at": "2026-12-23T17:04:51.147315+00:00",
+      "completed_at": "2026-12-23T17:05:47.526643+00:00",
+      "validated_at": "2026-12-23T17:05:47.526643+00:00",
+      "expires_at": "2027-03-23T17:05:47.526643+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:9c2a9790631daf91",
+      "schema_hash": "sha256:7c831e134b613010",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -555,7 +555,7 @@
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "list_object_types returned 11 objects (custom_available=true); get_properties returned 418 contact properties."
+        "detail": "list_object_types returned 11 objects (custom_available=True); get_properties returned 418 contact properties."
       },
       "webhook": {
         "status": "not_applicable",
@@ -564,7 +564,16 @@
       "cleanup": {
         "disposable_record_deleted": true,
         "status": "passed",
-        "detail": "2 temporary contacts, 1 company, 1 deal, 1 note, and 1 temporary manual list were deleted; all records verified 404 and list removal confirmed."
+        "detail": "2 temporary contacts, 1 company, 1 deal, 1 note, and 1 temporary manual list were deleted; all records verified 404 and list removal confirmed.",
+        "deleted": {
+          "companies": 1,
+          "contacts": 2,
+          "deals": 1,
+          "lists": 1,
+          "notes": 1
+        },
+        "errors": [],
+        "duration_ms": 10976.2
       },
       "security": {
         "credential_redaction": "passed",
@@ -601,30 +610,32 @@
           "upsert"
         ],
         "durations_ms": {
-          "add_to_list": 336.7,
-          "associate_records": 739.2,
-          "create": 515.0,
-          "create_company": 696.6,
-          "create_deal": 670.2,
-          "create_engagement": 1349.5,
-          "get": 292.0,
-          "get_deal": 602.2,
-          "get_engagement": 609.6,
-          "get_owner": 578.3,
-          "get_properties": 705.7,
-          "list": 1046.1,
-          "list_contact_lists": 1659.3,
-          "list_engagements": 713.0,
-          "list_object_types": 1175.2,
-          "list_owners": 593.8,
-          "list_pipelines": 578.4,
-          "pagination": 653.5,
-          "recent": 331.3,
-          "remove_from_list": 351.2,
-          "search": 341.8,
-          "update": 374.9,
-          "upsert_create": 863.7,
-          "upsert_update": 742.0
+          "add_to_list": 902.9,
+          "associate_records": 1190.1,
+          "create": 1078.1,
+          "create_company": 1185.6,
+          "create_deal": 1217.7,
+          "create_engagement": 2351.2,
+          "get": 843.2,
+          "get_deal": 1083.3,
+          "get_engagement": 1124.7,
+          "get_owner": 1034.2,
+          "get_properties": 679.4,
+          "list": 2139.8,
+          "list_contact_lists": 2708.5,
+          "list_engagements": 1070.8,
+          "list_object_types": 1741.0,
+          "list_owners": 1063.6,
+          "list_pipelines": 1044.5,
+          "list_updated_since_future": 872.5,
+          "list_updated_since_relative": 6767.7,
+          "pagination": 2643.9,
+          "recent": 857.0,
+          "remove_from_list": 905.5,
+          "search": 875.8,
+          "update": 919.6,
+          "upsert_create": 1993.7,
+          "upsert_update": 1897.8
         },
         "objects_discovered": 11,
         "contact_properties": 418,
@@ -637,7 +648,11 @@
           "lists": 1,
           "notes": 1
         },
-        "notes": "All 21 declared HubSpot operations live-verified across connected credentials on portal 248401046; cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
+        "updated_since_verification": {
+          "relative_list_since": "2026-12-22T17:05:14Z",
+          "future_excludes_new_contact": true
+        },
+        "notes": "All 21 declared HubSpot operations live-verified on connector 1.0.1 across connected credentials on portal 248401046; updated_since relative and future filtering, cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
       }
     },
     {
@@ -1322,7 +1337,7 @@
     },
     {
       "connector": "salesforce",
-      "connector_version": "1.2.0",
+      "connector_version": "1.2.1",
       "runner_version": "2.1.0",
       "vendor": "Salesforce, Inc.",
       "wave": 1,
@@ -1330,12 +1345,12 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "developer_org",
-      "started_at": "2026-12-21T07:39:55.845728+00:00",
-      "completed_at": "2026-12-21T12:32:49.999948+00:00",
-      "validated_at": "2026-12-21T12:32:49.999948+00:00",
-      "expires_at": "2027-03-21T12:32:49.999948+00:00",
+      "started_at": "2026-12-23T17:05:56.193553+00:00",
+      "completed_at": "2026-12-23T17:06:58.786162+00:00",
+      "validated_at": "2026-12-23T17:06:58.786162+00:00",
+      "expires_at": "2027-03-23T17:06:58.786162+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:4c697c9d2b45e0e6",
+      "schema_hash": "sha256:121e591856d6cca3",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -1355,16 +1370,16 @@
         "query": "passed",
         "search": "passed",
         "update": "passed",
-        "upsert": "passed",
-        "bulk": "passed",
         "add_comment": "passed",
         "add_to_campaign": "passed",
+        "bulk": "passed",
+        "flow_invoke": "passed",
         "upload_document": "passed",
-        "flow_invoke": "passed"
+        "upsert": "passed"
       },
       "search": {
         "status": "passed",
-        "detail": "SOQL search by unique Lead Email returned the created Lead."
+        "detail": "SOQL search by unique Lead Email returned created Lead."
       },
       "pagination": {
         "detail": "LoginHistory LIMIT 2001: max_pages=1 returned 2000 records with done=false and nextRecordsUrl; max_pages=2 returned 2001 records with done=true.",
@@ -1380,11 +1395,11 @@
         "detail": "list returned 1529 sobjects; describe Lead returned 62 fields (required: ['LastName', 'Company'])."
       },
       "webhook": {
-        "delivery_id": "dlv_40ea00058e18",
+        "delivery_id": "dlv_2b3973a08e43",
         "detail": "Outbound Message SOAP POST to the secret /api/triggers/salesforce path returned Ack=true and executed the active workflow; duplicate MessageId replayed to the same delivery id.",
-        "execution_id": "exec_d138038aca5b",
+        "execution_id": "exec_ec608bd16277",
         "mechanism": "SALESFORCE_OUTBOUND_MESSAGE_SOAP",
-        "message_id": "04lFSCCC454E2B",
+        "message_id": "04lFSC4EA91A72",
         "status": "passed"
       },
       "cleanup": {
@@ -1399,12 +1414,12 @@
           "flows": 1
         },
         "disposable_record_deleted": true,
-        "duration_ms": 920.1,
+        "duration_ms": 42358.5,
         "errors": [],
         "status": "passed",
         "workflow_cleaned": true,
-        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404. Parity refresh also deleted and verified gone: 3 Leads (upsert + bulk), 1 Case plus 1 CaseComment, 1 Contact plus 1 CampaignMember, 1 ContentDocument/ContentVersion, and the temporary autolaunched Flow (existing Campaign was not modified).",
-        "parity_duration_ms": 37779.2,
+        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404. Parity run also deleted and verified gone: 3 Leads (upsert + bulk), 1 Case plus 1 CaseComment, 1 Contact plus 1 CampaignMember, 1 ContentDocument/ContentVersion, and the temporary autolaunched Flow (existing Campaign was not modified).",
+        "parity_duration_ms": 40527.3,
         "parity_cleanup": {
           "status": "passed",
           "errors": [],
@@ -1421,7 +1436,7 @@
       "details": {
         "instance_url": "https://orgfarm-a3163db0ee-dev-ed.develop.my.salesforce.com",
         "credentials_used": {
-          "salesforce": "cred_6e1fb5b0caad"
+          "salesforce": "cred_47ccbf20866a"
         },
         "operations_audited": [
           "add_note",
@@ -1444,22 +1459,27 @@
           "flow_invoke"
         ],
         "durations_ms": {
-          "add_note": 115.8,
+          "add_note": 123.9,
           "create": 0.0,
-          "custom_api_call": 165.2,
-          "describe": 179.8,
-          "get": 118.5,
-          "list": 769.7,
-          "org_limits": 1116.4,
+          "custom_api_call": 196.5,
+          "describe": 441.9,
+          "get": 141.6,
+          "list": 1140.4,
+          "org_limits": 1379.7,
           "query": 0.0,
-          "search": 182.1,
-          "update": 193.7,
-          "upsert": 1100.0,
-          "bulk": 14731.0,
-          "add_comment": 183.2,
-          "add_to_campaign": 195.0,
-          "upload_document": 578.2,
-          "flow_invoke": 195.7
+          "query_updated_since_future": 170.4,
+          "query_updated_since_relative": 173.8,
+          "search": 382.0,
+          "update": 615.6,
+          "add_comment": 180.9,
+          "add_to_campaign": 161.6,
+          "bulk_delete": 5193.4,
+          "bulk_insert": 4830.0,
+          "bulk_update": 7633.9,
+          "flow_invoke": 198.6,
+          "upload_document": 626.9,
+          "upsert_create": 1175.1,
+          "upsert_update": 301.3
         },
         "data_storage_mb": {
           "Max": 5,
@@ -1475,16 +1495,20 @@
           "page1_records": 2000,
           "page2_records": 2001
         },
-        "webhook_execution_id": "exec_d138038aca5b",
-        "webhook_delivery_id": "dlv_40ea00058e18",
+        "webhook_execution_id": "exec_ec608bd16277",
+        "webhook_delivery_id": "dlv_2b3973a08e43",
         "deleted": {
           "leads": 1,
           "notes": 1
         },
-        "notes": "Core Salesforce REST operations, SOQL search, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, org limits, and the live Outbound Message SOAP receiver were verified against the connected developer org. A same-day parity refresh verified the remaining declared operations live: upsert create/update by external id, Bulk API 2.0 insert/update/delete, add_comment on a temporary Case, add_to_campaign with a temporary Contact and existing Campaign, upload_document (ContentVersion/ContentDocument), and flow_invoke against a temporary autolaunched Flow created/deactivated/deleted via Metadata API. All disposable records were deleted and verified gone.",
+        "updated_since_verification": {
+          "future_excluded": true,
+          "relative_record_found": true
+        },
+        "notes": "Core Salesforce REST operations, SOQL search, updated_since relative/future filters, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, org limits, and the live Outbound Message SOAP receiver were verified against the connected developer org on connector 1.2.1. A same-run parity pass verified the remaining declared operations live: upsert create/update by external id, Bulk API 2.0 insert/update/delete, add_comment on a temporary Case, add_to_campaign with a temporary Contact and existing Campaign, upload_document (ContentVersion/ContentDocument), and flow_invoke against a temporary autolaunched Flow created/deactivated/deleted via Metadata API. All disposable records were deleted and verified gone.",
         "parity_refresh": {
-          "started_at": "2026-12-21T12:32:12.220722+00:00",
-          "completed_at": "2026-12-21T12:32:49.999948+00:00",
+          "started_at": "2026-12-23T17:06:18.259680+00:00",
+          "completed_at": "2026-12-23T17:06:58.786162+00:00",
           "operations": [
             "upsert",
             "bulk",
@@ -1494,20 +1518,20 @@
             "flow_invoke"
           ],
           "timed_ops": {
-            "upsert_create": 1100.0,
-            "upsert_update": 223.1,
-            "bulk_insert": 3387.9,
-            "bulk_update": 4169.3,
-            "bulk_delete": 7173.8,
-            "add_comment": 183.2,
-            "add_to_campaign": 195.0,
-            "upload_document": 578.2,
-            "flow_invoke": 195.7
+            "add_comment": 180.9,
+            "add_to_campaign": 161.6,
+            "bulk_delete": 5193.4,
+            "bulk_insert": 4830.0,
+            "bulk_update": 7633.9,
+            "flow_invoke": 198.6,
+            "upload_document": 626.9,
+            "upsert_create": 1175.1,
+            "upsert_update": 301.3
           },
           "notes": {
-            "upsert_idempotent_same_id": true,
             "bulk_records_processed": 2,
-            "flow_output_matched": true
+            "flow_output_matched": true,
+            "upsert_idempotent_same_id": true
           },
           "cleanup": {
             "status": "passed",
@@ -1518,7 +1542,7 @@
           }
         }
       },
-      "message": "Live Salesforce verification passed all 17 declared operations: core REST/query/search/describe/list/org_limits/custom API/add_note/delete plus upsert, Bulk API 2.0 insert/update/delete, add_comment, add_to_campaign, upload_document, and flow_invoke; nextRecordsUrl pagination, Outbound Message SOAP webhook deduplication, and disposable-record cleanup verified."
+      "message": "Live Salesforce verification passed all 17 declared operations on connector 1.2.1: core REST/query/search/describe/list/org_limits/custom API/add_note/delete plus upsert, Bulk API 2.0 insert/update/delete, add_comment, add_to_campaign, upload_document, and flow_invoke; updated_since filters, nextRecordsUrl pagination, Outbound Message SOAP webhook deduplication, and disposable-record cleanup verified."
     },
     {
       "connector": "sap",
