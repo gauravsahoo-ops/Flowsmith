@@ -232,6 +232,44 @@ describe('DynamicNodeConfigPanel Suite', () => {
     expect(haystack.some((text) => text.includes('hubspot') && text.includes('methods'))).toBe(true)
   })
 
+  it('shows only credentials whose type exactly matches the required connector credential type', () => {
+    const hubspotMeta = {
+      display_name: 'HubSpot',
+      credential_types: ['hubspot'],
+      operations: {
+        update: {
+          display_name: 'Update Record',
+          description: 'Update a HubSpot record.',
+          properties: [],
+        },
+      },
+      parameters_schema: { type: 'object', properties: {} },
+      fields: [],
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: {
+          id: 'hs-creds',
+          type: 'hubspot',
+          parameters: { operation: 'update' },
+          credentials: { hubspot: 'cred-hs' },
+          settings: {},
+        },
+        meta: hubspotMeta,
+        onParamsChange: () => {},
+        credentials: [
+          { id: 'cred-hs', name: 'HubSpot CRM account', type: 'hubspot' },
+          { id: 'cred-hs-dev', name: 'HubSpot Developer App', type: 'hubspot_developer' },
+        ],
+      }),
+    )
+
+    expect(html).toContain('data-testid="dncp-credential-select-hubspot"')
+    expect(html).toContain('HubSpot CRM account')
+    expect(html).not.toContain('HubSpot Developer App')
+    expect(html).not.toContain('dncp-credential-select-hubspot_developer')
+  })
+
   it('renders HubSpot operation and object controls as searchable selects', () => {
     const hubspotMeta = {
       display_name: 'HubSpot',

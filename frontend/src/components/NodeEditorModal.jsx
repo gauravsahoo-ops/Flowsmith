@@ -81,8 +81,8 @@ function NodeCredentialBlock({ node, credTypes, credentials, onChange }) {
     const wanted = (credType || '').toLowerCase()
     if (!wanted) return []
     return credentials.filter((c) => {
-      const cType = (c.type || c.type_key || '').toLowerCase()
-      return cType === wanted || cType.includes(wanted) || wanted.includes(cType)
+      const cType = (c.type || c.type_key || '').trim().toLowerCase()
+      return cType === wanted
     })
   }
   return (
