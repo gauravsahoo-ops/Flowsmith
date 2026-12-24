@@ -52,7 +52,10 @@ ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1
 
 COPY backend/ ./backend
-COPY docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json ./docs/integration-platform/
+COPY docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json \
+     docs/integration-platform/CONNECTOR_CERTIFICATION_V2.json \
+     docs/integration-platform/CANONICAL_APPLICATION_REGISTRY.json \
+     ./docs/integration-platform/
 #COPY USER_MANUAL.md ./USER_MANUAL.md
 COPY --from=frontend /build/dist ./frontend/dist
 

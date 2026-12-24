@@ -70,6 +70,19 @@ def test_01_clean_installation_and_reproducible_environment_setup():
     assert "requirements-lock.txt" in content, "Dockerfile must install the audited lock"
     assert "HEALTHCHECK" in content, "Dockerfile must declare native container health check"
 
+    # Runtime docs files read by connector trust, connector listings, and
+    # integration discovery must be present in the production image.
+    dockerignore = (root_dir / ".dockerignore").read_text(encoding="utf-8")
+    runtime_docs = (
+        "LIVE_CERTIFICATION_EVIDENCE.json",
+        "CONNECTOR_CERTIFICATION_V2.json",
+        "CANONICAL_APPLICATION_REGISTRY.json",
+    )
+    for name in runtime_docs:
+        rel = f"docs/integration-platform/{name}"
+        assert rel in content, f"Dockerfile must copy runtime asset {rel}"
+        assert f"!{rel}" in dockerignore, f".dockerignore must allow runtime asset {rel}"
+
     # 2. Dependency manifests and lockfiles
     reqs_path = (root_dir / "backend" / "requirements.txt") if (root_dir / "backend" / "requirements.txt").is_file() else (root_dir / "requirements.txt")
     assert reqs_path.is_file(), "Requirements file must exist"

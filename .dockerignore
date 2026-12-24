@@ -5,6 +5,8 @@ README.md
 docs/*
 !docs/integration-platform/
 !docs/integration-platform/LIVE_CERTIFICATION_EVIDENCE.json
+!docs/integration-platform/CONNECTOR_CERTIFICATION_V2.json
+!docs/integration-platform/CANONICAL_APPLICATION_REGISTRY.json
 opencode.json
 pyrightconfig.json
 
