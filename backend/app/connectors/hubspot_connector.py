@@ -138,50 +138,6 @@ class HubSpotConnectorParams(BaseModel):
             return ""
         return str(value)
 
-    # Forms (marketing forms + submissions)
-    form_id: str = Field(default="", description="HubSpot form GUID (operations get_form_fields/submit_form).")
-    form_fields: Any = Field(
-        default_factory=dict,
-        description=(
-            "Form fields to submit: an object mapping field name -> value, or a list "
-            "of {name, value, objectTypeId?} objects (operation=submit_form)."
-        ),
-    )
-    portal_id: str = Field(
-        default="",
-        description="HubSpot portal id for submit_form; falls back to the credential hub_id.",
-    )
-    form_context: dict[str, Any] = Field(
-        default_factory=dict,
-        description="Optional HubSpot submission context (hutk, pageUri, pageName, ipAddress, ...).",
-    )
-    legal_consent_options: dict[str, Any] = Field(
-        default_factory=dict,
-        description="Optional HubSpot legalConsentOptions object.",
-    )
-    submitted_at: str = Field(
-        default="",
-        description="Optional submittedAt timestamp for submit_form (ISO-8601 or epoch ms).",
-    )
-    skip_validation: bool = Field(
-        default=False,
-        description="Legacy HubSpot skipValidation flag for submit_form.",
-    )
-    archived: bool | None = Field(
-        default=None,
-        description="Optional archived filter for get_form_fields.",
-    )
-
-    @field_validator("form_fields", mode="before")
-    @classmethod
-    def _form_fields_must_be_resolved(cls, value: Any) -> Any:
-        if isinstance(value, str) and "{{" in value:
-            raise ValueError(
-                "form_fields must be an object map or list of {name, value} objects; "
-                "the expression was not resolved."
-            )
-        return value
-
     # Pagination (operations=search/list)
     limit: int = Field(default=100, ge=1, le=250, description="Records per page.")
     after: str = Field(default="", description="Cursor returned by the previous page (next_cursor / next_offset).")
@@ -212,7 +168,7 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
     display_name = "HubSpot"
     description = "Search and manage standard and custom objects in HubSpot CRM."
     category = ConnectorCategory.API
-    version = "1.1.0"
+    version = "1.0.2"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
@@ -332,31 +288,6 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
                 return await self._op_list_engagements(creds, params, payload)
             if op == "delete_engagement":
                 return await self._op_delete_engagement(creds, params, payload)
-            if op == "get_form_fields":
-                raw = payload or {}
-                return await self._provider.get_form_fields(
-                    creds,
-                    raw.get("form_id") or params.form_id,
-                    archived=raw.get("archived", params.archived),
-                    timeout=params.timeout_seconds,
-                )
-            if op == "submit_form":
-                raw = payload or {}
-                return await self._provider.submit_form(
-                    creds,
-                    raw.get("form_id") or params.form_id,
-                    raw.get("portal_id") or params.portal_id,
-                    raw.get("form_fields") or raw.get("fields") or params.form_fields,
-                    context=raw.get("form_context") or raw.get("context") or params.form_context or None,
-                    legal_consent_options=(
-                        raw.get("legal_consent_options")
-                        or params.legal_consent_options
-                        or None
-                    ),
-                    submitted_at=raw.get("submitted_at") or params.submitted_at or None,
-                    skip_validation=bool(raw.get("skip_validation", params.skip_validation)),
-                    timeout=params.timeout_seconds,
-                )
         except ConnectorError:
 
             raise

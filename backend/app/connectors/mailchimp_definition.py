@@ -6,12 +6,11 @@ from app.connectors import (
     ConnectorDefinitionV1,
     ConnectorLifecycle,
     ConnectorOperationV1,
-    ConnectorTriggerV1,
     CredentialTypeV1,
 )
 
 MAILCHIMP_CONNECTOR_KEY = "mailchimp"
-MAILCHIMP_CONNECTOR_VERSION = "1.1.0"
+MAILCHIMP_CONNECTOR_VERSION = "1.0.0"
 MAILCHIMP_OPERATION_VERSION = "1.0.0"
 
 
@@ -208,58 +207,20 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 ["list_id", "email", "tags"],
             ),
         },
-        triggers={
-            "audience_webhook": ConnectorTriggerV1(
-                connector_key=MAILCHIMP_CONNECTOR_KEY,
-                connector_version=MAILCHIMP_CONNECTOR_VERSION,
-                trigger_key="audience_webhook",
-                trigger_version="1.0.0",
-                trigger_type="webhook",
-                configuration_schema={
-                    "type": "object",
-                    "properties": {
-                        "path": {
-                            "type": "string",
-                            "title": "Webhook path suffix",
-                            "description": "Public path segment under /api/webhooks/ (letters, digits, '-' and '_').",
-                        },
-                        "secret": {
-                            "type": "string",
-                            "title": "Mailchimp webhook signing secret",
-                            "description": "Secret configured on the Mailchimp audience webhook; verifies X-Mailchimp-Signature (t=...,v1=...).",
-                        },
-                        "timestamp_tolerance_seconds": {
-                            "type": "integer",
-                            "title": "Timestamp tolerance (seconds)",
-                            "default": 300,
-                            "minimum": 0,
-                            "maximum": 86400,
-                            "description": "Maximum accepted age of the signed webhook timestamp.",
-                        },
-                    },
-                    "required": ["path", "secret"],
-                },
-                credential_require=None,
-                node_types=["mailchimp_trigger"],
-            )
-        },
+        triggers={},
         credential_types={
             "mailchimp": CredentialTypeV1(
                 type_key="mailchimp",
                 display_name="Mailchimp",
-                description=(
-                    "Mailchimp API key (Account > Extras > API keys) or Mailchimp OAuth2 "
-                    "access token (Mailchimp Marketing API OAuth app)."
-                ),
-                secret_fields=["api_key", "access_token"],
+                description="Mailchimp API key (Account > Extras > API keys).",
+                secret_fields=["api_key"],
                 validation_schema={
                     "type": "object",
                     "properties": {
                         "api_key": {"type": "string", "title": "API key (ends -usXX)"},
-                        "access_token": {"type": "string", "title": "OAuth2 access token"},
                         "datacenter": {"type": "string", "title": "Datacenter override (optional)"},
-                        "oauth": {"type": "boolean", "title": "OAuth2 connected", "default": False},
                     },
+                    "required": ["api_key"],
                 },
                 encryption_required=True,
             )
@@ -272,11 +233,7 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 "list_members", "delete_member", "add_member", "get_member",
                 "update_member", "add_member_tag", "remove_member_tag",
             ],
-            "auth": "API key (Basic) or OAuth2 access token (Bearer, datacenter from credential or OAuth metadata)",
-            "event_triggers": (
-                "Native Mailchimp audience webhook receiver verifies X-Mailchimp-Signature "
-                "(t=...,v1=... HMAC-SHA256) and emits audience/campaign events."
-            ),
+            "auth": "API key (Basic)",
         },
         icon="mailchimp",
     )

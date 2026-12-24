@@ -37,13 +37,10 @@ def test_types_include_declarative_ui_metadata(client):
     assert "leads_retrieval" in types["meta_ads"]["ui"]["scopes"]
     assert types["meta_ads"]["parameters_schema"]["required"] == ["access_token"]
     assert types["linkedin_ads"]["parameters_schema"]["required"] == ["access_token"]
-    wp_schema = types["wordpress"]["parameters_schema"]
-    wp_props = wp_schema["properties"]
-    assert {"username", "password", "access_token", "oauth"} <= set(wp_props)
+    assert types["wordpress"]["parameters_schema"]["required"] == ["username", "password"]
     assert "refresh_token" in types["google_sheets"]["parameters_schema"]["properties"]
     assert types["wordpress"]["ui"]["flow"] == "basic"
-    assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.com")
-    assert types["wordpress"]["supportsOAuth"] is True
+    assert types["wordpress"]["ui"]["docs_url"].startswith("https://developer.wordpress.org")
     assert types["google_ads"]["ui"]["flow"] == "managed_oauth"
     assert types["google_ads"]["ui"]["supports_connect"] is True
     assert types["google_ads"]["parameters_schema"]["required"] == [
@@ -62,7 +59,7 @@ def test_types_include_declarative_ui_metadata(client):
 
 def test_connector_credential_required_fields_enforced(client):
     headers = _setup(client)
-    for type_ in ("meta_ads", "linkedin_ads", "google_ads"):
+    for type_ in ("meta_ads", "linkedin_ads", "wordpress", "google_ads"):
         resp = client.post(
             "/api/credentials",
             json={"name": f"empty {type_}", "type": type_, "data": {}},
@@ -70,21 +67,6 @@ def test_connector_credential_required_fields_enforced(client):
         )
         assert resp.status_code == 422, (type_, resp.text)
         assert "Missing required credential field" in resp.text, (type_, resp.text)
-
-    wp_empty = client.post(
-        "/api/credentials",
-        json={"name": "empty wordpress", "type": "wordpress", "data": {}},
-        headers=headers,
-    )
-    assert wp_empty.status_code == 422, wp_empty.text
-    assert "WordPress credential needs" in wp_empty.text
-
-    wp_oauth = client.post(
-        "/api/credentials",
-        json={"name": "WP OAuth", "type": "wordpress", "data": {"access_token": "wp-oauth-token"}},
-        headers=headers,
-    )
-    assert wp_oauth.status_code == 201, wp_oauth.text
 
     valid = client.post(
         "/api/credentials",
@@ -210,7 +192,7 @@ def test_credential_types_catalog(client):
     http = next(t for t in types if t["type"] == "http")
     assert set(http["secret_fields"]) == {"api_key", "password"}
     sf = next(t for t in types if t["type"] == "salesforce")
-    assert set(sf["secret_fields"]) == {"client_secret", "password", "refresh_token", "private_key"}
+    assert set(sf["secret_fields"]) == {"client_secret", "password", "refresh_token"}
     assert "instance_url" in sf["parameters_schema"]["properties"]
 
 

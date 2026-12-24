@@ -61,7 +61,7 @@ def test_workflow_accepts_pinned_salesforce_curated_alias():
             {
                 "id": "sf",
                 "type": "salesforce",
-                "connector_version": "1.3.0",
+                "connector_version": "1.2.1",
                 "parameters": {
                     "resource": "Account",
                     "object_name": "Account",
@@ -76,7 +76,7 @@ def test_workflow_accepts_pinned_salesforce_curated_alias():
     workflow = validate_workflow_payload(payload)
     sf = next(node for node in workflow.nodes if node.id == "sf")
     assert sf.parameters["operation"] == "get_many"
-    assert sf.connector_version == "1.3.0"
+    assert sf.connector_version == "1.2.1"
 
 
 def test_workflow_rejects_unknown_salesforce_operation_when_pinned():
@@ -92,7 +92,7 @@ def test_workflow_rejects_unknown_salesforce_operation_when_pinned():
             {
                 "id": "sf",
                 "type": "salesforce",
-                "connector_version": "1.3.0",
+                "connector_version": "1.2.1",
                 "parameters": {"operation": "made_up_operation"},
             },
         ],
@@ -102,7 +102,7 @@ def test_workflow_rejects_unknown_salesforce_operation_when_pinned():
     with pytest.raises(HTTPException) as exc:
         validate_workflow_payload(payload)
     assert exc.value.status_code == 422
-    assert "does not exist in pinned version 1.3.0" in str(exc.value.detail)
+    assert "does not exist in pinned version 1.2.1" in str(exc.value.detail)
 
 
 def test_connector_tool_catalog_exposes_risk(client):

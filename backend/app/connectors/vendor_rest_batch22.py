@@ -440,12 +440,10 @@ UNSUPPORTED_BATCH22_KEYS: dict[str, str] = {
 
 
 def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
-    is_wordpress = spec.key == "wordpress"
-    version = "1.1.0" if is_wordpress else "1.0.0"
     operations = {
         key: ConnectorOperationV1(
             connector_key=spec.key,
-            connector_version=version,
+            connector_version="1.0.0",
             operation_key=key,
             operation_version="1.0.0",
             display_name=op.display_name,
@@ -471,36 +469,12 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
         field: {"type": "string", "title": field.replace("_", " ").title()}
         for field in spec.credential_fields
     }
-    credential_schema: dict[str, Any] = {
-        "type": "object",
-        "properties": credential_properties,
-        "required": list(spec.required_fields),
-    }
-    secret_fields = list(spec.credential_fields)
-    credential_description = f"Credentials for {spec.display_name}."
-    metadata: dict[str, Any] = {
-        "implementation": "native",
-        "batch": "catalog_conversion_22",
-    }
-    if is_wordpress:
-        credential_properties = {
-            "username": {"type": "string", "title": "Username", "description": "WordPress username for Application Password auth."},
-            "password": {"type": "string", "title": "Application Password", "description": "WordPress Application Password (Basic auth)."},
-            "access_token": {"type": "string", "title": "OAuth2 Access Token", "description": "WordPress.com OAuth2 access token (Bearer auth)."},
-            "oauth": {"type": "boolean", "title": "OAuth2 connected", "default": False},
-        }
-        credential_schema = {"type": "object", "properties": credential_properties}
-        secret_fields = ["username", "password", "access_token"]
-        credential_description = (
-            "WordPress Application Password (Basic) or WordPress.com OAuth2 access token (Bearer)."
-        )
-        metadata["auth"] = "Application Password (HTTP Basic) or WordPress.com OAuth2 access token (Bearer)"
     return ConnectorDefinitionV1(
         connector_key=spec.key,
         display_name=spec.display_name,
         description=spec.description,
         category=spec.category,
-        connector_version=version,
+        connector_version="1.0.0",
         lifecycle_status=ConnectorLifecycle.BETA.value,
         operations=operations,
         triggers={},
@@ -508,22 +482,26 @@ def _build_definition(spec: VendorSpec) -> ConnectorDefinitionV1:
             spec.key: CredentialTypeV1(
                 type_key=spec.key,
                 display_name=f"{spec.display_name} Credentials",
-                description=credential_description,
-                secret_fields=secret_fields,
-                validation_schema=credential_schema,
+                description=f"Credentials for {spec.display_name}.",
+                secret_fields=list(spec.credential_fields),
+                validation_schema={
+                    "type": "object",
+                    "properties": credential_properties,
+                    "required": list(spec.required_fields),
+                },
                 encryption_required=True,
             )
         },
-        metadata=metadata,
+        metadata={
+            "implementation": "native",
+            "batch": "catalog_conversion_22",
+        },
     )
 
 
 def build_batch22_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefinitionV1]]:
     """Build the batch 22 connector instances and their definitions."""
     return [
-        (
-            VendorRESTConnector(spec, version="1.1.0" if spec.key == "wordpress" else "1.0.0"),
-            _build_definition(spec),
-        )
+        (VendorRESTConnector(spec), _build_definition(spec))
         for spec in VENDOR_SPECS.values()
     ]

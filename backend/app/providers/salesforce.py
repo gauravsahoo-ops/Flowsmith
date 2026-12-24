@@ -180,54 +180,6 @@ class SalesforceProviderClient:
             "client_secret": client_secret,
         }
 
-    @staticmethod
-    def _jwt_assertion(creds: dict[str, Any], login_url: str) -> str:
-        """Build the RS256 JWT assertion for Salesforce's jwt-bearer flow.
-
-        Salesforce requires iss=consumer key, sub=username, aud=login/My Domain
-        URL, and a short expiry (max 5 minutes). The assertion is signed locally
-        with the app's PEM private key and exchanged at the org token endpoint.
-        """
-        client_id = str(creds.get("client_id") or "").strip()
-        username = str(creds.get("username") or "").strip()
-        private_key = str(
-            creds.get("private_key")
-            or creds.get("jwt_private_key")
-            or creds.get("private_key_pem")
-            or ""
-        ).strip().replace("\\n", "\n")
-        if not client_id or not username or not private_key:
-            raise make_connector_error(
-                ConnectorErrorCode.AUTH_FAILED,
-                "Salesforce JWT authentication needs client_id, username, and private_key.",
-                retryable=False,
-            )
-        try:
-            import jwt  # pyjwt
-        except Exception as exc:
-            raise make_connector_error(
-                ConnectorErrorCode.NOT_CONFIGURED,
-                "Salesforce JWT authentication requires PyJWT on the server.",
-                retryable=False,
-            ) from exc
-        now = int(time.time())
-        payload = {
-            "iss": client_id,
-            "sub": username,
-            "aud": login_url.rstrip("/"),
-            "iat": now,
-            "exp": now + 180,
-        }
-        try:
-            token = jwt.encode(payload, private_key, algorithm="RS256")
-        except Exception as exc:
-            raise make_connector_error(
-                ConnectorErrorCode.AUTH_FAILED,
-                "Salesforce JWT assertion signing failed; verify the PEM private_key matches the Connected App certificate.",
-                retryable=False,
-            ) from exc
-        return token.decode("utf-8") if isinstance(token, bytes) else str(token)
-
     async def authenticate(self, creds: dict[str, Any], force: bool = False) -> str:
         """Return a valid access token, fetching one if needed (single flight)."""
         creds = self._apply_server_oauth_config(creds)
@@ -283,16 +235,10 @@ class SalesforceProviderClient:
             login_url = (
                 creds.get("login_url") or creds.get("instance_url") or DEFAULT_LOGIN_URL
             ).rstrip("/")
-            # OAuth2 grant selection: JWT bearer assertion when configured,
-            # refresh-token when present, otherwise username-password.
+            # OAuth2 grant: refresh-token (authorization-code flow) when a
+            # refresh_token is present, otherwise username-password.
             refresh_token = (creds.get("refresh_token") or "").strip()
-            use_jwt = bool(creds.get("jwt") or str(creds.get("private_key") or "").strip())
-            if use_jwt:
-                body = urlencode({
-                    "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                    "assertion": self._jwt_assertion(creds, login_url),
-                })
-            elif refresh_token:
+            if refresh_token:
                 body = urlencode({
                     "grant_type": "refresh_token",
                     "client_id": creds.get("client_id", ""),
@@ -461,13 +407,8 @@ class SalesforceProviderClient:
                     headers=auth_headers,
                     timeout=timeout,
                 )
-                # Auto-recovery: if session expired (HTTP 401), refresh token or
-                # re-mint a JWT assertion and retry once.
-                if response.status_code == 401 and (
-                    creds.get("refresh_token")
-                    or creds.get("jwt")
-                    or str(creds.get("private_key") or "").strip()
-                ):
+                # Auto-recovery: if session expired (HTTP 401), refresh token and retry once
+                if response.status_code == 401 and creds.get("refresh_token"):
                     self._token = None
                     self._token_expires_at = 0.0
                     fresh_creds: dict[str, Any] = dict(creds)

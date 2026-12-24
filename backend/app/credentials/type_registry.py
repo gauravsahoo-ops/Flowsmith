@@ -57,7 +57,6 @@ def _build_all_defs() -> List[Dict[str, Any]]:
 
     oauth_types = frozenset({
         "oauth2", "oauth1", "salesforce", "hubspot", "dynamics_crm",
-        "mailchimp", "wordpress",
         "google_calendar", "google_sheets", "gmail", "google_drive", "google_docs",
         "zoho_crm", "xero", "box", "typeform", "sharepoint", "onedrive", "quickbooks",
     })

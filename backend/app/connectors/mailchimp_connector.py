@@ -52,7 +52,7 @@ class MailchimpConnector(ConnectorSDK):
     display_name = "Mailchimp"
     description = "Manage Mailchimp audiences and contacts."
     category = ConnectorCategory.API
-    version = "1.1.0"
+    version = "1.0.0"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
@@ -63,7 +63,7 @@ class MailchimpConnector(ConnectorSDK):
         return ["mailchimp"]
 
     async def connect(self, config: dict[str, Any]) -> bool:
-        return bool(str(config.get("api_key") or "").strip() or str(config.get("access_token") or "").strip())
+        return bool(str(config.get("api_key") or "").strip())
 
     async def disconnect(self) -> None:
         self.status = ConnectorStatus.DISCONNECTED

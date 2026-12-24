@@ -260,32 +260,6 @@ if _hubspot_trigger_cls is not None:
     _hubspot_trigger_cls.credential_types = ["hubspot_developer"]
 
 
-class MailchimpTriggerParams(WebhookTriggerParams):
-    """Focused configuration for the Mailchimp signed-webhook trigger."""
-
-    secret: str = Field(
-        min_length=1,
-        max_length=512,
-        description=(
-            "Mailchimp webhook signing secret used to verify "
-            "X-Mailchimp-Signature (t=...,v1=...)."
-        ),
-    )
-    timestamp_tolerance_seconds: int = Field(
-        default=300,
-        ge=0,
-        le=86_400,
-        description="Maximum accepted age of the signed webhook timestamp.",
-    )
-
-
-# Present only the fields the Mailchimp verifier actually consumes instead of
-# the full generic native-provider parameter set.
-_mailchimp_trigger_cls = NATIVE_PROVIDER_TRIGGER_CLASSES.get("mailchimp_trigger")
-if _mailchimp_trigger_cls is not None:
-    _mailchimp_trigger_cls.parameters_schema = MailchimpTriggerParams
-
-
 # The lifecycle audit binds simulate_trigger to the saved WorkflowTest and
 # manual-run runtimes, not to an inbound HTTP endpoint.  Register it with the
 # same ManualTriggerNode shape so the editor can save it and the engine can

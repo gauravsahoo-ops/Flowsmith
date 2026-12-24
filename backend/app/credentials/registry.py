@@ -101,16 +101,6 @@ class SalesforceCredential(BaseModel):
     refresh_token: str = Field(
         default="", description="OAuth2 refresh token from the authorization-code flow (alternative to username/password)."
     )
-    private_key: str = Field(
-        default="",
-        title="JWT Private Key (PEM)",
-        description="PEM private key for the Salesforce JWT bearer flow (External Client App / Connected App).",
-    )
-    jwt: bool = Field(
-        default=False,
-        title="Use JWT bearer flow",
-        description="True to authenticate with the JWT bearer flow using client_id, username, and private_key.",
-    )
     access_token: str = Field(
         default="", description="Cached OAuth access token; reused until expires_at when present."
     )
@@ -126,23 +116,17 @@ class SalesforceCredential(BaseModel):
 
     @model_validator(mode="after")
     def _require_auth_method(self) -> "SalesforceCredential":
-        if self.jwt or self.private_key.strip():
-            if not self.client_id.strip() or not self.username.strip() or not self.private_key.strip():
-                raise ValueError(
-                    "Salesforce JWT authentication needs client_id, username, and private_key."
-                )
-            return self
         if self.oauth:
             if not self.refresh_token.strip():
                 raise ValueError("An OAuth-connected Salesforce credential needs a refresh_token.")
             return self
         if not self.client_id.strip() or not self.client_secret.strip():
-            raise ValueError("Salesforce credential needs client_id and client_secret (or use 'Connect Salesforce' or JWT).")
+            raise ValueError("Salesforce credential needs client_id and client_secret (or use 'Connect Salesforce').")
         has_password = bool(self.username.strip() and self.password.strip())
         has_refresh = bool(self.refresh_token.strip())
         has_access = bool(self.access_token.strip())
         if not has_password and not has_refresh and not has_access:
-            raise ValueError("Salesforce credential needs either username+password, refresh_token, an unexpired access_token, or JWT.")
+            raise ValueError("Salesforce credential needs either username+password, refresh_token, or an unexpired access_token.")
         return self
 
 
@@ -502,66 +486,8 @@ class ClickUpCredential(BaseModel):
 
 
 class MailchimpCredential(BaseModel):
-    api_key: str = Field(
-        default="",
-        title="API Key (ends -usXX)",
-        description="Mailchimp API key (Account > Extras > API keys, ends -usXX).",
-    )
-    access_token: str = Field(
-        default="",
-        title="OAuth2 Access Token",
-        description="Mailchimp OAuth2 access token (does not expire; alternative to an API key).",
-    )
-    datacenter: str = Field(
-        default="",
-        title="Datacenter (optional)",
-        description="Datacenter override (auto-parsed from API key suffix or discovered from OAuth metadata).",
-    )
-    oauth: bool = Field(
-        default=False,
-        title="OAuth2 connected",
-        description="True when connected via Mailchimp OAuth2.",
-    )
-
-    @model_validator(mode="after")
-    def _require_auth_method(self) -> "MailchimpCredential":
-        if not self.api_key.strip() and not self.access_token.strip():
-            raise ValueError("Mailchimp credential needs an API key or an OAuth2 access_token.")
-        return self
-
-
-class WordPressCredential(BaseModel):
-    """WordPress connection.
-
-    Supports self-hosted WordPress Application Passwords (HTTP Basic) and
-    WordPress.com OAuth2 access tokens (Bearer, tokens are long-lived and there
-    is no classic refresh-token grant). WordPress.com sites use
-    ``host=public-api.wordpress.com`` (or their Jetpack-connected site host).
-    """
-
-    username: str = Field(default="", title="Username", description="WordPress username (Application Password auth).")
-    password: str = Field(default="", title="Application Password", description="WordPress Application Password (Basic auth).")
-    access_token: str = Field(
-        default="",
-        title="OAuth2 Access Token",
-        description="WordPress.com OAuth2 access token (Bearer auth; alternative to username/password).",
-    )
-    oauth: bool = Field(default=False, title="OAuth2 connected", description="True when connected via WordPress.com OAuth2.")
-    refresh_token: str = Field(
-        default="",
-        title="Refresh Token (optional)",
-        description="Optional WordPress.com OAuth 2.1 refresh token (not issued by classic OAuth apps).",
-    )
-
-    @model_validator(mode="after")
-    def _require_auth_method(self) -> "WordPressCredential":
-        has_basic = bool(self.username.strip() and self.password.strip())
-        has_oauth = bool(self.access_token.strip())
-        if not has_basic and not has_oauth:
-            raise ValueError(
-                "WordPress credential needs username + application password, or an OAuth2 access_token."
-            )
-        return self
+    api_key: str = Field(min_length=1, description="Mailchimp API key (Account > Extras > API keys, ends -usXX).")
+    datacenter: str = Field(default="", description="Datacenter override (auto-parsed from key suffix when empty).")
 
 
 class QuickBooksCredential(BaseModel):
@@ -1029,7 +955,6 @@ CREDENTIAL_TYPES: dict[str, type[BaseModel]] = {
     "dropbox": DropboxCredential,
     "openai": OpenAICredential,
     "mailchimp": MailchimpCredential,
-    "wordpress": WordPressCredential,
     "quickbooks": QuickBooksCredential,
     "google_docs": GoogleDocsCredential,
     "pagerduty": PagerDutyCredential,
@@ -1095,7 +1020,7 @@ SECRET_FIELDS: dict[str, frozenset[str]] = {
     "http": frozenset({"api_key", "password"}),
     "elasticsearch": frozenset({"api_key", "password", "bearer_token", "token"}),
     "llm": frozenset({"api_key"}),
-    "salesforce": frozenset({"client_secret", "password", "refresh_token", "private_key"}),
+    "salesforce": frozenset({"client_secret", "password", "refresh_token"}),
     "hubspot": frozenset({"refresh_token", "private_token"}),
     "hubspot_developer": frozenset({"api_key", "client_secret"}),
     "dynamics_crm": frozenset({"client_secret", "refresh_token", "access_token"}),
@@ -1131,8 +1056,7 @@ SECRET_FIELDS: dict[str, frozenset[str]] = {
     "pipedrive": frozenset({"api_token"}),
     "dropbox": frozenset({"access_token"}),
     "openai": frozenset({"api_key"}),
-    "mailchimp": frozenset({"api_key", "access_token"}),
-    "wordpress": frozenset({"password", "access_token", "refresh_token"}),
+    "mailchimp": frozenset({"api_key"}),
     "quickbooks": frozenset({"access_token", "refresh_token"}),
     "google_docs": frozenset({"refresh_token"}),
     "pagerduty": frozenset({"api_token"}),
@@ -1200,7 +1124,7 @@ TYPE_META: dict[str, dict[str, str]] = {
     "http": {"name": "HTTP", "description": "API credentials injectable into HTTP Request headers."},
     "elasticsearch": {"name": "Elasticsearch", "description": "Elasticsearch / OpenSearch cluster connection for the Elasticsearch node."},
     "llm": {"name": "LLM", "description": "OpenAI-compatible model endpoint for the AI nodes."},
-    "salesforce": {"name": "Salesforce", "description": "Salesforce org connection (OAuth2 authorization-code, refresh/password grant, or JWT bearer flow)."},
+    "salesforce": {"name": "Salesforce", "description": "Salesforce org connection (OAuth2 password or refresh-token grant)."},
     "hubspot": {"name": "HubSpot", "description": "HubSpot CRM connection (Connect HubSpot OAuth or private-app token)."},
     "hubspot_developer": {"name": "HubSpot Developer App", "description": "HubSpot developer app credentials (app ID, Developer API key, client secret) for automatic webhook subscriptions."},
     "dynamics_crm": {"name": "Microsoft Dynamics 365", "description": "Microsoft Dynamics 365 CRM (Dataverse) connection."},
@@ -1237,8 +1161,7 @@ TYPE_META: dict[str, dict[str, str]] = {
     "pipedrive": {"name": "Pipedrive", "description": "Pipedrive API token + company domain for the Pipedrive connector."},
     "dropbox": {"name": "Dropbox", "description": "Dropbox OAuth access token for the Dropbox connector."},
     "openai": {"name": "OpenAI", "description": "OpenAI API key (or compatible endpoint) for the OpenAI connector."},
-    "mailchimp": {"name": "Mailchimp", "description": "Mailchimp API key or OAuth2 access token for the Mailchimp connector."},
-    "wordpress": {"name": "WordPress", "description": "WordPress Application Password (HTTP Basic) or WordPress.com OAuth2 access token (Bearer)."},
+    "mailchimp": {"name": "Mailchimp", "description": "Mailchimp API key for the Mailchimp connector."},
     "quickbooks": {"name": "QuickBooks", "description": "QuickBooks Online OAuth token + realm for the QuickBooks connector."},
     "google_docs": {"name": "Google Docs", "description": "Google Docs documents (Connect Google Docs OAuth)."},
     "pagerduty": {"name": "PagerDuty", "description": "PagerDuty API token for the PagerDuty connector."},
@@ -1540,7 +1463,6 @@ def list_types() -> list[dict[str, Any]]:
 
     oauth_types = frozenset({
         "oauth2", "oauth1", "salesforce", "hubspot", "dynamics_crm",
-        "mailchimp", "wordpress",
         "google_calendar", "google_sheets", "gmail", "google_drive", "google_docs",
         "zoho_crm", "xero", "box", "typeform", "sharepoint", "onedrive", "quickbooks",
     })

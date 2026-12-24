@@ -493,13 +493,7 @@ async def _google_access_token(
     )
 
     try:
-        # Mirror the Google Sheets provider preference: a refresh token bound
-        # to the authorizing user wins over a service-account key when both
-        # happen to be stored on the credential.  A service account is only
-        # the fallback when no user refresh token is present.
-        uses_service_account = has_service_account(creds) and not str(
-            creds.get("refresh_token") or ""
-        ).strip()
+        uses_service_account = has_service_account(creds)
     except Exception as exc:
         raise PollingError(
             ConnectorErrorCode.BAD_REQUEST,

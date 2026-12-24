@@ -230,7 +230,6 @@ export default function CredentialsPage() {
   const [editBusy, setEditBusy] = useState(false)
   const [sfModalOpen, setSfModalOpen] = useState(false)
   const [sfModalData, setSfModalData] = useState(null)
-  const [sfManualMode, setSfManualMode] = useState(false)
   const [hsModalOpen, setHsModalOpen] = useState(false)
   const [hsModalData, setHsModalData] = useState(null)
   const [hsModalTab, setHsModalTab] = useState('connection')
@@ -1745,7 +1744,6 @@ export default function CredentialsPage() {
                 return
               }
               const selectedType = types.find(t => t.type === val)
-              setSfManualMode(false)
               setForm(prev => ({
                 ...prev,
                 type: val,
@@ -1785,7 +1783,7 @@ export default function CredentialsPage() {
           </label>
         )}
 
-        {form.type === 'salesforce' && !form.is_template && !sfManualMode ? (
+        {form.type === 'salesforce' && !form.is_template ? (
           <div className="card" style={{ padding: '20px', background: 'var(--panel-2)', borderRadius: 12, border: '1px solid var(--border-strong)', marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1884,15 +1882,6 @@ export default function CredentialsPage() {
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
                 </svg>
                 Configure Connected App / Connect
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => setSfManualMode(true)}
-                style={{ padding: '9px 16px', fontSize: 13 }}
-                title="Enter Salesforce credentials manually (OAuth2 or JWT bearer flow)"
-              >
-                Manual / JWT credentials
               </button>
               {credentials.some(c => c.type === 'salesforce') && (
                 <button
@@ -2263,7 +2252,7 @@ export default function CredentialsPage() {
               )}
             </div>
           </div>
-        ) : isOAuthType && !form.is_template && !(form.type === 'salesforce' && sfManualMode) ? (
+        ) : isOAuthType && !form.is_template ? (
           <div className="sf-connect-box" style={{ padding: '18px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 8, border: '1px solid rgba(255, 255, 255, 0.08)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2337,16 +2326,6 @@ export default function CredentialsPage() {
           </div>
         ) : (
           <form onSubmit={handleCreate} className="cred-form">
-            {form.type === 'salesforce' && sfManualMode && !form.is_template && (
-              <button
-                type="button"
-                className="ghost small"
-                style={{ alignSelf: 'flex-start', fontSize: 11 }}
-                onClick={() => setSfManualMode(false)}
-              >
-                ← Back to Connect Salesforce
-              </button>
-            )}
             <label>
               Name
               <input
