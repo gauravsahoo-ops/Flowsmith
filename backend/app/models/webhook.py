@@ -53,6 +53,7 @@ class ScheduleTrigger(Base):
     # Interval metadata for scheduler (seconds/minutes/hours/etc.)
     interval_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     interval_value: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_fired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

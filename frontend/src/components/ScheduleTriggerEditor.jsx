@@ -8,6 +8,13 @@ import {
 } from '../utils/scheduleRules'
 import './ScheduleTriggerEditor.css'
 
+function toDateTimeLocal(value) {
+  if (!value) return ''
+  const raw = String(value).trim()
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?/)
+  return match ? `${match[1]}${match[2] || ''}` : raw
+}
+
 export default function ScheduleTriggerEditor({
   node,
   onParamsChange,
@@ -43,6 +50,7 @@ export default function ScheduleTriggerEditor({
           value: rule.value,
           cron: rule.cron,
           timezone: rule.timezone || 'UTC',
+          start_at: rule.start_at || null,
         })),
         3,
       )
@@ -164,6 +172,18 @@ export default function ScheduleTriggerEditor({
                       {error && <span className="field-error">{error}</span>}
                     </label>
                   )}
+                  <label>
+                    <span>Start date &amp; time (optional)</span>
+                    <input
+                      type="datetime-local"
+                      step="1"
+                      value={toDateTimeLocal(rule.start_at)}
+                      onChange={e=>updateRule(rule.id, {start_at: e.target.value || null})}
+                    />
+                    <span style={{ fontSize: 10.5, lineHeight: 1.4, color: 'var(--muted)' }}>
+                      First run processes from this date/time up to the current time; later runs continue from the previous run. Uses {rule.timezone || 'UTC'}.
+                    </span>
+                  </label>
                   <label>
                     <span>Timezone{isCron ? <> <span className="required-badge">*</span></> : null}</span>
                     <select value={rule.timezone||'UTC'} onChange={e=>updateRule(rule.id, {timezone: e.target.value})}>

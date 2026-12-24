@@ -275,6 +275,119 @@ class Scheduler:
             raise
         return True
 
+    @staticmethod
+    def _window_trigger_item(
+        rule: ScheduleTrigger,
+        tz: ZoneInfo,
+        window_start: datetime,
+        window_end: datetime,
+    ) -> dict[str, Any]:
+        """Build schedule trigger output with both run and polling window times.
+
+        ``timestamp`` is the window start for start_at rules (so a downstream
+        ``submitted_after`` filter fetches everything since the previous run),
+        while ``window_end`` is the current firing time.
+        """
+        occ = window_end.astimezone(tz)
+        day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        month_names = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ]
+        hour_12 = occ.hour % 12 or 12
+        ampm = "am" if occ.hour < 12 else "pm"
+        day = occ.day
+        ordinal = f"{day}{'th' if 11 <= day <= 13 else {1:'st',2:'nd',3:'rd'}.get(day % 10, 'th')}"
+        return {
+            "timestamp": window_start.astimezone(tz).isoformat(),
+            "window_start": window_start.astimezone(tz).isoformat(),
+            "window_end": occ.isoformat(),
+            "cron": rule.cron,
+            "timezone": rule.timezone,
+            "workflow_id": rule.workflow_id,
+            "Readable date": f"{month_names[occ.month - 1]} {ordinal} {occ.year}, {hour_12}:{occ.minute:02d}:{occ.second:02d} {ampm}",
+            "Readable time": f"{hour_12}:{occ.minute:02d}:{occ.second:02d} {ampm}",
+            "Day of week": day_names[occ.weekday()],
+            "Year": str(occ.year),
+            "Month": month_names[occ.month - 1],
+            "Day of month": f"{occ.day:02d}",
+            "Hour": str(occ.hour),
+            "Minute": f"{occ.minute:02d}",
+            "Second": f"{occ.second:02d}",
+            "Timezone": rule.timezone,
+        }
+
+    def _advance_started_rule(
+        self,
+        rule: ScheduleTrigger,
+        reference: datetime,
+        now_utc: datetime,
+        tz: ZoneInfo,
+        local_now: datetime,
+    ) -> datetime:
+        if rule.interval_type == "seconds" and rule.interval_value:
+            return now_utc + timedelta(seconds=max(1, int(rule.interval_value)))
+        return self._next_occurrence(rule.cron, reference, tz, local_now)
+
+    def _fire_started(
+        self,
+        rule: ScheduleTrigger,
+        now_utc: datetime,
+        db: Session,
+        tz: ZoneInfo,
+        local_now: datetime,
+        key: tuple[str, str],
+        start_at: datetime,
+    ) -> bool:
+        """Schedule firing with an explicit start_at window watermark."""
+        prev_fired = self._as_utc(rule.last_fired_at)
+        if prev_fired is None:
+            # First run: wait until start_at, then immediately process the full
+            # window from start_at through the current time.
+            if now_utc < start_at:
+                self._next_fire[key] = start_at
+                return False
+            self._next_fire[key] = self._advance_started_rule(
+                rule, now_utc, now_utc, tz, local_now
+            )
+            self._last_fired_for[key] = now_utc
+            rule.last_fired_at = now_utc
+            db.commit()
+            trigger_item = self._window_trigger_item(rule, tz, start_at, now_utc)
+            return self._try_start(rule, trigger_item, db, now_utc)
+
+        next_fire = self._next_fire.get(key)
+        if next_fire is None:
+            if rule.interval_type == "seconds" and rule.interval_value:
+                candidate = prev_fired + timedelta(seconds=max(1, int(rule.interval_value)))
+                if now_utc < candidate:
+                    self._next_fire[key] = candidate
+                    return False
+                # Due or overdue: fire now using the persisted watermark; this
+                # recovers missed seconds slots without dropping the window.
+                next_fire = candidate
+            else:
+                self._next_fire[key] = self._next_occurrence(
+                    rule.cron, now_utc, tz, local_now
+                )
+                return False
+
+        if now_utc < next_fire:
+            return False
+        if next_fire <= prev_fired:
+            self._next_fire[key] = self._advance_started_rule(
+                rule, next_fire, now_utc, tz, local_now
+            )
+            return False
+        self._next_fire[key] = self._advance_started_rule(
+            rule, next_fire, now_utc, tz, local_now
+        )
+        self._last_fired_for[key] = next_fire
+        rule.last_fired_at = now_utc
+        db.commit()
+        trigger_item = self._window_trigger_item(rule, tz, prev_fired, now_utc)
+        return self._try_start(rule, trigger_item, db, next_fire)
+
     def _fire(self, rule: ScheduleTrigger, now_utc: datetime, db: Session) -> bool:
         # Per-rule key (multi-rule support)
         key = (rule.id, "")
@@ -289,12 +402,17 @@ class Scheduler:
             rule.timezone,
             rule.interval_type,
             rule.interval_value,
+            rule.start_at,
             rule.created_at,
         )
         if self._signatures.get(key) != signature:
             self._next_fire.pop(key, None)
             self._last_fired_for.pop(key, None)
             self._signatures[key] = signature
+
+        start_at = self._as_utc(getattr(rule, "start_at", None))
+        if start_at is not None:
+            return self._fire_started(rule, now_utc, db, tz, local_now, key, start_at)
 
         next_fire = self._next_fire.get(key)
 

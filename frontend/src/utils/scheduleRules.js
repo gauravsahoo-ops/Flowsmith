@@ -32,6 +32,7 @@ export function createScheduleRule(interval = 'minutes', value = 5) {
     value: interval === 'cron' ? undefined : value,
     cron: interval === 'cron' ? '*/5 * * * *' : undefined,
     timezone: 'UTC',
+    start_at: null,
     collapsed: false,
   }
 }
@@ -63,6 +64,7 @@ export function scheduleParamsFromRecommendation(parameters) {
         id: rule?.id || `rule${index}`,
         interval,
         timezone: rule?.timezone || 'UTC',
+        start_at: rule?.start_at || null,
         collapsed: Boolean(rule?.collapsed),
       }
       if (interval === 'cron') {
@@ -86,6 +88,12 @@ export function validateScheduleRules(rules) {
     }
     if (!rule?.timezone) {
       return `${label}: choose a timezone.`
+    }
+    if (rule.start_at) {
+      const parsed = new Date(String(rule.start_at))
+      if (Number.isNaN(parsed.getTime())) {
+        return `${label}: enter a valid start date and time.`
+      }
     }
     if (rule.interval === 'cron') {
       const cron = String(rule.cron || '').trim()

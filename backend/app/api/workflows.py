@@ -837,6 +837,7 @@ def _start_activation_run(
 
     cron = ""
     tz_name = "UTC"
+    schedule_rule = None
     for node in (rec.data or {}).get("nodes", []):
         if node.get("type") != "schedule":
             continue
@@ -845,24 +846,43 @@ def _start_activation_run(
         except Exception:
             continue
         if params.rules:
-            rule = params.rules[0]
-            cron = rule.to_cron()
-            tz_name = rule.timezone
+            schedule_rule = params.rules[0]
+            cron = schedule_rule.to_cron()
+            tz_name = schedule_rule.timezone
             break
 
     now = datetime.now(UTC)
     try:
-        local_now = now.astimezone(ZoneInfo(tz_name))
+        rule_tz = ZoneInfo(tz_name)
     except Exception:
         tz_name = "UTC"
-        local_now = now
-    trigger_item = {
-        "timestamp": local_now.isoformat(),
-        "cron": cron,
-        "timezone": tz_name,
-        "workflow_id": rec.id,
-        "reason": "activation",
-    }
+        rule_tz = ZoneInfo(tz_name)
+    start_at = schedule_rule.start_at_utc() if schedule_rule and schedule_rule.start_at else None
+    if start_at is not None and start_at > now:
+        # The schedule has not started yet; the regular scheduler will fire at start_at.
+        return None
+    local_now = now.astimezone(rule_tz)
+    if start_at is not None:
+        start_local = start_at.astimezone(rule_tz)
+        trigger_item = {
+            "timestamp": start_local.isoformat(),
+            "window_start": start_local.isoformat(),
+            "window_end": local_now.isoformat(),
+            "cron": cron,
+            "timezone": tz_name,
+            "workflow_id": rec.id,
+            "reason": "activation",
+        }
+    else:
+        trigger_item = {
+            "timestamp": local_now.isoformat(),
+            "window_start": local_now.isoformat(),
+            "window_end": local_now.isoformat(),
+            "cron": cron,
+            "timezone": tz_name,
+            "workflow_id": rec.id,
+            "reason": "activation",
+        }
     try:
         execution_id = start_execution(
             db,
