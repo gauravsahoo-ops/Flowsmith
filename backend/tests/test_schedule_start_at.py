@@ -93,6 +93,29 @@ def test_scheduler_first_run_uses_start_at_then_previous_run_window():
 
 
 @pytest.mark.asyncio
+async def test_schedule_trigger_node_propagates_scheduler_payload():
+    node = ScheduleTriggerNode()
+    params = ScheduleTriggerParams.model_validate({
+        "rules": [{"id": "r1", "interval": "minutes", "value": 1, "timezone": "UTC"}]
+    })
+    ctx = NodeContext(
+        execution_id="exec", workflow_id="wf",
+        logger=logging.getLogger("test"), http_client=httpx.AsyncClient(),
+    )
+    seeded = {
+        "timestamp": "2026-12-24T11:00:00+00:00",
+        "window_start": "2026-12-24T11:00:00+00:00",
+        "window_end": "2026-12-24T11:01:00+00:00",
+        "cron": "* * * * *",
+    }
+    try:
+        result = await node.run(ctx, params, [seeded])
+    finally:
+        await ctx.http_client.aclose()
+    assert result.output_items == [seeded]
+
+
+@pytest.mark.asyncio
 async def test_schedule_trigger_node_preview_uses_start_at_window():
     node = ScheduleTriggerNode()
     params = ScheduleTriggerParams.model_validate({

@@ -172,6 +172,16 @@ class ScheduleTriggerNode(BaseNode[ScheduleTriggerParams]):
         params: ScheduleTriggerParams,
         input_items: list[dict[str, Any]],
     ) -> NodeResult:
+        # Scheduled/manual executions seed the trigger node with the trigger
+        # payload (including the scheduler's window_start/window_end). Preserve
+        # that payload instead of replacing it with a fresh timestamp.
+        if input_items and any(
+            isinstance(item, dict)
+            and ("timestamp" in item or "window_start" in item)
+            for item in input_items
+        ):
+            return NodeResult(output_items=list(input_items))
+
         # For manual Execute Step, return first rule's schedule; scheduler uses all rules
         rule = params.rules[0] if params.rules else TriggerRule()
         cron = rule.to_cron()
