@@ -150,6 +150,18 @@ def test_migration_cli_check_only():
         assert exit_code == 0
 
 
+def test_expected_alembic_head_matches_migration_head():
+    """Keep startup schema verification aligned with the Alembic migration chain."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    backend_root = Path(__file__).resolve().parents[1]
+    config = Config(str(backend_root / "alembic.ini"))
+    config.set_main_option("script_location", str(backend_root / "alembic"))
+    heads = ScriptDirectory.from_config(config).get_heads()
+    assert heads == [EXPECTED_ALEMBIC_HEAD]
+
+
 # ==============================================================================
 # 2. Lifecycle State Machine & Duration Tracking
 # ==============================================================================
