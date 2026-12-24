@@ -20,6 +20,7 @@ from app.models import GeneratedConnector, User, Workspace
 from app.models.connector_lifecycle import (
     RELEASE_STATUS_ACTIVE,
     ConnectorInstallation,
+    ConnectorRelease,
     ConnectorUpgradeRequest,
 )
 from app.services.connector_errors import ConnectorLifecycleError, ConnectorValidationError
@@ -587,6 +588,64 @@ def get_bulk_connector_update(
         return ok(get_bulk_update_status(db, user, batch_id))
     except ConnectorLifecycleError as exc:
         raise _http_error(exc)
+
+
+@installations_router.get("/catalog")
+def get_connector_release_catalog(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Return every visible connector's latest published release.
+
+    Connector releases are global platform artifacts. This catalog is readable
+    by every authenticated user so accounts without a workspace installation
+    can still see available connector versions and release notes; workspace
+    installation and update actions remain scoped to that user's workspaces.
+    """
+    from sqlalchemy.orm import defer
+
+    from app.api.connectors import _visible_definitions
+    from app.connectors import ensure_builtin_connectors, get_registry
+
+    ensure_builtin_connectors()
+    definitions = _visible_definitions(
+        get_registry(), _hidden_connector_keys(db, user), False
+    )
+    release_rows = list(
+        db.scalars(
+            select(ConnectorRelease).options(
+                defer(ConnectorRelease.definition_json),
+                defer(ConnectorRelease.source_json),
+            )
+        ).all()
+    )
+    releases_by_key: dict[str, list[ConnectorRelease]] = {}
+    for row in release_rows:
+        releases_by_key.setdefault(row.connector_key, []).append(row)
+
+    connectors: list[dict[str, Any]] = []
+    for definition in definitions:
+        rows = releases_by_key.get(definition.connector_key) or []
+        active_rows = [row for row in rows if row.status == RELEASE_STATUS_ACTIVE]
+        candidates = active_rows or [row for row in rows if row.status != "yanked"]
+        latest: ConnectorRelease | None = None
+        for row in candidates:
+            if latest is None or compare_versions(row.version, latest.version) > 0:
+                latest = row
+        connectors.append(
+            {
+                "connector_key": definition.connector_key,
+                "display_name": definition.display_name,
+                "description": definition.description,
+                "category": definition.category,
+                "code_version": definition.connector_version,
+                "latest_version": latest.version if latest else definition.connector_version,
+                "latest_release": release_to_dict(latest) if latest else None,
+                "release_count": sum(1 for row in rows if row.status != "yanked"),
+            }
+        )
+    connectors.sort(key=lambda item: (item["display_name"].lower(), item["connector_key"]))
+    return ok({"count": len(connectors), "connectors": connectors})
 
 
 @installations_router.get("/{connector_key}")

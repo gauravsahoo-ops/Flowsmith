@@ -255,6 +255,33 @@ def test_release_publish_is_superadmin_only_immutable_and_semver_validated(clien
     assert any(row["version"] == "1.1.0" for row in history)
 
 
+def test_release_catalog_is_visible_to_every_authenticated_user(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    _publish(client, admin["token"], "9.0.0", metadata=_release_metadata("9.0.0"))
+
+    user = register(client)
+    headers = auth_headers(user["token"])
+
+    denied = client.get("/api/connector-installations/catalog")
+    assert denied.status_code == 401
+
+    resp = client.get("/api/connector-installations/catalog", headers=headers)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["count"] == len(data["connectors"])
+    assert data["count"] >= 300
+    by_key = {row["connector_key"]: row for row in data["connectors"]}
+    assert "salesforce" in by_key and "hubspot" in by_key
+    hubspot = by_key["hubspot"]
+    assert hubspot["latest_version"] == "9.0.0"
+    assert hubspot["latest_release"] is not None
+    assert hubspot["latest_release"]["version"] == "9.0.0"
+    assert hubspot["latest_release"]["summary"] == "Release 9.0.0"
+    assert hubspot["release_count"] >= 1
+    assert by_key["salesforce"]["latest_version"] == "1.2.1"
+
+
 def test_release_integrity_tampering_is_detected_and_refused(client):
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])

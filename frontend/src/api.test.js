@@ -841,6 +841,13 @@ describe('connector installation compact/brief requests', () => {
 })
 
 describe('bulk connector update endpoints', () => {
+  it('loads the global connector release catalog', async () => {
+    mockFetchSuccess({ count: 1, connectors: [{ connector_key: 'salesforce', latest_version: '1.2.1' }] })
+    const data = await api.connectorReleaseCatalog()
+    expect(fetchMock.mock.calls.at(-1)[0]).toBe('/api/connector-installations/catalog')
+    expect(data.connectors[0].connector_key).toBe('salesforce')
+  })
+
   it('calls preview, start and batch status endpoints', async () => {
     mockFetchSuccess({ total_installations: 1, groups: [] })
     await api.previewBulkConnectorUpdate('ws_1', true)

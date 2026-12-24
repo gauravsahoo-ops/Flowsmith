@@ -91,6 +91,14 @@ export default function ConnectorVersionManager({
   const [bulkAcknowledge, setBulkAcknowledge] = useState(false)
   const [bulkStarting, setBulkStarting] = useState(false)
   const [bulkBatch, setBulkBatch] = useState(null)
+  const [catalog, setCatalog] = useState([])
+  const [catalogLoading, setCatalogLoading] = useState(true)
+  const [catalogError, setCatalogError] = useState(null)
+  const [catalogSearch, setCatalogSearch] = useState('')
+  const [catalogDetail, setCatalogDetail] = useState(null)
+  const [catalogDetailLoading, setCatalogDetailLoading] = useState(false)
+  const [catalogDetailError, setCatalogDetailError] = useState(null)
+  const [catalogWorkspaceId, setCatalogWorkspaceId] = useState('')
   const completedBulkRef = useRef('')
   const noticeTimerRef = useRef(null)
   const selectionRef = useRef(selection)
@@ -100,6 +108,31 @@ export default function ConnectorVersionManager({
   const selectedComposite = selection ? installationId(selection.connectorKey, selection.workspaceId) : ''
   const selectedCompositeRef = useRef(selectedComposite)
   selectedCompositeRef.current = selectedComposite
+  const isCatalogSelection = Boolean(selection?.catalogOnly)
+  const catalogEditableWorkspaces = useMemo(
+    () => (Array.isArray(summary.workspaces) ? summary.workspaces : []).filter((ws) => ws.can_edit),
+    [summary.workspaces],
+  )
+  const catalogInstalledByKey = useMemo(() => {
+    const map = {}
+    for (const item of summary.items) {
+      if (!map[item.connector_key]) map[item.connector_key] = []
+      map[item.connector_key].push(item)
+    }
+    return map
+  }, [summary.items])
+  const catalogEntries = useMemo(() => {
+    const query = catalogSearch.trim().toLowerCase()
+    const rows = [...catalog].sort((a, b) => {
+      const aLabel = a.display_name || a.connector_key || ''
+      const bLabel = b.display_name || b.connector_key || ''
+      return aLabel.localeCompare(bLabel) || String(a.connector_key).localeCompare(String(b.connector_key))
+    })
+    if (!query) return rows
+    return rows.filter((item) =>
+      `${item.display_name || ''} ${item.connector_key || ''} ${item.category || ''}`.toLowerCase().includes(query),
+    )
+  }, [catalog, catalogSearch])
 
   const showNotice = useCallback((tone, message) => {
     setNotice({ tone, message })
@@ -197,6 +230,7 @@ export default function ConnectorVersionManager({
       .then((normalized) => {
         if (!active) return
         const current = selectionRef.current
+        const keepCatalog = Boolean(current?.catalogOnly)
         const stillExists = current
           ? normalized.items.some(
               (item) =>
@@ -204,11 +238,13 @@ export default function ConnectorVersionManager({
                 item.workspace_id === current.workspaceId,
             )
           : false
-        const target = stillExists
+        const target = keepCatalog
           ? current
-          : pickSelection(normalized.items, initialConnectorKey, initialWorkspaceId)
+          : stillExists
+            ? current
+            : pickSelection(normalized.items, initialConnectorKey, initialWorkspaceId)
         setSelection(target)
-        if (!target) setDetail(null)
+        if (!target || keepCatalog) setDetail(null)
       })
       .catch((err) => {
         if (active) setError(err.message || 'Failed to load connector versions.')
@@ -219,6 +255,61 @@ export default function ConnectorVersionManager({
     return () => { active = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceFilter])
+
+  useEffect(() => {
+    let active = true
+    setCatalogLoading(true)
+    setCatalogError(null)
+    api.connectorReleaseCatalog()
+      .then((data) => {
+        if (!active) return
+        setCatalog(Array.isArray(data?.connectors) ? data.connectors : [])
+      })
+      .catch((err) => {
+        if (active) setCatalogError(err.message || 'Failed to load the connector release catalog.')
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!isCatalogSelection || !selectedKey) {
+      setCatalogDetail(null)
+      setCatalogDetailError(null)
+      setCatalogDetailLoading(false)
+      return undefined
+    }
+    let active = true
+    setCatalogDetailLoading(true)
+    setCatalogDetailError(null)
+    setCatalogDetail(null)
+    api.connectorVersions(selectedKey)
+      .then((data) => {
+        if (active) setCatalogDetail(data || null)
+      })
+      .catch((err) => {
+        if (active) setCatalogDetailError(err.message || 'Failed to load connector releases.')
+      })
+      .finally(() => {
+        if (active) setCatalogDetailLoading(false)
+      })
+    return () => { active = false }
+  }, [isCatalogSelection, selectedKey])
+
+  useEffect(() => {
+    if (!isCatalogSelection) return
+    if (!catalogEditableWorkspaces.length) {
+      if (catalogWorkspaceId) setCatalogWorkspaceId('')
+      return
+    }
+    if (catalogEditableWorkspaces.some((ws) => ws.id === catalogWorkspaceId)) return
+    const preferred = workspaceFilter !== 'all'
+      ? catalogEditableWorkspaces.find((ws) => ws.id === workspaceFilter)
+      : null
+    setCatalogWorkspaceId((preferred || catalogEditableWorkspaces[0]).id)
+  }, [isCatalogSelection, selectedKey, catalogEditableWorkspaces, catalogWorkspaceId, workspaceFilter])
 
   useEffect(() => {
     if (initialWorkspaceId) {
@@ -233,7 +324,7 @@ export default function ConnectorVersionManager({
   }, [initialConnectorKey, initialWorkspaceId])
 
   useEffect(() => {
-    if (!selectedKey) return
+    if (!selectedKey || isCatalogSelection) return undefined
     let active = true
     setDetailLoading(true)
     setDetailError(null)
@@ -257,7 +348,7 @@ export default function ConnectorVersionManager({
       })
       .finally(() => { if (active) setDetailLoading(false) })
     return () => { active = false }
-  }, [selectedKey, selectedWorkspaceId])
+  }, [selectedKey, selectedWorkspaceId, isCatalogSelection])
 
   // Near-real-time progress polling only while an upgrade is active.
   useEffect(() => {
@@ -339,6 +430,62 @@ export default function ConnectorVersionManager({
       return aLabel.localeCompare(bLabel)
     })
   }, [summary.items])
+
+  const selectCatalogEntry = useCallback((entry) => {
+    if (!entry?.connector_key) return
+    const matches = summary.items.filter((item) => item.connector_key === entry.connector_key)
+    const preferred = matches.find(
+      (item) => workspaceFilter !== 'all' && item.workspace_id === workspaceFilter,
+    ) || matches.find((item) => item.workspace_id === summary.workspace_id) || matches[0]
+    if (preferred) {
+      setSelection({ connectorKey: entry.connector_key, workspaceId: preferred.workspace_id })
+    } else {
+      setSelection({ connectorKey: entry.connector_key, workspaceId: '', catalogOnly: true })
+    }
+    setActionError(null)
+    setNotice(null)
+  }, [summary.items, summary.workspace_id, workspaceFilter])
+
+  const installSelectedCatalogConnector = useCallback(async () => {
+    if (!selectedKey) return
+    const entry = catalog.find((item) => item.connector_key === selectedKey)
+    const targetWorkspace = catalogEditableWorkspaces.find((ws) => ws.id === catalogWorkspaceId)
+      || catalogEditableWorkspaces[0]
+    if (!entry || !targetWorkspace) {
+      setActionError('Select an editable workspace to install this connector.')
+      return
+    }
+    const version = entry.latest_version || entry.code_version
+    if (!version) {
+      setActionError('No published version is available for this connector.')
+      return
+    }
+    setBusyAction('install')
+    setActionError(null)
+    try {
+      const installed = await api.installConnector({
+        connector_key: selectedKey,
+        version,
+        workspace_id: targetWorkspace.id,
+      })
+      showNotice(
+        'success',
+        `Installed ${entry.display_name || selectedKey} v${installed?.current_version || version} in ${targetWorkspace.name}.`,
+      )
+      await refreshAll({ connectorKey: selectedKey, workspaceId: targetWorkspace.id })
+    } catch (err) {
+      setActionError(err.message || `Failed to install ${selectedKey}.`)
+    } finally {
+      setBusyAction('')
+    }
+  }, [
+    selectedKey,
+    catalog,
+    catalogEditableWorkspaces,
+    catalogWorkspaceId,
+    refreshAll,
+    showNotice,
+  ])
 
   const refreshPreview = useCallback(async (opts) => {
     const { targetVersion, migrateWorkflows, selectedIds } = opts
@@ -794,7 +941,7 @@ export default function ConnectorVersionManager({
           {summary.items.length === 0 ? (
             <div className="cvm-empty">
               <p>No connectors are installed{workspaceFilter === 'all' ? ' in your workspaces' : ' in this workspace'} yet.</p>
-              <p className="cvm-muted">Add a connector node to a workflow to install its current release, then return here to manage versions.</p>
+              <p className="cvm-muted">Browse the connector release catalog below to see every connector version and install one in your workspace.</p>
             </div>
           ) : (
             <ul className="cvm-list">
@@ -842,16 +989,250 @@ export default function ConnectorVersionManager({
               })}
             </ul>
           )}
+          <div className="cvm-catalog-section" aria-label="Connector release catalog">
+            <div className="cvm-sidebar-header">
+              <div>
+                <h3>All connector releases</h3>
+                <p className="cvm-muted">
+                  Latest published versions for every connector — visible to all users.
+                </p>
+              </div>
+            </div>
+            <input
+              type="search"
+              className="cvm-catalog-search"
+              placeholder="Search connector releases…"
+              aria-label="Search connector release catalog"
+              value={catalogSearch}
+              onChange={(event) => setCatalogSearch(event.target.value)}
+            />
+            {catalogLoading && (
+              <div className="cvm-loading cvm-loading--compact" role="status">Loading connector release catalog…</div>
+            )}
+            {catalogError && (
+              <div className="cvm-alert cvm-alert--error cvm-alert--compact" role="alert">
+                {catalogError}
+                <button type="button" className="ghost" onClick={() => {
+                  setCatalogLoading(true)
+                  setCatalogError(null)
+                  api.connectorReleaseCatalog()
+                    .then((data) => setCatalog(Array.isArray(data?.connectors) ? data.connectors : []))
+                    .catch((err) => setCatalogError(err.message || 'Failed to load the connector release catalog.'))
+                    .finally(() => setCatalogLoading(false))
+                }}>Retry</button>
+              </div>
+            )}
+            {!catalogLoading && !catalogError && catalogEntries.length === 0 && (
+              <div className="cvm-empty cvm-empty--compact">No connectors match your search.</div>
+            )}
+            {!catalogLoading && !catalogError && catalogEntries.length > 0 && (
+              <ul className="cvm-list cvm-catalog-list">
+                {catalogEntries.map((entry) => {
+                  const installedRows = catalogInstalledByKey[entry.connector_key] || []
+                  const hasUpdate = installedRows.some(
+                    (item) => item.user_update_available && !item.update_deferred,
+                  )
+                  const active = selectedKey === entry.connector_key && isCatalogSelection
+                  return (
+                    <li key={entry.connector_key}>
+                      <button
+                        type="button"
+                        className={`cvm-list-item cvm-catalog-item ${active ? 'is-selected' : ''}`}
+                        onClick={() => selectCatalogEntry(entry)}
+                        aria-pressed={active}
+                      >
+                        <span className="cvm-list-title">
+                          {entry.display_name || entry.connector_key.replaceAll('_', ' ')}
+                        </span>
+                        <span className="cvm-list-meta">
+                          <span>Latest v{entry.latest_version}</span>
+                          {hasUpdate ? (
+                            <span className="cvm-badge cvm-badge--update">Update available</span>
+                          ) : installedRows.length > 0 ? (
+                            <span className="cvm-badge cvm-badge--success">
+                              Installed v{installedRows[0].current_version}
+                            </span>
+                          ) : (
+                            <span className="cvm-badge cvm-badge--neutral">Available</span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         </aside>
 
         <section className="cvm-detail" aria-live="polite">
           {!selectedKey && summary.items.length > 0 && (
-            <div className="cvm-empty">Select an installed connector to review versions and updates.</div>
+            <div className="cvm-empty">Select an installed connector or browse the connector release catalog.</div>
           )}
-          {selectedKey && detailLoading && !detail && (
+          {!selectedKey && summary.items.length === 0 && (
+            <div className="cvm-empty">
+              Select a connector from the release catalog to review available versions and install it in an editable workspace.
+            </div>
+          )}
+          {isCatalogSelection && selectedKey && (() => {
+            const entry = catalog.find((item) => item.connector_key === selectedKey)
+            const releases = Array.isArray(catalogDetail?.releases) ? catalogDetail.releases : []
+            const latestRelease = releases[0] || entry?.latest_release || null
+            const latestVersion = entry?.latest_version || catalogDetail?.active || latestRelease?.version || ''
+            const targetWorkspace = catalogEditableWorkspaces.find((ws) => ws.id === catalogWorkspaceId)
+              || catalogEditableWorkspaces[0]
+              || null
+            const installedRows = catalogInstalledByKey[selectedKey] || []
+            return (
+              <>
+                <div className="cvm-detail-header">
+                  <div>
+                    <h2>
+                      {entry?.display_name || selectedKey.replaceAll('_', ' ')}
+                      <span className="cvm-detail-workspace">
+                        {installedRows.length > 0
+                          ? `Installed in ${installedRows.length} workspace${installedRows.length === 1 ? '' : 's'} (not selected)`
+                          : 'Not installed in your workspaces'}
+                      </span>
+                    </h2>
+                    <div className="cvm-version-row">
+                      <span className="cvm-version-chip is-latest" title="Latest published version">
+                        Latest v{latestVersion || '—'}
+                      </span>
+                      {catalogDetail?.active && (
+                        <span className="cvm-version-chip">Active v{catalogDetail.active}</span>
+                      )}
+                      {catalogDetail?.code_version && (
+                        <span className="cvm-version-chip">Code v{catalogDetail.code_version}</span>
+                      )}
+                      {latestRelease && (
+                        <span className={`cvm-badge cvm-badge--${statusTone(latestRelease)}`}>
+                          {releaseStatusLabel(latestRelease)}
+                        </span>
+                      )}
+                      {!catalogEditableWorkspaces.length && (
+                        <span className="cvm-badge cvm-badge--neutral">View only workspaces</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="cvm-header-actions">
+                    {targetWorkspace ? (
+                      <>
+                        {catalogEditableWorkspaces.length > 1 && (
+                          <label className="cvm-catalog-workspace">
+                            <span className="sr-only">Install workspace</span>
+                            <select
+                              aria-label="Install workspace"
+                              value={targetWorkspace.id}
+                              onChange={(event) => setCatalogWorkspaceId(event.target.value)}
+                            >
+                              {catalogEditableWorkspaces.map((ws) => (
+                                <option key={ws.id} value={ws.id}>{ws.name}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <button
+                          type="button"
+                          className="primary"
+                          onClick={installSelectedCatalogConnector}
+                          disabled={busyAction === 'install' || !latestVersion}
+                        >
+                          {busyAction === 'install'
+                            ? 'Installing…'
+                            : `Install v${latestVersion} in ${targetWorkspace.name}`}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="cvm-muted">
+                        No editable workspace is available for this account.
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {catalogDetailLoading && !catalogDetail && (
+                  <div className="cvm-loading" role="status">Loading connector release history…</div>
+                )}
+                {catalogDetailError && (
+                  <div className="cvm-alert cvm-alert--error" role="alert">
+                    {catalogDetailError}
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={() => {
+                        setCatalogDetailError(null)
+                        setCatalogDetailLoading(true)
+                        api.connectorVersions(selectedKey)
+                          .then((data) => setCatalogDetail(data || null))
+                          .catch((err) => setCatalogDetailError(err.message || 'Failed to load connector releases.'))
+                          .finally(() => setCatalogDetailLoading(false))
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+
+                {latestRelease && (
+                  <div className="cvm-card">
+                    <div className="cvm-card-head">
+                      <div>
+                        <h3>Latest release: v{latestRelease.version}</h3>
+                        <p className="cvm-muted">
+                          Released {formatDate(latestRelease.release_date)} · {releaseStatusLabel(latestRelease)}
+                        </p>
+                      </div>
+                      <div className="cvm-release-actions">
+                        <button type="button" className="ghost" onClick={() => setReleaseNotes(latestRelease)}>
+                          Release notes
+                        </button>
+                      </div>
+                    </div>
+                    {latestRelease.summary && <p className="cvm-summary">{latestRelease.summary}</p>}
+                    {latestRelease.changelog && <p className="cvm-changelog">{latestRelease.changelog}</p>}
+                    <ReleaseHighlights release={latestRelease} compact />
+                  </div>
+                )}
+
+                {releases.length > 0 && (
+                  <div className="cvm-card">
+                    <div className="cvm-card-head">
+                      <h3>Published releases</h3>
+                      <span className="cvm-muted">
+                        {releases.length} release{releases.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <ul className="cvm-history-list">
+                      {releases.map((release) => (
+                        <li key={release.version}>
+                          <div>
+                            <strong>v{release.version}</strong>{' '}
+                            <span className={`cvm-badge cvm-badge--${statusTone(release)}`}>
+                              {releaseStatusLabel(release)}
+                            </span>{' '}
+                            <span className="cvm-muted">· {formatDate(release.release_date)}</span>
+                            {release.summary && <div className="cvm-muted">{release.summary}</div>}
+                          </div>
+                          <button type="button" className="ghost" onClick={() => setReleaseNotes(release)}>
+                            Notes
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {!latestRelease && !catalogDetailLoading && !catalogDetailError && (
+                  <div className="cvm-empty">No published release metadata is available for this connector yet.</div>
+                )}
+              </>
+            )
+          })()}
+          {selectedKey && !isCatalogSelection && detailLoading && !detail && (
             <div className="cvm-loading">Loading {selectedKey.replaceAll('_', ' ')} versions…</div>
           )}
-          {detailError && (
+          {!isCatalogSelection && detailError && (
             <div className="cvm-alert cvm-alert--error" role="alert">
               {detailError}
               <button
@@ -863,7 +1244,7 @@ export default function ConnectorVersionManager({
               </button>
             </div>
           )}
-          {selectedKey && detail && (
+          {selectedKey && !isCatalogSelection && detail && (
             <>
               <div className="cvm-detail-header">
                 <div>

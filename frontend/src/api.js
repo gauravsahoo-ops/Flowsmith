@@ -794,6 +794,8 @@ export const api = {
     request('POST', `/connectors/${encodeURIComponent(key)}/releases`, payload),
   updateConnectorReleaseLifecycle: (key, version, payload) =>
     request('PATCH', `/connectors/${encodeURIComponent(key)}/releases/${encodeURIComponent(version)}/lifecycle`, payload),
+  connectorReleaseCatalog: () =>
+    dedupeRead('/connector-installations/catalog', () => request('GET', '/connector-installations/catalog')),
   listConnectorInstallations: (params = {}) => {
     const q = new URLSearchParams()
     if (params.workspaceId) q.set('workspace_id', params.workspaceId)

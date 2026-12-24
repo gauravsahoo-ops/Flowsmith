@@ -19,6 +19,9 @@ import {
 
 vi.mock('../api', () => ({
   api: {
+    connectorReleaseCatalog: vi.fn().mockResolvedValue({ count: 0, connectors: [] }),
+    connectorVersions: vi.fn().mockResolvedValue({ releases: [] }),
+    installConnector: vi.fn().mockResolvedValue({ connector_key: 'hubspot', current_version: '1.0.1' }),
     listConnectorInstallations: vi.fn().mockResolvedValue({ items: [], update_count: 0 }),
     getConnectorInstallation: vi.fn().mockResolvedValue(null),
   },
