@@ -8,7 +8,7 @@ Single source: ScheduleTriggerParams.rules
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from croniter import croniter
@@ -28,18 +28,48 @@ class TriggerRule(BaseModel):
     value: int | None = Field(default=5, ge=1, description="Interval value (1-59 for minutes/seconds etc.)")
     cron: str | None = Field(default=None, description="Cron expression for interval=cron")
     timezone: str = "UTC"
+    start_at: str | None = Field(
+        default=None,
+        description=(
+            "Optional first-run start date/time (ISO-8601, e.g. 2026-12-23T00:00). "
+            "Naive values use the rule timezone. On the first run, records are fetched "
+            "from this date/time up to the current time; later runs continue from the "
+            "previous run time."
+        ),
+    )
     collapsed: bool = False
+
+    def start_at_utc(self) -> datetime | None:
+        """Return the configured start date/time as a UTC-aware datetime."""
+        raw = str(self.start_at or "").strip()
+        if not raw:
+            return None
+        value = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError(
+                f"Start date/time '{raw}' is invalid. Use ISO-8601, e.g. 2026-12-23T00:00."
+            ) from exc
+        tz = ZoneInfo(self.timezone or "UTC")
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=tz)
+        return parsed.astimezone(timezone.utc)
 
     @model_validator(mode="after")
     def validate_rule(self):
+        try:
+            ZoneInfo(self.timezone)
+        except ZoneInfoNotFoundError:
+            raise ValueError(f"Unknown timezone '{self.timezone}'.")
+        if self.start_at is not None and not str(self.start_at).strip():
+            self.start_at = None
+        if self.start_at is not None:
+            self.start_at_utc()
         # Per-interval ranges
         if self.interval == "cron":
             if not self.cron or not croniter.is_valid(self.cron):
                 raise ValueError(f"Invalid cron expression '{self.cron}'.")
-            try:
-                ZoneInfo(self.timezone)
-            except ZoneInfoNotFoundError:
-                raise ValueError(f"Unknown timezone '{self.timezone}'.")
             return self
         # Non-cron: value required
         if self.value is None:
@@ -55,10 +85,6 @@ class TriggerRule(BaseModel):
         lo, hi = ranges[self.interval]
         if not (lo <= self.value <= hi):
             raise ValueError(f"Value for '{self.interval}' must be in range {lo}-{hi} (got {self.value}).")
-        try:
-            ZoneInfo(self.timezone)
-        except ZoneInfoNotFoundError:
-            raise ValueError(f"Unknown timezone '{self.timezone}'.")
         return self
 
     def to_cron(self) -> str:
@@ -146,6 +172,16 @@ class ScheduleTriggerNode(BaseNode[ScheduleTriggerParams]):
         params: ScheduleTriggerParams,
         input_items: list[dict[str, Any]],
     ) -> NodeResult:
+        # Scheduled/manual executions seed the trigger node with the trigger
+        # payload (including the scheduler's window_start/window_end). Preserve
+        # that payload instead of replacing it with a fresh timestamp.
+        if input_items and any(
+            isinstance(item, dict)
+            and ("timestamp" in item or "window_start" in item)
+            for item in input_items
+        ):
+            return NodeResult(output_items=list(input_items))
+
         # For manual Execute Step, return first rule's schedule; scheduler uses all rules
         rule = params.rules[0] if params.rules else TriggerRule()
         cron = rule.to_cron()
@@ -173,11 +209,16 @@ class ScheduleTriggerNode(BaseNode[ScheduleTriggerParams]):
         )
         readable_time = f"{hour_12}:{now.minute:02d}:{now.second:02d} {ampm}"
 
+        start_at = rule.start_at_utc() if rule.start_at else None
+        window_start = start_at.astimezone(ZoneInfo(tz)) if start_at else now
+        timestamp = window_start.isoformat() if start_at else now.isoformat()
         return NodeResult(
             output_items=[
                 {
                     "success": True,
-                    "timestamp": now.isoformat(),
+                    "timestamp": timestamp,
+                    "window_start": window_start.isoformat(),
+                    "window_end": now.isoformat(),
                     "Readable date": readable_date,
                     "Readable time": readable_time,
                     "Day of week": day_names[now.weekday()],

@@ -391,6 +391,7 @@ def sync_webhooks(db: Session) -> None:
                     row_id = make_schedule_trigger_id(rec.id, trig["node_id"], rule_id)
                     wanted_schedule_ids.add(row_id)
                     existing = db.scalar(select(ScheduleTrigger).where(ScheduleTrigger.id == row_id))
+                    start_at = rule.start_at_utc()
                     if existing is None:
                         db.add(ScheduleTrigger(
                             id=row_id,
@@ -404,12 +405,14 @@ def sync_webhooks(db: Session) -> None:
                             status="active",
                             interval_type=rule.interval,
                             interval_value=rule.value,
+                            start_at=start_at,
                         ))
                         logger.info(
-                            "registered schedule trigger row=%s workflow=%s node=%s cron=%s tz=%s interval=%s value=%s",
-                            row_id, rec.id, trig["node_id"], cron, timezone, rule.interval, rule.value,
+                            "registered schedule trigger row=%s workflow=%s node=%s cron=%s tz=%s interval=%s value=%s start_at=%s",
+                            row_id, rec.id, trig["node_id"], cron, timezone, rule.interval, rule.value, start_at,
                         )
                     else:
+                        old_start_at = existing.start_at
                         existing.workflow_version = rec.version
                         existing.workflow_data = rec.data
                         existing.cron = cron
@@ -417,9 +420,14 @@ def sync_webhooks(db: Session) -> None:
                         existing.status = "active"
                         existing.interval_type = rule.interval
                         existing.interval_value = rule.value
+                        existing.start_at = start_at
+                        # A changed start time starts a fresh window: the first
+                        # run of the updated rule must begin from start_at.
+                        if start_at != old_start_at:
+                            existing.last_fired_at = None
                         logger.info(
-                            "updated schedule trigger row=%s cron=%s tz=%s",
-                            row_id, cron, timezone,
+                            "updated schedule trigger row=%s cron=%s tz=%s start_at=%s",
+                            row_id, cron, timezone, start_at,
                         )
 
             if trig["type"] == "http_poll_trigger":

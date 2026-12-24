@@ -58,6 +58,9 @@ def _next_cron(cron: str, timezone: str, after: datetime) -> datetime | None:
 def _schedule_next_run(row: ScheduleTrigger, now: datetime) -> datetime | None:
     if row.status != "active":
         return None
+    start_at = _as_utc(getattr(row, "start_at", None))
+    if start_at is not None and row.last_fired_at is None:
+        return start_at
     if row.interval_type == "seconds" and row.interval_value:
         base = _as_utc(row.last_fired_at) or now
         step = max(1, int(row.interval_value))
@@ -188,6 +191,7 @@ def trigger_overview(
                 "timezone": row.timezone,
                 "interval_type": row.interval_type,
                 "interval_value": row.interval_value,
+                "start_at": _iso(getattr(row, "start_at", None)),
                 "status": row.status,
                 "health": _health(row.status, next_run=next_run, now=now),
                 "last_fired_at": _iso(row.last_fired_at),
