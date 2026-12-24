@@ -705,10 +705,10 @@ class VendorRESTConnector(ConnectorSDK):
 
     implementation_kind = "native"
 
-    def __init__(self, spec: VendorSpec) -> None:
+    def __init__(self, spec: VendorSpec, version: str = "1.0.0") -> None:
         self.spec = spec
         super().__init__(spec.key, spec.display_name, spec.description)
-        self.version = "1.0.0"
+        self.version = version
         self.category = spec.category
 
     @property
@@ -716,6 +716,14 @@ class VendorRESTConnector(ConnectorSDK):
         return [self.spec.key]
 
     async def connect(self, config: dict[str, Any]) -> bool:
+        if self.spec.key == "wordpress":
+            has_basic = bool(
+                str(config.get("username") or "").strip()
+                and str(config.get("password") or "").strip()
+            )
+            has_oauth = bool(str(config.get("access_token") or "").strip())
+            self.status = "connected" if (has_basic or has_oauth) else "initialized"
+            return self.status == "connected"
         required = tuple(self.spec.credential_fields)
         configured = bool(required) and all(
             str(config.get(k) or "").strip() for k in required
@@ -803,7 +811,19 @@ class VendorRESTConnector(ConnectorSDK):
             self.spec.base_url, params.params, creds, validate_host=True
         ).rstrip("/")
         headers: dict[str, str] = {"Accept": "application/json"}
-        if self.spec.auth_kind == "bearer":
+        creds_username = str(creds.get("username") or "").strip()
+        creds_password = str(creds.get("password") or "").strip()
+        wordpress_oauth = (
+            self.spec.key == "wordpress"
+            and bool(str(creds.get("access_token") or "").strip())
+            and (
+                bool(creds.get("oauth"))
+                or not (creds_username and creds_password)
+            )
+        )
+        if wordpress_oauth:
+            headers["Authorization"] = f"Bearer {str(creds.get('access_token') or '').strip()}"
+        elif self.spec.auth_kind == "bearer":
             token = str(
                 creds.get("access_token") or creds.get("api_key") or creds.get("api_token") or ""
             ).strip()
@@ -958,10 +978,12 @@ class VendorRESTConnector(ConnectorSDK):
 def build_vendor_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefinitionV1]]:
     out: list[tuple[VendorRESTConnector, ConnectorDefinitionV1]] = []
     for spec in VENDOR_SPECS.values():
+        is_wordpress = spec.key == "wordpress"
+        version = "1.1.0" if is_wordpress else "1.0.0"
         operations = {
             key: ConnectorOperationV1(
                 connector_key=spec.key,
-                connector_version="1.0.0",
+                connector_version=version,
                 operation_key=key,
                 operation_version="1.0.0",
                 display_name=op.display_name,
@@ -986,12 +1008,38 @@ def build_vendor_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefini
             field: {"type": "string", "title": field.replace("_", " ").title()}
             for field in spec.credential_fields
         }
+        credential_schema: dict[str, Any] = {
+            "type": "object",
+            "properties": credential_properties,
+            "required": list(spec.required_fields),
+        }
+        secret_fields = list(spec.credential_fields)
+        if is_wordpress:
+            credential_properties = {
+                "username": {"type": "string", "title": "Username", "description": "WordPress username for Application Password auth."},
+                "password": {"type": "string", "title": "Application Password", "description": "WordPress Application Password (Basic auth)."},
+                "access_token": {"type": "string", "title": "OAuth2 Access Token", "description": "WordPress.com OAuth2 access token (Bearer auth)."},
+                "oauth": {"type": "boolean", "title": "OAuth2 connected", "default": False},
+            }
+            credential_schema = {
+                "type": "object",
+                "properties": credential_properties,
+            }
+            secret_fields = ["password", "access_token"]
+        metadata = {
+            "implementation": "native",
+            "batch": "catalog_conversion_1" if spec.key in BATCH1_KEYS else "catalog_conversion_2",
+        }
+        if is_wordpress:
+            metadata["auth"] = (
+                "Application Password (HTTP Basic) or WordPress.com OAuth2 access token (Bearer)"
+            )
         definition = ConnectorDefinitionV1(
             connector_key=spec.key,
             display_name=spec.display_name,
             description=spec.description,
             category=spec.category,
-            connector_version="1.0.0",
+            connector_version=version,
             lifecycle_status=ConnectorLifecycle.BETA.value,
             operations=operations,
             triggers={},
@@ -999,20 +1047,17 @@ def build_vendor_connectors() -> list[tuple[VendorRESTConnector, ConnectorDefini
                 spec.key: CredentialTypeV1(
                     type_key=spec.key,
                     display_name=f"{spec.display_name} Credentials",
-                    description=f"Credentials for {spec.display_name}.",
-                    secret_fields=list(spec.credential_fields),
-                    validation_schema={
-                "type": "object",
-                "properties": credential_properties,
-                "required": list(spec.required_fields),
-            },
+                    description=(
+                        "WordPress Application Password (Basic) or WordPress.com OAuth2 access token (Bearer)."
+                        if is_wordpress
+                        else f"Credentials for {spec.display_name}."
+                    ),
+                    secret_fields=secret_fields,
+                    validation_schema=credential_schema,
                     encryption_required=True,
                 )
             },
-            metadata={
-                "implementation": "native",
-                "batch": "catalog_conversion_1" if spec.key in BATCH1_KEYS else "catalog_conversion_2",
-            },
+            metadata=metadata,
         )
-        out.append((VendorRESTConnector(spec), definition))
+        out.append((VendorRESTConnector(spec, version=version), definition))
     return out

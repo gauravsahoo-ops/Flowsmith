@@ -86,7 +86,7 @@ def test_salesforce_definition_discoverable_via_api(client):
     headers = _setup(client)
     resp = client.get("/api/connectors/salesforce", headers=headers)
     assert resp.status_code == 200
-    assert resp.json()["data"]["connector_version"] == "1.2.1"
+    assert resp.json()["data"]["connector_version"] == "1.3.0"
 
     ops = client.get("/api/connectors/salesforce/operations", headers=headers).json()["data"]["operations"]
     definition = get_registry().get_definition("salesforce")
@@ -100,7 +100,7 @@ def test_salesforce_definition_discoverable_via_api(client):
 
     creds = client.get("/api/connectors/salesforce/credential-types", headers=headers).json()["data"]["credential_types"]
     assert "salesforce" in creds
-    assert creds["salesforce"]["secret_fields"] == ["client_secret", "password", "refresh_token"]
+    assert creds["salesforce"]["secret_fields"] == ["client_secret", "password", "refresh_token", "private_key"]
 
 
 def test_node_catalog_endpoint_includes_connector_types(client):
@@ -274,7 +274,7 @@ def test_connector_discovery_404s(client):
 def test_connector_detail_has_version_fields(client):
     headers = _setup(client)
     detail = client.get("/api/connectors/salesforce", headers=headers).json()["data"]
-    assert detail["connector_version"] == "1.2.1"
+    assert detail["connector_version"] == "1.3.0"
     assert detail["lifecycle_status"] == "stable"
     assert detail["operations"]["query"]["operation_version"] == "1.1.0"
     # Phase 10 + later release: Outbound Message and Record Events triggers

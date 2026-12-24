@@ -1,14 +1,14 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T12:33:42.722824+00:00",
+  "generated_at": "2026-12-24T16:25:36.423438+05:30",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
     "total_registered_connectors": 530,
     "total_canonical_connectors": 487,
     "hidden_catalog_entries": 43,
-    "total_connector_operations": 1909,
-    "total_connector_triggers": 19,
+    "total_connector_operations": 1911,
+    "total_connector_triggers": 22,
     "distinct_credential_types": 319,
     "total_canonical_nodes": 189,
     "certification_tiers": {
@@ -16805,7 +16805,7 @@
       "connector_key": "google_sheets",
       "display_name": "Google Sheets",
       "category": "productivity",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -16814,7 +16814,7 @@
       "node_types": [
         "google_sheets"
       ],
-      "schema_hash": "sha256:98a89d74d61e7be2",
+      "schema_hash": "sha256:461d35d45f5a769f",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 14,
@@ -16837,7 +16837,7 @@
             "timeout_seconds",
             "value_render_option"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "append": {
           "operation_key": "append",
@@ -16852,7 +16852,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "update": {
           "operation_key": "update",
@@ -16867,7 +16867,7 @@
             "timeout_seconds",
             "values"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "clear": {
           "operation_key": "clear",
@@ -16881,7 +16881,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete_rows": {
           "operation_key": "delete_rows",
@@ -16897,7 +16897,7 @@
             "start_row",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "append_or_update": {
           "operation_key": "append_or_update",
@@ -16914,7 +16914,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "update_row": {
           "operation_key": "update_row",
@@ -16931,7 +16931,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete_columns": {
           "operation_key": "delete_columns",
@@ -16947,7 +16947,7 @@
             "start_column",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete_spreadsheet": {
           "operation_key": "delete_spreadsheet",
@@ -16960,7 +16960,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "get_info": {
           "operation_key": "get_info",
@@ -16973,7 +16973,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "batch_update": {
           "operation_key": "batch_update",
@@ -16987,7 +16987,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "add_sheet": {
           "operation_key": "add_sheet",
@@ -17001,7 +17001,7 @@
             "timeout_seconds",
             "title"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "delete_sheet": {
           "operation_key": "delete_sheet",
@@ -17015,7 +17015,7 @@
             "spreadsheet_id",
             "timeout_seconds"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         },
         "create_spreadsheet": {
           "operation_key": "create_spreadsheet",
@@ -17028,7 +17028,7 @@
             "timeout_seconds",
             "title"
           ],
-          "timeout_seconds": 30.0
+          "timeout_seconds": 30
         }
       },
       "triggers_count": 0,
@@ -17050,8 +17050,8 @@
         "backend/tests/test_api/test_google_sheets.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T07:42:05.948181+00:00",
-        "expires_at": "2027-03-21T07:42:05.948181+00:00",
+        "timestamp": "2026-12-24T10:09:11.903102+00:00",
+        "expires_at": "2027-03-24T10:09:11.903102+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -19508,7 +19508,7 @@
       "connector_key": "hubspot",
       "display_name": "HubSpot",
       "category": "crm",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -19517,10 +19517,10 @@
       "node_types": [
         "hubspot"
       ],
-      "schema_hash": "sha256:a4d7bf8328d92b60",
+      "schema_hash": "sha256:68e26385f2878598",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
-      "operations_count": 21,
+      "operations_count": 23,
       "operations": {
         "search": {
           "operation_key": "search",
@@ -19849,6 +19849,39 @@
             "timeout_seconds"
           ],
           "timeout_seconds": 30
+        },
+        "get_form_fields": {
+          "operation_key": "get_form_fields",
+          "display_name": "Get Form Fields",
+          "description": "Get a HubSpot form definition and its field list for mapping.",
+          "retryable": true,
+          "idempotency": "idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "archived",
+            "form_id",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30
+        },
+        "submit_form": {
+          "operation_key": "submit_form",
+          "display_name": "Submit Form",
+          "description": "Submit data to a HubSpot form through the authenticated secure submissions endpoint.",
+          "retryable": false,
+          "idempotency": "non_idempotent",
+          "credential_require": "hubspot",
+          "input_schema_fields": [
+            "form_context",
+            "form_fields",
+            "form_id",
+            "legal_consent_options",
+            "portal_id",
+            "skip_validation",
+            "submitted_at",
+            "timeout_seconds"
+          ],
+          "timeout_seconds": 30
         }
       },
       "triggers_count": 0,
@@ -19871,8 +19904,8 @@
         "backend/tests/test_api/test_connector_depth_round2.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-24T09:05:05.111720+00:00",
-        "expires_at": "2027-03-24T09:05:05.111720+00:00",
+        "timestamp": "2026-12-24T10:11:25.191430+00:00",
+        "expires_at": "2027-03-24T10:11:25.191430+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -24324,7 +24357,7 @@
       "connector_key": "mailchimp",
       "display_name": "Mailchimp",
       "category": "marketing",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "lifecycle_status": "beta",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -24333,7 +24366,7 @@
       "node_types": [
         "mailchimp"
       ],
-      "schema_hash": "sha256:15de667994a00c3c",
+      "schema_hash": "sha256:dc4593de1170ffe7",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 18,
@@ -24601,8 +24634,8 @@
         "backend/tests/test_api/test_mailchimp_connector.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T12:29:21.586473+00:00",
-        "expires_at": "2027-03-21T12:29:21.586473+00:00",
+        "timestamp": "2026-12-24T10:09:35.963440+00:00",
+        "expires_at": "2027-03-24T10:09:35.963440+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -38312,7 +38345,7 @@
       "connector_key": "salesforce",
       "display_name": "Salesforce",
       "category": "crm",
-      "version": "1.2.1",
+      "version": "1.3.0",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -38321,7 +38354,7 @@
       "node_types": [
         "salesforce"
       ],
-      "schema_hash": "sha256:121e591856d6cca3",
+      "schema_hash": "sha256:60bcbd2583f68951",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 17,
@@ -38618,8 +38651,8 @@
         "backend/tests/test_api/test_connector_depth_round2.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-23T17:06:58.786162+00:00",
-        "expires_at": "2027-03-23T17:06:58.786162+00:00",
+        "timestamp": "2026-12-24T10:10:22.137961+00:00",
+        "expires_at": "2027-03-24T10:10:22.137961+00:00",
         "is_stale": false,
         "is_expired": false
       }
@@ -48451,7 +48484,7 @@
       "connector_key": "wordpress",
       "display_name": "WordPress",
       "category": "productivity",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "lifecycle_status": "beta",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -48460,7 +48493,7 @@
       "node_types": [
         "wordpress"
       ],
-      "schema_hash": "sha256:0b007d494a0781e5",
+      "schema_hash": "sha256:b6093c96fa7326fb",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 21,
@@ -48764,8 +48797,8 @@
         "backend/tests/test_no_fake_success.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T09:02:22.013081+00:00",
-        "expires_at": "2027-03-21T09:02:22.013081+00:00",
+        "timestamp": "2026-12-24T10:09:24.118626+00:00",
+        "expires_at": "2027-03-24T10:09:24.118626+00:00",
         "is_stale": false,
         "is_expired": false
       }

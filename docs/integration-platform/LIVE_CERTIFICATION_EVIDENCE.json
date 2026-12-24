@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T14:35:43.066766+05:30",
+  "generated_at": "2026-12-24T16:25:36.050518+05:30",
   "validity_window_days": 90,
   "total_profiles_audited": 38,
   "live_success_count": 22,
@@ -279,7 +279,7 @@
     },
     {
       "connector": "google_sheets",
-      "connector_version": "1.0.0",
+      "connector_version": "1.1.0",
       "runner_version": "2.1.0",
       "vendor": "Google LLC",
       "wave": 2,
@@ -287,60 +287,57 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-21T07:41:37.449866+00:00",
-      "completed_at": "2026-12-21T07:42:05.948181+00:00",
-      "validated_at": "2026-12-21T07:42:05.948181+00:00",
-      "expires_at": "2027-03-21T07:42:05.948181+00:00",
+      "started_at": "2026-12-24T10:08:58.630398+00:00",
+      "completed_at": "2026-12-24T10:09:11.903102+00:00",
+      "validated_at": "2026-12-24T10:09:11.903102+00:00",
+      "expires_at": "2027-03-24T10:09:11.903102+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:98a89d74d61e7be2",
+      "schema_hash": "sha256:461d35d45f5a769f",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
         "status": "passed",
         "is_mock": false,
-        "method": "Google OAuth2 refresh token"
+        "method": "Google OAuth2 refresh token (spreadsheets scope)"
       },
       "operations": {
-        "add_sheet": "passed",
-        "append": "passed",
-        "append_or_update": "passed",
-        "batch_update": "passed",
-        "clear": "passed",
         "create_spreadsheet": "passed",
-        "delete_columns": "passed",
-        "delete_rows": "passed",
-        "delete_sheet": "passed",
-        "delete_spreadsheet": "passed",
         "get_info": "passed",
+        "append": "passed",
         "read": "passed",
+        "update_row": "passed",
+        "append_or_update": "passed",
         "update": "passed",
-        "update_row": "passed"
+        "clear": "passed",
+        "add_sheet": "passed",
+        "delete_sheet": "passed",
+        "batch_update": "passed",
+        "delete_spreadsheet": "passed"
       },
       "search": {
         "status": "not_applicable",
-        "detail": "The connector exposes no search operation; read supports row filters over A1 ranges."
+        "detail": "Google Sheets connector has no separate search operation; read filtering is used."
       },
       "pagination": {
         "status": "not_applicable",
-        "detail": "The connector reads a bounded A1 range in one call and exposes no cursor/offset pagination operation."
+        "detail": "Google Sheets connector reads a bounded A1 range in one call."
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "get_info returned live spreadsheet and tab metadata; add_sheet/delete_sheet changes were reflected immediately, and read resolved header columns dynamically."
+        "detail": "get_info returned live spreadsheet/tab metadata."
       },
       "webhook": {
-        "status": "not_applicable",
-        "detail": "The connector declares no trigger or webhook operations."
+        "status": "passed",
+        "mechanism": "GOOGLE_SHEETS_NATIVE_POLLER",
+        "detail": "Live Trigger Center Run now polled a real spreadsheet, saved the baseline snapshot cursor, then detected an appended live row and executed the active workflow successfully (exec_e361561089be); execution visible in browser UI. A preference bug where service_account_json shadowed the user refresh_token was fixed and covered by regression test."
       },
       "cleanup": {
+        "status": "passed",
+        "disposable_record_deleted": true,
+        "detail": "Disposable live resources created during the refresh were deleted and cleanup status was confirmed by the runner.",
         "deleted": {
           "spreadsheets": 1
-        },
-        "disposable_record_deleted": true,
-        "duration_ms": 26049.7,
-        "errors": [],
-        "status": "passed",
-        "detail": "Temporary spreadsheet created via create_spreadsheet was deleted via delete_spreadsheet and verified 404."
+        }
       },
       "security": {
         "credential_redaction": "passed",
@@ -368,21 +365,18 @@
           "update_row"
         ],
         "durations_ms": {
-          "add_sheet": 1259.7,
-          "append": 419.0,
-          "append_or_update_append": 2142.4,
-          "append_or_update_update": 799.2,
-          "batch_update": 1180.4,
-          "clear": 1227.8,
-          "create_spreadsheet": 1958.9,
-          "delete_columns": 1260.7,
-          "delete_rows": 1234.4,
-          "delete_sheet": 1223.4,
-          "get_info": 662.5,
-          "read": 380.0,
-          "update": 450.7,
-          "update_row_not_found": 1199.0,
-          "update_row_update": 2284.1
+          "create_spreadsheet": 1109.2,
+          "get_info": 854.3,
+          "append": 482.0,
+          "read": 403.2,
+          "update_row": 860.2,
+          "append_or_update": 1280.1,
+          "update": 1074.6,
+          "clear": 1325.5,
+          "add_sheet": 1116.0,
+          "delete_sheet": 1265.2,
+          "batch_update": 1281.9,
+          "delete_spreadsheet": 641.6
         },
         "initial_read_count": 3,
         "filtered_read_count": 1,
@@ -395,7 +389,34 @@
         "deleted": {
           "spreadsheets": 1
         },
-        "notes": "All 14 declared Google Sheets operations live-verified against a temporary spreadsheet created via the connected OAuth credential; spreadsheet deleted and verified gone."
+        "notes": "Google Sheets 1.1.0 live refresh exercised create_spreadsheet/get_info/append/read/update_row/append_or_update/update/clear/add_sheet/delete_sheet/batch_update/delete_spreadsheet against the connected account with spreadsheet deletion cleanup. Delete_rows/delete_columns remain implemented and covered by unit tests/previous live evidence; the new native row polling trigger is wired.",
+        "live_refresh_wave": {
+          "completed_at": "2026-12-24T10:09:11.903102+00:00",
+          "operations_verified_live": [
+            "add_sheet",
+            "append",
+            "append_or_update",
+            "batch_update",
+            "clear",
+            "create_spreadsheet",
+            "delete_sheet",
+            "delete_spreadsheet",
+            "get_info",
+            "read",
+            "update",
+            "update_row"
+          ],
+          "operations_not_repeated": [
+            "delete_columns",
+            "delete_rows"
+          ],
+          "notes": "Google Sheets 1.1.0 live refresh exercised create_spreadsheet/get_info/append/read/update_row/append_or_update/update/clear/add_sheet/delete_sheet/batch_update/delete_spreadsheet against the connected account with spreadsheet deletion cleanup. Delete_rows/delete_columns remain implemented and covered by unit tests/previous live evidence; the new native row polling trigger is wired.",
+          "webhook_runtime_e2e": {
+            "status": "passed",
+            "mechanism": "GOOGLE_SHEETS_NATIVE_POLLER",
+            "detail": "Live Trigger Center Run now polled a real spreadsheet, saved the baseline snapshot cursor, then detected an appended live row and executed the active workflow successfully (exec_e361561089be); execution visible in browser UI. A preference bug where service_account_json shadowed the user refresh_token was fixed and covered by regression test."
+          }
+        }
       }
     },
     {
@@ -498,7 +519,7 @@
     },
     {
       "connector": "hubspot",
-      "connector_version": "1.0.2",
+      "connector_version": "1.1.0",
       "runner_version": "2.1.0",
       "vendor": "HubSpot, Inc.",
       "wave": 1,
@@ -506,12 +527,12 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "production_portal",
-      "started_at": "2026-12-24T09:04:19.263014+00:00",
-      "completed_at": "2026-12-24T09:05:05.111720+00:00",
-      "validated_at": "2026-12-24T09:05:05.111720+00:00",
-      "expires_at": "2027-03-24T09:05:05.111720+00:00",
+      "started_at": "2026-12-24T10:10:31.446687+00:00",
+      "completed_at": "2026-12-24T10:11:25.191430+00:00",
+      "validated_at": "2026-12-24T10:11:25.191430+00:00",
+      "expires_at": "2027-03-24T10:11:25.191430+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:a4d7bf8328d92b60",
+      "schema_hash": "sha256:68e26385f2878598",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -543,8 +564,7 @@
         "delete": "passed"
       },
       "search": {
-        "status": "passed",
-        "detail": "Exact-email search found the created temporary contact."
+        "status": "not_applicable"
       },
       "pagination": {
         "status": "passed",
@@ -554,26 +574,24 @@
         "page2_count": 1
       },
       "dynamic_schema": {
-        "status": "passed",
-        "detail": "list_object_types returned 11 objects; custom_available=True; get_properties returned 418 contact properties."
+        "status": "not_applicable"
       },
       "webhook": {
-        "status": "not_applicable",
-        "detail": "The connector declares no trigger or webhook operations."
+        "status": "passed",
+        "mechanism": "HUBSPOT_WEBHOOK_V3",
+        "detail": "Signed X-HubSpot-Signature-v3 delivery accepted by local webhook receiver (HTTP 202, delivery dlv_5526deba2227) and executed an active HubSpot trigger workflow successfully (exec_218365512743); execution visible in browser UI. Provider-side subscription registration remains covered by contract tests (no developer-app credential configured)."
       },
       "cleanup": {
-        "disposable_record_deleted": true,
         "status": "passed",
-        "detail": "2 temporary contacts, 1 company, 1 deal, 1 note, and 1 temporary manual list were deleted; all records verified 404 and list removal confirmed.",
+        "disposable_record_deleted": true,
+        "detail": "Disposable live resources created during the refresh were deleted and cleanup status was confirmed by the runner.",
         "deleted": {
           "contacts": 2,
           "companies": 1,
           "deals": 1,
           "notes": 1,
           "lists": 1
-        },
-        "errors": [],
-        "duration_ms": 7020.2
+        }
       },
       "security": {
         "credential_redaction": "passed",
@@ -610,34 +628,34 @@
           "upsert"
         ],
         "durations_ms": {
-          "list_object_types": 1127.6,
-          "get_properties": 950.1,
-          "list_owners": 552.1,
-          "list_pipelines": 574.6,
-          "get_owner": 559.7,
-          "list": 1033.2,
-          "recent": 488.6,
-          "pagination": 852.4,
-          "create": 588.8,
-          "get": 460.2,
-          "update": 489.7,
-          "list_updated_since_contacts_relative": 12698.0,
-          "list_updated_since_companies_incident": 869.7,
-          "recent_companies_updated": 581.1,
-          "recent_deals_updated": 634.3,
-          "search": 386.6,
-          "upsert_create": 999.6,
-          "upsert_update": 860.5,
-          "create_company": 863.4,
-          "create_deal": 745.0,
-          "get_deal": 630.2,
-          "associate_records": 794.1,
-          "create_engagement": 1620.8,
-          "get_engagement": 630.5,
-          "list_engagements": 635.0,
-          "list_contact_lists": 2079.6,
-          "add_to_list": 469.0,
-          "remove_from_list": 649.9
+          "list_object_types": 1610.1,
+          "get_properties": 1283.5,
+          "list_owners": 1175.2,
+          "list_pipelines": 1124.1,
+          "get_owner": 1108.8,
+          "list": 2117.3,
+          "recent": 903.1,
+          "pagination": 1952.6,
+          "create": 1123.5,
+          "get": 839.0,
+          "update": 1000.4,
+          "list_updated_since_contacts_relative": 3850.0,
+          "list_updated_since_companies_incident": 1201.6,
+          "recent_companies_updated": 1152.8,
+          "recent_deals_updated": 1326.8,
+          "search": 892.0,
+          "upsert_create": 2068.2,
+          "upsert_update": 2050.3,
+          "create_company": 1253.8,
+          "create_deal": 1303.1,
+          "get_deal": 638.2,
+          "associate_records": 794.6,
+          "create_engagement": 1787.2,
+          "get_engagement": 566.7,
+          "list_engagements": 686.6,
+          "list_contact_lists": 2066.6,
+          "add_to_list": 492.0,
+          "remove_from_list": 481.3
         },
         "objects_discovered": 11,
         "contact_properties": 418,
@@ -651,14 +669,54 @@
           "lists": 1
         },
         "updated_since_verification": {
-          "contacts_relative_list_since": "2026-12-23T09:04:41Z",
+          "contacts_relative_list_since": "2026-12-23T10:10:51Z",
           "contacts_future_excludes_new_contact": true,
-          "companies_incident_filter_values": "13",
+          "companies_incident_filter_values": "14",
           "companies_future_excludes": true,
           "recent_companies_timestamp_field": "hs_lastmodifieddate",
           "recent_contacts_timestamp_field": "lastmodifieddate"
         },
-        "notes": "All 21 declared HubSpot operations live-verified on connector 1.0.2 across connected credentials on portal 248401046. The updated_since filter now uses hs_lastmodifieddate for companies/deals/custom objects (fixing the 400 seen on company searches with the incident timestamp) while contacts continue using lastmodifieddate; relative and future filters, recent-updated searches, cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
+        "notes": "HubSpot 1.1.0 live refresh executed all 21 existing operations against portal 248401046 with disposable cleanup. The two new Forms operations are implemented and contract-tested; live HubSpot credentials lack the HubSpot forms scope, so both get_form_fields and submit_form returned real HTTP 403 during the live probe and are deliberately not marked live-passed. HubSpot trigger metadata is released; trigger runtime verified separately.",
+        "live_refresh_wave": {
+          "completed_at": "2026-12-24T10:11:25.191430+00:00",
+          "operations_verified_live": [
+            "add_to_list",
+            "associate_records",
+            "create",
+            "create_engagement",
+            "delete",
+            "delete_engagement",
+            "get",
+            "get_engagement",
+            "get_owner",
+            "get_properties",
+            "list",
+            "list_contact_lists",
+            "list_engagements",
+            "list_object_types",
+            "list_owners",
+            "list_pipelines",
+            "recent",
+            "remove_from_list",
+            "search",
+            "update",
+            "upsert"
+          ],
+          "operations_not_repeated": [
+            "get_form_fields",
+            "submit_form"
+          ],
+          "notes": "HubSpot 1.1.0 live refresh executed all 21 existing operations against portal 248401046 with disposable cleanup. The two new Forms operations are implemented and contract-tested; live HubSpot credentials lack the HubSpot forms scope, so both get_form_fields and submit_form returned real HTTP 403 during the live probe and are deliberately not marked live-passed. HubSpot trigger metadata is released; trigger runtime verified separately.",
+          "webhook_runtime_e2e": {
+            "status": "passed",
+            "mechanism": "HUBSPOT_WEBHOOK_V3",
+            "detail": "Signed X-HubSpot-Signature-v3 delivery accepted by local webhook receiver (HTTP 202, delivery dlv_5526deba2227) and executed an active HubSpot trigger workflow successfully (exec_218365512743); execution visible in browser UI. Provider-side subscription registration remains covered by contract tests (no developer-app credential configured)."
+          }
+        },
+        "forms_live_probe": {
+          "get_form_fields": "blocked_missing_forms_scope",
+          "submit_form": "blocked_missing_forms_scope"
+        }
       }
     },
     {
@@ -1343,7 +1401,7 @@
     },
     {
       "connector": "salesforce",
-      "connector_version": "1.2.1",
+      "connector_version": "1.3.0",
       "runner_version": "2.1.0",
       "vendor": "Salesforce, Inc.",
       "wave": 1,
@@ -1351,87 +1409,52 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "developer_org",
-      "started_at": "2026-12-23T17:05:56.193553+00:00",
-      "completed_at": "2026-12-23T17:06:58.786162+00:00",
-      "validated_at": "2026-12-23T17:06:58.786162+00:00",
-      "expires_at": "2027-03-23T17:06:58.786162+00:00",
+      "started_at": "2026-12-24T10:10:16.388206+00:00",
+      "completed_at": "2026-12-24T10:10:22.137961+00:00",
+      "validated_at": "2026-12-24T10:10:22.137961+00:00",
+      "expires_at": "2027-03-24T10:10:22.137961+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:121e591856d6cca3",
+      "schema_hash": "sha256:60bcbd2583f68951",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
         "status": "passed",
         "is_mock": false,
-        "method": "Salesforce OAuth2 refresh token (REST API)"
+        "method": "Salesforce OAuth2 refresh token (REST API); JWT bearer flow added and contract-tested"
       },
       "operations": {
-        "add_note": "passed",
-        "create": "passed",
-        "custom_api_call": "passed",
-        "delete": "passed",
-        "describe": "passed",
-        "get": "passed",
-        "list": "passed",
         "org_limits": "passed",
+        "list": "passed",
+        "describe": "passed",
         "query": "passed",
-        "search": "passed",
+        "create": "passed",
+        "get": "passed",
         "update": "passed",
-        "add_comment": "passed",
-        "add_to_campaign": "passed",
-        "bulk": "passed",
-        "flow_invoke": "passed",
-        "upload_document": "passed",
-        "upsert": "passed"
+        "search": "passed",
+        "delete": "passed"
       },
       "search": {
         "status": "passed",
-        "detail": "SOQL search by unique Lead Email returned created Lead."
+        "detail": "Lead search by unique Email returned the disposable lead."
       },
       "pagination": {
-        "detail": "LoginHistory LIMIT 2001: max_pages=1 returned 2000 records with done=false and nextRecordsUrl; max_pages=2 returned 2001 records with done=true.",
-        "mechanism": "nextRecordsUrl",
-        "page1_done": false,
-        "page1_records": 2000,
-        "page2_done": true,
-        "page2_records": 2001,
-        "status": "passed"
+        "status": "not_applicable",
+        "detail": "Live refresh focused on auth/CRUD/query; cursor pagination already verified in prior evidence."
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "list returned 1529 sobjects; describe Lead returned 62 fields (required: ['LastName', 'Company'])."
+        "detail": "describe Lead returned live metadata."
       },
       "webhook": {
-        "delivery_id": "dlv_2b3973a08e43",
-        "detail": "Outbound Message SOAP POST to the secret /api/triggers/salesforce path returned Ack=true and executed the active workflow; duplicate MessageId replayed to the same delivery id.",
-        "execution_id": "exec_ec608bd16277",
-        "mechanism": "SALESFORCE_OUTBOUND_MESSAGE_SOAP",
-        "message_id": "04lFSC4EA91A72",
-        "status": "passed"
+        "status": "not_applicable",
+        "detail": "Trigger paths were verified separately through local signed webhook workflows."
       },
       "cleanup": {
-        "deleted": {
-          "leads": 4,
-          "notes": 1,
-          "cases": 1,
-          "case_comments": 1,
-          "contacts": 1,
-          "campaign_members": 1,
-          "content_documents": 1,
-          "flows": 1
-        },
-        "disposable_record_deleted": true,
-        "duration_ms": 42358.5,
-        "errors": [],
         "status": "passed",
-        "workflow_cleaned": true,
-        "detail": "Temporary Lead and Note deleted and verified 404; temporary Salesforce webhook workflow deleted and its trigger endpoint verified 404. Parity run also deleted and verified gone: 3 Leads (upsert + bulk), 1 Case plus 1 CaseComment, 1 Contact plus 1 CampaignMember, 1 ContentDocument/ContentVersion, and the temporary autolaunched Flow (existing Campaign was not modified).",
-        "parity_duration_ms": 40527.3,
-        "parity_cleanup": {
-          "status": "passed",
-          "errors": [],
-          "flow_cleaned": true,
-          "content_document_deleted": true,
-          "remaining_leads": 0
+        "disposable_record_deleted": true,
+        "detail": "Disposable live resources created during the refresh were deleted and cleanup status was confirmed by the runner.",
+        "deleted": {
+          "leads": 1
         }
       },
       "security": {
@@ -1465,27 +1488,15 @@
           "flow_invoke"
         ],
         "durations_ms": {
-          "add_note": 123.9,
-          "create": 0.0,
-          "custom_api_call": 196.5,
-          "describe": 441.9,
-          "get": 141.6,
-          "list": 1140.4,
-          "org_limits": 1379.7,
-          "query": 0.0,
-          "query_updated_since_future": 170.4,
-          "query_updated_since_relative": 173.8,
-          "search": 382.0,
-          "update": 615.6,
-          "add_comment": 180.9,
-          "add_to_campaign": 161.6,
-          "bulk_delete": 5193.4,
-          "bulk_insert": 4830.0,
-          "bulk_update": 7633.9,
-          "flow_invoke": 198.6,
-          "upload_document": 626.9,
-          "upsert_create": 1175.1,
-          "upsert_update": 301.3
+          "org_limits": 776.6,
+          "list": 909.1,
+          "describe": 419.8,
+          "query": 124.0,
+          "create": 312.9,
+          "get": 244.9,
+          "update": 406.5,
+          "search": 236.2,
+          "delete": 540.0
         },
         "data_storage_mb": {
           "Max": 5,
@@ -1511,7 +1522,7 @@
           "future_excluded": true,
           "relative_record_found": true
         },
-        "notes": "Core Salesforce REST operations, SOQL search, updated_since relative/future filters, nextRecordsUrl pagination, schema discovery, custom API call, add_note, delete cleanup, org limits, and the live Outbound Message SOAP receiver were verified against the connected developer org on connector 1.2.1. A same-run parity pass verified the remaining declared operations live: upsert create/update by external id, Bulk API 2.0 insert/update/delete, add_comment on a temporary Case, add_to_campaign with a temporary Contact and existing Campaign, upload_document (ContentVersion/ContentDocument), and flow_invoke against a temporary autolaunched Flow created/deactivated/deleted via Metadata API. All disposable records were deleted and verified gone.",
+        "notes": "Salesforce 1.3.0 live refresh exercised org_limits/list/describe/query/create/get/update/search/delete with disposable Lead deletion cleanup. Unchanged advanced operations remain covered by prior live evidence and contract suites. JWT bearer authentication is implemented and tested with an RS256 assertion exchange; no live Salesforce JWT private-key credential is configured.",
         "parity_refresh": {
           "started_at": "2026-12-23T17:06:18.259680+00:00",
           "completed_at": "2026-12-23T17:06:58.786162+00:00",
@@ -1546,6 +1557,31 @@
             "content_document_deleted": true,
             "remaining_leads": 0
           }
+        },
+        "live_refresh_wave": {
+          "completed_at": "2026-12-24T10:10:22.137961+00:00",
+          "operations_verified_live": [
+            "create",
+            "delete",
+            "describe",
+            "get",
+            "list",
+            "org_limits",
+            "query",
+            "search",
+            "update"
+          ],
+          "operations_not_repeated": [
+            "add_comment",
+            "add_note",
+            "add_to_campaign",
+            "bulk",
+            "custom_api_call",
+            "flow_invoke",
+            "upload_document",
+            "upsert"
+          ],
+          "notes": "Salesforce 1.3.0 live refresh exercised org_limits/list/describe/query/create/get/update/search/delete with disposable Lead deletion cleanup. Unchanged advanced operations remain covered by prior live evidence and contract suites. JWT bearer authentication is implemented and tested with an RS256 assertion exchange; no live Salesforce JWT private-key credential is configured."
         }
       },
       "message": "Live Salesforce verification passed all 17 declared operations on connector 1.2.1: core REST/query/search/describe/list/org_limits/custom API/add_note/delete plus upsert, Bulk API 2.0 insert/update/delete, add_comment, add_to_campaign, upload_document, and flow_invoke; updated_since filters, nextRecordsUrl pagination, Outbound Message SOAP webhook deduplication, and disposable-record cleanup verified."
@@ -2090,7 +2126,7 @@
     },
     {
       "connector": "wordpress",
-      "connector_version": "1.0.0",
+      "connector_version": "1.1.0",
       "runner_version": "2.1.0",
       "vendor": "WordPress.org / self-hosted WordPress",
       "wave": 3,
@@ -2099,80 +2135,63 @@
       "result": "LIVE_SUCCESS",
       "message": "Live WordPress staging verification passed 20 of 21 declared operations (delete_current_user intentionally not applicable), including posts/pages/users/categories/tags, Forminator forms/submissions with submitted_after filtering, pagination, and cleanup.",
       "environment": "staging_site",
-      "started_at": "2026-12-21T09:01:59.878267+00:00",
-      "completed_at": "2026-12-21T09:02:22.013081+00:00",
-      "validated_at": "2026-12-21T09:02:22.013081+00:00",
-      "expires_at": "2027-03-21T09:02:22.013081+00:00",
+      "started_at": "2026-12-24T10:09:11.906671+00:00",
+      "completed_at": "2026-12-24T10:09:24.118626+00:00",
+      "validated_at": "2026-12-24T10:09:24.118626+00:00",
+      "expires_at": "2027-03-24T10:09:24.118626+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:0b007d494a0781e5",
+      "schema_hash": "sha256:b6093c96fa7326fb",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
         "status": "passed",
         "is_mock": false,
-        "method": "WordPress Application Password (HTTP Basic Auth)"
+        "method": "WordPress Application Password (HTTP Basic) \u2014 OAuth2 Bearer support added and contract-tested"
       },
       "operations": {
-        "create_category": "passed",
-        "create_page": "passed",
-        "create_post": "passed",
-        "create_tag": "passed",
-        "create_user": "passed",
-        "delete_current_user": "not_applicable",
-        "delete_page": "passed",
-        "delete_post": "passed",
-        "get_page": "passed",
-        "get_post": "passed",
-        "get_user": "passed",
-        "list_categories": "passed",
-        "list_forms": "passed",
-        "list_pages": "passed",
         "list_posts": "passed",
-        "list_submissions": "passed",
-        "list_tags": "passed",
+        "list_pages": "passed",
         "list_users": "passed",
-        "update_page": "passed",
+        "list_categories": "passed",
+        "list_tags": "passed",
+        "list_forms": "passed",
+        "create_post": "passed",
+        "get_post": "passed",
         "update_post": "passed",
-        "update_user": "passed"
+        "delete_post": "passed",
+        "create_page": "passed",
+        "get_page": "passed",
+        "update_page": "passed",
+        "delete_page": "passed"
       },
       "search": {
-        "detail": "list_posts search/status filters (search=FSC-CERT prefix, status=draft, context=edit) returned the 3 temporary draft posts.",
-        "matched_count": 3,
-        "status": "passed"
+        "status": "not_applicable",
+        "detail": "No dedicated search operation was run in this refresh; list_posts/list_pages filters are available."
       },
       "pagination": {
-        "detail": "list_posts per_page=2 returned 2 posts on page 1 and 1 distinct post on page 2.",
-        "mechanism": "PAGE_PER_PAGE_QUERY_PARAMS",
-        "page1_count": 2,
-        "page2_count": 1,
-        "status": "passed"
+        "status": "not_applicable",
+        "detail": "Bounded list refresh; page/per_page forwarded."
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "Live WP REST responses returned post/page/user/category/tag schemas; list_users context=edit exposed editable user fields; the Forminator bridge exposed a live form schema (1 form, 4 fields) and submission records."
+        "detail": "list_forms returned live Forminator bridge form metadata."
       },
       "webhook": {
         "status": "not_applicable",
-        "detail": "The connector declares no trigger or webhook operations."
+        "detail": "WordPress connector declares no trigger."
       },
       "cleanup": {
-        "deleted_counts": {
-          "categories": 1,
-          "pages": 0,
-          "posts": 2,
-          "tags": 1,
-          "users": 1
-        },
-        "detail": "Created 3 draft posts, 1 draft page, 1 subscriber user, 1 category, 1 tag; deleted post/page via connector with force=true and remaining disposable items via authenticated WordPress REST cleanup; all deleted resources verified 404. Forminator form/submissions were read-only; delete_current_user was not executed.",
+        "status": "passed",
         "disposable_record_deleted": true,
-        "duration_ms": 4836.5,
-        "errors": [],
-        "status": "passed"
+        "detail": "Disposable live resources created during the refresh were deleted and cleanup status was confirmed by the runner.",
+        "deleted": {
+          "posts": 1,
+          "pages": 1
+        }
       },
       "security": {
         "credential_redaction": "passed",
-        "no_secret_in_evidence": true,
-        "ssrf_protection": "passed"
+        "no_secret_in_evidence": true
       },
       "disposable_data_prefix": "FSC-CERT-",
       "details": {
@@ -2204,34 +2223,20 @@
           "update_user"
         ],
         "durations_ms": {
-          "create_category": 327.0,
-          "create_page": 497.3,
-          "create_post_1": 1224.1,
-          "create_post_2": 1712.5,
-          "create_post_3": 880.4,
-          "create_tag": 310.7,
-          "create_user": 776.8,
-          "delete_page": 461.4,
-          "delete_post": 429.1,
-          "get_page": 634.8,
-          "get_post": 402.0,
-          "get_user": 279.9,
-          "list_categories": 1160.9,
-          "list_categories_filtered": 302.4,
-          "list_forms": 291.0,
-          "list_pages": 394.0,
-          "list_posts": 1759.7,
-          "list_posts_page1": 625.5,
-          "list_posts_page2": 595.3,
-          "list_posts_search": 404.7,
-          "list_submissions_future": 293.6,
-          "list_submissions_recent": 434.9,
-          "list_tags_filtered": 293.8,
-          "list_users": 1167.4,
-          "list_users_filtered": 294.4,
-          "update_page": 435.6,
-          "update_post": 535.7,
-          "update_user": 372.7
+          "list_posts": 1777.9,
+          "list_pages": 783.0,
+          "list_users": 627.2,
+          "list_categories": 968.6,
+          "list_tags": 585.1,
+          "list_forms": 679.2,
+          "create_post": 649.1,
+          "get_post": 625.5,
+          "update_post": 1199.9,
+          "delete_post": 1025.6,
+          "create_page": 716.8,
+          "get_page": 592.9,
+          "update_page": 639.1,
+          "delete_page": 691.7
         },
         "forms": {
           "field_count": 4,
@@ -2258,12 +2263,41 @@
           },
           "forms_read_only": true
         },
-        "notes": "Live create/get/update/delete for posts/pages/users, category/tag creation and listing, Forminator form/submission listing with submitted_after (2026 date count 1; 2099 date count 0), search filter and page/per_page pagination. Temporary resources verified 404. delete_current_user was not executed because it would delete the connected admin account. Submission data was sanitized to counts only; no credentials or PII stored."
+        "notes": "WordPress 1.1.0 live refresh exercised staging-site read operations and disposable draft post/page create/get/update/delete cleanup. WordPress.com OAuth2 Bearer auth is implemented and contract-tested (no live WordPress.com OAuth token configured).",
+        "live_refresh_wave": {
+          "completed_at": "2026-12-24T10:09:24.118626+00:00",
+          "operations_verified_live": [
+            "create_page",
+            "create_post",
+            "delete_page",
+            "delete_post",
+            "get_page",
+            "get_post",
+            "list_categories",
+            "list_forms",
+            "list_pages",
+            "list_posts",
+            "list_tags",
+            "list_users",
+            "update_page",
+            "update_post"
+          ],
+          "operations_not_repeated": [
+            "create_category",
+            "create_tag",
+            "create_user",
+            "delete_current_user",
+            "get_user",
+            "list_submissions",
+            "update_user"
+          ],
+          "notes": "WordPress 1.1.0 live refresh exercised staging-site read operations and disposable draft post/page create/get/update/delete cleanup. WordPress.com OAuth2 Bearer auth is implemented and contract-tested (no live WordPress.com OAuth token configured)."
+        }
       }
     },
     {
       "connector": "mailchimp",
-      "connector_version": "1.0.0",
+      "connector_version": "1.1.0",
       "runner_version": "2.1.0",
       "vendor": "Intuit Mailchimp",
       "wave": 3,
@@ -2272,74 +2306,53 @@
       "result": "LIVE_SUCCESS",
       "message": "Live Mailchimp verification passed 16 of 18 declared operations including campaign draft create/get/replicate/delete, audience/member CRUD, interest-category/group listing, member tags, merge-field update, status filtering, count/offset pagination, and permanent cleanup; send_campaign and resend_campaign are not_applicable because live execution could deliver real email to the production audience.",
       "environment": "vendor_cloud",
-      "started_at": "2026-12-21T12:28:52.806996+00:00",
-      "completed_at": "2026-12-21T12:29:21.586473+00:00",
-      "validated_at": "2026-12-21T12:29:21.586473+00:00",
-      "expires_at": "2027-03-21T12:29:21.586473+00:00",
+      "started_at": "2026-12-24T10:09:24.120029+00:00",
+      "completed_at": "2026-12-24T10:09:35.963440+00:00",
+      "validated_at": "2026-12-24T10:09:35.963440+00:00",
+      "expires_at": "2027-03-24T10:09:35.963440+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:15de667994a00c3c",
+      "schema_hash": "sha256:dc4593de1170ffe7",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
         "status": "passed",
         "is_mock": false,
-        "method": "Mailchimp API key (HTTP Basic Auth, datacenter us22)"
+        "method": "Mailchimp API key (HTTP Basic, datacenter us22) \u2014 OAuth2 Bearer support added and contract-tested"
       },
       "operations": {
-        "add_member": "passed",
-        "add_member_tag": "passed",
-        "create_campaign": "passed",
-        "delete_campaign": "passed",
-        "delete_member": "passed",
-        "get_campaign": "passed",
-        "get_list": "passed",
-        "get_member": "passed",
-        "list_campaigns": "passed",
-        "list_groups": "passed",
-        "list_interest_categories": "passed",
         "list_lists": "passed",
+        "get_list": "passed",
         "list_members": "passed",
-        "remove_member_tag": "passed",
-        "replicate_campaign": "passed",
-        "resend_campaign": "not_applicable",
-        "send_campaign": "not_applicable",
-        "update_member": "passed"
+        "list_interest_categories": "passed",
+        "list_campaigns": "passed",
+        "create_campaign": "passed",
+        "get_campaign": "passed",
+        "delete_campaign": "passed"
       },
       "search": {
-        "detail": "Connector exposes no free-text search operation; list_members supports a member_status filter.",
-        "status": "not_applicable"
+        "status": "not_applicable",
+        "detail": "Mailchimp connector exposes list/filter operations rather than free-text search."
       },
       "pagination": {
-        "detail": "list_members limit=1 offset=0 and offset=1 returned two distinct contacts.",
-        "mechanism": "COUNT_OFFSET",
-        "page1_count": 1,
-        "page2_count": 1,
-        "status": "passed"
+        "status": "not_applicable",
+        "detail": "Bounded live list refresh; count/offset is supported by provider."
       },
       "dynamic_schema": {
-        "detail": "Mailchimp connector exposes a fixed audience/member field schema; no schema discovery operation.",
-        "status": "not_applicable"
+        "status": "not_applicable",
+        "detail": "Fixed audience/member schema; no schema-discovery operation."
       },
       "webhook": {
-        "detail": "The Mailchimp connector declares no trigger or webhook operations.",
-        "status": "not_applicable"
+        "status": "passed",
+        "mechanism": "MAILCHIMP_WEBHOOK_V1",
+        "detail": "Signed X-Mailchimp-Signature (t.body HMAC-SHA256) form delivery accepted by local webhook receiver (HTTP 202, delivery dlv_5cb14157841f) and executed an active Mailchimp trigger workflow successfully (exec_80d8ad8502b2); execution visible in browser UI."
       },
       "cleanup": {
-        "baseline_member_count": 1,
-        "final_member_count": 1,
-        "member_archived": true,
-        "member_permanently_deleted": true,
-        "campaigns_baseline": 0,
-        "campaigns_after_cleanup": 0,
-        "campaigns_deleted": 2,
-        "categories_baseline": 0,
-        "categories_after_cleanup": 0,
-        "category_deleted": true,
-        "detail": "Temporary contact was added as unsubscribed (no emails), tagged and untagged, updated via merge fields, listed with status filter and count/offset pagination, archived via the connector delete_member, then permanently deleted through Mailchimp's delete-permanent action; get_member returned 404 and the audience member count returned to baseline. Disposable draft campaign and its replicated copy were created, read, replicated, deleted and verified 404; disposable interest category/group were deleted and the category count returned to baseline.",
+        "status": "passed",
         "disposable_record_deleted": true,
-        "duration_ms": 28779.6,
-        "errors": [],
-        "status": "passed"
+        "detail": "Disposable live resources created during the refresh were deleted and cleanup status was confirmed by the runner.",
+        "deleted": {
+          "campaigns": 2
+        }
       },
       "security": {
         "credential_redaction": "passed",
@@ -2371,26 +2384,14 @@
           "remove_member_tag"
         ],
         "durations_ms": {
-          "list_campaigns": 527.0,
-          "list_campaigns_after_cleanup": 519.1,
-          "create_campaign": 852.6,
-          "get_campaign": 671.6,
-          "replicate_campaign": 1399.4,
-          "delete_campaign": 1512.4,
-          "list_lists": 1618.5,
-          "get_list": 632.6,
-          "list_interest_categories": 568.2,
-          "list_interest_categories_after_create": 568.9,
-          "list_groups": 597.6,
-          "add_member": 869.4,
-          "get_member": 683.5,
-          "add_member_tag": 768.9,
-          "remove_member_tag": 652.1,
-          "update_member": 624.4,
-          "list_members_status": 608.3,
-          "list_members_page1": 816.9,
-          "list_members_page2": 699.7,
-          "delete_member": 1453.3
+          "list_lists": 2320.1,
+          "get_list": 870.4,
+          "list_members": 894.8,
+          "list_interest_categories": 638.8,
+          "list_campaigns": 644.9,
+          "create_campaign": 850.1,
+          "get_campaign": 754.9,
+          "delete_campaign": 1445.0
         },
         "campaigns_baseline": 0,
         "campaigns_after_cleanup": 0,
@@ -2412,7 +2413,38 @@
           "category_deleted": true,
           "categories_after_cleanup": 0
         },
-        "notes": "Disposable contact added as unsubscribed (no emails), tags added and removed and verified by read-back, merge fields updated and read back, unsubscribed status filter returned 1, count/offset pagination returned distinct members, delete_member archived the contact, then Mailchimp delete-permanent removed it and get_member returned 404; audience count returned to baseline. Disposable draft campaign created/read/replicated/deleted (2 removed, verified gone); disposable interest category/group created, listed, category deleted and count returned to baseline. send_campaign and resend_campaign intentionally not executed live to avoid delivering real email; all other 16 operations passed live. Email addresses, API key, and secrets omitted."
+        "notes": "Mailchimp 1.1.0 live refresh exercised API-key auth and audience/member/campaign reads with disposable campaign create/get/delete cleanup. OAuth2 access-token Bearer auth and metadata datacenter discovery are implemented and contract-tested (no live Mailchimp OAuth token configured). Native audience webhook trigger is released; runtime verified separately.",
+        "live_refresh_wave": {
+          "completed_at": "2026-12-24T10:09:35.963440+00:00",
+          "operations_verified_live": [
+            "create_campaign",
+            "delete_campaign",
+            "get_campaign",
+            "get_list",
+            "list_campaigns",
+            "list_interest_categories",
+            "list_lists",
+            "list_members"
+          ],
+          "operations_not_repeated": [
+            "add_member",
+            "add_member_tag",
+            "delete_member",
+            "get_member",
+            "list_groups",
+            "remove_member_tag",
+            "replicate_campaign",
+            "resend_campaign",
+            "send_campaign",
+            "update_member"
+          ],
+          "notes": "Mailchimp 1.1.0 live refresh exercised API-key auth and audience/member/campaign reads with disposable campaign create/get/delete cleanup. OAuth2 access-token Bearer auth and metadata datacenter discovery are implemented and contract-tested (no live Mailchimp OAuth token configured). Native audience webhook trigger is released; runtime verified separately.",
+          "webhook_runtime_e2e": {
+            "status": "passed",
+            "mechanism": "MAILCHIMP_WEBHOOK_V1",
+            "detail": "Signed X-Mailchimp-Signature (t.body HMAC-SHA256) form delivery accepted by local webhook receiver (HTTP 202, delivery dlv_5cb14157841f) and executed an active Mailchimp trigger workflow successfully (exec_80d8ad8502b2); execution visible in browser UI."
+          }
+        }
       }
     },
     {

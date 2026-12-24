@@ -167,7 +167,7 @@ def test_import_pinned_salesforce_get_many_alias_roundtrip(client):
             {
                 "id": "sf",
                 "type": "salesforce",
-                "connector_version": "1.2.1",
+                "connector_version": "1.3.0",
                 "parameters": {
                     "resource": "Account",
                     "object_name": "Account",
@@ -184,7 +184,7 @@ def test_import_pinned_salesforce_get_many_alias_roundtrip(client):
     data = resp.json()["data"]
     sf = next(n for n in data["nodes"] if n["type"] == "salesforce")
     assert sf["parameters"]["operation"] == "get_many"
-    assert sf["connector_version"] == "1.2.1"
+    assert sf["connector_version"] == "1.3.0"
 
 
 def test_import_garbage_rejected(client):

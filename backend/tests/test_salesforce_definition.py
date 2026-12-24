@@ -43,7 +43,7 @@ def test_salesforce_registered_through_framework():
     definition = registry.get_definition("salesforce")
     assert definition is not None
     assert definition.connector_key == "salesforce"
-    assert definition.connector_version == "1.2.1"
+    assert definition.connector_version == "1.3.0"
     assert definition.lifecycle_status == ConnectorLifecycle.STABLE.value
 
 
@@ -73,7 +73,7 @@ def test_operations_are_consistent_with_definition():
     for key, op in definition.operations.items():
         assert op.operation_key == key
         assert op.connector_key == "salesforce"
-        assert op.connector_version == "1.2.1"
+        assert op.connector_version == "1.3.0"
         assert op.operation_version == "1.1.0"
         assert op.credential_require == "salesforce"
         assert op.input_schema["type"] == "object"
@@ -129,10 +129,13 @@ def test_credential_requirements_discoverable():
     assert "salesforce" in credential_types
     cred = credential_types["salesforce"]
     assert cred.type_key == "salesforce"
-    assert cred.secret_fields == ["client_secret", "password", "refresh_token"]
+    assert cred.secret_fields == ["client_secret", "password", "refresh_token", "private_key"]
     assert cred.encryption_required is True
     props = cred.validation_schema["properties"]
-    for field in ("instance_url", "client_id", "client_secret", "username", "password", "refresh_token"):
+    for field in (
+        "instance_url", "client_id", "client_secret", "username", "password",
+        "refresh_token", "private_key", "jwt",
+    ):
         assert field in props
 
 

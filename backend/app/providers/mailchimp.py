@@ -1,30 +1,38 @@
 """Mailchimp provider client.
 
-Mailchimp Marketing API v3 with HTTP Basic auth (any username + API key).
-The API key suffix selects the datacenter (e.g. key ending -us21).
-Ops: list/get audiences, add/get/update members. 429/5xx retryable.
+Mailchimp Marketing API v3 with an API key (HTTP Basic, any username + key) or
+OAuth2 access token (Bearer; token does not expire). For OAuth connections the
+datacenter is read from the credential or discovered via the Mailchimp OAuth
+metadata endpoint. Ops: list/get audiences, add/get/update members. 429/5xx retryable.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
+import re
 from typing import Any
+
+import httpx
 
 from app.connectors import ConnectorErrorCode, make_connector_error
 from app.security.safe_http_client import get_safe_http_client
 
+_MAILCHIMP_DC_RE = re.compile(r"^[a-z]{2}\d{1,3}$")
+MAILCHIMP_OAUTH_METADATA_URL = "https://login.mailchimp.com/oauth2/metadata"
 
-def _auth(creds: dict) -> tuple[str, str]:
+
+def _api_key_auth(creds: dict) -> tuple[str, str]:
     api_key = str((creds or {}).get("api_key") or "").strip()
-    datacenter = str((creds or {}).get("datacenter") or "").strip()
+    datacenter = str((creds or {}).get("datacenter") or "").strip().lower()
     if not api_key:
         raise make_connector_error(
             ConnectorErrorCode.NOT_CONFIGURED,
-            "Mailchimp connector needs a 'mailchimp' credential with api_key.",
+            "Mailchimp connector needs a 'mailchimp' credential with api_key or OAuth2 access_token.",
             retryable=False,
         )
     if not datacenter and "-" in api_key:
-        datacenter = api_key.rsplit("-", 1)[1].strip()
+        datacenter = api_key.rsplit("-", 1)[1].strip().lower()
     if not datacenter:
         raise make_connector_error(
             ConnectorErrorCode.NOT_CONFIGURED,
@@ -32,7 +40,7 @@ def _auth(creds: dict) -> tuple[str, str]:
             retryable=False,
         )
     basic = base64.b64encode(f"anystring:{api_key}".encode()).decode()
-    return basic, f"https://{datacenter}.api.mailchimp.com/3.0"
+    return f"Basic {basic}", f"https://{datacenter}.api.mailchimp.com/3.0"
 
 
 def _raise(status: int, body: str, what: str, payload: Any = None) -> None:
@@ -57,6 +65,91 @@ def _raise(status: int, body: str, what: str, payload: Any = None) -> None:
 
 
 class MailchimpProviderClient:
+    def __init__(self) -> None:
+        self._oauth_dc_cache: dict[str, str] = {}
+
+    async def _oauth_datacenter(
+        self, creds: dict, timeout: float = 30.0
+    ) -> str:
+        dc = str((creds or {}).get("datacenter") or (creds or {}).get("dc") or "").strip().lower()
+        if dc:
+            if not _MAILCHIMP_DC_RE.fullmatch(dc):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "Mailchimp datacenter must look like us22.",
+                    retryable=False,
+                )
+            return dc
+        access_token = str((creds or {}).get("access_token") or "").strip()
+        if not access_token:
+            raise make_connector_error(
+                ConnectorErrorCode.NOT_CONFIGURED,
+                "Mailchimp OAuth credential needs an access_token.",
+                retryable=False,
+            )
+        cache_key = hashlib.sha256(access_token.encode("utf-8")).hexdigest()
+        cached = self._oauth_dc_cache.get(cache_key)
+        if cached:
+            return cached
+        try:
+            async with get_safe_http_client() as client:
+                response = await client.request(
+                    "GET",
+                    MAILCHIMP_OAUTH_METADATA_URL,
+                    headers={
+                        "Authorization": f"OAuth {access_token}",
+                        "Accept": "application/json",
+                        "Accept-Encoding": "identity",
+                    },
+                    timeout=min(float(timeout or 30.0), 30.0),
+                )
+        except httpx.TimeoutException as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.TIMEOUT,
+                "Mailchimp OAuth metadata request timed out.",
+                retryable=True,
+            ) from exc
+        except Exception as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.UNAVAILABLE,
+                f"Mailchimp OAuth metadata endpoint unreachable: {exc}",
+                retryable=True,
+            ) from exc
+        try:
+            payload = response.json()
+        except Exception:
+            payload = {}
+        # The metadata endpoint returns HTTP 200 even for invalid tokens; the
+        # real answer is the presence of a valid dc prefix and absence of error.
+        dc_value = str(payload.get("dc") or "").strip().lower() if isinstance(payload, dict) else ""
+        if response.status_code >= 400 or not isinstance(payload, dict) or payload.get("error") or not _MAILCHIMP_DC_RE.fullmatch(dc_value):
+            raise make_connector_error(
+                ConnectorErrorCode.AUTH_FAILED,
+                "Mailchimp OAuth metadata did not return a valid datacenter; reconnect or set datacenter explicitly.",
+                retryable=False,
+            )
+        self._oauth_dc_cache[cache_key] = dc_value
+        return dc_value
+
+    async def _auth(
+        self, creds: dict, timeout: float = 30.0
+    ) -> tuple[dict[str, str], str]:
+        creds = creds or {}
+        api_key = str(creds.get("api_key") or "").strip()
+        access_token = str(creds.get("access_token") or "").strip()
+        use_oauth = bool(access_token) and (bool(creds.get("oauth")) or not api_key)
+        if use_oauth:
+            dc = await self._oauth_datacenter(creds, timeout)
+            return {
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            }, f"https://{dc}.api.mailchimp.com/3.0"
+        auth_value, base = _api_key_auth(creds)
+        return {
+            "Authorization": auth_value,
+            "Content-Type": "application/json",
+        }, base
+
     async def test_connection(self, creds: dict) -> dict:
         """Cheap live probe for the credential Test button (account root)."""
         data = await self._get(creds, "/", "test connection")
@@ -68,12 +161,12 @@ class MailchimpProviderClient:
         params: dict[str, Any] | None = None, body: dict[str, Any] | None = None,
         timeout: float = 30.0,
     ) -> dict:
-        basic, base = _auth(creds)
+        headers, base = await self._auth(creds, timeout)
         try:
             async with get_safe_http_client() as client:
                 response = await client.request(
                     method, f"{base}{path}",
-                    headers={"Authorization": f"Basic {basic}", "Content-Type": "application/json"},
+                    headers=headers,
                     params=params or {}, json=body, timeout=timeout,
                 )
         except Exception as exc:

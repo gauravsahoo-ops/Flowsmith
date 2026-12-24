@@ -6,17 +6,19 @@ from app.connectors import (
     ConnectorDefinitionV1,
     ConnectorOperationV1,
     ConnectorLifecycle,
+    ConnectorTriggerV1,
     CredentialTypeV1,
 )
 
 KEY = "google_sheets"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+OPERATION_VERSION = "1.0.0"
 
 
 def _operation(key, display, description, props, required, output, *, retryable=False, idempotency="idempotent"):
     return ConnectorOperationV1(
         connector_key=KEY, connector_version=VERSION,
-        operation_key=key, operation_version=VERSION,
+        operation_key=key, operation_version=OPERATION_VERSION,
         display_name=display, description=description,
         input_schema={"type": "object", "properties": props, "required": required},
         output_schema=output,
@@ -372,7 +374,90 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
                 idempotency="non_idempotent",
             ),
         },
-        triggers={},
+        triggers={
+            "row_events": ConnectorTriggerV1(
+                connector_key=KEY,
+                connector_version=VERSION,
+                trigger_key="row_events",
+                trigger_version="1.0.0",
+                trigger_type="polling",
+                configuration_schema={
+                    "type": "object",
+                    "properties": {
+                        "spreadsheet_id": {
+                            "type": "string",
+                            "title": "Spreadsheet",
+                            "description": "Spreadsheet id from the sheet URL.",
+                        },
+                        "range": {
+                            "type": "string",
+                            "title": "Range (A1)",
+                            "description": "A1 range to watch, e.g. Sheet1!A1:D1000.",
+                        },
+                        "event": {
+                            "type": "string",
+                            "title": "Event",
+                            "enum": [
+                                "any",
+                                "row_added",
+                                "row_updated",
+                                "row_deleted",
+                                "row_added_or_updated",
+                            ],
+                            "default": "row_added_or_updated",
+                            "description": "Row change event to emit.",
+                        },
+                        "key_column": {
+                            "type": "integer",
+                            "title": "Key column index",
+                            "default": -1,
+                            "minimum": -1,
+                            "maximum": 1000,
+                            "description": "0-based column used as a stable row key; -1 uses row index.",
+                        },
+                        "max_rows": {
+                            "type": "integer",
+                            "title": "Max rows",
+                            "default": 2000,
+                            "minimum": 1,
+                            "maximum": 5000,
+                        },
+                        "value_render_option": {
+                            "type": "string",
+                            "title": "Value render option",
+                            "default": "FORMATTED_VALUE",
+                        },
+                        "columns_to_watch": {
+                            "type": "string",
+                            "title": "Columns to watch",
+                            "description": "Comma-separated column letters (A,C) or 1-based numbers; empty = all columns.",
+                        },
+                        "include_previous_values": {
+                            "type": "boolean",
+                            "title": "Include previous values",
+                            "default": False,
+                        },
+                        "interval_seconds": {
+                            "type": "integer",
+                            "title": "Poll interval (seconds)",
+                            "default": 60,
+                            "minimum": 30,
+                            "maximum": 86400,
+                        },
+                        "timeout_seconds": {
+                            "type": "number",
+                            "title": "Request timeout (seconds)",
+                            "default": 30,
+                            "minimum": 5,
+                            "maximum": 120,
+                        },
+                    },
+                    "required": ["spreadsheet_id", "range"],
+                },
+                credential_require="google_sheets",
+                node_types=["google_sheets_trigger"],
+            )
+        },
         credential_types={
             "google_sheets": CredentialTypeV1(
                 type_key="google_sheets",
@@ -402,6 +487,10 @@ def build_google_sheets_definition() -> ConnectorDefinitionV1:
         metadata={
             "initial_operations": ["read", "append", "append_or_update", "update_row", "update", "clear", "delete_rows", "delete_columns", "delete_spreadsheet", "get_info", "create_spreadsheet", "batch_update", "add_sheet", "delete_sheet"],
             "auth": "OAuth2 offline access or Google service-account key (JWT bearer)",
+            "event_triggers": (
+                "Native Google Sheets row poller emits row_added, row_updated, row_deleted, "
+                "or row_added_or_updated with optional key-column and watched-column filters."
+            ),
         },
         icon="google_sheets",
     )

@@ -41,7 +41,7 @@ from app.connectors import (
 from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 SALESFORCE_CONNECTOR_KEY = "salesforce"
-SALESFORCE_CONNECTOR_VERSION = "1.2.1"
+SALESFORCE_CONNECTOR_VERSION = "1.3.0"
 SALESFORCE_OPERATION_VERSION = "1.1.0"
 
 # Curated operation aliases accepted by runtime dispatch and by pinned-version
@@ -652,10 +652,10 @@ def _salesforce_credential_type() -> dict[str, CredentialTypeV1]:
             description=(
                 "Salesforce org connection. Prefer 'Connect Salesforce' in the UI: the "
                 "end user authorizes with their own account and the refresh token is "
-                "stored encrypted. Manual entry (OAuth2 password or refresh-token grant) "
-                "is supported for advanced setups."
+                "stored encrypted. Manual entry supports OAuth2 password/refresh-token "
+                "grants and the JWT bearer flow (client_id, username, private_key)."
             ),
-            secret_fields=["client_secret", "password", "refresh_token"],
+            secret_fields=["client_secret", "password", "refresh_token", "private_key"],
             validation_schema={
                 "type": "object",
                 "properties": {
@@ -666,6 +666,8 @@ def _salesforce_credential_type() -> dict[str, CredentialTypeV1]:
                     "username": {"type": "string", "title": "Username"},
                     "password": {"type": "string", "title": "Password"},
                     "refresh_token": {"type": "string", "title": "Refresh Token (alternative to username/password)"},
+                    "private_key": {"type": "string", "title": "JWT Private Key (PEM)"},
+                    "jwt": {"type": "boolean", "title": "Use JWT bearer flow", "default": False},
                     "oauth": {"type": "boolean", "title": "OAuth-connected (Connect Salesforce)", "default": False},
                     "api_version": {"type": "string", "title": "API version", "default": "v63.0"},
                 },
@@ -775,7 +777,7 @@ def build_salesforce_definition() -> ConnectorDefinitionV1:
                 "query", "describe", "list", "bulk", "custom_api_call", "flow_invoke",
             ],
             "resource_matrix": RESOURCE_OPERATION_MATRIX,
-            "auth": "OAuth2 authorization-code (Connect Salesforce) or username-password grant",
+            "auth": "OAuth2 authorization-code (Connect Salesforce), refresh-token/password grants, or JWT bearer flow (client_id + username + private_key)",
             "discovery": "describe/list operations + live schema discovery API",
             "bulk_api": "REST Bulk API 2.0 ingest jobs (max 10,000 rows per job)",
             "event_triggers": (

@@ -20,12 +20,13 @@ from app.connectors import (
     ConnectorDefinitionV1,
     ConnectorOperationV1,
     ConnectorLifecycle,
+    ConnectorTriggerV1,
     CredentialTypeV1,
 )
 from app.connectors.time_filters import UPDATED_SINCE_SCHEMA
 
 HUBSPOT_CONNECTOR_KEY = "hubspot"
-HUBSPOT_CONNECTOR_VERSION = "1.0.2"
+HUBSPOT_CONNECTOR_VERSION = "1.1.0"
 HUBSPOT_OPERATION_VERSION = "1.0.0"
 
 _TIMEOUT_PROP = {
@@ -713,11 +714,94 @@ def _hubspot_operations() -> dict[str, ConnectorOperationV1]:
             retryable=False,
             idempotency="idempotent",
         ),
+        "get_form_fields": _operation(
+            "get_form_fields",
+            "Get Form Fields",
+            "Get a HubSpot form definition and its field list for mapping.",
+            {
+                "form_id": {"type": "string", "title": "Form ID", "description": "HubSpot form GUID (from the form URL or editor)."},
+                "archived": {"type": "boolean", "title": "Include archived form", "default": False},
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["form_id"],
+            {
+                "type": "object",
+                "properties": {
+                    "success": {"type": "boolean"},
+                    "form_id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "form_type": {"type": "string"},
+                    "archived": {"type": "boolean"},
+                    "fields": {"type": "array", "items": {"type": "object"}},
+                    "count": {"type": "integer"},
+                    "form": {"type": "object"},
+                },
+            },
+            retryable=True,
+            idempotency="idempotent",
+        ),
+        "submit_form": _operation(
+            "submit_form",
+            "Submit Form",
+            "Submit data to a HubSpot form through the authenticated secure submissions endpoint.",
+            {
+                "form_id": {"type": "string", "title": "Form ID", "description": "HubSpot form GUID."},
+                "portal_id": {
+                    "type": "string",
+                    "title": "Portal ID",
+                    "description": "Numeric HubSpot portal id; optional for OAuth credentials that store hub_id.",
+                },
+                "form_fields": {
+                    "type": "object",
+                    "title": "Form fields",
+                    "description": "Map form field names to values, or pass a list of {name, value, objectTypeId?} objects.",
+                    "additionalProperties": True,
+                },
+                "form_context": {
+                    "type": "object",
+                    "title": "Submission context",
+                    "description": "Optional HubSpot context (hutk, pageUri, pageName, ipAddress, ...).",
+                    "default": {},
+                },
+                "legal_consent_options": {
+                    "type": "object",
+                    "title": "Legal consent options",
+                    "description": "Optional HubSpot legalConsentOptions object for consent-enabled forms.",
+                    "default": {},
+                },
+                "submitted_at": {
+                    "type": "string",
+                    "title": "Submitted at",
+                    "description": "Optional ISO-8601 or epoch ms timestamp to submit for.",
+                },
+                "skip_validation": {
+                    "type": "boolean",
+                    "title": "Skip validation (legacy)",
+                    "default": False,
+                },
+                "timeout_seconds": _TIMEOUT_PROP,
+            },
+            ["form_id", "form_fields"],
+            {
+                "type": "object",
+                "properties": {
+                    "success": {"type": "boolean"},
+                    "form_id": {"type": "string"},
+                    "portal_id": {"type": "string"},
+                    "http_status": {"type": "integer"},
+                    "inline_message": {"type": ["string", "null"]},
+                    "redirect_uri": {"type": ["string", "null"]},
+                    "response": {"type": "object"},
+                },
+            },
+            retryable=False,
+            idempotency="non_idempotent",
+        ),
     }
 
 
 def _hubspot_credential_type() -> dict[str, CredentialTypeV1]:
-    """Credential type definition mirroring HubSpotCredential."""
+    """Credential type definitions for HubSpot actions and webhook triggers."""
     return {
         "hubspot": CredentialTypeV1(
             type_key="hubspot",
@@ -739,21 +823,86 @@ def _hubspot_credential_type() -> dict[str, CredentialTypeV1]:
                 },
             },
             encryption_required=True,
-        )
+        ),
+        "hubspot_developer": CredentialTypeV1(
+            type_key="hubspot_developer",
+            display_name="HubSpot Developer App",
+            description=(
+                "HubSpot developer app credentials (app ID, Developer API key, client secret) "
+                "for automatic webhook subscription registration."
+            ),
+            secret_fields=["api_key", "client_secret"],
+            validation_schema={
+                "type": "object",
+                "properties": {
+                    "app_id": {"type": "string", "title": "Developer App ID", "description": "Numeric HubSpot developer app ID."},
+                    "api_key": {"type": "string", "title": "Developer API key", "description": "HubSpot Developer API key for Webhooks v3 management."},
+                    "client_secret": {"type": "string", "title": "App client secret", "description": "Used to verify X-HubSpot-Signature-v3 deliveries."},
+                },
+                "required": ["app_id", "api_key", "client_secret"],
+            },
+            encryption_required=True,
+        ),
     }
 
 
+def _hubspot_trigger() -> ConnectorTriggerV1:
+    return ConnectorTriggerV1(
+        connector_key=HUBSPOT_CONNECTOR_KEY,
+        connector_version=HUBSPOT_CONNECTOR_VERSION,
+        trigger_key="webhook",
+        trigger_version="1.0.0",
+        trigger_type="webhook",
+        configuration_schema={
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "title": "Webhook path suffix",
+                    "description": "Public path segment under /api/webhooks/ (auto-registration generates a secure path).",
+                },
+                "events": {
+                    "type": "array",
+                    "title": "HubSpot events",
+                    "items": {"type": "string"},
+                    "description": (
+                        "HubSpot webhook event types to subscribe to (e.g. contact.creation, "
+                        "company.propertyChange:lifecyclestage, deal.creation, ticket.creation, "
+                        "conversation.newMessage). Property-change events use eventType:propertyName."
+                    ),
+                },
+                "max_concurrent_requests": {
+                    "type": "integer",
+                    "title": "Max concurrent requests",
+                    "default": 10,
+                    "minimum": 6,
+                    "maximum": 100,
+                    "description": "HubSpot webhook subscription throttling limit.",
+                },
+                "secret": {
+                    "type": "string",
+                    "title": "Signing secret (optional)",
+                    "description": "Manual verification secret for X-HubSpot-Signature-v3 when not using registered developer-app webhooks.",
+                },
+            },
+            "required": ["path"],
+        },
+        credential_require="hubspot_developer",
+        node_types=["hubspot_trigger"],
+    )
+
+
 def build_hubspot_definition() -> ConnectorDefinitionV1:
-    """Build the HubSpot connector definition (version 1.0.0)."""
+    """Build the HubSpot connector definition (version 1.1.0)."""
     return ConnectorDefinitionV1(
         connector_key=HUBSPOT_CONNECTOR_KEY,
         display_name="HubSpot",
-        description="HubSpot connector: search, list, get, create, update, upsert and delete records for standard and custom objects via CRM v3, with cursor pagination and live object discovery.",
+        description="HubSpot connector: search, list, get, create, update, upsert and delete records across standard and custom objects via CRM v3, plus Forms API field discovery and secure form submissions, cursor pagination, and native signed-webhook triggers.",
         category="crm",
         connector_version=HUBSPOT_CONNECTOR_VERSION,
         lifecycle_status=ConnectorLifecycle.STABLE.value,
         operations=_hubspot_operations(),
-        triggers={},
+        triggers={"webhook": _hubspot_trigger()},
         credential_types=_hubspot_credential_type(),
         metadata={
             "initial_operations": [
@@ -762,9 +911,14 @@ def build_hubspot_definition() -> ConnectorDefinitionV1:
                 "get_owner", "list_owners", "list_pipelines",
                 "add_to_list", "remove_from_list", "list_contact_lists",
                 "create_engagement", "get_engagement", "list_engagements", "delete_engagement",
+                "get_form_fields", "submit_form",
             ],
             "pagination": {"strategy": "cursor", "params": ["limit", "after", "return_all", "max_pages"]},
-            "auth": "OAuth2 authorization-code (Connect HubSpot) or private-app token",
+            "auth": "OAuth2 authorization-code (Connect HubSpot), service/private-app token; developer app credentials for webhook auto-registration",
+            "event_triggers": (
+                "Native HubSpot webhook trigger (X-HubSpot-Signature-v3 verification) with optional "
+                "developer-app subscription registration for contact/company/deal/ticket/conversation events."
+            ),
         },
         icon="hubspot",
     )

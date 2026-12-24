@@ -29,6 +29,10 @@ from app.config import get_settings
 from app.security.safe_http_client import get_safe_http_client
 
 HUBSPOT_API_BASE = "https://api.hubapi.com"
+HUBSPOT_FORMS_SUBMIT_BASE = "https://api.hsforms.com"
+_FORM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+_PORTAL_ID_RE = re.compile(r"^\d{1,20}$")
+_FORM_FIELD_NAME_RE = re.compile(r"^[A-Za-z0-9_.$-]{1,255}$")
 
 # Standard CRM objects known to the v3 API. Custom objects are discovered
 # live from /crm/v3/schemas; this set is only used to present the standard
@@ -254,11 +258,31 @@ class HubSpotProviderClient:
     ) -> httpx.Response:
         """One authenticated API call; retries once on an auth failure by
         forcing a token refresh (401 after refresh => AUTH_FAILED)."""
+        return await self.request_absolute(
+            creds,
+            method,
+            f"{HUBSPOT_API_BASE}{path}",
+            json_body=json_body,
+            params=params,
+            timeout=timeout,
+        )
+
+    async def request_absolute(
+        self,
+        creds: dict[str, Any],
+        method: str,
+        url: str,
+        *,
+        json_body: Any = None,
+        params: dict[str, Any] | None = None,
+        timeout: float = 30.0,
+    ) -> httpx.Response:
+        """Authenticated call to an explicit HubSpot URL (e.g. api.hsforms.com)."""
         self._validate_creds(creds)
         token = await self._access_token(creds)
         force_refresh = False
-        return await self._send(
-            creds, method, path, token, json_body, params, timeout, force_refresh
+        return await self._send_url(
+            creds, method, url, token, json_body, params, timeout, force_refresh
         )
 
     async def _send(
@@ -272,8 +296,29 @@ class HubSpotProviderClient:
         timeout: float,
         force_refresh: bool,
     ) -> httpx.Response:
+        return await self._send_url(
+            creds,
+            method,
+            f"{HUBSPOT_API_BASE}{path}",
+            token,
+            json_body,
+            params,
+            timeout,
+            force_refresh,
+        )
+
+    async def _send_url(
+        self,
+        creds: dict[str, Any],
+        method: str,
+        url: str,
+        token: str,
+        json_body: Any,
+        params: dict[str, Any] | None,
+        timeout: float,
+        force_refresh: bool,
+    ) -> httpx.Response:
         headers = {"Authorization": f"Bearer {token}", "Accept-Encoding": "identity"}
-        url = f"{HUBSPOT_API_BASE}{path}"
         try:
             async with get_safe_http_client() as client:
                 response = await client.request(
@@ -304,8 +349,8 @@ class HubSpotProviderClient:
             refresh_token = str(creds.get("refresh_token") or "").strip()
             self._access_tokens.pop(refresh_token, None)
             fresh = await self._access_token(creds)
-            return await self._send(
-                creds, method, path, fresh, json_body, params, timeout, True
+            return await self._send_url(
+                creds, method, url, fresh, json_body, params, timeout, True
             )
         return response
 
@@ -1296,4 +1341,229 @@ class HubSpotProviderClient:
             for pipeline in (data.get("results") or [])
         ]
         return {"object_type": ot, "pipelines": pipelines, "count": len(pipelines)}
+
+    # ------------------------------------------------------------------
+    # Forms API (marketing forms + secure submissions)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _form_id(form_id: Any) -> str:
+        value = str(form_id or "").strip()
+        if not _FORM_ID_RE.fullmatch(value):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot form_id must be a form GUID (letters, digits, '-' or '_').",
+                retryable=False,
+            )
+        return value
+
+    @staticmethod
+    def _portal_id(portal_id: Any) -> str:
+        value = str(portal_id or "").strip()
+        if not _PORTAL_ID_RE.fullmatch(value):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot portal_id must be a numeric portal id (or connect OAuth so hub_id is stored).",
+                retryable=False,
+            )
+        return value
+
+    @staticmethod
+    def _normalize_form_fields(raw_fields: Any) -> list[dict[str, Any]]:
+        if isinstance(raw_fields, dict):
+            entries: list[dict[str, Any]] = []
+            for name, value in raw_fields.items():
+                entries.append({"name": name, "value": value})
+        elif isinstance(raw_fields, list):
+            entries = []
+            for item in raw_fields:
+                if not isinstance(item, dict):
+                    raise make_connector_error(
+                        ConnectorErrorCode.BAD_REQUEST,
+                        "HubSpot form fields list entries must be {name, value} objects.",
+                        retryable=False,
+                    )
+                entries.append(dict(item))
+        else:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot submit_form needs form_fields as an object map or list of {name, value} objects.",
+                retryable=False,
+            )
+        if not entries:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot submit_form needs at least one form field.",
+                retryable=False,
+            )
+        if len(entries) > 1000:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot submit_form accepts at most 1000 fields per submission.",
+                retryable=False,
+            )
+        normalized: list[dict[str, Any]] = []
+        for idx, entry in enumerate(entries):
+            name = str(entry.get("name") or entry.get("field") or "").strip()
+            if not _FORM_FIELD_NAME_RE.fullmatch(name):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot form field[{idx}] has an invalid name '{name}'.",
+                    retryable=False,
+                )
+            value = entry.get("value")
+            if value is None:
+                value = ""
+            if isinstance(value, (dict, list, tuple, set)):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    f"HubSpot form field '{name}' value must be a scalar.",
+                    retryable=False,
+                )
+            field_out: dict[str, Any] = {"name": name, "value": str(value)}
+            object_type_id = entry.get("objectTypeId") or entry.get("object_type_id")
+            if object_type_id not in (None, ""):
+                field_out["objectTypeId"] = str(object_type_id).strip()
+            normalized.append(field_out)
+        return normalized
+
+    async def get_form_fields(
+        self,
+        creds: dict[str, Any],
+        form_id: Any,
+        *,
+        archived: bool | None = None,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        """Fetch a HubSpot form definition and flatten its fields for mapping."""
+        fid = self._form_id(form_id)
+        params: dict[str, Any] = {}
+        if archived is not None:
+            params["archived"] = "true" if archived else "false"
+        response = await self.request(
+            creds, "GET", f"/marketing/v3/forms/{fid}",
+            params=params or None, timeout=timeout,
+        )
+        self._raise_for_status(response, "get form fields")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot get form fields returned malformed JSON.",
+                retryable=False,
+            ) from exc
+        if not isinstance(data, dict):
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "HubSpot get form fields returned an unexpected payload.",
+                retryable=False,
+            )
+        fields: list[dict[str, Any]] = []
+        for group in data.get("fieldGroups") or []:
+            if not isinstance(group, dict):
+                continue
+            group_type = group.get("groupType")
+            for item in group.get("fields") or []:
+                if not isinstance(item, dict):
+                    continue
+                field_out: dict[str, Any] = {
+                    key: item.get(key)
+                    for key in (
+                        "objectTypeId", "name", "label", "fieldType",
+                        "required", "hidden", "validation", "description",
+                        "placeholder", "defaultValue",
+                    )
+                    if key in item
+                }
+                if group_type:
+                    field_out["groupType"] = group_type
+                raw_options = item.get("options")
+                if isinstance(raw_options, list):
+                    field_out["options"] = [
+                        {
+                            "label": option.get("label"),
+                            "value": option.get("value"),
+                        }
+                        for option in raw_options
+                        if isinstance(option, dict)
+                    ]
+                fields.append(field_out)
+        return {
+            "success": True,
+            "form_id": str(data.get("id") or fid),
+            "name": str(data.get("name") or ""),
+            "form_type": str(data.get("formType") or ""),
+            "archived": bool(data.get("archived", False)),
+            "updated_at": data.get("updatedAt"),
+            "fields": fields,
+            "count": len(fields),
+            "form": data,
+        }
+
+    async def submit_form(
+        self,
+        creds: dict[str, Any],
+        form_id: Any,
+        portal_id: Any,
+        raw_fields: Any,
+        *,
+        context: dict[str, Any] | None = None,
+        legal_consent_options: dict[str, Any] | None = None,
+        submitted_at: str | None = None,
+        skip_validation: bool = False,
+        timeout: float = 30.0,
+    ) -> dict[str, Any]:
+        """Submit data to a HubSpot form via the authenticated secure endpoint."""
+        fid = self._form_id(form_id)
+        portal = self._portal_id(portal_id or creds.get("hub_id"))
+        fields = self._normalize_form_fields(raw_fields)
+        body: dict[str, Any] = {"fields": fields}
+        if context is not None:
+            if not isinstance(context, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "HubSpot submit_form context must be an object.",
+                    retryable=False,
+                )
+            if context:
+                body["context"] = context
+        if legal_consent_options is not None:
+            if not isinstance(legal_consent_options, dict):
+                raise make_connector_error(
+                    ConnectorErrorCode.BAD_REQUEST,
+                    "HubSpot submit_form legal_consent_options must be an object.",
+                    retryable=False,
+                )
+            if legal_consent_options:
+                body["legalConsentOptions"] = legal_consent_options
+        if submitted_at not in (None, ""):
+            body["submittedAt"] = str(submitted_at).strip()
+        if skip_validation:
+            body["skipValidation"] = True
+        url = (
+            f"{HUBSPOT_FORMS_SUBMIT_BASE}/submissions/v3/integration/secure/"
+            f"submit/{portal}/{fid}"
+        )
+        response = await self.request_absolute(
+            creds, "POST", url, json_body=body, timeout=timeout,
+        )
+        self._raise_for_status(response, "submit form")
+        payload: Any = {}
+        if response.content:
+            try:
+                parsed = response.json()
+                if isinstance(parsed, dict):
+                    payload = parsed
+            except ValueError:
+                payload = {"text": response.text}
+        return {
+            "success": True,
+            "form_id": fid,
+            "portal_id": portal,
+            "http_status": response.status_code,
+            "inline_message": payload.get("inlineMessage") if isinstance(payload, dict) else None,
+            "redirect_uri": payload.get("redirectUri") if isinstance(payload, dict) else None,
+            "response": payload,
+        }
 

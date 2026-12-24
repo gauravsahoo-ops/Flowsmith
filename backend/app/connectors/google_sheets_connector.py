@@ -150,7 +150,7 @@ class GoogleSheetsConnector(ConnectorSDK, ConnectorOperations):
     display_name = "Google Sheets"
     description = "Read, append, update, clear and inspect Google Sheets spreadsheets."
     category = ConnectorCategory.API
-    version = "1.0.0"
+    version = "1.1.0"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)

@@ -504,11 +504,19 @@ def test_batch22_connectors_are_native_definitions():
         assert set(definition.operations) == set(connector.spec.operations)
         assert definition.credential_types
         credential = definition.credential_types[connector.spec.key]
-        assert credential.secret_fields == list(connector.spec.credential_fields)
+        if connector.spec.key == "wordpress":
+            assert definition.connector_version == "1.1.0"
+            assert credential.secret_fields == ["username", "password", "access_token"]
+            assert set(credential.validation_schema["properties"]) == {
+                "username", "password", "access_token", "oauth",
+            }
+        else:
+            assert definition.connector_version == "1.0.0"
+            assert credential.secret_fields == list(connector.spec.credential_fields)
+            assert set(credential.validation_schema["properties"]) == set(
+                connector.spec.credential_fields
+            )
         assert credential.encryption_required is True
-        assert set(credential.validation_schema["properties"]) == set(
-            connector.spec.credential_fields
-        )
         for operation in definition.operations.values():
             assert operation.credential_require == connector.spec.key
             assert operation.node_types == [connector.spec.key]

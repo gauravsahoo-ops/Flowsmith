@@ -1,0 +1,21 @@
+{
+  "connector_key": "google_sheets",
+  "version": "1.1.0",
+  "summary": "Add the native Google Sheets row polling trigger to the connector.",
+  "changelog": "Exposes the native Google Sheets polling trigger (row_added, row_updated, row_deleted, and row_added_or_updated) with configurable spreadsheet range, key column, watched columns, snapshot limits, and poll interval. Existing spreadsheet operations are unchanged.",
+  "features": [
+    "Native Google Sheets trigger polling row changes with optional key-column and watched-column filters",
+    "Row add, update, delete, and combined add/update event filters"
+  ],
+  "bug_fixes": [],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.0.0 keep their versions; upgrade to 1.1.0 to configure the trigger from the connector."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}

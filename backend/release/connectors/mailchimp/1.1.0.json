@@ -1,0 +1,24 @@
+{
+  "connector_key": "mailchimp",
+  "version": "1.1.0",
+  "summary": "Add Mailchimp OAuth2 access-token support and a native audience webhook trigger.",
+  "changelog": "Mailchimp credentials now accept either an API key or an OAuth2 access token (Bearer auth, datacenter from the credential or Mailchimp OAuth metadata). The connector exposes a native Mailchimp audience webhook trigger with HMAC-SHA256 signature and timestamp verification.",
+  "features": [
+    "Mailchimp OAuth2 access-token authentication with automatic datacenter discovery",
+    "Native Mailchimp audience webhook trigger verifying X-Mailchimp-Signature with timestamp tolerance"
+  ],
+  "bug_fixes": [],
+  "security_fixes": [
+    "Mailchimp OAuth metadata errors are rejected even when the endpoint returns HTTP 200",
+    "Mailchimp webhook deliveries require a valid non-stale signature"
+  ],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing API key credentials and workflows pinned to 1.0.0 remain valid."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}

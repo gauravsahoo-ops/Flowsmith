@@ -1,0 +1,26 @@
+{
+  "connector_key": "hubspot",
+  "version": "1.1.0",
+  "summary": "Add HubSpot Forms operations and a native HubSpot webhook trigger.",
+  "changelog": "Adds get_form_fields and submit_form using the HubSpot Forms API (form definition discovery plus authenticated secure submissions), and exposes the native HubSpot webhook trigger with X-HubSpot-Signature-v3 verification and optional developer-app subscription registration. Existing workflows pinned to earlier versions remain unchanged.",
+  "features": [
+    "HubSpot Forms: get_form_fields retrieves form definitions and flattened field metadata",
+    "HubSpot Forms: submit_form submits fields via the authenticated secure submissions endpoint",
+    "Native HubSpot webhook trigger with X-HubSpot-Signature-v3 verification and subscription event configuration",
+    "HubSpot developer app credential type exposed by the connector for webhook auto-registration"
+  ],
+  "bug_fixes": [],
+  "security_fixes": [
+    "Form IDs, portal IDs, and field names are validated before request construction",
+    "Webhook trigger rejects unsigned or stale HubSpot deliveries"
+  ],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.0.0-1.0.2 keep their versions; upgrade to 1.1.0 for Forms and trigger support."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}
