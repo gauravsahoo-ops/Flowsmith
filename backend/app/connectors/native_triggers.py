@@ -40,9 +40,10 @@ from app.connectors import (
 )
 from app.connectors.naming import DEPRECATED_CONNECTOR_KEYS, is_hidden_in_catalog
 
-#: Bumped past the catalog-only parity definitions (1.0.0) so an integrating
-#: registry can upgrade them without a downgrade conflict.
-NATIVE_TRIGGER_ALIAS_VERSION = "1.0.1"
+#: Bumped past the catalog-only parity definitions (1.0.0) and the
+#: schedule start-date release (1.0.1) so an integrating registry can
+#: upgrade them without a downgrade conflict.
+NATIVE_TRIGGER_ALIAS_VERSION = "1.0.2"
 
 #: The four aliases in the 95-key catalog-only trigger set that have a real
 #: runtime in this codebase.
@@ -733,7 +734,7 @@ def _build_definition(
 def build_native_trigger_aliases() -> list[tuple[ConnectorSDK, ConnectorDefinitionV1]]:
     """Build the four native trigger alias connector/definition pairs.
 
-    The definitions are version ``1.0.1`` and can upgrade the catalog-only
+    The definitions are version ``1.0.2`` and can upgrade the catalog-only
     parity definitions (``1.0.0``) in a registry.  Callers should register
     these *after* the parity connectors so the upgrade is accepted.
     """

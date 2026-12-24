@@ -1,0 +1,23 @@
+{
+  "connector_key": "interval",
+  "version": "1.0.2",
+  "summary": "Refresh the native interval alias schema with schedule start date/time and window watermarks.",
+  "changelog": "Updates the interval trigger alias to the 1.0.2 native alias definition so its configuration schema mirrors ScheduleTriggerParams, including the optional per-rule start_at date/time and polling window watermark fields. Existing workflows pinned to 1.0.0 or 1.0.1 remain unchanged.",
+  "features": [
+    "Optional per-rule start_at date/time in the exposed schedule trigger schema",
+    "Scheduler window_start/window_end watermark propagation for downstream nodes"
+  ],
+  "bug_fixes": [
+    "Prevents the scheduler from losing the polling window watermark when seeding the trigger payload"
+  ],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.0.0 or 1.0.1 are unaffected; upgrade to 1.0.2 to receive the schedule configuration updates."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}

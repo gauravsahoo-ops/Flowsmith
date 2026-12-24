@@ -1,6 +1,6 @@
 {
   "manifest_version": "4.0.0",
-  "generated_at": "2026-12-21T12:33:42.722824+00:00",
+  "generated_at": "2026-12-24T13:13:19.765418+00:00",
   "platform": "Flowsmith Integration Engine",
   "phase": "PHASE 4 \u2014 COMPLETE NODE AND CONNECTOR CERTIFICATION",
   "summary": {
@@ -8460,7 +8460,7 @@
       "connector_key": "cron",
       "display_name": "Cron",
       "category": "schedule",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -8469,7 +8469,7 @@
       "node_types": [
         "schedule"
       ],
-      "schema_hash": "sha256:7f962dc661a316c7",
+      "schema_hash": "sha256:b3e1bc7fbd5df5ff",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
       "operations_count": 0,
@@ -10797,7 +10797,7 @@
       "connector_key": "e2e_test_polling_trigger",
       "display_name": "E2E Test Polling Trigger",
       "category": "api",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": true,
@@ -10806,7 +10806,7 @@
       "node_types": [
         "http_poll_trigger"
       ],
-      "schema_hash": "sha256:f19b115ff1d72230",
+      "schema_hash": "sha256:e96a221629a3dde3",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
       "operations_count": 0,
@@ -20516,7 +20516,7 @@
       "connector_key": "interval",
       "display_name": "Interval",
       "category": "schedule",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -20525,7 +20525,7 @@
       "node_types": [
         "schedule"
       ],
-      "schema_hash": "sha256:7878c244bd38a21c",
+      "schema_hash": "sha256:1038a1c1c16268f1",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
       "operations_count": 0,
@@ -38930,7 +38930,7 @@
       "connector_key": "schedule_trigger",
       "display_name": "Schedule Trigger",
       "category": "schedule",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": true,
@@ -38939,7 +38939,7 @@
       "node_types": [
         "schedule"
       ],
-      "schema_hash": "sha256:ffe93859366a5195",
+      "schema_hash": "sha256:0cf02853b9e7e173",
       "certification_tier": "MOCK_VALIDATED",
       "availability_status": "LIVE_TEST_UNAVAILABLE",
       "operations_count": 0,

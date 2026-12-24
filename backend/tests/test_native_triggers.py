@@ -146,7 +146,7 @@ def test_builds_four_valid_native_trigger_aliases(aliases):
         assert isinstance(connector, ConnectorSDK)
         assert not isinstance(connector, ParityConnector)
         assert connector.connector_id == key
-        assert connector.version == definition.connector_version == "1.0.1"
+        assert connector.version == definition.connector_version == "1.0.2"
         assert definition.connector_key == key
         validate_definition(definition)
 
@@ -232,7 +232,7 @@ def test_aliases_register_and_index_their_runtime(aliases):
     for key, (_, definition) in aliases.items():
         stored = registry.get_definition(key)
         assert stored is not None
-        assert stored.connector_version == "1.0.1"
+        assert stored.connector_version == "1.0.2"
         assert stored.metadata["implementation"] == "native_trigger"
 
     assert {
@@ -244,7 +244,7 @@ def test_aliases_register_and_index_their_runtime(aliases):
 
 
 def test_alias_version_upgrades_catalog_only_definition():
-    """Version 1.0.1 must be a legal upgrade of the parity 1.0.0 definition."""
+    """Version 1.0.2 must be a legal upgrade of the parity 1.0.0 definition."""
     registry = ConnectorRegistry()
     for connector, definition in build_native_trigger_aliases():
         key = definition.connector_key
@@ -268,6 +268,6 @@ def test_alias_version_upgrades_catalog_only_definition():
         registry.register(old_connector, old_definition)
         registry.register(connector, definition)
 
-        assert registry.get_definition(key).connector_version == "1.0.1"
+        assert registry.get_definition(key).connector_version == "1.0.2"
         assert registry.get(key) is connector
         assert not isinstance(registry.get(key), ParityConnector)

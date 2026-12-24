@@ -1,0 +1,18 @@
+{
+  "connector_key": "e2e_test_polling_trigger",
+  "version": "1.0.2",
+  "summary": "Keep the native trigger alias package version aligned after the schedule trigger schema refresh.",
+  "changelog": "Publishes the 1.0.2 native trigger alias package version. The internal HTTP polling fixture alias runtime and configuration schema are unchanged from 1.0.1.",
+  "features": [],
+  "bug_fixes": [],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing internal polling fixture workflows pinned to 1.0.0 or 1.0.1 remain unaffected."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}
