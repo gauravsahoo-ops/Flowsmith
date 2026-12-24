@@ -211,7 +211,7 @@
   "http": "2.0.0",
   "http_request": "1.0.0",
   "httpbin": "1.0.0",
-  "hubspot": "1.0.1",
+  "hubspot": "1.0.2",
   "hubspot_trigger": "1.0.0",
   "human_approval": "1.0.0",
   "humantic_ai": "1.0.0",

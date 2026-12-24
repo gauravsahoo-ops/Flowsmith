@@ -192,6 +192,56 @@ async def test_hubspot_list_updated_since_uses_search_filter_and_null_uses_epoch
     assert out_all["records"] == [{"id": "all"}]
     assert fake.list_calls
 
+    # HubSpot's search API exposes hs_lastmodifieddate for companies/deals,
+    # while contacts use lastmodifieddate. Using the contact clock on a company
+    # search returns HTTP 400. Recent-updated search must match the object.
+    out_company = await connector.op_execute(
+        "list",
+        {
+            "object_type": "companies",
+            "updated_since": "2026-12-21T10:00:00Z",
+            "limit": 50,
+        },
+        ctx,
+    )
+    assert fake.search_calls[-1]["filter_groups"] == [{
+        "filters": [{
+            "propertyName": "hs_lastmodifieddate",
+            "operator": "GTE",
+            "value": expected_ms,
+        }]
+    }]
+    assert fake.search_calls[-1]["sorts"] == [
+        {"propertyName": "hs_lastmodifieddate", "direction": "DESCENDING"}
+    ]
+    assert out_company["records"] == [{"id": "1"}]
+
+    await connector.op_execute(
+        "recent",
+        {
+            "object_type": "deals",
+            "change_type": "updated",
+            "since": "2026-12-21T10:00:00Z",
+            "limit": 10,
+        },
+        ctx,
+    )
+    assert fake.search_calls[-1]["filter_groups"][0]["filters"][0]["propertyName"] == "hs_lastmodifieddate"
+    assert fake.search_calls[-1]["sorts"][0]["propertyName"] == "hs_lastmodifieddate"
+
+    await connector.op_execute(
+        "recent",
+        {
+            "object_type": "contacts",
+            "change_type": "updated",
+            "since": "2026-12-21T10:00:00Z",
+            "limit": 10,
+        },
+        ctx,
+    )
+    assert fake.search_calls[-1]["filter_groups"][0]["filters"][0]["propertyName"] == "lastmodifieddate"
+    assert fake.search_calls[-1]["sorts"][0]["propertyName"] == "lastmodifieddate"
+
 
 class _FakeDynamicsProvider:
     def __init__(self) -> None:

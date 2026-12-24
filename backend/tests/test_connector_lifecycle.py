@@ -336,7 +336,7 @@ def test_release_lifecycle_deprecation_eol_and_yank(client):
         headers=headers,
     )
     assert upgrade.status_code == 422
-    assert installation["current_version"] == "1.0.1"
+    assert installation["current_version"] == "1.0.2"
 
     # Reactivating restores eligibility.
     react = client.patch(
@@ -362,7 +362,7 @@ def test_publish_new_version_notifies_without_upgrading_installations_or_workflo
     assert listing["workspace_id"] == _user_workspace_id(user["user"]["id"])
     assert listing["update_count"] == 0
     item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
-    assert item["current_version"] == "1.0.1"
+    assert item["current_version"] == "1.0.2"
     assert item["update_available"] is False
     assert item["workflow_count"] == 1
 
@@ -371,7 +371,7 @@ def test_publish_new_version_notifies_without_upgrading_installations_or_workflo
     listing = client.get("/api/connector-installations", headers=headers).json()["data"]
     assert listing["update_count"] == 1
     item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
-    assert item["current_version"] == "1.0.1"
+    assert item["current_version"] == "1.0.2"
     assert item["latest_version"] == "1.1.0"
     assert item["update_available"] is True
     assert item["latest_release"]["version"] == "1.1.0"
@@ -383,7 +383,7 @@ def test_publish_new_version_notifies_without_upgrading_installations_or_workflo
     workflow_id = item["affected_workflow_ids"][0]
     wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
     hs_node = next(node for node in wf["nodes"] if node["type"] == "hubspot")
-    assert hs_node["connector_version"] == "1.0.1"
+    assert hs_node["connector_version"] == "1.0.2"
     assert wf["version"] == 1
 
     # User chooses to remain on the current version: notification is deferred
@@ -394,7 +394,7 @@ def test_publish_new_version_notifies_without_upgrading_installations_or_workflo
         headers=headers,
     )
     assert remain.status_code == 200, remain.text
-    assert remain.json()["data"]["installation"]["current_version"] == "1.0.1"
+    assert remain.json()["data"]["installation"]["current_version"] == "1.0.2"
     assert remain.json()["data"]["installation"]["update_deferred"] is True
     updates = client.get(
         "/api/connector-installations?updates_only=true", headers=headers
@@ -540,30 +540,30 @@ def test_user_approved_upgrade_is_idempotent_async_and_rollbackable(client, monk
         "/api/connector-installations/hubspot", headers=headers
     ).json()["data"]
     assert installation["current_version"] == "1.1.0"
-    assert installation["previous_version"] == "1.0.1"
+    assert installation["previous_version"] == "1.0.2"
     assert installation["update_available"] is False
     assert installation["migrations"], "migration history should be recorded"
-    assert installation["migrations"][0]["from_version"] == "1.0.1"
+    assert installation["migrations"][0]["from_version"] == "1.0.2"
     assert installation["migrations"][0]["to_version"] == "1.1.0"
 
     # Workflow pins are untouched when migrate_workflows is false.
     workflow_id = installation["workflows"][0]["id"]
     wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
     hs_node = next(node for node in wf["nodes"] if node["type"] == "hubspot")
-    assert hs_node["connector_version"] == "1.0.1"
+    assert hs_node["connector_version"] == "1.0.2"
     assert wf["version"] == 1
 
     # Manual rollback to the previous compatible version.
     rollback = client.post(
         "/api/connector-installations/hubspot/rollback",
-        json={"target_version": "1.0.1", "restore_snapshot": True},
+        json={"target_version": "1.0.2", "restore_snapshot": True},
         headers=headers,
     )
     assert rollback.status_code == 200, rollback.text
     rb = rollback.json()["data"]
-    assert rb["installation"]["current_version"] == "1.0.1"
+    assert rb["installation"]["current_version"] == "1.0.2"
     assert rb["installation"]["previous_version"] == "1.1.0"
-    assert rb["rollback"]["to_version"] == "1.0.1"
+    assert rb["rollback"]["to_version"] == "1.0.2"
     assert rb["rollback"]["automatic"] is False
     rollbacks = client.get(
         "/api/connector-installations/hubspot/rollbacks", headers=headers
@@ -652,7 +652,7 @@ def test_selective_workflow_migration_leaves_incompatible_workflow_pinned(client
         f"/api/workflows/{list_workflow['id']}", headers=headers
     ).json()["data"]
     blocked_node = next(n for n in blocked_wf["nodes"] if n["type"] == "hubspot")
-    assert blocked_node["connector_version"] == "1.0.1"
+    assert blocked_node["connector_version"] == "1.0.2"
     assert blocked_node["parameters"]["operation"] == "list"
     assert blocked_wf["version"] == 1
 
@@ -730,7 +730,7 @@ def test_breaking_change_requires_explicit_review_and_blocks_incompatible_migrat
     wf_id = installation["workflows"][0]["id"]
     wf = client.get(f"/api/workflows/{wf_id}", headers=headers).json()["data"]
     node = next(n for n in wf["nodes"] if n["type"] == "hubspot")
-    assert node["connector_version"] == "1.0.1"
+    assert node["connector_version"] == "1.0.2"
 
 
 def test_version_specific_migration_updates_workflows_atomically_and_rollback_restores(client):
@@ -811,7 +811,7 @@ def test_version_specific_migration_updates_workflows_atomically_and_rollback_re
 
     rollback = client.post(
         "/api/connector-installations/hubspot/rollback",
-        json={"target_version": "1.0.1", "restore_snapshot": True},
+        json={"target_version": "1.0.2", "restore_snapshot": True},
         headers=headers,
     )
     assert rollback.status_code == 200, rollback.text
@@ -820,7 +820,7 @@ def test_version_specific_migration_updates_workflows_atomically_and_rollback_re
     assert wf_id in restored["rollback"]["restored_workflows"]
     wf_restored = client.get(f"/api/workflows/{wf_id}", headers=headers).json()["data"]
     node_restored = next(n for n in wf_restored["nodes"] if n["type"] == "hubspot")
-    assert node_restored["connector_version"] == "1.0.1"
+    assert node_restored["connector_version"] == "1.0.2"
     assert node_restored["parameters"]["limit"] == 5
     assert "page_size" not in node_restored["parameters"]
     # Restoring uses a new immutable workflow version rather than rewriting history.
@@ -861,7 +861,7 @@ def test_failed_upgrade_keeps_old_version_records_diagnostics_and_can_retry(clie
     installation = client.get(
         "/api/connector-installations/hubspot", headers=headers
     ).json()["data"]
-    assert installation["current_version"] == "1.0.1"
+    assert installation["current_version"] == "1.0.2"
     assert installation["status"] == "active"
     rollbacks = client.get(
         "/api/connector-installations/hubspot/rollbacks", headers=headers
@@ -912,7 +912,7 @@ def test_post_activation_verification_failure_triggers_automatic_rollback(client
     installation = client.get(
         "/api/connector-installations/hubspot", headers=headers
     ).json()["data"]
-    assert installation["current_version"] == "1.0.1"
+    assert installation["current_version"] == "1.0.2"
     rollbacks = client.get(
         "/api/connector-installations/hubspot/rollbacks", headers=headers
     ).json()["data"]
@@ -992,7 +992,7 @@ def test_timeout_is_enforced_and_request_marked_failed(client):
     installation = client.get(
         "/api/connector-installations/hubspot", headers=headers
     ).json()["data"]
-    assert installation["current_version"] == "1.0.1"
+    assert installation["current_version"] == "1.0.2"
 
 
 # ---------------------------------------------------------------------------
@@ -1056,11 +1056,11 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
     wf_a1["workspace_id"] = shared_ws_id
     resp = client.post("/api/workflows", json=wf_a1, headers=headers_a)
     assert resp.status_code == 201, resp.text
-    assert resp.json()["data"]["nodes"][1]["connector_version"] == "1.0.1"
+    assert resp.json()["data"]["nodes"][1]["connector_version"] == "1.0.2"
 
     _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
 
-    # B chooses 1.1.0 personally; workspace installation stays on 1.0.1.
+    # B chooses 1.1.0 personally; workspace installation stays on 1.0.2.
     pref = client.put(
         "/api/connector-installations/hubspot/preference",
         json={"version": "1.1.0"},
@@ -1068,7 +1068,7 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
         params={"workspace_id": shared_ws_id},
     )
     assert pref.status_code == 200, pref.text
-    assert pref.json()["data"]["installation"]["current_version"] == "1.0.1"
+    assert pref.json()["data"]["installation"]["current_version"] == "1.0.2"
     assert pref.json()["data"]["installation"]["user_preferred_version"] == "1.1.0"
     assert pref.json()["data"]["installation"]["effective_user_version"] == "1.1.0"
 
@@ -1082,7 +1082,7 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
     wf_a2["workspace_id"] = shared_ws_id
     resp_a2 = client.post("/api/workflows", json=wf_a2, headers=headers_a)
     assert resp_a2.status_code == 201, resp_a2.text
-    assert resp_a2.json()["data"]["nodes"][1]["connector_version"] == "1.0.1"
+    assert resp_a2.json()["data"]["nodes"][1]["connector_version"] == "1.0.2"
 
     # Aggregate listing exposes accessible workspaces and per-user update state.
     all_b = client.get(
@@ -1116,7 +1116,7 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
     assert (other_ws_id, "hubspot") in keys
 
     # B (editor) upgrades the shared installation; A's existing workflows stay
-    # pinned to 1.0.1, and B can still choose 1.0.1 for new workflows.
+    # pinned to 1.0.2, and B can still choose 1.0.2 for new workflows.
     upgrade = client.post(
         "/api/connector-installations/hubspot/upgrade",
         json={"target_version": "1.1.0", "idempotency_key": "shared-upgrade"},
@@ -1134,7 +1134,7 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
 
     back_to_old = client.put(
         "/api/connector-installations/hubspot/preference",
-        json={"version": "1.0.1"},
+        json={"version": "1.0.2"},
         headers=headers_b,
         params={"workspace_id": shared_ws_id},
     )
@@ -1143,11 +1143,11 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
     wf_b2["workspace_id"] = shared_ws_id
     resp_b2 = client.post("/api/workflows", json=wf_b2, headers=headers_b)
     assert resp_b2.status_code == 201, resp_b2.text
-    assert resp_b2.json()["data"]["nodes"][1]["connector_version"] == "1.0.1"
+    assert resp_b2.json()["data"]["nodes"][1]["connector_version"] == "1.0.2"
 
     wf_a1_id = wf_a1["id"]
     still_old = client.get(f"/api/workflows/{wf_a1_id}", headers=headers_a).json()["data"]
-    assert still_old["nodes"][1]["connector_version"] == "1.0.1"
+    assert still_old["nodes"][1]["connector_version"] == "1.0.2"
     cleared = client.put(
         "/api/connector-installations/hubspot/preference",
         json={"version": None},
@@ -1575,7 +1575,7 @@ def test_release_metadata_validation_and_publish_script_immutability(tmp_path):
 
         # Changing the implementation/definition under an existing version
         # must be rejected instead of silently mutating a published release.
-        row = db.query(ConnectorRelease).filter_by(connector_key="hubspot", version="1.0.1").one()
+        row = db.query(ConnectorRelease).filter_by(connector_key="hubspot", version="1.0.2").one()
         row.content_sha256 = "0" * 64
         db.commit()
         conflict = publish_releases.publish_pending(
@@ -1689,7 +1689,7 @@ def test_aggregate_installation_listing_preloads_related_rows(client):
         assert all("latest_release" not in item for item in compact_updates)
         assert all("current_release" not in item for item in compact_updates)
         assert all("affected_workflow_ids" not in item for item in compact_updates)
-        assert all(item["current_version"] == "1.0.1" for item in compact_updates)
+        assert all(item["current_version"] == "1.0.2" for item in compact_updates)
         # Each batch listing uses a fixed query count independent of the
         # number of workspaces/installations (existing rows + 4 preloads).
         assert before_updates - before_items <= 6, before_updates - before_items
@@ -1733,7 +1733,7 @@ def test_compact_installation_views_brief_detail_and_catalog_override(client):
     assert compact_listing["update_count"] == 1
     compact_item = compact_listing["items"][0]
     assert compact_item["connector_key"] == "hubspot"
-    assert compact_item["current_version"] == "1.0.1"
+    assert compact_item["current_version"] == "1.0.2"
     assert compact_item["latest_active_version"] == "1.1.0"
     assert compact_item["user_update_available"] is True
     assert "latest_release" not in compact_item
@@ -1745,12 +1745,12 @@ def test_compact_installation_views_brief_detail_and_catalog_override(client):
     ).json()["data"]
     full_item = full_listing["items"][0]
     assert full_item["latest_release"]["version"] == "1.1.0"
-    assert full_item["current_release"]["version"] == "1.0.1"
+    assert full_item["current_release"]["version"] == "1.0.2"
 
     brief = client.get(
         "/api/connector-installations/hubspot?brief=true", headers=headers
     ).json()["data"]
-    assert brief["current_version"] == "1.0.1"
+    assert brief["current_version"] == "1.0.2"
     assert brief["latest_active_version"] == "1.1.0"
     assert brief["user_update_available"] is True
     assert "latest_release" not in brief
@@ -1807,7 +1807,7 @@ def test_backfill_indexes_only_missing_connector_dependencies(client):
         restored = db.query(ConnectorWorkflowDependency).filter_by(
             workflow_id=workflow["id"], connector_key="hubspot"
         ).one()
-        assert restored.connector_version == "1.0.1"
+        assert restored.connector_version == "1.0.2"
         # Once indexed, a second startup backfill is a no-op.
         assert backfill_connector_dependencies(db) == 0
     finally:
@@ -1832,7 +1832,7 @@ def test_bulk_update_preview_progress_and_completion(client):
     group = next(g for g in pdata["groups"] if g["connector_key"] == "hubspot")
     assert group["to_version"] == "1.1.0"
     assert group["count"] == 1
-    assert group["from_versions"] == [{"version": "1.0.1", "count": 1}]
+    assert group["from_versions"] == [{"version": "1.0.2", "count": 1}]
     included = next(r for r in group["releases"] if r["version"] == "1.1.0")
     assert included["summary"] == "Release 1.1.0"
     assert "New capability" in included["features"]

@@ -168,7 +168,7 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
     display_name = "HubSpot"
     description = "Search and manage standard and custom objects in HubSpot CRM."
     category = ConnectorCategory.API
-    version = "1.0.1"
+    version = "1.0.2"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
@@ -405,6 +405,21 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
             ) from exc
 
     @staticmethod
+    def _last_modified_property(object_type: str) -> str:
+        """Searchable last-modified clock for the HubSpot CRM Search API.
+
+        Contacts expose ``lastmodifieddate`` as their searchable clock while
+        companies, deals, and custom/other objects require
+        ``hs_lastmodifieddate``; using the wrong one returns HTTP 400 on
+        company/deal searches.
+        """
+        return (
+            "lastmodifieddate"
+            if str(object_type or "").strip().lower() == "contacts"
+            else "hs_lastmodifieddate"
+        )
+
+    @staticmethod
     def _timestamp_iso(value: Any) -> str:
         from datetime import UTC, datetime
 
@@ -432,7 +447,7 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
             if raw_since not in (None, "")
             else now_ms - 24 * 60 * 60 * 1000
         )
-        field = "createdate" if change_type == "created" else "lastmodifieddate"
+        field = "createdate" if change_type == "created" else self._last_modified_property(ot)
         page = self._paging(raw, params)
         result_props = raw.get("result_properties", params.result_properties)
         if not result_props and isinstance(raw.get("properties"), list):
@@ -637,6 +652,7 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
                 ) from exc
             updated_iso = utc_iso(cutoff)
             cutoff_ms = epoch_ms(cutoff)
+            modified_field = self._last_modified_property(ot)
             result = await self._provider.search_records(
                 creds,
                 ot,
@@ -647,12 +663,12 @@ class HubSpotConnector(ConnectorSDK, ConnectorOperations):
                 max_pages=page["max_pages"],
                 filter_groups=[{
                     "filters": [{
-                        "propertyName": "lastmodifieddate",
+                        "propertyName": modified_field,
                         "operator": "GTE",
                         "value": str(cutoff_ms),
                     }]
                 }],
-                sorts=[{"propertyName": "lastmodifieddate", "direction": "DESCENDING"}],
+                sorts=[{"propertyName": modified_field, "direction": "DESCENDING"}],
                 properties=props or None,
             )
             return {

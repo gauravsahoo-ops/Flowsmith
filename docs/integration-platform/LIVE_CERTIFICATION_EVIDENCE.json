@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T17:08:02.912513+00:00",
+  "generated_at": "2026-12-24T14:35:43.066766+05:30",
   "validity_window_days": 90,
   "total_profiles_audited": 38,
   "live_success_count": 22,
@@ -498,7 +498,7 @@
     },
     {
       "connector": "hubspot",
-      "connector_version": "1.0.1",
+      "connector_version": "1.0.2",
       "runner_version": "2.1.0",
       "vendor": "HubSpot, Inc.",
       "wave": 1,
@@ -506,12 +506,12 @@
       "test_type": "AUTHENTICATED_LIVE_CALL",
       "result": "LIVE_SUCCESS",
       "environment": "production_portal",
-      "started_at": "2026-12-23T17:04:51.147315+00:00",
-      "completed_at": "2026-12-23T17:05:47.526643+00:00",
-      "validated_at": "2026-12-23T17:05:47.526643+00:00",
-      "expires_at": "2027-03-23T17:05:47.526643+00:00",
+      "started_at": "2026-12-24T09:04:19.263014+00:00",
+      "completed_at": "2026-12-24T09:05:05.111720+00:00",
+      "validated_at": "2026-12-24T09:05:05.111720+00:00",
+      "expires_at": "2027-03-24T09:05:05.111720+00:00",
       "is_stale": false,
-      "schema_hash": "sha256:7c831e134b613010",
+      "schema_hash": "sha256:a4d7bf8328d92b60",
       "certification_version": "2.1.0",
       "certification_impact": "PROMOTED_TO_PRODUCTION_CERTIFIED",
       "authentication": {
@@ -520,42 +520,42 @@
         "method": "HubSpot CRM v3 OAuth2 + private-app token (portal 248401046)"
       },
       "operations": {
-        "add_to_list": "passed",
-        "associate_records": "passed",
-        "create": "passed",
-        "create_engagement": "passed",
-        "delete": "passed",
-        "delete_engagement": "passed",
-        "get": "passed",
-        "get_engagement": "passed",
-        "get_owner": "passed",
-        "get_properties": "passed",
-        "list": "passed",
-        "list_contact_lists": "passed",
-        "list_engagements": "passed",
         "list_object_types": "passed",
+        "get_properties": "passed",
         "list_owners": "passed",
         "list_pipelines": "passed",
+        "get_owner": "passed",
+        "list": "passed",
         "recent": "passed",
-        "remove_from_list": "passed",
-        "search": "passed",
+        "create": "passed",
+        "get": "passed",
         "update": "passed",
-        "upsert": "passed"
+        "search": "passed",
+        "upsert": "passed",
+        "associate_records": "passed",
+        "create_engagement": "passed",
+        "get_engagement": "passed",
+        "list_engagements": "passed",
+        "list_contact_lists": "passed",
+        "add_to_list": "passed",
+        "remove_from_list": "passed",
+        "delete_engagement": "passed",
+        "delete": "passed"
       },
       "search": {
         "status": "passed",
         "detail": "Exact-email search found the created temporary contact."
       },
       "pagination": {
-        "detail": "list contacts limit=1 returned next_cursor; resumed page returned a distinct record.",
+        "status": "passed",
         "mechanism": "paging.next.after CURSOR",
+        "detail": "list contacts limit=1 returned next_cursor; resumed page returned a distinct record.",
         "page1_count": 1,
-        "page2_count": 1,
-        "status": "passed"
+        "page2_count": 1
       },
       "dynamic_schema": {
         "status": "passed",
-        "detail": "list_object_types returned 11 objects (custom_available=True); get_properties returned 418 contact properties."
+        "detail": "list_object_types returned 11 objects; custom_available=True; get_properties returned 418 contact properties."
       },
       "webhook": {
         "status": "not_applicable",
@@ -566,14 +566,14 @@
         "status": "passed",
         "detail": "2 temporary contacts, 1 company, 1 deal, 1 note, and 1 temporary manual list were deleted; all records verified 404 and list removal confirmed.",
         "deleted": {
-          "companies": 1,
           "contacts": 2,
+          "companies": 1,
           "deals": 1,
-          "lists": 1,
-          "notes": 1
+          "notes": 1,
+          "lists": 1
         },
         "errors": [],
-        "duration_ms": 10976.2
+        "duration_ms": 7020.2
       },
       "security": {
         "credential_redaction": "passed",
@@ -610,49 +610,55 @@
           "upsert"
         ],
         "durations_ms": {
-          "add_to_list": 902.9,
-          "associate_records": 1190.1,
-          "create": 1078.1,
-          "create_company": 1185.6,
-          "create_deal": 1217.7,
-          "create_engagement": 2351.2,
-          "get": 843.2,
-          "get_deal": 1083.3,
-          "get_engagement": 1124.7,
-          "get_owner": 1034.2,
-          "get_properties": 679.4,
-          "list": 2139.8,
-          "list_contact_lists": 2708.5,
-          "list_engagements": 1070.8,
-          "list_object_types": 1741.0,
-          "list_owners": 1063.6,
-          "list_pipelines": 1044.5,
-          "list_updated_since_future": 872.5,
-          "list_updated_since_relative": 6767.7,
-          "pagination": 2643.9,
-          "recent": 857.0,
-          "remove_from_list": 905.5,
-          "search": 875.8,
-          "update": 919.6,
-          "upsert_create": 1993.7,
-          "upsert_update": 1897.8
+          "list_object_types": 1127.6,
+          "get_properties": 950.1,
+          "list_owners": 552.1,
+          "list_pipelines": 574.6,
+          "get_owner": 559.7,
+          "list": 1033.2,
+          "recent": 488.6,
+          "pagination": 852.4,
+          "create": 588.8,
+          "get": 460.2,
+          "update": 489.7,
+          "list_updated_since_contacts_relative": 12698.0,
+          "list_updated_since_companies_incident": 869.7,
+          "recent_companies_updated": 581.1,
+          "recent_deals_updated": 634.3,
+          "search": 386.6,
+          "upsert_create": 999.6,
+          "upsert_update": 860.5,
+          "create_company": 863.4,
+          "create_deal": 745.0,
+          "get_deal": 630.2,
+          "associate_records": 794.1,
+          "create_engagement": 1620.8,
+          "get_engagement": 630.5,
+          "list_engagements": 635.0,
+          "list_contact_lists": 2079.6,
+          "add_to_list": 469.0,
+          "remove_from_list": 649.9
         },
         "objects_discovered": 11,
         "contact_properties": 418,
         "owners_available": 1,
         "deal_pipelines": 1,
         "deleted": {
-          "companies": 1,
           "contacts": 2,
+          "companies": 1,
           "deals": 1,
-          "lists": 1,
-          "notes": 1
+          "notes": 1,
+          "lists": 1
         },
         "updated_since_verification": {
-          "relative_list_since": "2026-12-22T17:05:14Z",
-          "future_excludes_new_contact": true
+          "contacts_relative_list_since": "2026-12-23T09:04:41Z",
+          "contacts_future_excludes_new_contact": true,
+          "companies_incident_filter_values": "13",
+          "companies_future_excludes": true,
+          "recent_companies_timestamp_field": "hs_lastmodifieddate",
+          "recent_contacts_timestamp_field": "lastmodifieddate"
         },
-        "notes": "All 21 declared HubSpot operations live-verified on connector 1.0.1 across connected credentials on portal 248401046; updated_since relative and future filtering, cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
+        "notes": "All 21 declared HubSpot operations live-verified on connector 1.0.2 across connected credentials on portal 248401046. The updated_since filter now uses hs_lastmodifieddate for companies/deals/custom objects (fixing the 400 seen on company searches with the incident timestamp) while contacts continue using lastmodifieddate; relative and future filters, recent-updated searches, cursor pagination, metadata discovery, exact-email search, list membership, engagement CRUD, and cleanup confirmed."
       }
     },
     {

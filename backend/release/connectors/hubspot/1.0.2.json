@@ -1,0 +1,21 @@
+{
+  "connector_key": "hubspot",
+  "version": "1.0.2",
+  "summary": "Fix updated_since filters for HubSpot companies, deals, and custom objects.",
+  "changelog": "HubSpot's CRM Search API exposes the searchable last-modified clock as hs_lastmodifieddate for companies, deals, tickets, products, and custom objects; contacts use lastmodifieddate. The list updated_since filter and recent-updated search now select the correct property for the object type, fixing HTTP 400 errors on company and deal searches. Existing workflows pinned to 1.0.0 or 1.0.1 remain unchanged.",
+  "features": [],
+  "bug_fixes": [
+    "List with updated_since on HubSpot companies, deals, and custom objects now filters on hs_lastmodifieddate instead of returning HTTP 400",
+    "Recent-updated searches use the object's supported last-modified property"
+  ],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.0.0 or 1.0.1 are unaffected; upgrade to 1.0.2 to receive the fix."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-24T00:00:00+00:00"
+}

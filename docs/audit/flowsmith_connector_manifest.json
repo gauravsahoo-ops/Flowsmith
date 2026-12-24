@@ -19508,7 +19508,7 @@
       "connector_key": "hubspot",
       "display_name": "HubSpot",
       "category": "crm",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "lifecycle_status": "stable",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -19517,7 +19517,7 @@
       "node_types": [
         "hubspot"
       ],
-      "schema_hash": "sha256:7c831e134b613010",
+      "schema_hash": "sha256:a4d7bf8328d92b60",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 21,
@@ -19871,8 +19871,8 @@
         "backend/tests/test_api/test_connector_depth_round2.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-23T17:05:47.526643+00:00",
-        "expires_at": "2027-03-23T17:05:47.526643+00:00",
+        "timestamp": "2026-12-24T09:05:05.111720+00:00",
+        "expires_at": "2027-03-24T09:05:05.111720+00:00",
         "is_stale": false,
         "is_expired": false
       }
