@@ -1,0 +1,21 @@
+{
+  "connector_key": "mailchimp",
+  "version": "1.0.1",
+  "summary": "Add audience merge-field discovery and optional merge fields for Mailchimp contact operations.",
+  "changelog": "Mailchimp add_member and update_member now accept optional merge_fields keyed by Mailchimp merge tag, and the node editor can discover and edit the selected audience's merge fields through the Mailchimp API. Blank merge-field values are dropped before requests are sent. Existing workflows pinned to 1.0.0 remain unchanged.",
+  "features": [
+    "Audience merge-field discovery for the Mailchimp node editor",
+    "Optional merge_fields support on add_member and update_member with blank-value cleanup"
+  ],
+  "bug_fixes": [],
+  "security_fixes": [],
+  "breaking_changes": [],
+  "compatibility": {
+    "backward_compatible": true,
+    "minimum_platform_version": "1.6.0",
+    "notes": "Existing workflows pinned to 1.0.0 are unaffected; merge_fields is optional and existing payloads keep working."
+  },
+  "migrations": [],
+  "deprecation": {},
+  "release_date": "2026-12-30T00:00:00+00:00"
+}

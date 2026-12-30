@@ -24324,7 +24324,7 @@
       "connector_key": "mailchimp",
       "display_name": "Mailchimp",
       "category": "marketing",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "lifecycle_status": "beta",
       "quality_tier": "NATIVE",
       "catalog_hidden": false,
@@ -24333,7 +24333,7 @@
       "node_types": [
         "mailchimp"
       ],
-      "schema_hash": "sha256:15de667994a00c3c",
+      "schema_hash": "sha256:58a3133f17aadd62",
       "certification_tier": "PRODUCTION_CERTIFIED",
       "availability_status": "PASSED",
       "operations_count": 18,
@@ -24513,13 +24513,14 @@
         "add_member": {
           "operation_key": "add_member",
           "display_name": "Add Contact",
-          "description": "Add a contact to an audience.",
+          "description": "Add a contact to an audience with optional merge fields.",
           "retryable": false,
           "idempotency": "non_idempotent",
           "credential_require": "mailchimp",
           "input_schema_fields": [
             "email",
             "list_id",
+            "merge_fields",
             "status"
           ],
           "timeout_seconds": 30.0
@@ -24601,8 +24602,8 @@
         "backend/tests/test_api/test_mailchimp_connector.py"
       ],
       "evidence": {
-        "timestamp": "2026-12-21T12:29:21.586473+00:00",
-        "expires_at": "2027-03-21T12:29:21.586473+00:00",
+        "timestamp": "2026-12-30T12:08:47.041363+00:00",
+        "expires_at": "2027-03-30T12:08:47.041363+00:00",
         "is_stale": false,
         "is_expired": false
       }

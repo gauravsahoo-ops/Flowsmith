@@ -72,7 +72,7 @@ class MailchimpConnector(ConnectorSDK):
     display_name = "Mailchimp"
     description = "Manage Mailchimp audiences and contacts."
     category = ConnectorCategory.API
-    version = "1.0.0"
+    version = "1.0.1"
 
     def __init__(self) -> None:
         super().__init__(self.connector_id, self.display_name, self.description)
