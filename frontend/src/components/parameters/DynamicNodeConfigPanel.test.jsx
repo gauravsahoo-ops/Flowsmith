@@ -496,4 +496,62 @@ describe('DynamicNodeConfigPanel Suite', () => {
     expect(html).not.toContain('data-testid="dncp-field-date_range"')
     expect(html).not.toContain('data-testid="dncp-field-metrics"')
   })
+
+  it('renders the Mailchimp merge-field editor instead of a raw object textarea', () => {
+    const mailchimpMeta = {
+      display_name: 'Mailchimp',
+      credential_types: ['mailchimp'],
+      operations: {
+        add_member: {
+          display_name: 'Add Contact',
+          description: 'Add a contact to an audience with optional merge fields.',
+          properties: ['list_id', 'email', 'status', 'merge_fields'],
+          required: ['list_id', 'email'],
+        },
+      },
+      parameters_schema: {
+        type: 'object',
+        properties: {
+          operation: { type: 'string', enum: ['add_member'] },
+          list_id: { type: 'string', title: 'Audience id' },
+          email: { type: 'string', title: 'Email address' },
+          status: { type: 'string', title: 'Status' },
+          merge_fields: { type: 'object', title: 'Merge fields' },
+        },
+        required: ['list_id', 'email'],
+      },
+    }
+    const mailchimpNode = {
+      id: 'mc-1',
+      type: 'mailchimp',
+      parameters: {
+        operation: 'add_member',
+        list_id: 'AUD1',
+        email: 'ada@example.com',
+        status: 'subscribed',
+        merge_fields: {
+          FNAME: 'Ada',
+          LNAME: 'Lovelace',
+          ADDRESS: { addr1: '1 Main St', city: 'London' },
+        },
+      },
+      credentials: { mailchimp: 'cred-mc' },
+      settings: {},
+    }
+    const html = renderToStaticMarkup(
+      React.createElement(DynamicNodeConfigPanel, {
+        node: mailchimpNode,
+        meta: mailchimpMeta,
+        onParamsChange: () => {},
+        credentials: [{ id: 'cred-mc', name: 'Mailchimp Prod', type: 'mailchimp' }],
+      }),
+    )
+
+    expect(html).toContain('data-testid="dncp-field-merge_fields"')
+    expect(html).toContain('data-testid="mc-fields-editor"')
+    expect(html).toContain('data-testid="mc-field-FNAME"')
+    expect(html).toContain('Custom Field 1')
+    expect(html).toContain('Ada')
+    expect(html).toContain('Raw JSON / expression')
+  })
 })

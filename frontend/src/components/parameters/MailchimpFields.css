@@ -1,0 +1,288 @@
+/* Mailchimp inline merge-field editor (aligned with Salesforce/HubSpot Fields). */
+
+.mc-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+  background: var(--panel-2, #181e30);
+}
+
+.mc-fields-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mc-fields-head h4 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
+.mc-fields-count {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--muted, #94a3b8);
+}
+
+.mc-fields-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.mc-fields-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mc-fields-hint-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mc-fields-warning {
+  color: #f59e0b;
+}
+
+.mc-inline-link {
+  margin-left: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #34d399;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mc-fields-expression {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.mc-fields-expression p {
+  margin: 0;
+}
+
+.mc-fields-empty {
+  margin: 0;
+  padding: 4px 0;
+}
+
+.mc-fields-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mc-field {
+  margin-bottom: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  background: var(--panel, #181e30);
+  overflow: visible;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mc-field:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.mc-field.is-open {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.mc-field-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: transparent;
+  transition: background 0.12s ease;
+}
+
+.mc-field-head:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mc-field-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text, #f8fafc);
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mc-field-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted, #94a3b8);
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s ease;
+}
+
+.mc-field-head:hover .mc-field-arrow {
+  color: var(--text, #f8fafc);
+}
+
+.mc-field-arrow.open {
+  transform: rotate(90deg);
+  color: var(--primary, #10b981);
+}
+
+.mc-field-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text, #f8fafc);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.mc-field-meta {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1px 6px;
+  border-radius: 4px;
+  margin-left: 2px;
+  max-width: 210px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-field-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mc-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted, #94a3b8);
+  font-size: 10px;
+}
+
+.mc-badge-required {
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+}
+
+.mc-field-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+  opacity: 0.55;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.mc-field-remove:hover {
+  opacity: 1;
+  color: var(--err, #ef4444);
+}
+
+.mc-field-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 0 0 5px 5px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.mc-field-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mc-field-control-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted, #94a3b8);
+}
+
+.mc-field-hint {
+  overflow-wrap: anywhere;
+}
+
+.mc-address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mc-address-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.mc-address-part > span {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+}
+
+.mc-address-expression {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mc-address-expression > :first-child {
+  align-self: stretch;
+}
+
+.mc-fields-raw {
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  padding-top: 7px;
+}
+
+.mc-fields-raw summary {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mc-fields-raw[open] summary {
+  margin-bottom: 6px;
+}
+
+.mc-fields-raw textarea {
+  margin-bottom: 4px;
+}

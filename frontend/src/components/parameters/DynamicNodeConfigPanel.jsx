@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react'
 import MappingField from '../MappingField'
 import RevenueFieldMapper from './RevenueFieldMapper'
 import HubSpotFields from './HubSpotFields'
+import MailchimpFields from './MailchimpFields'
 import GoogleSheetsFields from './GoogleSheetsFields'
 import GoogleSheetsFilters from './GoogleSheetsFilters'
 import GoogleAnalyticsReportBuilder from './GoogleAnalyticsReportBuilder'
@@ -84,6 +85,7 @@ export default function DynamicNodeConfigPanel({
   const isHubspot = node?.type === 'hubspot'
   const isGoogleSheets = node?.type === 'google_sheets'
   const isGoogleAnalytics = node?.type === 'google_analytics'
+  const isMailchimp = node?.type === 'mailchimp'
   const hubspotCredentialId = node?.credentials?.hubspot || ''
 
   // HubSpot custom objects are portal-specific and can be created after the
@@ -696,6 +698,33 @@ export default function DynamicNodeConfigPanel({
                   value={val}
                   onChange={(next) => handleParamChange(propKey, next)}
                   objectName={crmObjectName}
+                  credentialId={credentialId}
+                  mapping={mapping}
+                  onPreview={onPreview}
+                  required={isRequired}
+                  error={error}
+                />
+              </div>
+            )
+          }
+
+          if (isMailchimp && propKey === 'merge_fields') {
+            return (
+              <div
+                key={propKey}
+                className={`dncp-field-wrapper${error ? ' dncp-field-invalid' : ''}`}
+                data-testid="dncp-field-merge_fields"
+              >
+                <div className="dncp-field-label-row">
+                  <label className="dncp-field-label">
+                    {field.title}
+                    {isRequired && <span className="dncp-required-mark">*</span>}
+                  </label>
+                </div>
+                <MailchimpFields
+                  value={effectiveVal}
+                  onChange={(next) => handleParamChange(propKey, next)}
+                  listId={params.list_id || ''}
                   credentialId={credentialId}
                   mapping={mapping}
                   onPreview={onPreview}
