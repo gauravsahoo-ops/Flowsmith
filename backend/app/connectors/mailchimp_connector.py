@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
@@ -45,6 +46,25 @@ class MailchimpConnectorParams(BaseModel):
         if isinstance(value, list):
             return [str(part).strip() for part in value if str(part).strip()]
         return []
+
+    @field_validator("merge_fields", mode="before")
+    @classmethod
+    def _coerce_merge_fields(cls, value: Any) -> dict[str, Any]:
+        if value is None:
+            return {}
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, str):
+            text = value.strip()
+            if not text:
+                return {}
+            if text.startswith("{"):
+                try:
+                    parsed = json.loads(text)
+                except Exception:
+                    return {}
+                return parsed if isinstance(parsed, dict) else {}
+        return {}
 
 
 class MailchimpConnector(ConnectorSDK):
@@ -145,10 +165,14 @@ class MailchimpConnector(ConnectorSDK):
                     str(raw.get("email") or params.email), timeout=timeout,
                 )
             if op == "add_member":
+                merge = raw.get("merge_fields") if "merge_fields" in raw else params.merge_fields
+                if not isinstance(merge, dict):
+                    merge = params.merge_fields if isinstance(params.merge_fields, dict) else {}
                 return await self._provider.add_member(
                     creds, str(raw.get("list_id") or params.list_id),
                     str(raw.get("email") or params.email),
-                    str(raw.get("status") or params.status), timeout=timeout)
+                    str(raw.get("status") or params.status), timeout=timeout,
+                    merge_fields=merge)
             if op == "get_member":
                 return await self._provider.get_member(
                     creds, str(raw.get("list_id") or params.list_id),
@@ -215,6 +239,26 @@ class MailchimpConnector(ConnectorSDK):
         except ConnectorError:
             raise
         raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, f"Unsupported Mailchimp operation '{operation}'.", retryable=False)
+
+    async def list_merge_fields(
+        self, list_id: str, context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Audience merge-field discovery used by the node field editor.
+
+        Kept off the public operation list so certified operation counts stay
+        stable; the provider call is single-sourced here.
+        """
+        list_id_text = str(list_id or "").strip()
+        if not list_id_text:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "list_merge_fields needs a list_id.",
+                retryable=False,
+            )
+        creds: dict[str, Any] = {}
+        if context and context.get("credentials"):
+            creds = context["credentials"].get("mailchimp") or {}
+        return await self._provider.list_merge_fields(creds, list_id_text)
 
     async def test_connection(self, creds: dict[str, Any]) -> dict[str, Any]:
         """Live credential probe (account root); secret-safe failure messages."""

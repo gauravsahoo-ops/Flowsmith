@@ -45,6 +45,156 @@ def test_add_member_posts_shape():
     assert kwargs["json"] == {"email_address": "a@x.com", "status": "subscribed"}
 
 
+def test_add_member_posts_merge_fields_and_cleans_blanks():
+    patcher, fake = patch_provider_http(MODULE, [
+        json_response(200, {"id": "MEM2", "email_address": "ada@x.com", "status": "subscribed"}),
+    ])
+    try:
+        from app.providers.mailchimp import MailchimpProviderClient
+
+        out = asyncio.new_event_loop().run_until_complete(
+            MailchimpProviderClient().add_member(
+                CREDS,
+                "AUD1",
+                "ada@x.com",
+                merge_fields={
+                    "FNAME": "Ada",
+                    "LNAME": "   ",
+                    "COMPANY": "Analytical Engines",
+                    "ADDRESS": {"addr1": "1 Main St", "city": "London", "zip": " ", "country": "UK"},
+                },
+            )
+        )
+    finally:
+        patcher.stop()
+
+    assert out["id"] == "MEM2"
+    method, _url, kwargs = fake.calls[0]
+    assert method == "POST"
+    assert kwargs["json"] == {
+        "email_address": "ada@x.com",
+        "status": "subscribed",
+        "merge_fields": {
+            "FNAME": "Ada",
+            "COMPANY": "Analytical Engines",
+            "ADDRESS": {"addr1": "1 Main St", "city": "London", "country": "UK"},
+        },
+    }
+
+
+def test_list_merge_fields_gets_audience_merge_fields():
+    patcher, fake = patch_provider_http(MODULE, [
+        json_response(200, {
+            "merge_fields": [
+                {"merge_id": 1, "tag": "FNAME", "name": "First Name", "type": "text"},
+            ],
+        }),
+    ])
+    try:
+        from app.providers.mailchimp import MailchimpProviderClient
+
+        out = asyncio.new_event_loop().run_until_complete(
+            MailchimpProviderClient().list_merge_fields(CREDS, "AUD1")
+        )
+    finally:
+        patcher.stop()
+
+    assert out["merge_fields"][0]["tag"] == "FNAME"
+    method, url, kwargs = fake.calls[0]
+    assert method == "GET"
+    assert url == "https://us21.api.mailchimp.com/3.0/lists/AUD1/merge-fields"
+    assert kwargs["headers"]["Authorization"].startswith("Basic ")
+    assert kwargs["params"] == {"count": 1000}
+
+
+def test_merge_fields_discovery_endpoint_normalizes_mailchimp_fields(client):
+    from tests.test_api.conftest import auth_headers, register
+
+    headers = auth_headers(register(client)["token"])
+    cred_resp = client.post(
+        "/api/credentials",
+        json={"name": "Mailchimp", "type": "mailchimp", "data": CREDS},
+        headers=headers,
+    )
+    assert cred_resp.status_code == 201, cred_resp.text
+    credential_id = cred_resp.json()["data"]["id"]
+
+    patcher, fake = patch_provider_http(MODULE, [
+        json_response(200, {
+            "merge_fields": [
+                {
+                    "merge_id": 1,
+                    "tag": "FNAME",
+                    "name": "First Name",
+                    "type": "text",
+                    "required": False,
+                    "help_text": "Subscriber first name",
+                },
+                {
+                    "merge_id": 3,
+                    "tag": "ADDRESS",
+                    "name": "Address",
+                    "type": "address",
+                    "required": True,
+                    "options": {"default_country": 164},
+                },
+                {
+                    "merge_id": 4,
+                    "tag": "BIRTHDAY",
+                    "name": "Birthday",
+                    "type": "birthday",
+                    "options": {"date_format": "MM/DD"},
+                },
+                {
+                    "merge_id": 5,
+                    "tag": "FAVORITE_COLOR",
+                    "name": "Favorite color",
+                    "type": "radio",
+                    "options": [{"label": "Red", "value": "red"}],
+                },
+            ],
+        }),
+    ])
+    try:
+        resp = client.get(
+            f"/api/connectors/mailchimp/objects/AUD1/fields?credential_id={credential_id}",
+            headers=headers,
+        )
+    finally:
+        patcher.stop()
+
+    assert resp.status_code == 200, resp.text
+    payload = resp.json()["data"]
+    assert payload["connector"] == "mailchimp"
+    assert payload["object"] == "AUD1"
+    fields = {row["name"]: row for row in payload["fields"]}
+    assert set(fields) == {"FNAME", "ADDRESS", "BIRTHDAY", "FAVORITE_COLOR"}
+    assert fields["FNAME"]["label"] == "First Name"
+    assert fields["FNAME"]["type"] == "text"
+    assert fields["FNAME"]["description"] == "Subscriber first name"
+    assert fields["FNAME"]["required"] is False
+    assert fields["ADDRESS"]["type"] == "address"
+    assert fields["ADDRESS"]["required"] is True
+    assert fields["ADDRESS"]["description"] == ""
+    assert fields["BIRTHDAY"]["description"] == "Date format: MM/DD"
+    assert fields["FAVORITE_COLOR"]["options"] == [{"label": "Red", "value": "red"}]
+    method, url, kwargs = fake.calls[0]
+    assert method == "GET"
+    assert url == "https://us21.api.mailchimp.com/3.0/lists/AUD1/merge-fields"
+    assert kwargs["params"] == {"count": 1000}
+
+
+def test_merge_fields_discovery_endpoint_rejects_unsupported_connector(client):
+    from tests.test_api.conftest import auth_headers, register
+
+    headers = auth_headers(register(client)["token"])
+    resp = client.get(
+        "/api/connectors/slack/objects/AUD1/fields",
+        headers=headers,
+    )
+    assert resp.status_code == 400
+
+
 def test_datacenter_override_wins():
     patcher, fake = patch_provider_http(MODULE, [
         json_response(200, {"lists": []}),
@@ -149,6 +299,34 @@ async def test_mailchimp_offset_pagination_and_merge_field_update(monkeypatch):
     assert calls[-1][2]["params"] == {"count": 2, "offset": 4}
 
     await connector.op_execute(
+        "add_member",
+        {
+            "list_id": "L1",
+            "email": "ada@example.com",
+            "merge_fields": {"FNAME": "Ada", "LNAME": "Lovelace"},
+        },
+        ctx,
+    )
+    assert calls[-1][0] == "POST"
+    assert calls[-1][1] == "/lists/L1/members"
+    assert calls[-1][2]["body"] == {
+        "email_address": "ada@example.com",
+        "status": "subscribed",
+        "merge_fields": {"FNAME": "Ada", "LNAME": "Lovelace"},
+    }
+
+    await connector.op_execute(
+        "add_member",
+        {"list_id": "L1", "email": "blank@example.com", "merge_fields": ""},
+        ctx,
+    )
+    assert calls[-1][0] == "POST"
+    assert calls[-1][2]["body"] == {
+        "email_address": "blank@example.com",
+        "status": "subscribed",
+    }
+
+    await connector.op_execute(
         "update_member",
         {"list_id": "L1", "email": "ada@example.com", "merge_fields": {"FNAME": "Ada", "LNAME": "Lovelace"}},
         ctx,
@@ -162,6 +340,18 @@ async def test_mailchimp_offset_pagination_and_merge_field_update(monkeypatch):
         ctx,
     )
     assert calls[-1][2]["body"] == {"status": "unsubscribed"}
+
+    out = await connector.list_merge_fields("L1", ctx)
+    assert isinstance(out, dict)
+    assert calls[-1][0] == "GET"
+    assert calls[-1][1] == "/lists/L1/merge-fields"
+    assert calls[-1][2]["params"] == {"count": 1000}
+
+    try:
+        await connector.list_merge_fields("", ctx)
+        raise AssertionError("missing list_id should have raised")
+    except ConnectorError as exc:
+        assert exc.code in (ConnectorErrorCode.BAD_REQUEST, ConnectorErrorCode.BAD_REQUEST.value)
 
 
 def test_mailchimp_is_production_certified_with_fresh_live_evidence():

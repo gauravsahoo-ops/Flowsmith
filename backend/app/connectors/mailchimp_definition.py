@@ -143,11 +143,17 @@ def build_mailchimp_definition() -> ConnectorDefinitionV1:
                 ["list_id", "email"], retryable=False, idempotency="non_idempotent",
             ),
             "add_member": _operation(
-                "add_member", "Add Contact", "Add a contact to an audience.",
+                "add_member", "Add Contact", "Add a contact to an audience with optional merge fields.",
                 {
                     "list_id": {"type": "string", "title": "Audience id"},
                     "email": {"type": "string", "title": "Email address"},
                     "status": {"type": "string", "title": "Status (subscribed/pending/unsubscribed/cleaned)"},
+                    "merge_fields": {
+                        "type": "object",
+                        "title": "Merge fields",
+                        "default": {},
+                        "description": "Optional audience fields keyed by Mailchimp merge tag, e.g. FNAME, LNAME, COMPANY, PHONE, BIRTHDAY, or ADDRESS as an object with addr1/addr2/city/state/zip/country.",
+                    },
                 },
                 ["list_id", "email"], retryable=False, idempotency="non_idempotent",
             ),

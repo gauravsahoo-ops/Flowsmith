@@ -56,6 +56,43 @@ def _raise(status: int, body: str, what: str, payload: Any = None) -> None:
     raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, f"Mailchimp rejected {what}{detail or ': ' + body[:200]}.", retryable=False)
 
 
+def _clean_value(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped or None
+    if isinstance(value, dict):
+        nested: dict[str, Any] = {}
+        for raw_key, raw_item in value.items():
+            key = str(raw_key or "").strip()
+            if not key:
+                continue
+            cleaned_item = _clean_value(raw_item)
+            if cleaned_item is not None:
+                nested[key] = cleaned_item
+        return nested or None
+    if isinstance(value, (list, tuple)):
+        items = [cleaned for cleaned in (_clean_value(v) for v in value) if cleaned is not None]
+        return items or None
+    return value
+
+
+def _clean_merge_fields(merge_fields: Any) -> dict[str, Any]:
+    """Drop blank merge field values so add_member only sends populated fields."""
+    if not isinstance(merge_fields, dict):
+        return {}
+    cleaned: dict[str, Any] = {}
+    for raw_key, raw_value in merge_fields.items():
+        key = str(raw_key or "").strip()
+        if not key:
+            continue
+        value = _clean_value(raw_value)
+        if value is not None:
+            cleaned[key] = value
+    return cleaned
+
+
 class MailchimpProviderClient:
     async def test_connection(self, creds: dict) -> dict:
         """Cheap live probe for the credential Test button (account root)."""
@@ -177,21 +214,47 @@ class MailchimpProviderClient:
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "get_list needs a list_id.", retryable=False)
         return await self._get(creds, f"/lists/{list_id}", "get_list", timeout=timeout)
 
+    async def list_merge_fields(
+        self, creds: dict, list_id: str, limit: int = 1000, timeout: float = 30.0,
+    ) -> dict:
+        """List the audience's merge fields (including custom merge tags)."""
+        list_id_text = str(list_id or "").strip()
+        if not list_id_text:
+            raise make_connector_error(
+                ConnectorErrorCode.BAD_REQUEST,
+                "list_merge_fields needs a list_id.",
+                retryable=False,
+            )
+        return await self._get(
+            creds,
+            f"/lists/{list_id_text}/merge-fields",
+            "list_merge_fields",
+            params={"count": max(1, min(int(limit or 1000), 1000))},
+            timeout=timeout,
+        )
+
     @staticmethod
     def _subscriber_hash(email: str) -> str:
         import hashlib
 
         return hashlib.md5(email.strip().lower().encode(), usedforsecurity=False).hexdigest()
 
-    async def add_member(self, creds: dict, list_id: str, email: str, status: str = "subscribed", timeout: float = 30.0) -> dict:
+    async def add_member(
+        self, creds: dict, list_id: str, email: str, status: str = "subscribed",
+        timeout: float = 30.0, merge_fields: dict[str, Any] | None = None,
+    ) -> dict:
         if not str(list_id or "").strip():
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "add_member needs a list_id.", retryable=False)
         if not str(email or "").strip() or "@" not in email:
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "add_member needs a valid email.", retryable=False)
         if status not in ("subscribed", "pending", "unsubscribed", "cleaned"):
             raise make_connector_error(ConnectorErrorCode.BAD_REQUEST, "add_member status must be subscribed/pending/unsubscribed/cleaned.", retryable=False)
+        body: dict[str, Any] = {"email_address": email, "status": status}
+        cleaned_fields = _clean_merge_fields(merge_fields)
+        if cleaned_fields:
+            body["merge_fields"] = cleaned_fields
         return await self._request(creds, "POST", f"/lists/{list_id}/members", "add_member",
-                                   body={"email_address": email, "status": status}, timeout=timeout)
+                                   body=body, timeout=timeout)
 
     async def list_members(self, creds: dict, list_id: str, limit: int = 25,
                            status: str = "", timeout: float = 30.0, offset: int = 0) -> dict:

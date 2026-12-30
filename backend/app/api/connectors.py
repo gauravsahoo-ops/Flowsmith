@@ -820,6 +820,41 @@ def _normalize_field_rows(connector_key: str, payload: dict) -> list[dict]:
         collect(payload.get("fields") or (payload.get("data") or {}).get("fields"))
     elif connector_key == "dynamics_crm":
         collect(payload.get("fields") or payload.get("attributes"))
+    elif connector_key == "mailchimp":
+        raw = payload.get("merge_fields") or (payload.get("data") or {}).get("merge_fields") or []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            tag = item.get("tag")
+            if not tag:
+                continue
+            raw_options = item.get("options")
+            options = []
+            if isinstance(raw_options, list):
+                for pick in raw_options:
+                    if isinstance(pick, dict):
+                        value = pick.get("value")
+                        if value is not None and str(value).strip() != "":
+                            options.append({"label": pick.get("label") or value, "value": value})
+                    elif str(pick).strip():
+                        options.append({"label": str(pick), "value": str(pick)})
+            description = str(item.get("help_text") or item.get("helptext") or "").strip()
+            if not description and isinstance(raw_options, dict):
+                date_format = str(raw_options.get("date_format") or "").strip()
+                if date_format:
+                    description = f"Date format: {date_format}"
+            rows.append(
+                {
+                    "name": str(tag),
+                    "label": item.get("name") or str(tag),
+                    "type": item.get("type") or "text",
+                    "required": bool(item.get("required")),
+                    "updateable": True,
+                    "createable": True,
+                    "description": description,
+                    "options": options,
+                }
+            )
     elif connector_key in ("postgres", "mysql", "mssql"):
         raw = payload.get("columns") or (payload.get("data") or {}).get("columns") or []
         for item in raw:
@@ -857,8 +892,11 @@ async def get_connector_object_fields(
     from app.credentials.service import CredentialError, resolve_credentials
     from app.models import Credential
 
-    if connector_key not in ("hubspot", "salesforce", "dynamics_crm", "postgres", "mysql", "mssql"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Field mapping is supported for CRM and relational connectors.")
+    if connector_key not in ("hubspot", "salesforce", "dynamics_crm", "postgres", "mysql", "mssql", "mailchimp"):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Field mapping is supported for CRM, relational, and Mailchimp audience connectors.",
+        )
     definition = get_registry().get_definition(connector_key)
     if definition is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Connector not found.")
@@ -910,10 +948,15 @@ async def get_connector_object_fields(
                 {"table": object_name},
                 {"credentials": {connector_key: creds}},
             )
+        elif connector_key == "mailchimp":
+            result = await connector.list_merge_fields(
+                object_name,
+                {"credentials": {connector_key: creds}},
+            )
         else:
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST,
-                "Field mapping is supported for CRM and relational connectors.",
+                "Field mapping is supported for CRM, relational, and Mailchimp audience connectors.",
             )
     except CredentialError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.message)
