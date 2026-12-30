@@ -659,6 +659,11 @@ class Settings(BaseSettings):
     connector_upgrade_retry_backoff_seconds: int = 5
     connector_upgrade_reconcile_interval_seconds: float = 5.0
     connector_upgrade_stale_seconds: int = 120
+    # Publishing a new connector release automatically queues safe workspace
+    # upgrades through the existing upgrade state machine. Releases with
+    # breaking changes, incompatible workflows or credential problems are
+    # skipped and keep the normal manual update notification.
+    connector_auto_update_enabled: bool = True
 
 
 @lru_cache

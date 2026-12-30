@@ -27,7 +27,7 @@ from app.connectors.versioning.migrations import (
     apply_migration_descriptors,
     run_registered_handler,
 )
-from app.connectors.versioning.semver import compare_versions, require_version
+from app.connectors.versioning.semver import compare_versions, is_valid_semver, require_version
 from app.engine.graph import build_graph, topological_sort, validate_graph
 from app.models import (
     ConnectorInstallation,
@@ -35,6 +35,7 @@ from app.models import (
     ConnectorRelease,
     ConnectorRollbackHistory,
     ConnectorUpgradeRequest,
+    ConnectorUserPreference,
     Credential,
     Organization,
     User,
@@ -1343,21 +1344,37 @@ async def run_upgrade_request(request_id: str) -> str:
         # 2. authorize
         current_step = "authorize"
         _step_running(db, request, current_step)
-        actor = db.get(User, request.requested_by) if request.requested_by else None
-        if actor is None or not actor.active:
-            raise UpgradeFailure("AUTHORIZATION_FAILED", "Requesting user is missing or inactive.")
         workspace = db.get(Workspace, request.workspace_id)
         if workspace is None or workspace.organization_id != installation.organization_id:
             raise UpgradeFailure("AUTHORIZATION_FAILED", "Workspace no longer matches the installation.")
         org = db.get(Organization, installation.organization_id)
         if org is not None and not org.is_active:
             raise UpgradeFailure("AUTHORIZATION_FAILED", "Organization is suspended.")
-        if not workspace_can_edit_connector(db, workspace, actor):
-            raise UpgradeFailure(
-                "AUTHORIZATION_FAILED",
-                "Requesting user no longer has permission to upgrade this workspace connector.",
+        if request.requested_by is None:
+            # System-initiated automatic propagation is authorized only while
+            # the workspace/organization remain valid. There is no user actor
+            # whose membership/role could be checked or spoofed.
+            _step_complete(
+                db,
+                request,
+                current_step,
+                {"authorized_user": None, "authorized_system": True},
             )
-        _step_complete(db, request, current_step, {"authorized_user": actor.id})
+        else:
+            actor = db.get(User, request.requested_by)
+            if actor is None or not actor.active:
+                raise UpgradeFailure("AUTHORIZATION_FAILED", "Requesting user is missing or inactive.")
+            if not workspace_can_edit_connector(db, workspace, actor):
+                raise UpgradeFailure(
+                    "AUTHORIZATION_FAILED",
+                    "Requesting user no longer has permission to upgrade this workspace connector.",
+                )
+            _step_complete(
+                db,
+                request,
+                current_step,
+                {"authorized_user": actor.id, "authorized_system": False},
+            )
 
         # 3. dependencies
         current_step = "dependencies"
@@ -1929,6 +1946,39 @@ def _complete_upgrade(
     request.error_json = None
     installation.status = INSTALLATION_STATUS_ACTIVE
     installation.updated_at = now
+    if request.requested_by is None:
+        # Automatic/system upgrades move the shared installation for every
+        # workspace member. Advance stale per-user defaults/deferrals only
+        # after a successful activation so failed upgrades never hide the
+        # pending update indicator.
+        preferences = list(
+            db.scalars(
+                select(ConnectorUserPreference).where(
+                    ConnectorUserPreference.workspace_id == installation.workspace_id,
+                    ConnectorUserPreference.connector_key == installation.connector_key,
+                )
+            ).all()
+        )
+        for preference in preferences:
+            changed = False
+            if (
+                preference.preferred_version
+                and is_valid_semver(preference.preferred_version)
+                and compare_versions(preference.preferred_version, request.to_version) < 0
+            ):
+                preference.preferred_version = request.to_version
+                changed = True
+            deferred = preference.deferred_target_version
+            if (
+                deferred
+                and is_valid_semver(deferred)
+                and compare_versions(request.to_version, deferred) >= 0
+            ):
+                preference.deferred_target_version = None
+                preference.deferred_note = None
+                changed = True
+            if changed:
+                preference.updated_at = now
     db.commit()
     try:
         log_event(
@@ -1951,6 +2001,26 @@ def _complete_upgrade(
         )
     except Exception:
         logger.exception("audit write failed for connector upgrade completion %s", request.id)
+    # A newer safe release may have been published while this upgrade was
+    # queued/running, in which case its propagation skipped this installation
+    # because an upgrade was already active. Re-evaluate now that the request
+    # is complete so automatic updates are never stranded behind a previous
+    # upgrade. Same-version retries are prevented by the deterministic
+    # idempotency key, and unsafe releases are skipped by propagate_release.
+    try:
+        from app.services.connector_auto_updates import propagate_release
+
+        propagate_release(
+            db,
+            request.connector_key,
+            None,
+            triggered_by=request.requested_by,
+        )
+    except Exception:
+        logger.exception(
+            "post-upgrade auto-update propagation failed for %s", request.connector_key
+        )
+        db.rollback()
     return "success"
 
 

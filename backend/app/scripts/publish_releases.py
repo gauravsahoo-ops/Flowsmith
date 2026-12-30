@@ -11,8 +11,10 @@ implementation artifact against the immutable release catalog:
   (unless `--allow-missing-metadata`), then publishes the release and its
   snapshotted implementation bundle/source.
 
-Existing installations and workflow pins are never modified here; publishing
-only makes the new version available for users to opt into.
+After a new release is published, safe workspace upgrades are queued through
+the normal upgrade state machine (see ``connector_auto_updates``). Releases
+with breaking changes, incompatible workflows or credential problems are
+recorded as blocked and remain visible as a manual update notification.
 """
 
 from __future__ import annotations
@@ -221,6 +223,15 @@ def publish_pending(
                 )
             except Exception:
                 logger.exception("audit write failed for %s@%s", key, version)
+            try:
+                from app.services.connector_auto_updates import propagate_release
+
+                propagate_release(db, key, version, triggered_by=None)
+            except Exception:
+                logger.exception(
+                    "auto-update propagation failed for %s@%s", key, version
+                )
+                db.rollback()
         else:
             stats["unchanged"] += 1
     return stats

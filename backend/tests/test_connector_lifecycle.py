@@ -186,6 +186,12 @@ def _setup_user_and_workflow(client) -> tuple[dict, dict]:
     return user, headers
 
 
+def _disable_auto_updates(monkeypatch) -> None:
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "connector_auto_update_enabled", False)
+
+
 # ---------------------------------------------------------------------------
 # Release catalog
 # ---------------------------------------------------------------------------
@@ -304,7 +310,8 @@ def test_release_integrity_tampering_is_detected_and_refused(client):
         db.close()
 
 
-def test_release_lifecycle_deprecation_eol_and_yank(client):
+def test_release_lifecycle_deprecation_eol_and_yank(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     user, headers = _setup_user_and_workflow(client)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
@@ -353,7 +360,9 @@ def test_release_lifecycle_deprecation_eol_and_yank(client):
 # ---------------------------------------------------------------------------
 
 
-def test_publish_new_version_notifies_without_upgrading_installations_or_workflows(client):
+def test_publish_release_auto_upgrades_safe_installations_and_workflows(client):
+    from app.models import AuditEvent
+
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)
@@ -366,48 +375,445 @@ def test_publish_new_version_notifies_without_upgrading_installations_or_workflo
     assert item["update_available"] is False
     assert item["workflow_count"] == 1
 
-    # Publish a newer release. Existing installation and workflows do not move.
-    _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
+    # A personal default pinned to the old version must be advanced once the
+    # shared installation is automatically upgraded.
+    pref = client.put(
+        "/api/connector-installations/hubspot/preference",
+        json={"version": "1.0.2"},
+        headers=headers,
+    )
+    assert pref.status_code == 200, pref.text
+
+    publish_payload = {
+        "version": "1.1.0",
+        "definition": _definition_for_version("1.1.0"),
+        "metadata": _release_metadata("1.1.0"),
+    }
+    published = client.post(
+        "/api/connectors/hubspot/releases",
+        json=publish_payload,
+        headers=auth_headers(admin["token"]),
+    )
+    assert published.status_code == 201, published.text
+    meta = published.json()["meta"]
+    assert meta["created"] is True
+    assert meta["auto_update"]["queued"] == 1
+
     listing = client.get("/api/connector-installations", headers=headers).json()["data"]
     assert listing["update_count"] == 1
     item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
     assert item["current_version"] == "1.0.2"
     assert item["latest_version"] == "1.1.0"
-    assert item["update_available"] is True
-    assert item["latest_release"]["version"] == "1.1.0"
-    assert item["latest_release"]["release_date"]
-    assert item["affected_workflow_ids"]
-    assert item["outdated_workflow_count"] == 1
+    assert item["active_upgrade"] is not None
+    assert item["active_upgrade"]["status"] == "queued"
+    upgrade_id = item["active_upgrade"]["id"]
 
-    # Workflow node stays explicitly pinned to the old version.
+    db = get_session()
+    try:
+        request = db.get(ConnectorUpgradeRequest, upgrade_id)
+        assert request.requested_by is None
+        assert request.migrate_workflows is True
+        assert request.to_version == "1.1.0"
+        assert request.idempotency_key == f"auto:hubspot:1.1.0:{item['id']}"
+    finally:
+        db.close()
+
+    # Replaying the identical immutable publish must not duplicate work.
+    replay = client.post(
+        "/api/connectors/hubspot/releases",
+        json=publish_payload,
+        headers=auth_headers(admin["token"]),
+    )
+    assert replay.status_code in (200, 201), replay.text
+    assert replay.json()["meta"]["created"] is False
+    db = get_session()
+    try:
+        assert (
+            db.query(ConnectorUpgradeRequest)
+            .filter_by(installation_id=item["id"])
+            .count()
+            == 1
+        )
+    finally:
+        db.close()
+
+    # While the queued upgrade is pending, workflow pins remain on the old
+    # version. A user's "remain" preference does not cancel the already
+    # queued automatic update, and is cleared after successful activation.
     workflow_id = item["affected_workflow_ids"][0]
     wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
     hs_node = next(node for node in wf["nodes"] if node["type"] == "hubspot")
     assert hs_node["connector_version"] == "1.0.2"
     assert wf["version"] == 1
-
-    # User chooses to remain on the current version: notification is deferred
-    # but the version is not changed.
     remain = client.post(
         "/api/connector-installations/hubspot/remain",
         json={"target_version": "1.1.0", "note": "Wait for Q1 change window."},
         headers=headers,
     )
     assert remain.status_code == 200, remain.text
-    assert remain.json()["data"]["installation"]["current_version"] == "1.0.2"
-    assert remain.json()["data"]["installation"]["update_deferred"] is True
+
+    assert _process_upgrade(upgrade_id) == "success"
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert installation["current_version"] == "1.1.0"
+    assert installation["previous_version"] == "1.0.2"
+    assert installation["update_available"] is False
+    assert installation["user_update_available"] is False
+    assert installation["user_preferred_version"] == "1.1.0"
+    assert installation["update_deferred"] is False
+    assert installation["decision"] is None
+    assert installation["migrations"][0]["from_version"] == "1.0.2"
+    assert installation["migrations"][0]["to_version"] == "1.1.0"
+    auth_step = next(step for step in installation["upgrades"][0]["steps"] if step["key"] == "authorize")
+    assert auth_step["detail"]["authorized_system"] is True
+    assert auth_step["detail"]["authorized_user"] is None
+
+    wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
+    hs_node = next(node for node in wf["nodes"] if node["type"] == "hubspot")
+    assert hs_node["connector_version"] == "1.1.0"
+    assert wf["version"] == 2
     updates = client.get(
         "/api/connector-installations?updates_only=true", headers=headers
     ).json()["data"]
     assert updates["update_count"] == 0
 
-    # A still newer release surfaces a new notification for the new target.
-    _publish(client, admin["token"], "1.2.0", metadata=_release_metadata("1.2.0"))
+    db = get_session()
+    try:
+        actions = {
+            row.action
+            for row in db.query(AuditEvent)
+            .filter(AuditEvent.action.like("connector.%"))
+            .all()
+        }
+        assert "connector.auto_update_propagated" in actions
+        assert "connector.upgrade_requested" in actions
+        assert "connector.upgrade_completed" in actions
+    finally:
+        db.close()
+
+    # Re-running propagation after completion is a no-op.
+    from app.services.connector_auto_updates import propagate_release
+
+    db = get_session()
+    try:
+        stats = propagate_release(db, "hubspot", "1.1.0")
+    finally:
+        db.close()
+    assert stats["queued"] == 0
+    assert stats["already_current"] == 1
+
+
+def test_release_published_while_upgrade_is_active_propagates_after_completion(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user = register(client)
+    headers = auth_headers(user["token"])
+    workflow, _ = _create_hubspot_workflow(client, user["token"])
+    workflow_id = workflow["id"]
+
+    first = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "1.1.0",
+            "definition": _definition_for_version("1.1.0"),
+            "metadata": _release_metadata("1.1.0"),
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert first.status_code == 201, first.text
+    assert first.json()["meta"]["auto_update"]["queued"] == 1
+
+    # Publishing another release while the first upgrade is queued must not
+    # create a second active upgrade request for the same installation.
+    second = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "1.2.0",
+            "definition": _definition_for_version("1.2.0"),
+            "metadata": _release_metadata("1.2.0"),
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert second.status_code == 201, second.text
+    second_auto = second.json()["meta"]["auto_update"]
+    assert second_auto["queued"] == 0
+    assert second_auto["in_progress"] == 1
+
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    first_upgrade_id = installation["active_upgrade"]["id"]
+    assert installation["active_upgrade"]["to_version"] == "1.1.0"
+
+    assert _process_upgrade(first_upgrade_id) == "success"
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert installation["current_version"] == "1.1.0"
+    assert installation["active_upgrade"] is not None
+    assert installation["active_upgrade"]["to_version"] == "1.2.0"
+    second_upgrade_id = installation["active_upgrade"]["id"]
+    assert second_upgrade_id != first_upgrade_id
+
+    assert _process_upgrade(second_upgrade_id) == "success"
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert installation["current_version"] == "1.2.0"
+    assert installation["update_available"] is False
+    assert installation["active_upgrade"] is None
+    wf = client.get(f"/api/workflows/{workflow_id}", headers=headers).json()["data"]
+    hs_node = next(node for node in wf["nodes"] if node["type"] == "hubspot")
+    assert hs_node["connector_version"] == "1.2.0"
+
+
+def test_auto_update_skips_breaking_release_and_keeps_manual_notification(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    breaking_definition = _definition_for_version("2.0.0", remove_operations=["list"])
+    breaking_metadata = _release_metadata(
+        "2.0.0",
+        breaking_changes=[{"title": "Removed list", "description": "Use search."}],
+        compatibility={"backward_compatible": False},
+    )
+    resp = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "2.0.0",
+            "definition": breaking_definition,
+            "metadata": breaking_metadata,
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert resp.status_code == 201, resp.text
+    auto = resp.json()["meta"]["auto_update"]
+    assert auto["queued"] == 0
+    assert auto["blocked"] == 1
+    assert auto["blocked_reasons"] == {"breaking_change_requires_review": 1}
+
+    listing = client.get("/api/connector-installations", headers=headers).json()["data"]
+    assert listing["update_count"] == 1
+    item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
+    assert item["current_version"] == "1.0.2"
+    assert item["active_upgrade"] is None
+    assert item["update_available"] is True
+
+    # The skipped automatic update remains deferrable until a newer target
+    # appears, which must surface a fresh manual notification.
+    remain = client.post(
+        "/api/connector-installations/hubspot/remain",
+        json={"target_version": "2.0.0", "note": "Needs manual migration review."},
+        headers=headers,
+    )
+    assert remain.status_code == 200, remain.text
+    assert remain.json()["data"]["installation"]["update_deferred"] is True
+    assert (
+        client.get(
+            "/api/connector-installations?updates_only=true", headers=headers
+        ).json()["data"]["update_count"]
+        == 0
+    )
+    newer = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "2.0.1",
+            "definition": _definition_for_version("2.0.1", remove_operations=["list"]),
+            "metadata": {
+                **_release_metadata(
+                    "2.0.1",
+                    breaking_changes=[{"title": "Removed list", "description": "Use search."}],
+                ),
+                "compatibility": {"backward_compatible": False},
+            },
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert newer.status_code == 201, newer.text
+    assert newer.json()["meta"]["auto_update"]["blocked"] == 1
     updates = client.get(
         "/api/connector-installations?updates_only=true", headers=headers
     ).json()["data"]
     assert updates["update_count"] == 1
-    assert updates["items"][0]["latest_version"] == "1.2.0"
+    assert updates["items"][0]["latest_version"] == "2.0.1"
+    assert updates["items"][0]["current_version"] == "1.0.2"
+    assert updates["items"][0]["active_upgrade"] is None
+
+
+def test_auto_update_skips_incompatible_workflow_migration(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    target_definition = _definition_for_version("1.1.0")
+    list_schema = target_definition["operations"]["list"].setdefault(
+        "input_schema", {"type": "object", "properties": {}}
+    )
+    list_schema.setdefault("properties", {})["safe_optional_note"] = {
+        "type": "string",
+        "title": "Optional note",
+    }
+    resp = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "1.1.0",
+            "definition": target_definition,
+            "metadata": _release_metadata(
+                "1.1.0",
+                migrations=[
+                    {
+                        "id": "broken_operation_rename",
+                        "description": "Intentionally incompatible test migration",
+                        "rules": [
+                            {
+                                "type": "rename_operation",
+                                "from": "list",
+                                "to": "missing_operation",
+                            }
+                        ],
+                    }
+                ],
+            ),
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert resp.status_code == 201, resp.text
+    auto = resp.json()["meta"]["auto_update"]
+    assert auto["queued"] == 0
+    assert auto["blocked"] == 1
+    assert auto["blocked_reasons"] == {"workflow_incompatible": 1}
+    listing = client.get("/api/connector-installations", headers=headers).json()["data"]
+    item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
+    assert item["current_version"] == "1.0.2"
+    assert item["active_upgrade"] is None
+    assert item["update_available"] is True
+
+
+def test_auto_update_skips_workflow_with_missing_credential(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user = register(client)
+    headers = auth_headers(user["token"])
+    workflow, _ = _create_hubspot_workflow(client, user["token"])
+    db = get_session()
+    try:
+        record = db.get(WorkflowRecord, workflow["id"])
+        data = copy.deepcopy(record.data)
+        for node in data["nodes"]:
+            if node.get("type") == "hubspot":
+                node["credentials"] = {"hubspot": "cred_missing_auto_update"}
+        record.data = data
+        db.commit()
+    finally:
+        db.close()
+    resp = client.post(
+        "/api/connectors/hubspot/releases",
+        json={
+            "version": "1.1.0",
+            "definition": _definition_for_version("1.1.0"),
+            "metadata": _release_metadata("1.1.0"),
+        },
+        headers=auth_headers(admin["token"]),
+    )
+    assert resp.status_code == 201, resp.text
+    auto = resp.json()["meta"]["auto_update"]
+    assert auto["queued"] == 0
+    assert auto["blocked"] == 1
+    assert auto["blocked_reasons"] == {"credential_validation_failed": 1}
+    listing = client.get("/api/connector-installations", headers=headers).json()["data"]
+    item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
+    assert item["current_version"] == "1.0.2"
+    assert item["active_upgrade"] is None
+    assert item["update_available"] is True
+
+
+def test_publish_pipeline_propagates_new_release_to_installations(client, tmp_path, monkeypatch):
+    from app.connectors.versioning.diff import parse_definition
+    from app.scripts import publish_releases
+
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    metadata_dir = tmp_path / "connectors"
+    (metadata_dir / "hubspot").mkdir(parents=True)
+    (metadata_dir / "hubspot" / "1.1.0.json").write_text(
+        json.dumps(
+            {
+                "connector_key": "hubspot",
+                "version": "1.1.0",
+                **_release_metadata("1.1.0"),
+            }
+        ),
+        encoding="utf-8",
+    )
+    parsed = parse_definition(_definition_for_version("1.1.0"))
+
+    class _FakeRegistry:
+        def list_definitions(self):
+            return [parsed]
+
+        def get(self, connector_key):
+            return None
+
+    monkeypatch.setattr(publish_releases, "ensure_builtin_connectors", lambda: None)
+    monkeypatch.setattr(publish_releases, "get_registry", lambda: _FakeRegistry())
+    db = get_session()
+    try:
+        stats = publish_releases.publish_pending(
+            db,
+            metadata_dir=metadata_dir,
+            keys={"hubspot"},
+            require_metadata=True,
+        )
+    finally:
+        db.close()
+    assert stats == {
+        "published": 1,
+        "unchanged": 0,
+        "baselines": 0,
+        "skipped": 0,
+        "errors": 0,
+    }
+    listing = client.get("/api/connector-installations", headers=headers).json()["data"]
+    item = next(row for row in listing["items"] if row["connector_key"] == "hubspot")
+    assert item["current_version"] == "1.0.2"
+    assert item["active_upgrade"] is not None
+    assert item["active_upgrade"]["status"] == "queued"
+    db = get_session()
+    try:
+        request = db.get(ConnectorUpgradeRequest, item["active_upgrade"]["id"])
+        assert request.requested_by is None
+        assert request.from_version == "1.0.2"
+        assert request.to_version == "1.1.0"
+        assert request.migrate_workflows is True
+    finally:
+        db.close()
+
+
+def test_auto_upgrade_system_actor_still_enforces_active_organization(client):
+    admin = register(client)
+    _promote_superadmin(admin["user"]["id"])
+    user, headers = _setup_user_and_workflow(client)
+    _publish(client, admin["token"], "1.1.0", metadata=_release_metadata("1.1.0"))
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    upgrade_id = installation["active_upgrade"]["id"]
+    db = get_session()
+    try:
+        org = db.get(Organization, installation["organization_id"])
+        org.is_active = False
+        db.commit()
+    finally:
+        db.close()
+    assert _process_upgrade(upgrade_id) == "failed"
+    detail = client.get(f"/api/connector-upgrades/{upgrade_id}", headers=headers).json()["data"]
+    assert detail["status"] == "failed"
+    assert detail["error"]["code"] == "AUTHORIZATION_FAILED"
+    installation = client.get(
+        "/api/connector-installations/hubspot", headers=headers
+    ).json()["data"]
+    assert installation["current_version"] == "1.0.2"
 
 
 def test_unrelated_connectors_are_unaffected_by_a_release(client):
@@ -449,6 +855,7 @@ def test_user_approved_upgrade_is_idempotent_async_and_rollbackable(client, monk
     from app.queue.db_queue import DbJobQueue
     from app.queue.worker import QueueWorker
 
+    _disable_auto_updates(monkeypatch)
     queue = DbJobQueue()
     monkeypatch.setattr("app.queue.get_queue", lambda: queue)
     admin = register(client)
@@ -830,6 +1237,7 @@ def test_version_specific_migration_updates_workflows_atomically_and_rollback_re
 def test_failed_upgrade_keeps_old_version_records_diagnostics_and_can_retry(client, monkeypatch):
     from app.services import connector_upgrades as upgrades_mod
 
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)
@@ -881,6 +1289,7 @@ def test_failed_upgrade_keeps_old_version_records_diagnostics_and_can_retry(clie
 
 
 def test_post_activation_verification_failure_triggers_automatic_rollback(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)
@@ -928,7 +1337,8 @@ def test_post_activation_verification_failure_triggers_automatic_rollback(client
         db.close()
 
 
-def test_irreversible_migration_external_side_effects_are_recorded(client):
+def test_irreversible_migration_external_side_effects_are_recorded(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)
@@ -968,7 +1378,8 @@ def test_irreversible_migration_external_side_effects_are_recorded(client):
     assert history["external_side_effects"][0]["id"] == "rewrite_remote_ids"
 
 
-def test_timeout_is_enforced_and_request_marked_failed(client):
+def test_timeout_is_enforced_and_request_marked_failed(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)
@@ -1000,7 +1411,8 @@ def test_timeout_is_enforced_and_request_marked_failed(client):
 # ---------------------------------------------------------------------------
 
 
-def test_per_user_default_versions_and_multi_workspace_aggregation(client):
+def test_per_user_default_versions_and_multi_workspace_aggregation(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user_a = register(client)
@@ -1158,7 +1570,8 @@ def test_per_user_default_versions_and_multi_workspace_aggregation(client):
     assert cleared.json()["data"]["installation"]["following_workspace_default"] is True
 
 
-def test_authorization_and_tenant_isolation_for_installations_and_upgrades(client):
+def test_authorization_and_tenant_isolation_for_installations_and_upgrades(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     owner, owner_headers = _setup_user_and_workflow(client)
@@ -1236,10 +1649,11 @@ def test_authorization_and_tenant_isolation_for_installations_and_upgrades(clien
     assert client.post(f"/api/connector-upgrades/{upgrade_id}/cancel", headers=owner_headers).status_code == 200
 
 
-def test_credential_preservation_and_no_secret_exposure_during_upgrade(client):
+def test_credential_preservation_and_no_secret_exposure_during_upgrade(client, monkeypatch):
     from app.security.crypto import decrypt_text, encrypt_text
     from app.credentials.credential_store import get_credential_store
 
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user = register(client)
@@ -1813,7 +2227,8 @@ def test_backfill_indexes_only_missing_connector_dependencies(client):
     finally:
         db.close()
 
-def test_bulk_update_preview_progress_and_completion(client):
+def test_bulk_update_preview_progress_and_completion(client, monkeypatch):
+    _disable_auto_updates(monkeypatch)
     admin = register(client)
     _promote_superadmin(admin["user"]["id"])
     user, headers = _setup_user_and_workflow(client)

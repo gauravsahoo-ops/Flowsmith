@@ -232,6 +232,7 @@ def publish_connector_release(
     except ReleaseError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     created = existing is None
+    auto_update: dict[str, Any] | None = None
     if created:
         log_event(
             db,
@@ -247,7 +248,23 @@ def publish_connector_release(
                 "signed": bool(row.signature),
             },
         )
-    return ok(release_to_dict(row), meta={"created": created})
+        try:
+            from app.services.connector_auto_updates import propagate_release
+
+            auto_update = propagate_release(
+                db, connector_key, version, triggered_by=user.id
+            )
+        except Exception:
+            logger.exception(
+                "auto-update propagation failed for %s@%s", connector_key, version
+            )
+            db.rollback()
+            auto_update = {"error": "auto_update_propagation_failed"}
+    payload = release_to_dict(row)
+    meta: dict[str, Any] = {"created": created}
+    if auto_update is not None:
+        meta["auto_update"] = auto_update
+    return ok(payload, meta=meta)
 
 
 @connectors_router.patch("/{connector_key}/releases/{version}/lifecycle")
